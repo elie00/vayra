@@ -1,11 +1,10 @@
 //! Trust filter. Mirror of `src/lib/streams/trust.ts`.
 
-#![allow(dead_code)]
-
 use crate::types::*;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use std::collections::HashSet;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const KIB: u64 = 1024;
@@ -45,6 +44,26 @@ fn anime_episode_min_size(r: Resolution, in_cinema: bool, older: bool) -> u64 {
         Resolution::SD => (25 * MIB, 18 * MIB, 5 * MIB),
     };
     if older { older_floor } else if in_cinema { cinema } else { normal }
+}
+
+fn movie_max_size(r: Resolution) -> u64 {
+    match r {
+        Resolution::UHD => 85 * GIB,
+        Resolution::P1080 => 40 * GIB,
+        Resolution::P720 => 15 * GIB,
+        Resolution::P480 => 8 * GIB,
+        Resolution::SD => 5 * GIB,
+    }
+}
+
+fn episode_max_size(r: Resolution) -> u64 {
+    match r {
+        Resolution::UHD => 25 * GIB,
+        Resolution::P1080 => 12 * GIB,
+        Resolution::P720 => 6 * GIB,
+        Resolution::P480 => 3 * GIB,
+        Resolution::SD => 2 * GIB,
+    }
 }
 
 fn resolution_label(r: Resolution) -> &'static str {
@@ -231,6 +250,19 @@ fn check_one(
         if sz < TINY_STUB_FLOOR {
             return Some("size-stub".to_string());
         }
+        if !opts.allow_size_outliers && !s.season_pack {
+            let ceiling = if opts.kind.as_deref() == Some("series") {
+                episode_max_size(s.resolution)
+            } else {
+                movie_max_size(s.resolution)
+            };
+            if sz > ceiling {
+                return Some(format!(
+                    "size-too-large-{}",
+                    resolution_label(s.resolution)
+                ));
+            }
+        }
     }
 
     let kind_is_movie = opts.kind.as_deref() == Some("movie");
@@ -371,6 +403,15 @@ fn check_one(
 
     let has_file_idx = s.stream.file_idx.is_some();
 
+    if !opts.allow_season_packs
+        && !opts.is_anime
+        && !has_file_idx
+        && s.season_pack
+        && opts.expected_episode.is_some()
+    {
+        return Some("season-pack-no-file-idx".to_string());
+    }
+
     if strict && !opts.is_anime && !has_file_idx && !s.season_pack {
         if let (Some(expected_season), Some(season)) = (opts.expected_season, s.season) {
             if season != expected_season {
@@ -395,7 +436,89 @@ fn check_one(
         return Some(format!("scam-score-{}", s.scam_score));
     }
 
+    if opts.require_preferred_language && !s.audio_languages.is_empty() {
+        let allowed = effective_preferred_languages(opts);
+        if !allowed.is_empty() {
+            let is_multi = s
+                .audio_languages
+                .iter()
+                .any(|l| l.eq_ignore_ascii_case("multi"));
+            if !is_multi {
+                let matches_lang = s.audio_languages.iter().any(|l| {
+                    let l_low = l.trim().to_lowercase();
+                    let l_code = normalize_lang_code(l);
+                    allowed.iter().any(|p| {
+                        let p_low = p.trim().to_lowercase();
+                        l_low == p_low
+                            || l_low.starts_with(&p_low)
+                            || (!l_code.is_empty() && l_code == normalize_lang_code(p))
+                    })
+                });
+                if !matches_lang {
+                    return Some("language-mismatch".to_string());
+                }
+            }
+        }
+    }
+
     None
+}
+
+fn normalize_lang_code(lang: &str) -> String {
+    let lower = lang.trim().to_lowercase();
+    match lower.as_str() {
+        "en" | "eng" | "english" => "en".to_string(),
+        "pt" | "por" | "ptbr" | "pt-br" | "portuguese" | "dublado" => "pt".to_string(),
+        "es" | "spa" | "esp" | "spanish" | "lat" | "latino" | "castellano" => "es".to_string(),
+        "fr" | "fre" | "fra" | "french" | "vf" | "vff" | "vfq" | "truefrench" => "fr".to_string(),
+        "de" | "ger" | "deu" | "german" => "de".to_string(),
+        "it" | "ita" | "italian" => "it".to_string(),
+        "ja" | "jp" | "jpn" | "jap" | "japanese" => "ja".to_string(),
+        "ko" | "kor" | "korean" => "ko".to_string(),
+        "zh" | "chi" | "zho" | "chn" | "chinese" | "mandarin" | "cantonese" => "zh".to_string(),
+        "ru" | "rus" | "russian" => "ru".to_string(),
+        "hi" | "hin" | "hindi" => "hi".to_string(),
+        "ar" | "ara" | "arabic" => "ar".to_string(),
+        "nl" | "dut" | "nld" | "dutch" => "nl".to_string(),
+        "pl" | "pol" | "polish" => "pl".to_string(),
+        "tr" | "tur" | "turkish" => "tr".to_string(),
+        "sv" | "swe" | "swedish" => "sv".to_string(),
+        "no" | "nor" | "norwegian" => "no".to_string(),
+        "da" | "dan" | "danish" => "da".to_string(),
+        "fi" | "fin" | "finnish" => "fi".to_string(),
+        "cs" | "cze" | "ces" | "czech" => "cs".to_string(),
+        "hu" | "hun" | "hungarian" => "hu".to_string(),
+        "ro" | "rum" | "ron" | "romanian" => "ro".to_string(),
+        "he" | "heb" | "hebrew" => "he".to_string(),
+        "th" | "tha" | "thai" => "th".to_string(),
+        "vi" | "vie" | "vietnamese" => "vi".to_string(),
+        "uk" | "ukr" | "ukrainian" => "uk".to_string(),
+        _ => lower.chars().take(2).collect(),
+    }
+}
+
+fn effective_preferred_languages(opts: &TrustOptions) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for lang in &opts.preferred_languages {
+        let trimmed = lang.trim();
+        if !trimmed.is_empty() {
+            out.push(trimmed.to_string());
+        }
+    }
+    for lang in &opts.preferred_audio_langs {
+        let trimmed = lang.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !opts.is_anime && ANIME_JA_RX.is_match(trimmed) {
+            continue;
+        }
+        out.push(trimmed.to_string());
+    }
+    if opts.is_anime && !out.is_empty() {
+        out.push("Japanese".to_string());
+    }
+    out
 }
 
 fn behavior_hint_filename(s: &ParsedStream) -> Option<&str> {
@@ -610,6 +733,12 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
+#[cfg(target_arch = "wasm32")]
+fn now_unix_ms() -> i64 {
+    js_sys::Date::now() as i64
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn now_unix_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1016,5 +1145,69 @@ mod tests {
         let result = apply_trust(vec![s], &opts_strict());
         assert_eq!(result.rejected.len(), 1);
         assert_eq!(result.rejected[0].reason, "addon-status-card");
+    }
+
+    #[test]
+    fn rejects_season_pack_when_flag_false_for_episode_request() {
+        let mut s = base_stream();
+        s.season_pack = true;
+        s.season = Some(1);
+        s.episode = None;
+        let mut opts = opts_strict();
+        opts.kind = Some("series".into());
+        opts.allow_season_packs = false;
+        opts.expected_season = Some(1);
+        opts.expected_episode = Some(3);
+        let result = apply_trust(vec![s], &opts);
+        assert!(result.keep.is_empty());
+        assert_eq!(result.rejected[0].reason, "season-pack-no-file-idx");
+    }
+
+    #[test]
+    fn size_outlier_respects_allow_size_outliers_flag() {
+        let mut s = base_stream();
+        s.resolution = Resolution::P1080;
+        s.size = Some(60 * GIB);
+        let mut opts = opts_strict();
+        opts.kind = Some("movie".into());
+        opts.allow_size_outliers = false;
+        let rejected = apply_trust(vec![s.clone()], &opts);
+        assert_eq!(rejected.rejected.len(), 1);
+        assert_eq!(rejected.rejected[0].reason, "size-too-large-1080p");
+
+        opts.allow_size_outliers = true;
+        let kept = apply_trust(vec![s], &opts);
+        assert_eq!(kept.keep.len(), 1);
+    }
+
+    #[test]
+    fn require_preferred_language_filters_non_matching_and_handles_anime_ja() {
+        let mut fr = base_stream();
+        fr.audio_languages = vec!["French".into()];
+        let mut ja = base_stream();
+        ja.audio_languages = vec!["Japanese".into()];
+        let mut multi = base_stream();
+        multi.audio_languages = vec!["Multi".into()];
+        let mut untagged = base_stream();
+        untagged.audio_languages = vec![];
+
+        let mut opts = opts_strict();
+        opts.preferred_languages = vec!["English".into()];
+        opts.preferred_audio_langs = vec!["English".into(), "Japanese".into()];
+        opts.require_preferred_language = true;
+        opts.is_anime = false;
+
+        let res = apply_trust(
+            vec![fr.clone(), ja.clone(), multi.clone(), untagged.clone()],
+            &opts,
+        );
+        assert_eq!(res.keep.len(), 2); // multi + untagged
+        assert_eq!(res.rejected.len(), 2);
+        assert!(res.rejected.iter().all(|r| r.reason == "language-mismatch"));
+
+        opts.is_anime = true;
+        let anime_res = apply_trust(vec![fr, ja, multi, untagged], &opts);
+        assert_eq!(anime_res.keep.len(), 3); // ja + multi + untagged
+        assert_eq!(anime_res.rejected.len(), 1);
     }
 }
