@@ -1,8 +1,24 @@
 declare const __APP_VERSION__: string;
 
-const ENDPOINT =
-  (import.meta.env.VITE_BUG_REPORT_ENDPOINT as string | undefined) ||
-  "https://bugs.harbor.site";
+const RAW_ENDPOINT =
+  (import.meta.env.VITE_BUG_REPORT_ENDPOINT as string | undefined)?.trim().replace(/\/+$/, "") ||
+  "";
+
+function isDisallowedLegacyEndpoint(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === "harbor.site" || host.endsWith(".harbor.site");
+  } catch {
+    return true;
+  }
+}
+
+function configuredEndpoint(): string {
+  if (!RAW_ENDPOINT || isDisallowedLegacyEndpoint(RAW_ENDPOINT)) {
+    throw new Error("Bug report endpoint is not configured.");
+  }
+  return RAW_ENDPOINT;
+}
 
 export type Severity = "low" | "normal" | "high" | "critical";
 
@@ -108,7 +124,8 @@ export async function submitErrorReport(args: {
   // The error overlay is a voluntary report, but its local diagnostic buffer
   // is still a separate consent boundary. Never attach it implicitly.
   fd.set("diagnostics", "{}");
-  const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });
+  const endpoint = configuredEndpoint();
+  const res = await fetch(`${endpoint}/v1/reports`, { method: "POST", body: fd });
   if (!res.ok) {
     const j = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     throw new Error(j.error || `HTTP ${res.status}`);
@@ -142,7 +159,8 @@ export async function submitBugReport(
     fd.append("files", file, `attachment-${index + 1}${extension ? `.${extension}` : ""}`);
   }
 
-  const res = await fetch(`${ENDPOINT}/v1/reports`, { method: "POST", body: fd });
+  const endpoint = configuredEndpoint();
+  const res = await fetch(`${endpoint}/v1/reports`, { method: "POST", body: fd });
   if (!res.ok) {
     const j = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     throw new Error(j.error || `HTTP ${res.status}`);

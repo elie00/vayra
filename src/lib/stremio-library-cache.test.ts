@@ -51,4 +51,50 @@ describe("stremio library cache and inflight deduplication", () => {
     expect(second[0]?.name).toBe("Updated");
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
+
+  it("does not write stale inflight completion into cache after invalidation", async () => {
+    let resolveStaleMeta!: (v: unknown) => void;
+    fetchMock
+      .mockImplementationOnce(() => new Promise((r) => { resolveStaleMeta = r; }))
+      .mockResolvedValueOnce(jsonResult([["tt1", "2026-01-02"]]))
+      .mockResolvedValueOnce(jsonResult([{ _id: "tt1", name: "Fresh" }]))
+      .mockResolvedValueOnce(jsonResult([{ _id: "tt1", name: "Stale" }]));
+
+    const stalePromise = library("auth-3");
+    invalidateStremioLibraryCache("auth-3");
+
+    const freshPromise = library("auth-3");
+    const fresh = await freshPromise;
+    expect(fresh[0]?.name).toBe("Fresh");
+
+    resolveStaleMeta(jsonResult([["tt1", "2026-01-01"]]));
+    const stale = await stalePromise;
+    expect(stale[0]?.name).toBe("Stale");
+
+    // Subsequent call must still read the Fresh cached value, not Stale.
+    const cached = await library("auth-3");
+    expect(cached[0]?.name).toBe("Fresh");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("bypasses inflight deduplication when { force: true } and keeps forced result in cache", async () => {
+    let resolveFirstMeta!: (v: unknown) => void;
+    fetchMock
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirstMeta = r; }))
+      .mockResolvedValueOnce(jsonResult([["tt1", "2026-01-02"]]))
+      .mockResolvedValueOnce(jsonResult([{ _id: "tt1", name: "Forced" }]))
+      .mockResolvedValueOnce(jsonResult([{ _id: "tt1", name: "Old" }]));
+
+    const firstPromise = library("auth-4");
+    const forced = await library("auth-4", { force: true });
+    expect(forced[0]?.name).toBe("Forced");
+
+    resolveFirstMeta(jsonResult([["tt1", "2026-01-01"]]));
+    const first = await firstPromise;
+    expect(first[0]?.name).toBe("Old");
+
+    const cached = await library("auth-4");
+    expect(cached[0]?.name).toBe("Forced");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
 });

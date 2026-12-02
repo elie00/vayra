@@ -94,13 +94,15 @@ const MobileHome = lazy(() => import("@/mobile/home").then((m) => ({ default: m.
 export function Home({ active = true }: { active?: boolean }) {
   const { authKey, user } = useAuth();
   const { settings, update } = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const t = useT();
   const uiLang = useUiLanguage();
   const [editMode, setEditMode] = useState(false);
   const [isAddSourceModalOpen, setAddSourceModalOpen] = useState(false);
   const initialSnapRef = useRef<ReturnType<typeof readHomeSnapshot> | undefined>(undefined);
   if (initialSnapRef.current === undefined) {
-    initialSnapRef.current = readHomeSnapshot(settings, uiLang);
+    initialSnapRef.current = readHomeSnapshot(settings, uiLang, { userId: user?._id, authKey });
   }
   const [rows, setRows] = useState<HomeRow[]>(() => initialSnapRef.current?.rows ?? []);
   const [hydratedFromSnapshot, setHydratedFromSnapshot] = useState<boolean>(
@@ -182,8 +184,9 @@ export function Home({ active = true }: { active?: boolean }) {
     const emptyBuilt = () => { diagnostics.failed = true; return { rows: [] as HomeRow[], hero: [] as Meta[] }; };
     setCatalogStatus("loading");
     const request = (async () => {
-      const isClassic = settings.homeMode === "classic";
-      const dedupRows = isClassic ? false : !settings.homeShowAllAddonRows;
+      const currentSettings = settingsRef.current;
+      const isClassic = currentSettings.homeMode === "classic";
+      const dedupRows = isClassic ? false : !currentSettings.homeShowAllAddonRows;
       // Start addon catalogs concurrently with TMDB/Cinemeta instead of waiting
       // for built-in rows before requesting addon catalogs.
       const addonsPromise = loadAddonRows(authKey, { dedup: dedupRows, diagnostics }).catch(
@@ -192,8 +195,8 @@ export function Home({ active = true }: { active?: boolean }) {
 
       let built: { rows: HomeRow[]; hero: Meta[] } = { rows: [], hero: [] };
       if (!isClassic) {
-        built = settings.tmdbKey
-          ? await buildTmdbRows(settings, diagnostics).catch(emptyBuilt)
+        built = currentSettings.tmdbKey
+          ? await buildTmdbRows(currentSettings, diagnostics).catch(emptyBuilt)
           : await buildCinemetaRows(diagnostics).catch(emptyBuilt);
         if (!cancelled && built.rows.length === 0) {
           built = await buildCinemetaRows(diagnostics).catch(emptyBuilt);
@@ -214,7 +217,7 @@ export function Home({ active = true }: { active?: boolean }) {
       setRows(merged);
       setHydratedFromSnapshot(false);
       if (!diagnostics.failed && (merged.length > 0 || built.hero.length > 0)) {
-        writeHomeSnapshot(settings, uiLang, merged, built.hero);
+        writeHomeSnapshot(currentSettings, uiLang, merged, built.hero, { userId: user?._id, authKey });
       }
 
       if (authKey) {
@@ -238,7 +241,22 @@ export function Home({ active = true }: { active?: boolean }) {
       cancelled = true;
       controller.abort();
     };
-  }, [authKey, settings.tmdbKey, settings.tmdbLanguage, settings.region, settings.homeMode, settings.homeShowAllAddonRows, addonsTick, settings, catalogRetry, uiLang]);
+  }, [
+    authKey,
+    user?._id,
+    settings.tmdbKey,
+    settings.tmdbLanguage,
+    settings.region,
+    settings.homeMode,
+    settings.homeShowAllAddonRows,
+    settings.hideContent.anime,
+    settings.hideContent.liveTv,
+    settings.hideContent.sports,
+    settings.hideContent.adult,
+    addonsTick,
+    catalogRetry,
+    uiLang,
+  ]);
 
   useEffect(() => {
     if (settings.hideContent.anime || settings.homeMode === "classic") {
@@ -300,7 +318,7 @@ export function Home({ active = true }: { active?: boolean }) {
       return;
     }
     let cancelled = false;
-    buildSimklHomeRows(settings)
+    buildSimklHomeRows(settingsRef.current)
       .then((rs) => {
         if (!cancelled) setSimklRows(rs);
       })
@@ -308,7 +326,18 @@ export function Home({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [simklConnected, settings.tmdbKey, settings.simklHomeRailsEnabled, settings.simklUpNextRailEnabled, settings.simklTrendingRailEnabled, settings.simklGranularFilters, settings]);
+  }, [
+    simklConnected,
+    settings.tmdbKey,
+    settings.simklHomeRailsEnabled,
+    settings.simklUpNextRailEnabled,
+    settings.simklTrendingRailEnabled,
+    settings.simklGranularFilters.movies.plantowatch,
+    settings.simklGranularFilters.shows.watching,
+    settings.simklGranularFilters.shows.plantowatch,
+    settings.simklGranularFilters.anime.watching,
+    settings.simklGranularFilters.anime.plantowatch,
+  ]);
 
   useEffect(() => {
     if (!simklConnected) {

@@ -48,4 +48,44 @@ describe("visibility observe()", () => {
     off2();
     expect(unobserve).toHaveBeenCalledWith(el);
   });
+
+  it("replays the latest known visibility immediately to late subscribers on the same element", () => {
+    let fire!: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void;
+    const unobserve = vi.fn();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void) {
+          fire = cb;
+        }
+        observe() {}
+        unobserve(el: Element) {
+          unobserve(el);
+        }
+        disconnect() {}
+      },
+    );
+
+    const el = document.createElement("div");
+    const cb1 = vi.fn();
+    const off1 = observe(el, cb1);
+
+    fire([{ target: el, isIntersecting: true }]);
+    expect(cb1).toHaveBeenCalledWith(true);
+
+    const lateCb = vi.fn();
+    const offLate = observe(el, lateCb);
+    expect(lateCb).toHaveBeenCalledTimes(1);
+    expect(lateCb).toHaveBeenCalledWith(true);
+
+    off1();
+    offLate();
+    expect(unobserve).toHaveBeenCalledWith(el);
+
+    // After all subscribers detach, cached visibility is cleared until observed again.
+    const freshCb = vi.fn();
+    const offFresh = observe(el, freshCb);
+    expect(freshCb).not.toHaveBeenCalled();
+    offFresh();
+  });
 });

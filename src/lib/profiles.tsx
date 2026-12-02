@@ -71,6 +71,7 @@ type ProfilesValue = {
   closePicker: () => void;
   selectProfile: (id: string, opts?: { unlocked?: boolean }) => void;
   sessionUnlockedIds: Set<string>;
+  clearSessionUnlock: (id: string) => void;
   createProfile: (input: {
     name: string;
     avatar?: string | null;
@@ -281,6 +282,14 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
   );
 
   const [sessionUnlockedIds, setSessionUnlockedIds] = useState<Set<string>>(() => new Set());
+  const clearSessionUnlock = useCallback((id: string) => {
+    setSessionUnlockedIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }, []);
   const selectProfile = useCallback((id: string, opts?: { unlocked?: boolean }) => {
     if (opts?.unlocked) {
       setSessionUnlockedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
@@ -306,30 +315,38 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
     setPickerViewState({ kind: "list" });
   }, []);
 
+  const primaryId = useMemo(
+    () => (state.profiles.find((p) => p.isPrimary) ?? state.profiles[0])?.id ?? null,
+    [state.profiles],
+  );
+
   const createProfile = useCallback<ProfilesValue["createProfile"]>(
     ({ name, avatar, color, kid }) => {
-      let created!: Profile;
+      const created: Profile = {
+        id: newId(),
+        name: name.trim().slice(0, 32) || "Profile",
+        avatar: avatar ?? null,
+        color,
+        isPrimary: false,
+        shareStremioWith: primaryId,
+        passwordHash: null,
+        hideContent: null,
+        lockedTabs: null,
+        kid: kid ?? null,
+        settingsLinked: true,
+        createdAt: Date.now(),
+      };
       setState((s) => {
         const primary = s.profiles.find((p) => p.isPrimary) ?? s.profiles[0];
-        created = {
-          id: newId(),
-          name: name.trim().slice(0, 32) || "Profile",
-          avatar: avatar ?? null,
-          color,
-          isPrimary: false,
-          shareStremioWith: primary?.id ?? null,
-          passwordHash: null,
-          hideContent: null,
-          lockedTabs: null,
-          kid: kid ?? null,
-          settingsLinked: true,
-          createdAt: Date.now(),
-        };
-        return { ...s, profiles: [...s.profiles, created] };
+        const next =
+          created.shareStremioWith === (primary?.id ?? null)
+            ? created
+            : { ...created, shareStremioWith: primary?.id ?? null };
+        return { ...s, profiles: [...s.profiles, next] };
       });
       return created;
     },
-    [],
+    [primaryId],
   );
 
   const updateProfile = useCallback<ProfilesValue["updateProfile"]>((id, patch) => {
@@ -386,6 +403,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       closePicker,
       selectProfile,
       sessionUnlockedIds,
+      clearSessionUnlock,
       createProfile,
       updateProfile,
       deleteProfile,
@@ -397,6 +415,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       pickerOpen,
       pickerView,
       sessionUnlockedIds,
+      clearSessionUnlock,
       openPicker,
       setPickerView,
       closePicker,

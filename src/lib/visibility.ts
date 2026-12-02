@@ -3,6 +3,7 @@ import { useEffect, useState, type RefObject } from "react";
 type Callback = (visible: boolean) => void;
 
 const subs = new WeakMap<Element, Set<Callback>>();
+const lastVisible = new WeakMap<Element, boolean>();
 let observer: IntersectionObserver | null = null;
 let observerCtor: typeof IntersectionObserver | undefined;
 
@@ -13,6 +14,7 @@ function ensureObserver(): IntersectionObserver | null {
   observer = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
+        lastVisible.set(e.target, e.isIntersecting);
         const set = subs.get(e.target);
         if (!set) continue;
         for (const cb of [...set]) {
@@ -38,13 +40,21 @@ export function observe(el: Element, cb: Callback): () => void {
     subs.set(el, set);
   }
   set.add(cb);
-  if (first) o.observe(el);
+  if (first) {
+    o.observe(el);
+  } else {
+    const cached = lastVisible.get(el);
+    if (cached !== undefined) {
+      cb(cached);
+    }
+  }
   return () => {
     const cur = subs.get(el);
     if (!cur) return;
     cur.delete(cb);
     if (cur.size === 0) {
       subs.delete(el);
+      lastVisible.delete(el);
       o.unobserve(el);
     }
   };

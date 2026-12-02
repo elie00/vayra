@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { clearRecentErrors, getRecentErrors, redactSensitive } from "./bug-report";
+import { describe, expect, it, vi } from "vitest";
+import { clearRecentErrors, getRecentErrors, redactSensitive, submitBugReport, submitErrorReport } from "./bug-report";
 
 describe("redactSensitive", () => {
   it("lets the user erase the in-memory diagnostic", () => {
@@ -45,5 +45,32 @@ describe("redactSensitive", () => {
     expect(redactSensitive("TypeError: cannot read property x of undefined")).toBe(
       "TypeError: cannot read property x of undefined",
     );
+  });
+
+  it("refuses to send reports to any legacy/unconfigured endpoint by default", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    await expect(
+      submitErrorReport({ code: "ERR", title: "Boom", message: "Something broke" }),
+    ).rejects.toThrow("Bug report endpoint is not configured.");
+    await expect(
+      submitBugReport(
+        {
+          summary: "Broken flow",
+          severity: "normal",
+          steps: "",
+          expected: "",
+          actual: "",
+          reporterName: "",
+          reporterGithub: "",
+          reporterContact: "",
+          consentCredit: false,
+          files: [],
+        },
+        null,
+      ),
+    ).rejects.toThrow("Bug report endpoint is not configured.");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });

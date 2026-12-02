@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -111,6 +112,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(() =>
     sourceId ? readProfileSession(sourceId) : null,
   );
+  const pendingWritesRef = useRef<Map<string, Promise<void>>>(new Map());
+
+  const trackPersist = useCallback((id: string, nextSession: Session | null): Promise<void> => {
+    const prev = pendingWritesRef.current.get(id) ?? Promise.resolve();
+    const p = prev
+      .catch((err) => {
+        console.warn("[auth] prior session persist failed", err);
+      })
+      .then(() => persistProfileSession(id, nextSession))
+      .finally(() => {
+        if (pendingWritesRef.current.get(id) === p) {
+          pendingWritesRef.current.delete(id);
+        }
+      });
+    pendingWritesRef.current.set(id, p);
+    return p;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,9 +136,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null);
       return;
     }
-    void readPersistedProfileSession(sourceId).then((stored) => {
-      if (!cancelled) setSession(stored);
-    });
+    const pendingWrite = pendingWritesRef.current.get(sourceId) ?? Promise.resolve();
+    void pendingWrite
+      .catch((err) => {
+        console.warn("[auth] pending write failed before read", err);
+      })
+      .then(() => readPersistedProfileSession(sourceId))
+      .then((stored) => {
+        if (!cancelled) setSession(stored);
+      });
     return () => {
       cancelled = true;
     };
@@ -131,23 +155,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   const commitSession = useCallback(
-    (fresh: Session) => {
+    async (fresh: Session) => {
       if (!activeProfile) {
         setSession(fresh);
         return;
       }
+      setSession(fresh);
+      await trackPersist(activeProfile.id, fresh);
       if (activeProfile.shareStremioWith) {
         updateProfile(activeProfile.id, { shareStremioWith: null });
       }
-      void persistProfileSession(activeProfile.id, fresh);
-      setSession(fresh);
     },
-    [activeProfile, updateProfile],
+    [activeProfile, trackPersist, updateProfile],
   );
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      commitSession(await apiLogin(email, password));
+      await commitSession(await apiLogin(email, password));
     },
     [commitSession],
   );
@@ -156,18 +180,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (authKey: string) => {
       const key = authKey.trim();
       if (!key) throw new Error("No sign-in key received. Try again.");
-      const fetched = await getUser(key).catch(() => null);
-      const user: User = fetched?._id ? fetched : { _id: `stremio:${key.slice(0, 10)}`, email: "" };
-      commitSession({ authKey: key, user });
+      const fetched = await getUser(key);
+      if (!fetched?._id) {
+        throw new Error("Invalid or expired sign-in key.");
+      }
+      await commitSession({ authKey: key, user: fetched });
     },
     [commitSession],
   );
 
   // Jumelage : un lien harbor://stremio-auth?key=… (QR affiché sur le desktop)
   // connecte directement ce profil avec la clé de session reçue.
-  useEffect(() => onStremioAuthKey((key) => void signInWithKey(key).catch(() => {})), [
-    signInWithKey,
-  ]);
+  useEffect(
+    () =>
+      onStremioAuthKey(
+        (key) =>
+          void signInWithKey(key).catch((err) => {
+            console.warn("[auth] deep-link signInWithKey failed", err);
+          }),
+      ),
+    [signInWithKey],
+  );
 
   const signOut = useCallback(() => {
     if (!activeProfile) {
@@ -177,10 +210,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (activeProfile.shareStremioWith) {
       updateProfile(activeProfile.id, { shareStremioWith: null });
     } else {
-      void persistProfileSession(activeProfile.id, null);
+      void trackPersist(activeProfile.id, null);
     }
     setSession(null);
-  }, [activeProfile, updateProfile]);
+  }, [activeProfile, trackPersist, updateProfile]);
 
   const value = useMemo<AuthValue>(
     () => ({

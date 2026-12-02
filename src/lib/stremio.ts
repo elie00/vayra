@@ -11,18 +11,25 @@ const LIBRARY_CACHE_TTL_MS = 15_000;
 type LibraryCacheEntry = { items: LibraryItem[]; expiresAt: number };
 const libraryCache = new Map<string, LibraryCacheEntry>();
 const libraryInflight = new Map<string, Promise<LibraryItem[]>>();
+const libraryGeneration = new Map<string, number>();
+let globalLibraryGeneration = 0;
 
 export function invalidateStremioLibraryCache(authKey?: string): void {
   if (authKey) {
+    libraryGeneration.set(authKey, (libraryGeneration.get(authKey) ?? 0) + 1);
     libraryCache.delete(authKey);
+    libraryInflight.delete(authKey);
   } else {
+    globalLibraryGeneration += 1;
+    libraryGeneration.clear();
     libraryCache.clear();
+    libraryInflight.clear();
   }
 }
 
 registerEvictable("stremio-library", (aggressive) => {
   if (aggressive) {
-    libraryCache.clear();
+    invalidateStremioLibraryCache();
     return;
   }
   const now = Date.now();
@@ -157,34 +164,50 @@ export function logout(authKey: string) {
 }
 
 export async function library(authKey: string, opts?: { force?: boolean }): Promise<LibraryItem[]> {
-  if (!opts?.force) {
+  const force = !!opts?.force;
+  if (force) {
+    // Bump generation and drop any stale inflight handle so forced fetches
+    // bypass prior inflight requests and stale completions cannot overwrite cache.
+    libraryGeneration.set(authKey, (libraryGeneration.get(authKey) ?? 0) + 1);
+    libraryInflight.delete(authKey);
+  } else {
     const cached = libraryCache.get(authKey);
     if (cached && Date.now() < cached.expiresAt) return cached.items;
+    const existing = libraryInflight.get(authKey);
+    if (existing) return existing;
   }
-  let pending = libraryInflight.get(authKey);
-  if (!pending) {
-    pending = (async () => {
-      const ids = await call<Array<[string, string]>>("datastoreMeta", {
-        authKey,
-        collection: "libraryItem",
-      });
-      if (!ids?.length) {
-        libraryCache.set(authKey, { items: [], expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
-        return [];
-      }
-      const items = await call<LibraryItem[]>("datastoreGet", {
-        authKey,
-        collection: "libraryItem",
-        ids: ids.map(([id]) => id),
-        all: true,
-      });
-      libraryCache.set(authKey, { items, expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
-      return items;
-    })().finally(() => {
-      if (libraryInflight.get(authKey) === pending) libraryInflight.delete(authKey);
+
+  const startGlobal = globalLibraryGeneration;
+  const startKeyGen = libraryGeneration.get(authKey) ?? 0;
+  const isCurrentGeneration = () =>
+    startGlobal === globalLibraryGeneration &&
+    startKeyGen === (libraryGeneration.get(authKey) ?? 0);
+
+  const pending = (async () => {
+    const ids = await call<Array<[string, string]>>("datastoreMeta", {
+      authKey,
+      collection: "libraryItem",
     });
-    libraryInflight.set(authKey, pending);
-  }
+    if (!ids?.length) {
+      if (isCurrentGeneration()) {
+        libraryCache.set(authKey, { items: [], expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
+      }
+      return [];
+    }
+    const items = await call<LibraryItem[]>("datastoreGet", {
+      authKey,
+      collection: "libraryItem",
+      ids: ids.map(([id]) => id),
+      all: true,
+    });
+    if (isCurrentGeneration()) {
+      libraryCache.set(authKey, { items, expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
+    }
+    return items;
+  })().finally(() => {
+    if (libraryInflight.get(authKey) === pending) libraryInflight.delete(authKey);
+  });
+  libraryInflight.set(authKey, pending);
   return pending;
 }
 

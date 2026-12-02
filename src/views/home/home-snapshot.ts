@@ -36,14 +36,44 @@ type LibrarySnapshotPayload = {
   items: LibraryItem[];
 };
 
-export function homeSnapshotScope(settings: Settings, uiLang: string): string {
+export type HomeSnapshotAccount = {
+  userId?: string | null;
+  authKey?: string | null;
+};
+
+function hashAuthKey(authKey: string): string {
+  // Compact non-reversible 64-bit FNV-1a mix so raw auth keys are never persisted in localStorage.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < authKey.length; i += 1) {
+    const code = authKey.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193);
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+export function homeSnapshotScope(
+  settings: Settings,
+  uiLang: string,
+  account?: HomeSnapshotAccount,
+): string {
+  const accountScope = account?.userId
+    ? `u:${account.userId}`
+    : account?.authKey
+      ? `k:${hashAuthKey(account.authKey)}`
+      : "anon";
+  const hide = settings.hideContent;
+  const hideScope = `${hide?.anime ? "1" : "0"}${hide?.liveTv ? "1" : "0"}${hide?.sports ? "1" : "0"}${hide?.adult ? "1" : "0"}`;
   return [
+    accountScope,
     settings.homeMode,
     uiLang,
     settings.tmdbLanguage ?? "",
     settings.region ?? "",
     settings.tmdbKey ? "1" : "0",
     settings.homeShowAllAddonRows ? "1" : "0",
+    hideScope,
   ].join("|");
 }
 
@@ -80,6 +110,7 @@ function trimMeta(m: Meta, includeDescription: boolean): Meta {
 export function readHomeSnapshot(
   settings: Settings,
   uiLang: string,
+  account?: HomeSnapshotAccount,
 ): { rows: HomeRow[]; hero: Meta[] } | null {
   if (typeof localStorage === "undefined") return null;
   try {
@@ -89,7 +120,7 @@ export function readHomeSnapshot(
     if (
       !parsed ||
       parsed.v !== SNAPSHOT_VERSION ||
-      parsed.scope !== homeSnapshotScope(settings, uiLang) ||
+      parsed.scope !== homeSnapshotScope(settings, uiLang, account) ||
       !Number.isFinite(parsed.savedAt) ||
       Date.now() - parsed.savedAt > SNAPSHOT_MAX_AGE_MS ||
       !Array.isArray(parsed.rows)
@@ -127,6 +158,7 @@ export function writeHomeSnapshot(
   uiLang: string,
   rows: HomeRow[],
   hero: Meta[],
+  account?: HomeSnapshotAccount,
 ): void {
   if (typeof localStorage === "undefined") return;
   const serializedRows: SerializedHomeRow[] = rows
@@ -143,7 +175,7 @@ export function writeHomeSnapshot(
   if (serializedRows.length === 0 && serializedHero.length === 0) return;
   const payload: HomeSnapshotPayload = {
     v: SNAPSHOT_VERSION,
-    scope: homeSnapshotScope(settings, uiLang),
+    scope: homeSnapshotScope(settings, uiLang, account),
     savedAt: Date.now(),
     rows: serializedRows,
     hero: serializedHero,

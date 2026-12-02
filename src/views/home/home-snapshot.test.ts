@@ -76,4 +76,35 @@ describe("home SWR snapshot", () => {
     clearLibrarySnapshot();
     expect(readLibrarySnapshot("user-a")).toBeNull();
   });
+
+  it("isolates home snapshots by account identity and hideContent filters without storing raw authKey", () => {
+    const settings = {
+      ...DEFAULT,
+      homeMode: "harbor" as const,
+      hideContent: { ...DEFAULT.hideContent, anime: false, adult: true },
+    };
+    const rows = [
+      { key: "addon", type: "movie" as const, name: "Addon", metas: [{ id: "tt1", type: "movie" as const, name: "Film" }], page: 1, hasMore: false },
+    ];
+
+    writeHomeSnapshot(settings, "fr", rows, [], { userId: "user-1", authKey: "secret-auth-key-1" });
+    expect(localStorage.getItem("vayra.home.snapshot.v1")).not.toContain("secret-auth-key-1");
+
+    expect(readHomeSnapshot(settings, "fr", { userId: "user-1", authKey: "secret-auth-key-1" })).not.toBeNull();
+    expect(readHomeSnapshot(settings, "fr", { userId: "user-2", authKey: "secret-auth-key-2" })).toBeNull();
+    expect(readHomeSnapshot(settings, "fr")).toBeNull();
+
+    // Changing hideContent invalidates the snapshot scope.
+    const changedHide = {
+      ...settings,
+      hideContent: { ...settings.hideContent, anime: true },
+    };
+    expect(readHomeSnapshot(changedHide, "fr", { userId: "user-1", authKey: "secret-auth-key-1" })).toBeNull();
+
+    // Hashing authKey alone also distinguishes accounts when userId is unavailable.
+    writeHomeSnapshot(settings, "fr", rows, [], { authKey: "raw-key-alpha" });
+    expect(localStorage.getItem("vayra.home.snapshot.v1")).not.toContain("raw-key-alpha");
+    expect(readHomeSnapshot(settings, "fr", { authKey: "raw-key-alpha" })).not.toBeNull();
+    expect(readHomeSnapshot(settings, "fr", { authKey: "raw-key-beta" })).toBeNull();
+  });
 });

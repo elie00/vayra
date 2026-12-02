@@ -32,7 +32,7 @@ type ParentalValue = {
 const Ctx = createContext<ParentalValue | null>(null);
 
 export function ParentalProvider({ children }: { children: ReactNode }) {
-  const { activeProfile, updateProfile, sessionUnlockedIds } = useProfiles();
+  const { activeProfile, updateProfile, sessionUnlockedIds, clearSessionUnlock } = useProfiles();
 
   const hiddenTabs: HiddenTabs = useMemo(
     () => ({ ...DEFAULT_HIDDEN, ...(activeProfile?.lockedTabs ?? {}) }),
@@ -79,7 +79,10 @@ export function ParentalProvider({ children }: { children: ReactNode }) {
 
   const lock = useCallback(() => {
     setSessionUnlockedFor(null);
-  }, []);
+    if (activeProfile?.id) {
+      clearSessionUnlock?.(activeProfile.id);
+    }
+  }, [activeProfile?.id, clearSessionUnlock]);
 
   const unlock = useCallback(
     async (pin: string) => {
