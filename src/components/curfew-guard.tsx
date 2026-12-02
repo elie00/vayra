@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { loadCurfew, saveCurfew, type CurfewRecord } from "@/lib/curfew";
@@ -129,6 +129,13 @@ function CurfewLockdown({
   const [targetForPin, setTargetForPin] = useState<Profile | null>(null);
   const [targetPin, setTargetPin] = useState("");
   const [targetPinError, setTargetPinError] = useState(false);
+  const targetPinInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (switching && targetForPin) {
+      targetPinInputRef.current?.focus();
+    }
+  }, [switching, targetForPin]);
 
   const submit = async (val: string) => {
     if (!hash) return;
@@ -211,7 +218,7 @@ function CurfewLockdown({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 maxLength={4}
-                autoFocus
+                ref={targetPinInputRef}
                 value={targetPin}
                 onChange={(e) => {
                   const v = e.target.value.replace(/\D/g, "").slice(0, 4);
