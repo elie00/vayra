@@ -127,6 +127,16 @@ export function engineFileFromUrl(url: string): { infoHash: string; fileIdx: num
   return { infoHash: m[1].toLowerCase(), fileIdx: Number(m[2]) };
 }
 
+/** Rewrite a persisted local engine stream URL to the current ephemeral engine port. */
+export async function resolveCurrentEngineUrl(url: string): Promise<string> {
+  if (!isTauri || !isLocalEngineUrl(url)) return url;
+  const file = engineFileFromUrl(url);
+  if (!file) return url;
+  const status = await torrentEngineStatus();
+  if (!status?.port) return url;
+  return `http://127.0.0.1:${status.port}/stream/${file.infoHash}/${file.fileIdx}`;
+}
+
 type DownloadTorrent = { infoHash: string; fileIdx: number };
 const downloadTorrents = new Map<string, DownloadTorrent>();
 const downloadSelections = new Map<string, Promise<void>>();
@@ -169,7 +179,17 @@ export async function retainTorrentForDownload(downloadId: string, url: string):
     const fileIdxs = [...new Set([...downloadTorrents.values()]
       .filter((owner) => owner.infoHash === file.infoHash)
       .map((owner) => owner.fileIdx))];
-    await invoke("torrent_engine_select_many", { infoHash: file.infoHash, fileIdxs });
+    try {
+      await invoke("torrent_engine_select_many", { infoHash: file.infoHash, fileIdxs });
+    } catch (err) {
+      const msg = String(err).toLowerCase();
+      if (!msg.includes("no torrent") && !msg.includes("engine not ready")) throw err;
+      // After an app restart the torrent may no longer be loaded in the engine session:
+      // re-add it via magnet so selection and streaming on the new port succeed.
+      const added = await torrentEngineAdd(`magnet:?xt=urn:btih:${file.infoHash}`, [], file.fileIdx, false);
+      if (!added) throw err;
+      await invoke("torrent_engine_select_many", { infoHash: file.infoHash, fileIdxs });
+    }
   });
 }
 

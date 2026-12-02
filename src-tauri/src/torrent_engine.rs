@@ -251,6 +251,18 @@ pub fn cached_file_for_stream_url(url: &str) -> Option<PathBuf> {
     cached_file(&info_hash, file_idx)
 }
 
+/// Rewrite a persisted local engine stream URL (`http://127.0.0.1:<old>/stream/<hash>/<idx>`)
+/// to the running engine's current ephemeral port so resumed downloads survive app restarts.
+pub fn rewrite_stream_url_to_current_port(url: &str) -> Option<String> {
+    let port = current_port()?;
+    rewrite_stream_url_with_port(url, port)
+}
+
+fn rewrite_stream_url_with_port(url: &str, port: u16) -> Option<String> {
+    let (info_hash, file_idx) = parse_stream_url(url)?;
+    Some(format!("http://127.0.0.1:{port}/stream/{info_hash}/{file_idx}"))
+}
+
 fn current_side_dht() -> Option<Dht> {
     lock_engine().side_dht.clone()
 }
@@ -1389,6 +1401,19 @@ mod tests {
         assert_eq!(parse_stream_url(&format!("http://example.com:80/stream/{hash}/0")), None);
         assert_eq!(parse_stream_url("http://127.0.0.1:59366/stream/abc/0"), None);
         assert_eq!(parse_stream_url(&format!("http://127.0.0.1:59366/stream/{hash}/x")), None);
+    }
+
+    #[test]
+    fn rewrites_local_stream_url_to_current_ephemeral_port() {
+        let hash = "d58fc26cdd92dbebeaa7681654edc3a20b587a03";
+        assert_eq!(
+            rewrite_stream_url_with_port(&format!("http://127.0.0.1:52964/stream/{hash}/0"), 60123),
+            Some(format!("http://127.0.0.1:60123/stream/{hash}/0"))
+        );
+        assert_eq!(
+            rewrite_stream_url_with_port(&format!("http://example.com:80/stream/{hash}/0"), 60123),
+            None
+        );
     }
 
     // The registry is process-wide, so each test works on its own info hash.

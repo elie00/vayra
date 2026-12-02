@@ -6,7 +6,7 @@ import { emitAppFeedback } from "@/lib/app-feedback";
 import { t } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
-import { releaseTorrentForDownload, retainTorrentForDownload } from "@/lib/torrent/local-engine";
+import { releaseTorrentForDownload, resolveCurrentEngineUrl, retainTorrentForDownload } from "@/lib/torrent/local-engine";
 import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { buildDefaultFilename, sanitizeName } from "./filename";
 import { DEFAULT_DOWNLOAD_POLICY, remainingBudget, sanitizeDownloadPolicy, type DownloadPolicy } from "./policy";
@@ -333,11 +333,18 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
   const handle: DownloadHandle = {
     abort: () => { canceled = true; transport?.abort(); },
     promise: (async () => {
-      if (isLocalEngineUrl(url)) await retainTorrentForDownload(id, url);
+      let effectiveUrl = url;
+      if (isLocalEngineUrl(url)) {
+        await retainTorrentForDownload(id, url);
+        if (typeof resolveCurrentEngineUrl === "function") {
+          effectiveUrl = await resolveCurrentEngineUrl(url);
+          if (effectiveUrl !== url) patch(id, { url: effectiveUrl });
+        }
+      }
       if (canceled) {
         const error = new Error("Download canceled"); error.name = "AbortError"; throw error;
       }
-      transport = startDownload(id, url, path, (p) => {
+      transport = startDownload(id, effectiveUrl, path, (p) => {
         if (maxBytes !== undefined) reserved.set(id, Math.max(0, Math.min(p.totalBytes ?? maxBytes, maxBytes) - p.receivedBytes));
         const now = Date.now();
         const s = speed.get(id);

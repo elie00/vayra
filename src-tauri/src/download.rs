@@ -340,6 +340,9 @@ async fn run_download(
         return copy_from_cache(&cached, dest, on_event, max_bytes).await;
     }
 
+    let rewritten_url = crate::torrent_engine::rewrite_stream_url_to_current_port(url);
+    let request_url = rewritten_url.as_deref().unwrap_or(url);
+
     let start_byte = match tokio::fs::metadata(&part).await {
         Ok(meta) => meta.len(),
         Err(_) => 0,
@@ -350,7 +353,7 @@ async fn run_download(
         .build()
         .map_err(|e| DownloadEnd::Failed(format!("client: {}", e)))?;
     let has = |name: &str| headers.keys().any(|k| k.eq_ignore_ascii_case(name));
-    let mut req = client.get(url);
+    let mut req = client.get(request_url);
     if !has("accept") {
         req = req.header(reqwest::header::ACCEPT, "*/*");
     }
