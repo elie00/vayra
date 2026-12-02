@@ -1,6 +1,13 @@
 import type { ThemeSettings } from "@/lib/theme";
-import type { CustomList } from "@/lib/lists/types";
 import type { SourceRow } from "@/lib/custom-sources";
+
+export interface CustomList {
+  id: string;
+  name: string;
+  source: "mdblist" | "trakt" | "tmdb" | "letterboxd" | "imdb" | "mal";
+  ref: string;
+  addedAt: number;
+}
 import type { CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { UiLanguage } from "@/lib/i18n/languages";
 

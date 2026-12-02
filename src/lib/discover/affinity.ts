@@ -69,10 +69,6 @@ export function topEntries<K extends string | number>(
     .slice(0, n);
 }
 
-export function affinityIsEmpty(a: Affinity): boolean {
-  return a.totalEvents === 0;
-}
-
 function avgWeight<K extends string | number>(ids: K[], map: Record<K, number>): number {
   if (ids.length === 0) return 0;
   let s = 0;

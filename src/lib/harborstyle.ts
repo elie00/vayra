@@ -173,33 +173,3 @@ export function serializeHarborStyle(theme: ThemePreset | CustomTheme): string {
 
   return lines.join("\n") + "\n";
 }
-
-export function harborStyleStarter(): string {
-  return `# VAYRA Style
-name: My Theme
-blurb: A short tagline shown in the picker.
-layout: sidebar
-card: flat
-button: flat
-font: sentient-switzer
-bokeh: false
-swatch: #0a0b0d, #242529, #a8aaad
-
-@tokens
---color-canvas: #0a0b0d
---color-surface: #111214
---color-elevated: #18191c
---color-raised: #242529
---color-ink: #f4f2ed
---color-ink-muted: #a8aaad
---color-ink-subtle: #737579
---color-edge: #4b4d50b8
---color-edge-soft: #4b4d5061
---color-accent: #a8aaad
---color-accent-soft: #a8aaad29
---color-danger: #ef5a5a
-
-@css
-.harbor-cinema-badge { color: #a8aaad; }
-`;
-}

@@ -72,7 +72,6 @@ const downloads: Record<string, string> = {
   Completed: "اكتمل",
   Failed: "فشل",
   Interrupted: "توقّف",
-  Remove: "إزالة",
 };
 
 export default downloads;

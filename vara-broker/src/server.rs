@@ -10,7 +10,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 use tokio::sync::mpsc;
 
 use crate::broker::{Shared, OUTBOUND_CHANNEL_CAPACITY};
-use crate::protocol::{BrokerMsg, ClientMsg};
+use crate::protocol::ClientMsg;
 use crate::transport::unlink_socket;
 
 /// Idle-exit after this long with zero connected clients.
@@ -209,12 +209,12 @@ where
 {
     let (read_half, write_half) = tokio::io::split(stream);
 
-    let (tx, rx) = mpsc::channel::<BrokerMsg>(OUTBOUND_CHANNEL_CAPACITY);
+    let (tx, rx) = mpsc::channel::<std::sync::Arc<String>>(OUTBOUND_CHANNEL_CAPACITY);
     // A client_id is assigned on first JOIN; until then use a placeholder so
     // the outbound channel is registered and disconnect cleanup can find it.
     let conn_id = format!("conn-{}", uuid_like());
 
-    shared.register(conn_id.clone(), tx).await;
+    shared.register_framed(conn_id.clone(), tx).await;
 
     let writer = tokio::spawn(write_loop(write_half, rx));
     // read_loop returns the effective clientId (real id after JOIN, else the
@@ -226,16 +226,12 @@ where
     writer.abort();
 }
 
-async fn write_loop<W>(mut writer: W, mut rx: mpsc::Receiver<BrokerMsg>)
+async fn write_loop<W>(mut writer: W, mut rx: mpsc::Receiver<std::sync::Arc<String>>)
 where
     W: AsyncWrite + Unpin,
 {
-    while let Some(msg) = rx.recv().await {
-        let Ok(mut line) = serde_json::to_string(&msg) else {
-            continue;
-        };
-        line.push('\n');
-        if writer.write_all(line.as_bytes()).await.is_err() {
+    while let Some(frame) = rx.recv().await {
+        if writer.write_all(frame.as_bytes()).await.is_err() {
             break;
         }
         if writer.flush().await.is_err() {

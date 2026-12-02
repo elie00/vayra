@@ -306,18 +306,26 @@ const REGION_GROUP_TOKENS: Record<string, string[]> = {
   FRA: ["FR", "FRA", "FRANCE", "FRENCH"],
 };
 
+const REGION_REGEX_CACHE = new Map<string, RegExp>();
+
 export function filterChannelsByRegion(
   channels: IptvChannel[],
   region: string,
 ): IptvChannel[] {
-  const tokens = REGION_GROUP_TOKENS[region.toUpperCase()];
+  const key = region.toUpperCase();
+  const tokens = REGION_GROUP_TOKENS[key];
   if (!tokens) return channels;
-  const tokenRes = tokens.map((t) => new RegExp(`\\b${t}\\b`));
-  return channels.filter((ch) => {
-    const group = (ch.group ?? "").toUpperCase();
-    if (!group) return false;
-    return tokenRes.some((re) => re.test(group));
-  });
+  let re = REGION_REGEX_CACHE.get(key);
+  if (!re) {
+    re = new RegExp(`\\b(?:${tokens.join("|")})\\b`, "i");
+    REGION_REGEX_CACHE.set(key, re);
+  }
+  const out: IptvChannel[] = [];
+  for (let i = 0; i < channels.length; i++) {
+    const ch = channels[i];
+    if (ch.group && re.test(ch.group)) out.push(ch);
+  }
+  return out;
 }
 
 export type ResolvedNetwork = {
@@ -326,36 +334,131 @@ export type ResolvedNetwork = {
   logoUrl: string | null;
 };
 
+type DefBucket = { pre: RegExp | null; defs: NetworkDef[] };
+const BUCKETS_CACHE = new WeakMap<NetworkDef[], DefBucket[]>();
+
+function combineMatchRegex(defs: NetworkDef[]): RegExp | null {
+  try {
+    const canCombine = defs.length > 1 && defs.every((d) => {
+      const fl = d.match.flags;
+      return !fl.includes("g") && !fl.includes("y") && !fl.includes("m") && !/\\[1-9]/.test(d.match.source);
+    });
+    if (!canCombine) return null;
+    const anyCaseInsensitive = defs.some((d) => d.match.ignoreCase);
+    const parts = defs.map((d) => `(?:${d.match.source})`);
+    const useU = defs.some((d) => d.match.unicode);
+    const flags = anyCaseInsensitive ? (useU ? "iu" : "i") : (useU ? "u" : "");
+    return new RegExp(parts.join("|"), flags);
+  } catch {
+    return null;
+  }
+}
+
+function getDefBuckets(defs: NetworkDef[]): DefBucket[] {
+  const cached = BUCKETS_CACHE.get(defs);
+  if (cached) return cached;
+  const buckets: DefBucket[] = [];
+  const step = 8;
+  for (let i = 0; i < defs.length; i += step) {
+    const slice = defs.slice(i, i + step);
+    buckets.push({ pre: combineMatchRegex(slice), defs: slice });
+  }
+  BUCKETS_CACHE.set(defs, buckets);
+  return buckets;
+}
+
 export function resolveNetworks(
   channels: IptvChannel[],
   defs: NetworkDef[],
 ): ResolvedNetwork[] {
   const out: ResolvedNetwork[] = [];
-  const claimed = new Set<string>();
-  for (const def of defs) {
-    let bestChannel: IptvChannel | null = null;
-    let bestScore = -Infinity;
-    for (const ch of channels) {
-      if (claimed.has(ch.id)) continue;
-      const haystack = `${ch.name} ${ch.group ?? ""}`;
-      if (def.exclude && def.exclude.test(haystack)) continue;
-      if (!def.match.test(haystack)) continue;
-      const score = scoreChannel(ch, def);
-      if (score > bestScore) {
-        bestScore = score;
-        bestChannel = ch;
+  if (channels.length === 0 || defs.length === 0) return out;
+  const buckets = getDefBuckets(defs);
+  const rootPre = defs.length > 8 ? combineMatchRegex(defs) : null;
+  const candidateChannels: IptvChannel[] = [];
+  const candidateHaystacks: string[] = [];
+  for (let i = 0; i < channels.length; i++) {
+    const ch = channels[i];
+    const h = ch.group ? `${ch.name} ${ch.group}` : ch.name;
+    if (rootPre && !rootPre.test(h)) continue;
+    candidateChannels.push(ch);
+    candidateHaystacks.push(h);
+  }
+  const candLen = candidateChannels.length;
+  const claimed = new Uint8Array(candLen);
+  const bucketMatches: number[] = [];
+
+  for (let b = 0; b < buckets.length; b++) {
+    const bucket = buckets[b];
+    const pre = bucket.pre;
+    bucketMatches.length = 0;
+    if (pre) {
+      for (let i = 0; i < candLen; i++) {
+        if (!claimed[i] && pre.test(candidateHaystacks[i])) {
+          bucketMatches.push(i);
+        }
       }
+      if (bucketMatches.length === 0) continue;
     }
-    if (!bestChannel) continue;
-    claimed.add(bestChannel.id);
-    out.push({
-      def,
-      channel: bestChannel,
-      logoUrl: bestChannel.logo,
-    });
+    const bDefs = bucket.defs;
+    for (let d = 0; d < bDefs.length; d++) {
+      const def = bDefs[d];
+      let bestIdx = -1;
+      let bestScore = -Infinity;
+      const matchRe = def.match;
+      const excludeRe = def.exclude;
+      if (pre) {
+        for (let m = 0; m < bucketMatches.length; m++) {
+          const i = bucketMatches[m];
+          if (claimed[i]) continue;
+          const haystack = candidateHaystacks[i];
+          if (excludeRe && excludeRe.test(haystack)) continue;
+          if (!matchRe.test(haystack)) continue;
+          const score = scoreChannel(candidateChannels[i], def);
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+      } else {
+        for (let i = 0; i < candLen; i++) {
+          if (claimed[i]) continue;
+          const haystack = candidateHaystacks[i];
+          if (excludeRe && excludeRe.test(haystack)) continue;
+          if (!matchRe.test(haystack)) continue;
+          const score = scoreChannel(candidateChannels[i], def);
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+      }
+      if (bestIdx < 0) continue;
+      claimed[bestIdx] = 1;
+      const bestChannel = candidateChannels[bestIdx];
+      out.push({
+        def,
+        channel: bestChannel,
+        logoUrl: bestChannel.logo,
+      });
+    }
   }
   return out;
 }
+
+const RE_OPEN_PAREN = /\(/;
+const RE_STATE_CODE = /\s[A-Z]{2}\s/;
+const RE_QUAL = /\b(HD|FHD|UHD|4K)\b/i;
+const RE_COAST = /east\s+coast|west\s+coast|east|west/i;
+const RE_247 = /24\/7/;
+const RE_NYC = /\b(NEW YORK|NYC)\b/i;
+const RE_NATIONAL = /\bNATIONAL\b/i;
+const RE_LA = /\b(LOS ANGELES|LA)\b/i;
+const RE_LIVE_NOW = /\blive\s+now\b/i;
+const RE_BACKUP = /\b(raw|backup|feed|mirror|secondary)\b/i;
+const RE_ALT = /\balt\b|\baltern/i;
+const RE_STREAM_NUM = /\bstream\s*\d+\b|\bs\d+\b/i;
+const RE_TEST = /\b(test|tmp|temp)\b/i;
 
 export function promoteTopChannelsToFront(
   channels: IptvChannel[],
@@ -375,19 +478,19 @@ function scoreChannel(ch: IptvChannel, def: NetworkDef): number {
   const name = ch.name;
   let score = 100;
   if (def.match.test(name)) score += 30;
-  if (/\(/.test(name)) score -= 25;
-  if (/\s[A-Z]{2}\s/.test(name)) score -= 12;
-  if (/\b(HD|FHD|UHD|4K)\b/i.test(name)) score += 5;
-  if (/east\s+coast|west\s+coast|east|west/i.test(name)) score += 3;
-  if (/24\/7/i.test(name)) score -= 8;
-  if (/\b(NEW YORK|NYC)\b/i.test(name)) score += 22;
-  if (/\bNATIONAL\b/i.test(name)) score += 30;
-  if (/\b(LOS ANGELES|LA)\b/i.test(name)) score += 12;
-  if (/\blive\s+now\b/i.test(name)) score -= 30;
-  if (/\b(raw|backup|feed|mirror|secondary)\b/i.test(name)) score -= 25;
-  if (/\balt\b|\baltern/i.test(name)) score -= 20;
-  if (/\bstream\s*\d+\b|\bs\d+\b/i.test(name)) score -= 15;
-  if (/\b(test|tmp|temp)\b/i.test(name)) score -= 30;
+  if (RE_OPEN_PAREN.test(name)) score -= 25;
+  if (RE_STATE_CODE.test(name)) score -= 12;
+  if (RE_QUAL.test(name)) score += 5;
+  if (RE_COAST.test(name)) score += 3;
+  if (RE_247.test(name)) score -= 8;
+  if (RE_NYC.test(name)) score += 22;
+  if (RE_NATIONAL.test(name)) score += 30;
+  if (RE_LA.test(name)) score += 12;
+  if (RE_LIVE_NOW.test(name)) score -= 30;
+  if (RE_BACKUP.test(name)) score -= 25;
+  if (RE_ALT.test(name)) score -= 20;
+  if (RE_STREAM_NUM.test(name)) score -= 15;
+  if (RE_TEST.test(name)) score -= 30;
   score -= name.length * 0.05;
   return score;
 }

@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   GripVertical,
   HardDrive,
   ListVideo,
@@ -20,8 +19,6 @@ import {
   queueClear,
   queueRemove,
   queueReorder,
-  queueToggle,
-  useIsQueued,
   useQueue,
   type QueueItem,
 } from "@/lib/queue";
@@ -37,24 +34,6 @@ function persistenceLabel(state: ReturnType<typeof useLuma>["persistence"], t: R
   if (state === "volatile") return t("Memory mode — local storage unavailable");
   if (state === "future-schema") return t("VAYRA update required");
   return t("Saved locally");
-}
-
-export function LumaToggleButton({ meta, episode }: { meta: Meta; episode?: PlayEpisode }) {
-  const t = useT();
-  const queued = useIsQueued(meta, episode);
-  return (
-    <button
-      type="button"
-      onClick={() => queueToggle(meta, episode)}
-      aria-pressed={queued}
-      aria-label={queued ? t("Remove from LUMA") : t("Add to LUMA")}
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white ${
-        queued ? "bg-white text-black" : "bg-white/[0.08] text-white/70 ring-1 ring-white/12 hover:bg-white/15"
-      }`}
-    >
-      {queued ? <Check size={17} strokeWidth={2.5} /> : <ListVideo size={18} strokeWidth={2.2} />}
-    </button>
-  );
 }
 
 function LumaQueueRow({

@@ -9,12 +9,5 @@ export {
   fetchFeatured,
   fetchCriticsPickList,
   fetchUnderNinety,
-  fetchRecentlyAdded,
-  fetchComingSoon,
-  fetchInTheaters,
-  fetchTopRated,
-  fetchTrendingWeek,
-  fetchTopSeries,
-  fetchDocumentaries,
   fetchGenreSample,
 } from "./sections";

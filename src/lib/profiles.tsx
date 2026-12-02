@@ -225,12 +225,6 @@ function writeState(state: ProfilesState): void {
   }
 }
 
-function pickColor(existing: Profile[]): ProfileColor {
-  const used = new Set(existing.map((p) => p.color));
-  const free = PROFILE_COLORS.find((c) => !used.has(c));
-  return free ?? PROFILE_COLORS[existing.length % PROFILE_COLORS.length];
-}
-
 function newId(): string {
   return `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -438,17 +432,6 @@ export function useProfiles(): ProfilesValue {
 export function useActiveKid(): KidConfig | null {
   const { activeProfile } = useProfiles();
   return activeProfile?.kid ?? null;
-}
-
-export function nextProfileColor(existing: Profile[]): ProfileColor {
-  return pickColor(existing);
-}
-
-export function profileInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export function stremioSourceProfileId(

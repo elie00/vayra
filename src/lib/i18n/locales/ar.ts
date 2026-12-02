@@ -9,7 +9,6 @@ import downloads from "./ar/downloads";
 import library from "./ar/library";
 import lists from "./ar/lists";
 import live from "./ar/live";
-import masthead from "./ar/masthead";
 import misc from "./ar/misc";
 import player from "./ar/player";
 import rails from "./ar/rails";
@@ -38,7 +37,6 @@ const ar: Record<string, string> = {
   ...downloads,
   ...together,
   ...rails,
-  ...masthead,
   ...discover,
   ...spotlights,
   ...misc,

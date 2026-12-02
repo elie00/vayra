@@ -25,10 +25,76 @@ fn next_join_seq() -> u64 {
     JOIN_SEQ.fetch_add(1, Ordering::SeqCst)
 }
 
-fn try_send_msg(tx: &mpsc::Sender<BrokerMsg>, msg: BrokerMsg) {
-    // Non-blocking send under the state mutex: drop on full/closed rather than
-    // stalling the entire broker on one slow consumer.
-    let _ = tx.try_send(msg);
+fn serialize_jsonl(msg: &BrokerMsg) -> Option<String> {
+    let mut line = serde_json::to_string(msg).ok()?;
+    line.push('\n');
+    Some(line)
+}
+
+#[derive(Clone)]
+pub enum OutboundSink {
+    Msg(mpsc::Sender<BrokerMsg>),
+    Framed(mpsc::Sender<Arc<String>>),
+}
+
+impl OutboundSink {
+    #[inline]
+    fn try_send_owned(&self, msg: BrokerMsg) {
+        match self {
+            OutboundSink::Msg(tx) => {
+                let _ = tx.try_send(msg);
+            }
+            OutboundSink::Framed(tx) => {
+                if let Some(line) = serialize_jsonl(&msg) {
+                    let _ = tx.try_send(Arc::new(line));
+                }
+            }
+        }
+    }
+}
+
+fn fanout_to_members(
+    clients: &HashMap<String, Client>,
+    members: &[String],
+    exclude: Option<&str>,
+    msg: BrokerMsg,
+) {
+    let mut framed_payload: Option<Arc<String>> = None;
+    let mut msg_recipients: usize = 0;
+
+    for mid in members {
+        if exclude == Some(mid.as_str()) {
+            continue;
+        }
+        if let Some(c) = clients.get(mid) {
+            match &c.sink {
+                OutboundSink::Framed(tx) => {
+                    let frame = framed_payload.get_or_insert_with(|| {
+                        Arc::new(serialize_jsonl(&msg).unwrap_or_default())
+                    });
+                    if !frame.is_empty() {
+                        let _ = tx.try_send(Arc::clone(frame));
+                    }
+                }
+                OutboundSink::Msg(_) => {
+                    msg_recipients += 1;
+                }
+            }
+        }
+    }
+
+    if msg_recipients > 0 {
+        for mid in members {
+            if exclude == Some(mid.as_str()) {
+                continue;
+            }
+            if let Some(c) = clients.get(mid) {
+                if let OutboundSink::Msg(tx) = &c.sink {
+                    let _ = tx.try_send(msg.clone());
+                }
+            }
+        }
+    }
 }
 
 /// A connected client: its outbound channel + which room/identity it holds.
@@ -39,7 +105,7 @@ pub struct Client {
     /// Broker-assigned join order; lowest = oldest (host re-election key).
     pub join_seq: u64,
     pub joined_at_ms: f64,
-    pub tx: mpsc::Sender<BrokerMsg>,
+    pub sink: OutboundSink,
 }
 
 pub struct Room {
@@ -98,6 +164,19 @@ impl Shared {
         client_id: String,
         tx: mpsc::Sender<BrokerMsg>,
     ) -> u64 {
+        self.register_sink(client_id, OutboundSink::Msg(tx)).await
+    }
+
+    /// Register a freshly accepted connection with a pre-serialized JSONL sink.
+    pub async fn register_framed(
+        &self,
+        client_id: String,
+        tx: mpsc::Sender<Arc<String>>,
+    ) -> u64 {
+        self.register_sink(client_id, OutboundSink::Framed(tx)).await
+    }
+
+    async fn register_sink(&self, client_id: String, sink: OutboundSink) -> u64 {
         let seq = next_join_seq();
         let mut st = self.state.lock().await;
         st.clients.insert(
@@ -108,7 +187,7 @@ impl Shared {
                 room: None,
                 join_seq: seq,
                 joined_at_ms: seq as f64,
-                tx,
+                sink,
             },
         );
         drop(st);
@@ -196,7 +275,7 @@ impl Shared {
 
         // Send welcome to the joiner.
         if let Some(c) = st.clients.get(client_id) {
-            try_send_msg(&c.tx, welcome);
+            c.sink.try_send_owned(welcome);
         }
 
         // Broadcast member-joined to everyone else in the room when newly added.
@@ -208,20 +287,15 @@ impl Shared {
                 is_host,
                 joined_at_ms,
             };
-            for mid in &member_ids {
-                if mid == client_id {
-                    continue;
-                }
-                if let Some(c) = st.clients.get(mid) {
-                    try_send_msg(
-                        &c.tx,
-                        BrokerMsg::MemberJoined {
-                            room: room_id.to_string(),
-                            member: joined_member.clone(),
-                        },
-                    );
-                }
-            }
+            fanout_to_members(
+                &st.clients,
+                &member_ids,
+                Some(client_id),
+                BrokerMsg::MemberJoined {
+                    room: room_id.to_string(),
+                    member: joined_member,
+                },
+            );
         }
         drop(st);
         self.activity.notify_waiters();
@@ -230,76 +304,63 @@ impl Shared {
     /// Host-only playback command: stamp rev, fan out to all EXCEPT the author.
     pub async fn handle_cmd(&self, client_id: &str, room_id: &str, mut cmd: PlaybackCommand) {
         let mut st = self.state.lock().await;
-        let Some(room) = st.rooms.get_mut(room_id) else {
-            self.send_error(&st, client_id, "no_room", "room does not exist");
+        let State { clients, rooms } = &mut *st;
+        let Some(room) = rooms.get_mut(room_id) else {
+            send_error_to(clients, client_id, "no_room", "room does not exist");
             return;
         };
         if !room.members.iter().any(|m| m == client_id) {
-            self.send_error(&st, client_id, "not_in_room", "client is not a member of the room");
+            send_error_to(clients, client_id, "not_in_room", "client is not a member of the room");
             return;
         }
         if room.host.as_deref() != Some(client_id) {
-            self.send_error(&st, client_id, "not_host", "host-only command");
+            send_error_to(clients, client_id, "not_host", "host-only command");
             return;
         }
-        let author = cmd.author().to_string();
         let rev = room.bump_rev();
         cmd.set_rev(rev);
-        let members = room.members.clone();
-
-        for mid in &members {
-            if mid == &author {
-                continue; // fan-out excludes the author
-            }
-            if let Some(c) = st.clients.get(mid) {
-                try_send_msg(
-                    &c.tx,
-                    BrokerMsg::Cmd {
-                        room: room_id.to_string(),
-                        cmd: cmd.clone(),
-                    },
-                );
-            }
-        }
+        fanout_to_members(
+            clients,
+            &room.members,
+            Some(client_id),
+            BrokerMsg::Cmd {
+                room: room_id.to_string(),
+                cmd,
+            },
+        );
     }
 
     /// Host-only state heartbeat/snapshot: require membership + host role, stamp rev,
-    /// retain as snapshot, fan out to all EXCEPT the author (state.updatedBy).
+    /// retain as snapshot, fan out to all EXCEPT the authenticated sender (`client_id`).
     pub async fn handle_state(&self, client_id: &str, room_id: &str, mut state: PlaybackState) {
         let mut st = self.state.lock().await;
-        let Some(room) = st.rooms.get_mut(room_id) else {
-            self.send_error(&st, client_id, "no_room", "room does not exist");
+        let State { clients, rooms } = &mut *st;
+        let Some(room) = rooms.get_mut(room_id) else {
+            send_error_to(clients, client_id, "no_room", "room does not exist");
             return;
         };
         if !room.members.iter().any(|m| m == client_id) {
-            self.send_error(&st, client_id, "not_in_room", "client is not a member of the room");
+            send_error_to(clients, client_id, "not_in_room", "client is not a member of the room");
             return;
         }
         if room.host.as_deref() != Some(client_id) {
-            self.send_error(&st, client_id, "not_host", "host-only state update");
+            send_error_to(clients, client_id, "not_host", "host-only state update");
             return;
         }
         let rev = room.bump_rev();
         state.rev = rev;
+        state.updated_by = client_id.to_string();
         room.snapshot = Some(state.clone());
-        let author = state.updated_by.clone();
-        let members = room.members.clone();
-
-        for mid in &members {
-            if mid == &author {
-                continue;
-            }
-            if let Some(c) = st.clients.get(mid) {
-                try_send_msg(
-                    &c.tx,
-                    BrokerMsg::State {
-                        room: room_id.to_string(),
-                        state: state.clone(),
-                        rev,
-                    },
-                );
-            }
-        }
+        fanout_to_members(
+            clients,
+            &room.members,
+            Some(client_id),
+            BrokerMsg::State {
+                room: room_id.to_string(),
+                state,
+                rev,
+            },
+        );
     }
 
     /// A LEAVE or disconnect: remove from room, re-elect host if needed,
@@ -319,53 +380,42 @@ impl Shared {
     // --- helpers ---------------------------------------------------------
 
     fn remove_from_room(&self, st: &mut State, client_id: &str, room_id: &str) {
-        // Snapshot join_seqs before mutably borrowing the room, so host
-        // re-election can't overlap an immutable + mutable borrow of `st`.
-        let seq_of: HashMap<String, u64> = st
-            .clients
-            .values()
-            .map(|c| (c.client_id.clone(), c.join_seq))
-            .collect();
-
-        let (new_host, remaining) = {
-            let Some(room) = st.rooms.get_mut(room_id) else {
-                if let Some(c) = st.clients.get_mut(client_id) {
-                    if c.room.as_deref() == Some(room_id) {
-                        c.room = None;
-                    }
-                }
-                return;
-            };
-            room.members.retain(|m| m != client_id);
-            let was_host = room.host.as_deref() == Some(client_id);
-
-            // Re-elect the OLDEST remaining member (lowest join_seq).
-            let mut new_host = None;
-            if was_host {
-                room.host = None;
-                let oldest = room
-                    .members
-                    .iter()
-                    .filter_map(|mid| seq_of.get(mid).map(|seq| (*seq, mid.clone())))
-                    .min_by_key(|(seq, _)| *seq)
-                    .map(|(_, mid)| mid);
-                if let Some(h) = oldest {
-                    room.host = Some(h.clone());
-                    new_host = Some(h);
+        let State { clients, rooms } = st;
+        let Some(room) = rooms.get_mut(room_id) else {
+            if let Some(c) = clients.get_mut(client_id) {
+                if c.room.as_deref() == Some(room_id) {
+                    c.room = None;
                 }
             }
-            let remaining = room.members.clone();
-            (new_host, remaining)
+            return;
         };
+        room.members.retain(|m| m != client_id);
+        let was_host = room.host.as_deref() == Some(client_id);
 
-        let leaving_payload = st.clients.get(client_id).map(|c| RoomMember {
+        // Re-elect the OLDEST remaining member (lowest join_seq).
+        let mut new_host: Option<String> = None;
+        if was_host {
+            room.host = None;
+            let oldest = room
+                .members
+                .iter()
+                .filter_map(|mid| clients.get(mid).map(|c| (c.join_seq, mid.clone())))
+                .min_by_key(|(seq, _)| *seq)
+                .map(|(_, mid)| mid);
+            if let Some(h) = oldest {
+                room.host = Some(h.clone());
+                new_host = Some(h);
+            }
+        }
+
+        let leaving_payload = clients.get(client_id).map(|c| RoomMember {
             client_id: c.client_id.clone(),
             name: c.name.clone(),
             is_host: false,
             joined_at_ms: c.joined_at_ms,
         });
 
-        if let Some(c) = st.clients.get_mut(client_id) {
+        if let Some(c) = clients.get_mut(client_id) {
             if c.room.as_deref() == Some(room_id) {
                 c.room = None;
             }
@@ -373,37 +423,33 @@ impl Shared {
 
         // Broadcast member-left to remaining members.
         if let Some(member) = leaving_payload {
-            for mid in &remaining {
-                if let Some(c) = st.clients.get(mid) {
-                    try_send_msg(
-                        &c.tx,
-                        BrokerMsg::MemberLeft {
-                            room: room_id.to_string(),
-                            member: member.clone(),
-                        },
-                    );
-                }
-            }
+            fanout_to_members(
+                clients,
+                &room.members,
+                None,
+                BrokerMsg::MemberLeft {
+                    room: room_id.to_string(),
+                    member,
+                },
+            );
         }
 
         // Broadcast host-changed (rev continuity: rev is untouched by election).
-        if let Some(ref host_id) = new_host {
-            for mid in &remaining {
-                if let Some(c) = st.clients.get(mid) {
-                    try_send_msg(
-                        &c.tx,
-                        BrokerMsg::HostChanged {
-                            room: room_id.to_string(),
-                            host_client_id: host_id.clone(),
-                        },
-                    );
-                }
-            }
+        if let Some(host_id) = new_host {
+            fanout_to_members(
+                clients,
+                &room.members,
+                None,
+                BrokerMsg::HostChanged {
+                    room: room_id.to_string(),
+                    host_client_id: host_id,
+                },
+            );
         }
 
         // Drop room + snapshot when the last client leaves.
-        if remaining.is_empty() {
-            st.rooms.remove(room_id);
+        if room.members.is_empty() {
+            rooms.remove(room_id);
         }
     }
 
@@ -425,15 +471,16 @@ impl Shared {
     }
 
     fn send_error(&self, st: &State, client_id: &str, code: &str, message: &str) {
-        if let Some(c) = st.clients.get(client_id) {
-            try_send_msg(
-                &c.tx,
-                BrokerMsg::Error {
-                    code: code.to_string(),
-                    message: message.to_string(),
-                },
-            );
-        }
+        send_error_to(&st.clients, client_id, code, message);
+    }
+}
+
+fn send_error_to(clients: &HashMap<String, Client>, client_id: &str, code: &str, message: &str) {
+    if let Some(c) = clients.get(client_id) {
+        c.sink.try_send_owned(BrokerMsg::Error {
+            code: code.to_string(),
+            message: message.to_string(),
+        });
     }
 }
 

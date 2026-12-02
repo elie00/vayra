@@ -4,8 +4,71 @@ import godfatherStill from "@/assets/godfather-offer.svg";
 import { useSettings } from "@/lib/settings";
 import { t as tr, useT } from "@/lib/i18n";
 import { ColorPopoverTrigger } from "../color-picker";
-import { ToggleRow } from "../shared";
+import { RadioOptionCards, ToggleRow } from "../shared";
 import { Label, SubField, previewFamily } from "./internals";
+
+function ColorField({
+  label,
+  value,
+  defaultHex,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  defaultHex: string;
+  onChange: (hex: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2.5">
+      <Label>{label}</Label>
+      <div className="flex items-center gap-3">
+        <ColorPopoverTrigger value={value} onChange={onChange} label={value.toUpperCase()} highlighted direction="up" />
+        {value.toUpperCase() !== defaultHex && (
+          <button
+            type="button"
+            onClick={() => onChange(defaultHex)}
+            className="ms-auto rounded-md px-2 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+          >
+            {t("Reset")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RangeSlider({
+  label,
+  display,
+  min,
+  max,
+  step,
+  value,
+  onChange,
+}: {
+  label: string;
+  display: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <SubField label={label} value={display}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+        className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
+      />
+    </SubField>
+  );
+}
 
 export function SubtitleStylePanel() {
   const { settings, update } = useSettings();
@@ -66,79 +129,49 @@ export function SubtitleStylePanel() {
 
       <div className="flex flex-col gap-2.5">
         <Label>{t("Background")}</Label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {styles.map((s) => {
-            const sel = settings.subStyle === s.id;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => update({ subStyle: s.id })}
-                aria-pressed={sel}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-colors ${
-                  sel ? "border-ink bg-elevated" : "border-edge-soft bg-canvas/40 hover:border-edge"
-                }`}
-              >
-                <span className="text-[13px] font-semibold text-ink">{s.label}</span>
-                <span className="text-[11.5px] leading-snug text-ink-muted">{s.sub}</span>
-              </button>
-            );
-          })}
-        </div>
+        <RadioOptionCards
+          variant="grid"
+          value={settings.subStyle}
+          options={styles}
+          onChange={(v) => update({ subStyle: v })}
+        />
       </div>
 
       <div className="flex flex-col gap-2.5">
         <Label>{t("Styled (ASS) subtitles")}</Label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {assModes.map((m) => {
-            const sel = settings.subAssOverride === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => update({ subAssOverride: m.id })}
-                aria-pressed={sel}
-                className={`flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-colors ${
-                  sel ? "border-ink bg-elevated" : "border-edge-soft bg-canvas/40 hover:border-edge"
-                }`}
-              >
-                <span className="text-[13px] font-semibold text-ink">{m.label}</span>
-                <span className="text-[11.5px] leading-snug text-ink-muted">{m.sub}</span>
-              </button>
-            );
-          })}
-        </div>
+        <RadioOptionCards
+          variant="grid"
+          value={settings.subAssOverride}
+          options={assModes}
+          onChange={(v) => update({ subAssOverride: v })}
+        />
         <p className="text-[11.5px] leading-snug text-ink-muted">
           {t("Seeing empty boxes instead of letters? Choose Arabic under Font and switch to Use my style.")}
         </p>
       </div>
 
       {settings.subStyle === "box" && (
-        <SubField label={t("Background opacity")} value={`${Math.round(settings.subBoxOpacity * 100)}%`}>
-          <input
-            type="range"
-            min={0.2}
-            max={1}
-            step={0.05}
-            value={settings.subBoxOpacity}
-            onChange={(e) => update({ subBoxOpacity: parseFloat(e.target.value) })}
-            className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
-          />
-        </SubField>
+        <RangeSlider
+          label={t("Background opacity")}
+          display={`${Math.round(settings.subBoxOpacity * 100)}%`}
+          min={0.2}
+          max={1}
+          step={0.05}
+          value={settings.subBoxOpacity}
+          onChange={(v) => update({ subBoxOpacity: v })}
+        />
       )}
 
       {settings.subStyle === "outline" && (
-        <SubField label={t("Outline thickness")} value={`${settings.subBorderSize}px`}>
-          <input
-            type="range"
-            min={1}
-            max={6}
-            step={1}
-            value={Math.max(1, settings.subBorderSize)}
-            onChange={(e) => update({ subBorderSize: parseInt(e.target.value, 10) })}
-            className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
-          />
-        </SubField>
+        <RangeSlider
+          label={t("Outline thickness")}
+          display={`${settings.subBorderSize}px`}
+          min={1}
+          max={6}
+          step={1}
+          value={Math.max(1, settings.subBorderSize)}
+          onChange={(v) => update({ subBorderSize: Math.round(v) })}
+        />
       )}
 
       <FontPicker />
@@ -157,44 +190,37 @@ export function SubtitleStylePanel() {
         onChange={(v) => update({ subShowInPip: v })}
       />
 
-      <SubField label={t("Size")} value={`${settings.subFontSize}px`}>
-        <input
-          type="range"
-          min={16}
-          max={120}
-          step={1}
-          value={settings.subFontSize}
-          onChange={(e) => update({ subFontSize: parseInt(e.target.value, 10) })}
-          className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
-        />
-      </SubField>
+      <RangeSlider
+        label={t("Size")}
+        display={`${settings.subFontSize}px`}
+        min={16}
+        max={120}
+        step={1}
+        value={settings.subFontSize}
+        onChange={(v) => update({ subFontSize: Math.round(v) })}
+      />
 
-      <SubField label={t("Opacity")} value={`${Math.round((settings.subOpacity ?? 1) * 100)}%`}>
-        <input
-          type="range"
-          min={0.2}
-          max={1}
-          step={0.05}
-          value={settings.subOpacity ?? 1}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            if (Number.isFinite(v)) update({ subOpacity: Math.max(0.2, Math.min(1, v)) });
-          }}
-          className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
-        />
-      </SubField>
+      <RangeSlider
+        label={t("Opacity")}
+        display={`${Math.round((settings.subOpacity ?? 1) * 100)}%`}
+        min={0.2}
+        max={1}
+        step={0.05}
+        value={settings.subOpacity ?? 1}
+        onChange={(v) => {
+          if (Number.isFinite(v)) update({ subOpacity: Math.max(0.2, Math.min(1, v)) });
+        }}
+      />
 
-      <SubField label={t("Distance from bottom")} value={`${settings.subMarginY}%`}>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={settings.subMarginY}
-          onChange={(e) => update({ subMarginY: parseInt(e.target.value, 10) })}
-          className="h-1 w-full appearance-none rounded-full bg-edge-soft accent-ink"
-        />
-      </SubField>
+      <RangeSlider
+        label={t("Distance from bottom")}
+        display={`${settings.subMarginY}%`}
+        min={0}
+        max={100}
+        step={1}
+        value={settings.subMarginY}
+        onChange={(v) => update({ subMarginY: Math.round(v) })}
+      />
 
       <div className="flex flex-col gap-2.5">
         <Label>{t("Alignment")}</Label>
@@ -219,73 +245,27 @@ export function SubtitleStylePanel() {
       </div>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
-        <div className="flex flex-col gap-2.5">
-          <Label>{t("Text color")}</Label>
-          <div className="flex items-center gap-3">
-            <ColorPopoverTrigger
-              value={settings.subFontColor}
-              onChange={(hex) => update({ subFontColor: hex })}
-              label={settings.subFontColor.toUpperCase()}
-              highlighted
-              direction="up"
-            />
-            {settings.subFontColor.toUpperCase() !== "#FFFFFF" && (
-              <button
-                type="button"
-                onClick={() => update({ subFontColor: "#FFFFFF" })}
-                className="ms-auto rounded-md px-2 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-              >
-                {t("Reset")}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          <Label>{t("Outline color")}</Label>
-          <div className="flex items-center gap-3">
-            <ColorPopoverTrigger
-              value={settings.subBorderColor}
-              onChange={(hex) => update({ subBorderColor: hex })}
-              label={settings.subBorderColor.toUpperCase()}
-              highlighted
-              direction="up"
-            />
-            {settings.subBorderColor.toUpperCase() !== "#000000" && (
-              <button
-                type="button"
-                onClick={() => update({ subBorderColor: "#000000" })}
-                className="ms-auto rounded-md px-2 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-              >
-                {t("Reset")}
-              </button>
-            )}
-          </div>
-        </div>
+        <ColorField
+          label={t("Text color")}
+          value={settings.subFontColor}
+          defaultHex="#FFFFFF"
+          onChange={(hex) => update({ subFontColor: hex })}
+        />
+        <ColorField
+          label={t("Outline color")}
+          value={settings.subBorderColor}
+          defaultHex="#000000"
+          onChange={(hex) => update({ subBorderColor: hex })}
+        />
       </div>
 
       {settings.subStyle === "box" && (
-        <div className="flex flex-col gap-2.5">
-          <Label>{t("Box color")}</Label>
-          <div className="flex items-center gap-3">
-            <ColorPopoverTrigger
-              value={settings.subBoxColor || "#000000"}
-              onChange={(hex) => update({ subBoxColor: hex })}
-              label={(settings.subBoxColor || "#000000").toUpperCase()}
-              highlighted
-              direction="up"
-            />
-            {(settings.subBoxColor || "#000000").toUpperCase() !== "#000000" && (
-              <button
-                type="button"
-                onClick={() => update({ subBoxColor: "#000000" })}
-                className="ms-auto rounded-md px-2 py-1 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-              >
-                {t("Reset")}
-              </button>
-            )}
-          </div>
-        </div>
+        <ColorField
+          label={t("Box color")}
+          value={settings.subBoxColor || "#000000"}
+          defaultHex="#000000"
+          onChange={(hex) => update({ subBoxColor: hex })}
+        />
       )}
 
       <div className="flex justify-end border-t border-edge-soft pt-4">

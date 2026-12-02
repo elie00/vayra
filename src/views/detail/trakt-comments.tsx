@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useId } from "react";
-import { Heart, MessageCircle, ChevronDown, Settings, Loader2, Send, AlertCircle, Trash2 } from "lucide-react";
+import { Heart, MessageCircle, ChevronDown, Settings, Loader2, AlertCircle, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import {
   fetchComments,
@@ -18,45 +18,17 @@ import { getSession, subscribeSession } from "@/lib/trakt/session";
 import { useView } from "@/lib/view";
 import { useSettings } from "@/lib/settings";
 import { openUrl } from "@/lib/window";
+import {
+  CommentAvatar,
+  CommentBlurBox,
+  CommentComposer,
+  CommentSkeletonList,
+  formatTimeAgo,
+} from "./community-comments-kit";
 
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  return `${months}mo ago`;
-}
-
-function UserAvatar({ username, size = "sm" }: { username?: string | null; size?: "sm" | "md" }) {
-  const [error, setError] = useState(false);
-  const dim = size === "sm" ? "h-8 w-8" : "h-9 w-9";
-  const font = size === "sm" ? "text-[12px]" : "text-[14px]";
-  const initial = username ? username.charAt(0).toUpperCase() : "?";
-
-  return (
-    <div className={`shrink-0 ${dim}`}>
-      {error || !username ? (
-        <div className={`flex ${dim} items-center justify-center rounded-full bg-ink-muted/20 ${font} font-semibold text-ink-muted`}>
-          {initial}
-        </div>
-      ) : (
-        <img
-          src={`https://walter.trakt.tv/users/${username}/avatars/medium`}
-          alt={username}
-          className={`${dim} rounded-full object-cover`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setError(true)}
-        />
-      )}
-    </div>
-  );
-}
+const timeAgo = (dateStr: string) => formatTimeAgo(new Date(dateStr).getTime());
+const traktAvatarUrl = (username?: string | null) =>
+  username ? `https://walter.trakt.tv/users/${username}/avatars/medium` : null;
 
 export function StarRow({ value, interactive, onRate, onHover }: { value: number; interactive: boolean; onRate?: (v: number) => void; onHover?: (v: number) => void }) {
   const t = useT();
@@ -137,7 +109,6 @@ function CommentCard({
   onDelete: (id: number) => void;
 }) {
   const t = useT();
-  const [imgError, setImgError] = useState(false);
   const [liking, setLiking] = useState(false);
   const [likes, setLikes] = useState(comment.likes);
   const [revealed, setRevealed] = useState(!comment.spoiler);
@@ -145,13 +116,7 @@ function CommentCard({
   const [loadingReplies, setLoadingReplies] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const avatar = (() => {
-    if (comment.user.avatar) return comment.user.avatar;
-    if (comment.user.slug) return `https://walter.trakt.tv/users/${comment.user.slug}/avatars/medium`;
-    return null;
-  })();
-  const initial = (comment.user.name ?? comment.user.username).charAt(0).toUpperCase();
-  const showImg = avatar && !imgError;
+  const avatar = comment.user.avatar ?? traktAvatarUrl(comment.user.slug);
 
   const handleLike = useCallback(async () => {
     if (liking || !connected) return;
@@ -173,22 +138,7 @@ function CommentCard({
 
   return (
     <div className="flex gap-3 rounded-xl bg-elevated p-4 ring-1 ring-edge">
-      <div className="shrink-0">
-        {showImg ? (
-          <img
-            src={avatar!}
-            alt={comment.user.username}
-            className="h-9 w-9 rounded-full object-cover"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-ink-muted/20 text-[14px] font-semibold text-ink-muted">
-            {initial}
-          </div>
-        )}
-      </div>
+      <CommentAvatar src={avatar} name={comment.user.name ?? comment.user.username} size="md" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-semibold text-ink">
@@ -285,15 +235,7 @@ function CommentCard({
           <div className="mt-3 space-y-2 border-s-2 border-edge ps-4">
             {replies.map((r) => (
               <div key={r.id} className="flex gap-2 rounded-lg bg-raised/50 p-3">
-                <div className="shrink-0">
-                  {r.user.avatar ? (
-                    <img src={r.user.avatar} alt="" className="h-6 w-6 rounded-full object-cover" referrerPolicy="no-referrer" />
-                  ) : (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-ink-muted/20 text-[10px] font-semibold text-ink-muted">
-                      {(r.user.name ?? r.user.username).charAt(0).toUpperCase()}
-                    </div>
-                  )}
-                </div>
+                <CommentAvatar src={r.user.avatar ?? null} name={r.user.name ?? r.user.username} size="xs" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-semibold text-ink">{r.user.name ?? r.user.username}</span>
@@ -569,22 +511,12 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
         )}
       </div>
 
-      <div className={`relative rounded-xl ${settings.blurComments && blurred ? "overflow-hidden" : ""}`}>
-        {settings.blurComments && blurred && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center gap-3 pt-16 backdrop-blur-sm"
-            style={{
-              background: "linear-gradient(to bottom, color-mix(in srgb, var(--color-canvas) 5%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 78%, transparent) 40%, color-mix(in srgb, var(--color-canvas) 95%, transparent) 100%)",
-            }}
-          >
-            <button
-              onClick={() => setBlurred(false)}
-              className="rounded-xl bg-ink px-5 py-2.5 text-[13px] font-semibold text-canvas shadow-lg transition-transform hover:scale-[1.03] active:scale-[0.97]"
-            >
-              {t("Reveal comments")}
-            </button>
-            <span className="text-[11px] text-ink-muted/60">{t("Comments are hidden")}</span>
-          </div>
-        )}
+      <CommentBlurBox
+        blurred={!!(settings.blurComments && blurred)}
+        revealLabel={t("Reveal comments")}
+        hiddenLabel={t("Comments are hidden")}
+        onReveal={() => setBlurred(false)}
+      >
 
         {target && connected && (
         <div className="mb-4 flex items-center gap-2">
@@ -634,47 +566,15 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
 
       {target && connected && (
         <div className="mb-5">
-          <div className="flex items-start gap-3">
-            {userAvatar ? (
-              <img
-                src={userAvatar}
-                alt={username ?? ""}
-                className="h-8 w-8 shrink-0 rounded-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <UserAvatar username={username} size="sm" />
-            )}
-            <div className="flex flex-1 items-start gap-2">
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={t("Write a comment...")}
-                rows={1}
-                className="min-h-[36px] max-h-32 flex-1 resize-none overflow-y-auto rounded-xl bg-elevated px-3.5 py-2 text-[13px] text-ink outline-none ring-1 ring-edge placeholder:text-ink-muted/50 focus:ring-2 focus:ring-ink/20"
-                onInput={(e) => {
-                  const el = e.currentTarget;
-                  el.style.height = "auto";
-                  el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-                }}
-              />
-              <button
-                onClick={handlePost}
-                disabled={!text.trim() || posting}
-                className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold transition-[transform,opacity,background-color,border-color,color] ${
-                  !text.trim() || posting
-                    ? "bg-ink-muted/20 text-ink-muted/50 cursor-not-allowed"
-                    : "bg-ink text-canvas hover:scale-[1.02]"
-                }`}
-              >
-                {posting ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Send size={14} />
-                )}
-              </button>
-            </div>
-          </div>
+          <CommentComposer
+            avatarSrc={userAvatar ?? traktAvatarUrl(username)}
+            avatarName={username ?? "?"}
+            value={text}
+            placeholder={t("Write a comment...")}
+            posting={posting}
+            onChange={setText}
+            onSubmit={handlePost}
+          />
           <div className="mt-2 flex items-center gap-4">
             <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-ink-muted transition-colors hover:text-ink">
               <input
@@ -696,20 +596,7 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
         </div>
       )}
 
-      {target && loading && (
-        <div className="flex flex-col gap-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="flex gap-3 rounded-xl bg-elevated p-4 ring-1 ring-edge">
-              <div className="h-9 w-9 animate-pulse rounded-full bg-ink-muted/20" />
-              <div className="flex-1">
-                <div className="mb-2 h-3 w-24 animate-pulse rounded bg-ink-muted/20" />
-                <div className="mb-1 h-3 w-full animate-pulse rounded bg-ink-muted/20" />
-                <div className="h-3 w-3/4 animate-pulse rounded bg-ink-muted/20" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {target && loading && <CommentSkeletonList />}
 
       {target && !loading && comments.length === 0 && (
         <p className="text-[14px] text-ink-muted">{t("No comments yet")}</p>
@@ -737,7 +624,7 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
           )}
         </div>
       )}
-      </div>
+      </CommentBlurBox>
     </section>
   );
 }

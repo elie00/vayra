@@ -18,12 +18,17 @@ fn to_js_err<E: std::fmt::Display>(e: E) -> JsValue {
     JsValue::from_str(&format!("{e}"))
 }
 
+fn from_js_value<T: serde::de::DeserializeOwned>(val: JsValue) -> Result<T, JsValue> {
+    let json_js = js_sys::JSON::stringify(&val)?;
+    let s = json_js
+        .as_string()
+        .ok_or_else(|| JsValue::from_str("Expected JSON-serializable JS value"))?;
+    serde_json::from_str(&s).map_err(to_js_err)
+}
+
 fn to_js_value<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
-    serde::Serialize::serialize(
-        value,
-        &serde_wasm_bindgen::Serializer::json_compatible(),
-    )
-    .map_err(to_js_err)
+    let s = serde_json::to_string(value).map_err(to_js_err)?;
+    js_sys::JSON::parse(&s)
 }
 
 #[wasm_bindgen]
@@ -39,7 +44,7 @@ pub fn _start() {}
 /// JS shape on output: ParsedStream (extends Stream + parsing fields).
 #[wasm_bindgen(js_name = parseStream)]
 pub fn parse_stream_js(stream: JsValue) -> Result<JsValue, JsValue> {
-    let s: Stream = serde_wasm_bindgen::from_value(stream).map_err(to_js_err)?;
+    let s: Stream = from_js_value(stream)?;
     let parsed = parser::parse_stream(s);
     to_js_value(&parsed)
 }
@@ -47,7 +52,7 @@ pub fn parse_stream_js(stream: JsValue) -> Result<JsValue, JsValue> {
 /// Parse many streams in one call. Cheaper than N individual calls (one FFI hop instead of N).
 #[wasm_bindgen(js_name = parseStreams)]
 pub fn parse_streams_js(streams: JsValue) -> Result<JsValue, JsValue> {
-    let v: Vec<Stream> = serde_wasm_bindgen::from_value(streams).map_err(to_js_err)?;
+    let v: Vec<Stream> = from_js_value(streams)?;
     let parsed: Vec<ParsedStream> = v.into_iter().map(parser::parse_stream).collect();
     to_js_value(&parsed)
 }
@@ -56,11 +61,11 @@ pub fn parse_streams_js(streams: JsValue) -> Result<JsValue, JsValue> {
 /// Returns `{ keep: ParsedStream[], rejected: { stream, reason }[] }`.
 #[wasm_bindgen(js_name = applyTrust)]
 pub fn apply_trust_js(streams: JsValue, opts: JsValue) -> Result<JsValue, JsValue> {
-    let v: Vec<ParsedStream> = serde_wasm_bindgen::from_value(streams).map_err(to_js_err)?;
+    let v: Vec<ParsedStream> = from_js_value(streams)?;
     let opts: TrustOptions = if opts.is_undefined() || opts.is_null() {
         TrustOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(opts).map_err(to_js_err)?
+        from_js_value(opts)?
     };
     let result = trust::apply_trust(v, &opts);
     let out = TrustResultJs {
@@ -73,11 +78,11 @@ pub fn apply_trust_js(streams: JsValue, opts: JsValue) -> Result<JsValue, JsValu
 /// Compute corpus-wide stats (median size, p90 size, etc.) needed to score individual streams.
 #[wasm_bindgen(js_name = computeCorpusStats)]
 pub fn compute_corpus_stats_js(streams: JsValue, opts: JsValue) -> Result<JsValue, JsValue> {
-    let v: Vec<ParsedStream> = serde_wasm_bindgen::from_value(streams).map_err(to_js_err)?;
+    let v: Vec<ParsedStream> = from_js_value(streams)?;
     let opts: ScoreOptions = if opts.is_undefined() || opts.is_null() {
         ScoreOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(opts).map_err(to_js_err)?
+        from_js_value(opts)?
     };
     let stats = scoring::compute_corpus_stats(&v, &opts);
     to_js_value(&CorpusStatsJs::from(stats))
@@ -90,16 +95,16 @@ pub fn score_stream_js(
     opts: JsValue,
     corpus: JsValue,
 ) -> Result<JsValue, JsValue> {
-    let parsed: ParsedStream = serde_wasm_bindgen::from_value(parsed).map_err(to_js_err)?;
+    let parsed: ParsedStream = from_js_value(parsed)?;
     let opts: ScoreOptions = if opts.is_undefined() || opts.is_null() {
         ScoreOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(opts).map_err(to_js_err)?
+        from_js_value(opts)?
     };
     let stats: scoring::CorpusStats = if corpus.is_undefined() || corpus.is_null() {
         scoring::CorpusStats::default()
     } else {
-        let stats_js: CorpusStatsJs = serde_wasm_bindgen::from_value(corpus).map_err(to_js_err)?;
+        let stats_js: CorpusStatsJs = from_js_value(corpus)?;
         stats_js.into()
     };
     let scored = scoring::score_stream(parsed, &opts, &stats);
@@ -115,16 +120,16 @@ pub fn run_pipeline_pure_js(
     trust_opts: JsValue,
     score_opts: JsValue,
 ) -> Result<JsValue, JsValue> {
-    let raw: Vec<Stream> = serde_wasm_bindgen::from_value(streams).map_err(to_js_err)?;
+    let raw: Vec<Stream> = from_js_value(streams)?;
     let trust_opts: TrustOptions = if trust_opts.is_undefined() || trust_opts.is_null() {
         TrustOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(trust_opts).map_err(to_js_err)?
+        from_js_value(trust_opts)?
     };
     let score_opts: ScoreOptions = if score_opts.is_undefined() || score_opts.is_null() {
         ScoreOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(score_opts).map_err(to_js_err)?
+        from_js_value(score_opts)?
     };
 
     let parsed: Vec<ParsedStream> = raw.into_iter().map(parser::parse_stream).collect();
@@ -156,16 +161,16 @@ pub fn run_pipeline_parsed_js(
     trust_opts: JsValue,
     score_opts: JsValue,
 ) -> Result<JsValue, JsValue> {
-    let parsed: Vec<ParsedStream> = serde_wasm_bindgen::from_value(streams).map_err(to_js_err)?;
+    let parsed: Vec<ParsedStream> = from_js_value(streams)?;
     let trust_opts: TrustOptions = if trust_opts.is_undefined() || trust_opts.is_null() {
         TrustOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(trust_opts).map_err(to_js_err)?
+        from_js_value(trust_opts)?
     };
     let score_opts: ScoreOptions = if score_opts.is_undefined() || score_opts.is_null() {
         ScoreOptions::default()
     } else {
-        serde_wasm_bindgen::from_value(score_opts).map_err(to_js_err)?
+        from_js_value(score_opts)?
     };
 
     let trust_result = trust::apply_trust(parsed, &trust_opts);

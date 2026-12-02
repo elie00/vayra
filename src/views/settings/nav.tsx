@@ -1298,17 +1298,19 @@ export function SettingsNav({
     advanced: null,
   };
 
-  const renderItem = ({ id, label, Icon }: NavItem) => {
+  const renderItem = ({ id, label, Icon }: NavItem, opts?: { showNew?: boolean; clearQuery?: boolean }) => {
     const isActive = id === active;
     const chip = status[id];
-    const debridChipLocal = id === "streaming" && debridKeys > 0 ? `${debridKeys}D` : null;
+    const debridChip = id === "streaming" && debridKeys > 0 ? `${debridKeys}D` : null;
     return (
       <button
         key={id}
+        type="button"
         aria-current={isActive ? "page" : undefined}
         onClick={() => {
           onChange(id);
-          setQuery("");
+          if (opts?.clearQuery) setQuery("");
+          else markSectionSeen(id);
         }}
         className={`group flex h-14 w-full items-center gap-3 rounded-xl px-2.5 text-start transition-colors ${
           isActive
@@ -1326,11 +1328,17 @@ export function SettingsNav({
           <Icon size={20} strokeWidth={1.6} />
         </span>
         <span className="flex-1 truncate text-[14.5px] font-medium">{t(label)}</span>
-        {(chip || debridChipLocal) && (
+        {opts?.showNew && isNew(id) && (
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent ring-1 ring-accent/30">
+            <span className="h-1 w-1 rounded-full bg-accent" />
+            {t("New")}
+          </span>
+        )}
+        {(chip || debridChip) && (
           <span className="flex shrink-0 gap-1">
-            {debridChipLocal && (
+            {debridChip && (
               <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent">
-                {debridChipLocal}
+                {debridChip}
               </span>
             )}
             {chip && (
@@ -1421,7 +1429,7 @@ export function SettingsNav({
                 <div className="px-3.5 pb-1.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-subtle/80">
                   {matches.length === 1 ? t("{n} tab", { n: matches.length }) : t("{n} tabs", { n: matches.length })}
                 </div>
-                {matches.map(renderItem)}
+                {matches.map((item) => renderItem(item, { clearQuery: true }))}
               </>
             )}
             {optionMatches && optionMatches.length > 0 && (
@@ -1469,64 +1477,7 @@ export function SettingsNav({
                     {t(group.heading)}
                   </div>
                 )}
-                {visibleItems.map(({ id, label, Icon }) => {
-                  const isActive = id === active;
-                  const chip = status[id];
-                  const debridChip = id === "streaming" && debridKeys > 0 ? `${debridKeys}D` : null;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-current={isActive ? "page" : undefined}
-                      onClick={() => {
-                        onChange(id);
-                        markSectionSeen(id);
-                      }}
-                      className={`group flex h-14 w-full items-center gap-3 rounded-xl px-2.5 text-start transition-colors ${
-                        isActive
-                          ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-edge)]"
-                          : "text-ink-muted hover:bg-elevated/70 hover:text-ink"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                          isActive
-                            ? "bg-elevated text-ink shadow-[inset_0_0_0_1px_var(--color-edge-soft)]"
-                            : "bg-canvas/60 text-ink-subtle group-hover:text-ink-muted"
-                        }`}
-                      >
-                        <Icon size={20} strokeWidth={1.6} />
-                      </span>
-                      <span className="flex-1 truncate text-[14.5px] font-medium">{t(label)}</span>
-                      {isNew(id) && (
-                        <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.12em] text-accent ring-1 ring-accent/30">
-                          <span className="h-1 w-1 rounded-full bg-accent" />
-                          {t("New")}
-                        </span>
-                      )}
-                      {(chip || debridChip) && (
-                        <span className="flex shrink-0 gap-1">
-                          {debridChip && (
-                            <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent">
-                              {debridChip}
-                            </span>
-                          )}
-                          {chip && (
-                            <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium tracking-wide ${
-                                chip === "live" || chip === "via relay"
-                                  ? "bg-accent/15 text-accent"
-                                  : "bg-canvas/70 text-ink-subtle"
-                              }`}
-                            >
-                              {chip}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                {visibleItems.map((item) => renderItem(item, { showNew: true }))}
               </div>
             );
           })}

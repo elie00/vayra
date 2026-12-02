@@ -1,18 +1,9 @@
+import { createSingleflight } from "@/lib/tracker-shared";
 import { AnilistApiError } from "./client";
 import { fetchViewer } from "./queries";
 import { getSession, setSession } from "./session";
 
-let inflight: Promise<void> | null = null;
-
-export function validateAnilistSession(): Promise<void> {
-  if (inflight) return inflight;
-  inflight = run().finally(() => {
-    inflight = null;
-  });
-  return inflight;
-}
-
-async function run(): Promise<void> {
+export const validateAnilistSession = createSingleflight(async () => {
   const session = getSession();
   if (!session) return;
   try {
@@ -23,4 +14,4 @@ async function run(): Promise<void> {
   } catch (e) {
     if (e instanceof AnilistApiError && e.status === 401) setSession(null);
   }
-}
+});

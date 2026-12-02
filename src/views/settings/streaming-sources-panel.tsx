@@ -14,7 +14,7 @@ import {
   type AioStatusSnapshot,
   type ServiceHealth,
 } from "@/lib/streams/aiostatus";
-import { ExtLink, KeyField, Section, ToggleRow } from "./shared";
+import { ExtLink, KeyField, RadioOptionCards, Section, ToggleRow } from "./shared";
 import { ManualAddonCard, ServiceCard } from "./streaming-panel";
 import { AioStatusModal } from "./aiostatus-modal";
 import { StreamFilterPreview } from "./stream-filter-preview";
@@ -54,15 +54,111 @@ export function StreamingSourcesPanel({
   const t = useT();
   const { settings, update, toggleStreaming } = useSettings();
   const aioHealth = useAioStatusHealth();
+  const debridFields = [
+    {
+      id: "rd" as const,
+      label: t("Real-Debrid API token"),
+      placeholder: t("API token"),
+      value: rdDraft,
+      onChange: setRdDraft,
+      iconSrc: realDebridLogo,
+      help: (
+        <>
+          {t("Get yours at")}{" "}
+          <ExtLink href="https://real-debrid.com/apitoken">real-debrid.com/apitoken</ExtLink>.{" "}
+          {t("Used to check cache and unrestrict links. VAYRA never adds or removes torrents on its own.")}
+        </>
+      ),
+    },
+    {
+      id: "tb" as const,
+      label: t("TorBox API key"),
+      placeholder: t("API key"),
+      value: tbDraft,
+      onChange: setTbDraft,
+      iconSrc: torboxLogo,
+      help: (
+        <>
+          {t("Get yours at")}{" "}
+          <ExtLink href="https://torbox.app/settings">torbox.app/settings</ExtLink>.{" "}
+          {t("Same read-only usage as Real-Debrid. Also lets you queue uncached torrents from the play picker.")}
+        </>
+      ),
+    },
+    {
+      id: "ad" as const,
+      label: t("AllDebrid API key"),
+      placeholder: t("API key"),
+      value: adDraft,
+      onChange: setAdDraft,
+      iconSrc: allDebridLogo,
+      help: (
+        <>
+          {t("Get yours at")}{" "}
+          <ExtLink href="https://alldebrid.com/apikeys/">alldebrid.com/apikeys</ExtLink>.{" "}
+          {t("AllDebrid deprecated their cache-check endpoint, so streams may show as unknown until you actually hit Play.")}
+        </>
+      ),
+    },
+    {
+      id: "pm" as const,
+      label: t("Premiumize API key"),
+      placeholder: t("API key"),
+      value: pmDraft,
+      onChange: setPmDraft,
+      iconSrc: premiumizeLogo,
+      help: (
+        <>
+          {t("Get yours at")}{" "}
+          <ExtLink href="https://www.premiumize.me/account">premiumize.me/account</ExtLink>.{" "}
+          {t("Uses the directdl endpoint, which skips queueing for anything already cached.")}
+        </>
+      ),
+    },
+    {
+      id: "dl" as const,
+      label: t("Debrid-Link API key"),
+      placeholder: t("API key"),
+      value: dlDraft,
+      onChange: setDlDraft,
+      iconSrc: debridLinkLogo,
+      help: (
+        <>
+          {t("Get yours at")}{" "}
+          <ExtLink href="https://debrid-link.com/webapp/apikey">
+            debrid-link.com/webapp/apikey
+          </ExtLink>
+          . {t("EU-hosted, fast cache check. Same read-only usage as the others.")}
+        </>
+      ),
+    },
+  ];
   return (
     <>
       <Section
         title={t("Stream safety filter")}
         subtitle={t("How aggressively VAYRA rejects shady or mismatched streams before showing them in the picker.")}
       >
-        <StreamFilterPicker
+        <RadioOptionCards
           value={settings.streamFilterLevel}
           onChange={(v) => update({ streamFilterLevel: v })}
+          options={[
+            {
+              id: "strict",
+              label: t("Strict"),
+              sub: t("Default. Rejects size outliers, suspicious extensions, year/episode mismatches, season packs (for episode requests), trailers, and likely cams."),
+            },
+            {
+              id: "balanced",
+              label: t("Balanced"),
+              sub: t("Keeps the malware/year/episode-mismatch checks but allows season packs and oversized files. Same as hitting Search wider in the picker."),
+            },
+            {
+              id: "off",
+              label: t("Off"),
+              sub: t("No filtering. Every stream every addon returns shows up, including obvious junk. You'll be on your own."),
+            },
+          ]}
         />
         <StreamFilterPreview level={settings.streamFilterLevel} />
       </Section>
@@ -71,9 +167,21 @@ export function StreamingSourcesPanel({
         title={t("Picker layout")}
         subtitle={t("Condensed shows a top pick, quality tiles, and a drawer. Stremio is a flat list grouped by addon, no scoring.")}
       >
-        <PickerLayoutPicker
+        <RadioOptionCards
           value={settings.pickerLayout}
           onChange={(v) => update({ pickerLayout: v })}
+          options={[
+            {
+              id: "condensed",
+              label: t("Condensed"),
+              sub: t("Default. Top pick at the top, quality tiles, and an All-Sources drawer. VAYRA scores and ranks results."),
+            },
+            {
+              id: "stremio",
+              label: "Stremio",
+              sub: t("Flat list of sources grouped by addon, with a filter dropdown. No re-ranking. Closest match to the Stremio app's stream picker."),
+            },
+          ]}
         />
         <PickerLayoutPreview value={settings.pickerLayout} />
       </Section>
@@ -128,20 +236,20 @@ export function StreamingSourcesPanel({
           onChange={(v) => update({ adSkipEnabled: v })}
         />
         {settings.adSkipEnabled && (
-          <ToggleRow
-            label={t("Always show the report button")}
-            sub={t("Show the report button on every torrent stream, not just likely new releases.")}
-            value={settings.adReportAlwaysShow}
-            onChange={(v) => update({ adReportAlwaysShow: v })}
-          />
-        )}
-        {settings.adSkipEnabled && (
-          <ToggleRow
-            label={t("Skip injected ads automatically")}
-            sub={t("Jump past a known injected ad on its own instead of showing the Skip button.")}
-            value={settings.autoSkipAd}
-            onChange={(v) => update({ autoSkipAd: v })}
-          />
+          <>
+            <ToggleRow
+              label={t("Always show the report button")}
+              sub={t("Show the report button on every torrent stream, not just likely new releases.")}
+              value={settings.adReportAlwaysShow}
+              onChange={(v) => update({ adReportAlwaysShow: v })}
+            />
+            <ToggleRow
+              label={t("Skip injected ads automatically")}
+              sub={t("Jump past a known injected ad on its own instead of showing the Skip button.")}
+              value={settings.autoSkipAd}
+              onChange={(v) => update({ autoSkipAd: v })}
+            />
+          </>
         )}
       </Section>
 
@@ -149,9 +257,21 @@ export function StreamingSourcesPanel({
         title={t("Result order")}
         subtitle={t("VAYRA ranking puts the best-scoring sources first. Addon order follows your addon priority (organize it in Addons, Installed tab, Reorder) and keeps each addon's results in the order it returned them, like the Stremio and Vidi apps.")}
       >
-        <StreamSortPicker
+        <RadioOptionCards
           value={settings.streamSort}
           onChange={(v) => update({ streamSort: v })}
+          options={[
+            {
+              id: "harbor",
+              label: t("VAYRA ranking"),
+              sub: t("Default. VAYRA parses and scores every source and surfaces the best quality first."),
+            },
+            {
+              id: "addon",
+              label: t("Addon order"),
+              sub: t("Show each addon's results in the order it returned them, grouped by your addon list. Matches the Stremio and Vidi apps."),
+            },
+          ]}
         />
         <p className="mt-3 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
           {t("Using AIOStreams or another aggregator addon? Its own sorting and filtering happen inside the addon before VAYRA ever sees the results, then VAYRA applies the stream filter and result order above on top. If results look thinner than expected, keep one side permissive: either relax the addon's internal filters or set VAYRA's stream filter to Balanced or Off.")}
@@ -163,113 +283,24 @@ export function StreamingSourcesPanel({
         subtitle={t("Real-Debrid, TorBox, AllDebrid, Premiumize, Debrid-Link. Cached streams play direct. Keys stay local.")}
       >
         {aioHealth && <AioStatusBanner snapshot={aioHealth} />}
-        <KeyField
-          label={t("Real-Debrid API token")}
-          placeholder={t("API token")}
-          value={rdDraft}
-          onChange={setRdDraft}
-          onSave={() => saveKey("rd", rdDraft)}
-          saved={savedKey === "rd"}
-          iconSrc={realDebridLogo}
-          help={
-            <>
-              {t("Get yours at")}{" "}
-              <ExtLink href="https://real-debrid.com/apitoken">real-debrid.com/apitoken</ExtLink>.{" "}
-              {t("Used to check cache and unrestrict links. VAYRA never adds or removes torrents on its own.")}
-            </>
-          }
-          headerExtra={
-            aioHealth?.health.has("rd") ? (
-              <HealthBadge health={aioHealth.health.get("rd")} logo={aioHealth.addonLogo} />
-            ) : undefined
-          }
-        />
-        <KeyField
-          label={t("TorBox API key")}
-          placeholder={t("API key")}
-          value={tbDraft}
-          onChange={setTbDraft}
-          onSave={() => saveKey("tb", tbDraft)}
-          saved={savedKey === "tb"}
-          iconSrc={torboxLogo}
-          help={
-            <>
-              {t("Get yours at")}{" "}
-              <ExtLink href="https://torbox.app/settings">torbox.app/settings</ExtLink>.{" "}
-              {t("Same read-only usage as Real-Debrid. Also lets you queue uncached torrents from the play picker.")}
-            </>
-          }
-          headerExtra={
-            aioHealth?.health.has("tb") ? (
-              <HealthBadge health={aioHealth.health.get("tb")} logo={aioHealth.addonLogo} />
-            ) : undefined
-          }
-        />
-        <KeyField
-          label={t("AllDebrid API key")}
-          placeholder={t("API key")}
-          value={adDraft}
-          onChange={setAdDraft}
-          onSave={() => saveKey("ad", adDraft)}
-          saved={savedKey === "ad"}
-          iconSrc={allDebridLogo}
-          help={
-            <>
-              {t("Get yours at")}{" "}
-              <ExtLink href="https://alldebrid.com/apikeys/">alldebrid.com/apikeys</ExtLink>.{" "}
-              {t("AllDebrid deprecated their cache-check endpoint, so streams may show as unknown until you actually hit Play.")}
-            </>
-          }
-          headerExtra={
-            aioHealth?.health.has("ad") ? (
-              <HealthBadge health={aioHealth.health.get("ad")} logo={aioHealth.addonLogo} />
-            ) : undefined
-          }
-        />
-        <KeyField
-          label={t("Premiumize API key")}
-          placeholder={t("API key")}
-          value={pmDraft}
-          onChange={setPmDraft}
-          onSave={() => saveKey("pm", pmDraft)}
-          saved={savedKey === "pm"}
-          iconSrc={premiumizeLogo}
-          help={
-            <>
-              {t("Get yours at")}{" "}
-              <ExtLink href="https://www.premiumize.me/account">premiumize.me/account</ExtLink>.{" "}
-              {t("Uses the directdl endpoint, which skips queueing for anything already cached.")}
-            </>
-          }
-          headerExtra={
-            aioHealth?.health.has("pm") ? (
-              <HealthBadge health={aioHealth.health.get("pm")} logo={aioHealth.addonLogo} />
-            ) : undefined
-          }
-        />
-        <KeyField
-          label={t("Debrid-Link API key")}
-          placeholder={t("API key")}
-          value={dlDraft}
-          onChange={setDlDraft}
-          onSave={() => saveKey("dl", dlDraft)}
-          saved={savedKey === "dl"}
-          iconSrc={debridLinkLogo}
-          help={
-            <>
-              {t("Get yours at")}{" "}
-              <ExtLink href="https://debrid-link.com/webapp/apikey">
-                debrid-link.com/webapp/apikey
-              </ExtLink>
-              . {t("EU-hosted, fast cache check. Same read-only usage as the others.")}
-            </>
-          }
-          headerExtra={
-            aioHealth?.health.has("dl") ? (
-              <HealthBadge health={aioHealth.health.get("dl")} logo={aioHealth.addonLogo} />
-            ) : undefined
-          }
-        />
+        {debridFields.map((f) => (
+          <KeyField
+            key={f.id}
+            label={f.label}
+            placeholder={f.placeholder}
+            value={f.value}
+            onChange={f.onChange}
+            onSave={() => saveKey(f.id, f.value)}
+            saved={savedKey === f.id}
+            iconSrc={f.iconSrc}
+            help={f.help}
+            headerExtra={
+              aioHealth?.health.has(f.id) ? (
+                <HealthBadge health={aioHealth.health.get(f.id)} logo={aioHealth.addonLogo} />
+              ) : undefined
+            }
+          />
+        ))}
       </Section>
 
       <Section
@@ -304,173 +335,6 @@ export function StreamingSourcesPanel({
         )}
       </Section>
     </>
-  );
-}
-
-function StreamFilterPicker({
-  value,
-  onChange,
-}: {
-  value: "strict" | "balanced" | "off";
-  onChange: (v: "strict" | "balanced" | "off") => void;
-}) {
-  const t = useT();
-  const options: Array<{ id: "strict" | "balanced" | "off"; label: string; sub: string }> = [
-    {
-      id: "strict",
-      label: t("Strict"),
-      sub: t("Default. Rejects size outliers, suspicious extensions, year/episode mismatches, season packs (for episode requests), trailers, and likely cams."),
-    },
-    {
-      id: "balanced",
-      label: t("Balanced"),
-      sub: t("Keeps the malware/year/episode-mismatch checks but allows season packs and oversized files. Same as hitting Search wider in the picker."),
-    },
-    {
-      id: "off",
-      label: t("Off"),
-      sub: t("No filtering. Every stream every addon returns shows up, including obvious junk. You'll be on your own."),
-    },
-  ];
-  return (
-    <div className="flex flex-col gap-2.5">
-      {options.map((opt) => {
-        const selected = value === opt.id;
-        return (
-          <button
-            aria-pressed={selected}
-            key={opt.id}
-            type="button"
-            onClick={() => onChange(opt.id)}
-            className={`flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
-              selected
-                ? "border-ink bg-elevated"
-                : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
-            }`}
-          >
-            <span
-              className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                selected ? "border-ink" : "border-edge"
-              }`}
-            >
-              {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[15px] font-semibold text-ink">{opt.label}</span>
-              <span className="text-[12.5px] leading-snug text-ink-muted">{opt.sub}</span>
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function PickerLayoutPicker({
-  value,
-  onChange,
-}: {
-  value: "condensed" | "stremio";
-  onChange: (v: "condensed" | "stremio") => void;
-}) {
-  const t = useT();
-  const options: Array<{ id: "condensed" | "stremio"; label: string; sub: string }> = [
-    {
-      id: "condensed",
-      label: t("Condensed"),
-      sub: t("Default. Top pick at the top, quality tiles, and an All-Sources drawer. VAYRA scores and ranks results."),
-    },
-    {
-      id: "stremio",
-      label: "Stremio",
-      sub: t("Flat list of sources grouped by addon, with a filter dropdown. No re-ranking. Closest match to the Stremio app's stream picker."),
-    },
-  ];
-  return (
-    <div className="flex flex-col gap-2.5">
-      {options.map((opt) => {
-        const selected = value === opt.id;
-        return (
-          <button
-            aria-pressed={selected}
-            key={opt.id}
-            type="button"
-            onClick={() => onChange(opt.id)}
-            className={`flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
-              selected
-                ? "border-ink bg-elevated"
-                : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
-            }`}
-          >
-            <span
-              className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                selected ? "border-ink" : "border-edge"
-              }`}
-            >
-              {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[15px] font-semibold text-ink">{opt.label}</span>
-              <span className="text-[12.5px] leading-snug text-ink-muted">{opt.sub}</span>
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function StreamSortPicker({
-  value,
-  onChange,
-}: {
-  value: "harbor" | "addon";
-  onChange: (v: "harbor" | "addon") => void;
-}) {
-  const t = useT();
-  const options: Array<{ id: "harbor" | "addon"; label: string; sub: string }> = [
-    {
-      id: "harbor",
-      label: t("VAYRA ranking"),
-      sub: t("Default. VAYRA parses and scores every source and surfaces the best quality first."),
-    },
-    {
-      id: "addon",
-      label: t("Addon order"),
-      sub: t("Show each addon's results in the order it returned them, grouped by your addon list. Matches the Stremio and Vidi apps."),
-    },
-  ];
-  return (
-    <div className="flex flex-col gap-2.5">
-      {options.map((opt) => {
-        const selected = value === opt.id;
-        return (
-          <button
-            aria-pressed={selected}
-            key={opt.id}
-            type="button"
-            onClick={() => onChange(opt.id)}
-            className={`flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
-              selected
-                ? "border-ink bg-elevated"
-                : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
-            }`}
-          >
-            <span
-              className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                selected ? "border-ink" : "border-edge"
-              }`}
-            >
-              {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[15px] font-semibold text-ink">{opt.label}</span>
-              <span className="text-[12.5px] leading-snug text-ink-muted">{opt.sub}</span>
-            </div>
-          </button>
-        );
-      })}
-    </div>
   );
 }
 

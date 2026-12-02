@@ -5,10 +5,9 @@ import { CatAvatar } from "@/components/icons/cat-avatar";
 import {
   COLLECTION_NAV_ITEMS,
   PRIMARY_NAV_ITEMS,
-  type NavItem as NavDef,
 } from "@/chrome/nav-items";
+import { ChromeWindowStrip, useChromeNav } from "@/chrome/use-chrome-nav";
 import { AuthModal } from "@/components/auth-modal";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { TogetherButton } from "@/chrome/topbar";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { useT } from "@/lib/i18n";
@@ -16,42 +15,17 @@ import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { effectiveBinding, eventToBinding, formatBindingForDisplay, isTypingTarget } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
-import { useParental } from "@/lib/parental";
-import { useView, type View } from "@/lib/view";
-import { close, minimize, toggleMaximize, useMaximized } from "@/lib/window";
+import { useView } from "@/lib/view";
 import { OverflowNav, type NavEntry } from "@/chrome/nav-overflow";
-
-const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const PRIMARY = PRIMARY_NAV_ITEMS;
 const BAR_SECONDARY = COLLECTION_NAV_ITEMS.filter((item) => item.section === "collections");
 
 export function RoyalTopbar() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, setView, chromeHidden, isVisible, navigate, pinModal, logoMark: customMark } =
+    useChromeNav();
   const { setOpen: setSearchOpen } = useSearch();
   const t = useT();
-  const [pinFor, setPinFor] = useState<View | null>(null);
-  const maxed = useMaximized();
-
-  const themePreset =
-    settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  const customMark = themePreset?.logo?.mark ?? null;
-
-  const isVisible = (item: NavDef) => {
-    if (item.view === "vod" && !settings.showPlaylistsTab) return false;
-    if (item.hideKey && settings.hideContent[item.hideKey]) return false;
-    if (locked && item.parentalKey && hiddenTabs[item.parentalKey]) return false;
-    return true;
-  };
-
-  const navigate = (item: NavDef) => {
-    const needsPin = locked && (item.pinGated || (item.parentalKey && hiddenTabs[item.parentalKey]));
-    if (needsPin) setPinFor(item.view);
-    else setView(item.view);
-  };
 
   const navEntries: NavEntry[] = [...PRIMARY, ...BAR_SECONDARY].filter(isVisible).map((item) => {
     const active = view === item.view;
@@ -136,48 +110,11 @@ export function RoyalTopbar() {
               onOpenSettings={() => setView("settings")}
               settingsActive={view === "settings"}
             />
-            {IS_TAURI && !settings.useNativeTitleBar && (
-              <div className="ms-0.5 flex items-center gap-1">
-                <WinBtn onClick={minimize} label={t("chrome.minimize")}>
-                  <path d="M3 6.5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </WinBtn>
-                <WinBtn onClick={toggleMaximize} label={maxed ? t("chrome.restore") : t("chrome.maximize")}>
-                  {maxed ? (
-                    <>
-                      <rect x="2.5" y="4.5" width="6" height="6" stroke="currentColor" strokeWidth="1.4" rx="1" />
-                      <path
-                        d="M5 4.5V3a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-.5.5H9"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        fill="none"
-                      />
-                    </>
-                  ) : (
-                    <rect x="3" y="3" width="7" height="7" stroke="currentColor" strokeWidth="1.4" rx="1.2" />
-                  )}
-                </WinBtn>
-                <WinBtn onClick={close} label={t("common.close")} danger>
-                  <path d="M3.5 3.5l6 6M9.5 3.5l-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </WinBtn>
-              </div>
-            )}
+            <ChromeWindowStrip variant="royal" showRestore />
           </div>
         </div>
       </header>
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }
@@ -219,36 +156,6 @@ function SearchPill({ onOpen }: { onOpen: () => void }) {
       <kbd className="ms-2 hidden items-center rounded-[5px] border border-edge-soft bg-elevated/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase leading-none text-ink-subtle md:flex">
         {formatBindingForDisplay(binding)}
       </kbd>
-    </button>
-  );
-}
-
-function WinBtn({
-  onClick,
-  label,
-  danger,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  danger?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={`flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-ink-subtle transition-colors duration-150 hover:bg-elevated ${
-        danger
-          ? "hover:border-[color-mix(in_srgb,var(--color-danger)_45%,transparent)] hover:text-danger"
-          : "hover:border-[color-mix(in_srgb,var(--color-accent)_40%,transparent)] hover:text-ink"
-      }`}
-    >
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-        {children}
-      </svg>
     </button>
   );
 }

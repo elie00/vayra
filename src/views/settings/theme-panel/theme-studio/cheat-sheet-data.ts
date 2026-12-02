@@ -31,24 +31,6 @@ export const EASING_TOKENS: TokenRow[] = [
   { name: "--ease-in-out", type: "easing", defaultValue: "cubic-bezier(0.65, 0, 0.35, 1)", desc: "Continuous loops, breathing animations." },
 ];
 
-export type QuickStep = { step: string; detail: string };
-
-export const QUICKSTART: QuickStep[] = [
-  { step: "Start from a theme", detail: "Open the Theme Studio. Begin from a built-in look or from scratch." },
-  { step: "Set colors and fonts", detail: "The Look tab drives the 12 color tokens and the type pairing. The live sample updates instantly." },
-  { step: "Choose a layout", detail: "The Layout tab picks where navigation lives. Custom hides built-in chrome and your own HTML takes over." },
-  { step: "Build custom chrome visually", detail: "On Custom, the builder makes a sidebar or top bar with no code. Wire items to window.vayra.navigate()." },
-  { step: "Go deeper with code", detail: "Open the code editor for raw CSS, HTML and JS layered over the whole app. Everything below is fair to target." },
-  { step: "Save or export", detail: "Save adds it to Your themes. Export writes a .harborstyle file you can share with anyone." },
-];
-
-export type HarborApi = { call: string; desc: string };
-
-export const WINDOW_HARBOR: HarborApi[] = [
-  { call: "window.vayra.navigate(view)", desc: "Switch the app to a view. Pass a view id below, e.g. window.vayra.navigate('movies')." },
-  { call: "window.vayra.back()", desc: "Go back one step, same as the back button." },
-];
-
 export type DataAttr = {
   attr: string;
   values: string[];
@@ -169,25 +151,3 @@ export const VIEW_NAMES: ViewName[] = [
   { id: "library", label: "My Library" },
   { id: "settings", label: "Settings" },
 ];
-
-export type FormatField = { key: string; example: string; desc: string };
-
-export const FORMAT_FIELDS: FormatField[] = [
-  { key: "name", example: "name: Midnight", desc: "Required. Shown in the theme picker." },
-  { key: "blurb", example: "blurb: Neon on black.", desc: "One-line description." },
-  { key: "layout", example: "layout: custom", desc: "sidebar, topdock, rail, stremio, minui, or custom." },
-  { key: "card", example: "card: flat", desc: "flat, glass, stremio, minui, crunch, noir, or custom." },
-  { key: "button", example: "button: flat", desc: "flat, glossy, minui, crunch, noir, or custom." },
-  { key: "font", example: "font: sentient-switzer", desc: "A font-pair id (see Typography in the studio)." },
-  { key: "bokeh", example: "bokeh: false", desc: "true or false. Floating orbs over the canvas." },
-  { key: "swatch", example: "swatch: #0a0d14, #181d28, #7b5cff", desc: "Three hex colors for the picker preview." },
-  { key: "@tokens", example: "@tokens\n--color-canvas: #0a0d14", desc: "Required block. The 12 color variables, one per line." },
-  { key: "@css", example: "@css\n.pick-card { border-radius: 0; }", desc: "Raw CSS layered over the whole app." },
-  { key: "@html", example: "@html\n<aside>...</aside>", desc: "Raw HTML overlay. Your chrome when layout is custom." },
-  { key: "@js", example: "@js\nconsole.info('loaded')", desc: "Runs once when the theme loads." },
-];
-
-export function tokensCssBlock(): string {
-  const lines = COLOR_TOKENS.map((t) => `  ${t.name}: ${t.defaultValue};`);
-  return `:root {\n${lines.join("\n")}\n}`;
-}

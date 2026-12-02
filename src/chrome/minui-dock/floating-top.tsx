@@ -1,5 +1,6 @@
 import { ArrowLeft, LogOut, Pencil, Search, Settings as SettingsIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ChromeWindowStrip, resolveThemeLogos } from "@/chrome/use-chrome-nav";
 import { CatAvatar } from "@/components/icons/cat-avatar";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { RecordingPill } from "@/chrome/recording-pill";
@@ -9,11 +10,7 @@ import { useT } from "@/lib/i18n";
 import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
 import { useView } from "@/lib/view";
-import { close, minimize, toggleMaximize } from "@/lib/window";
-
-const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export function FloatingTop() {
   const { view, setView, chromeHidden, canGoBack, goBack, topKind, exitPlayback } = useView();
@@ -21,9 +18,7 @@ export function FloatingTop() {
   const { setOpen: setSearchOpen } = useSearch();
   const t = useT();
 
-  const themePreset =
-    settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  const customMark = themePreset?.logo?.mark ?? null;
+  const { mark: customMark } = resolveThemeLogos(settings.theme.preset);
   const liveActive = view === "live";
   const showBack = canGoBack && topKind !== "home" && topKind !== "picker";
   const onBack = () => (topKind === "picker" ? exitPlayback() : goBack());
@@ -66,19 +61,7 @@ export function FloatingTop() {
           <span className="hidden sm:inline">{t("common.search")}</span>
         </PillBtn>
         <ProfilePill onOpenSettings={() => setView("settings")} settingsActive={view === "settings"} />
-        {IS_TAURI && !settings.useNativeTitleBar && (
-          <div className="ms-1 flex items-center gap-1">
-            <WinBtn onClick={minimize} label={t("chrome.minimize")}>
-              <path d="M3 6.5h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </WinBtn>
-            <WinBtn onClick={toggleMaximize} label={t("chrome.maximize")}>
-              <rect x="3" y="3" width="7" height="7" stroke="currentColor" strokeWidth="1.5" rx="1.5" />
-            </WinBtn>
-            <WinBtn onClick={close} label={t("common.close")} danger>
-              <path d="M3.5 3.5l6 6M9.5 3.5l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </WinBtn>
-          </div>
-        )}
+        <ChromeWindowStrip variant="minui" />
       </div>
     </div>
   );
@@ -102,32 +85,6 @@ function PillBtn({
       className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-surface px-3.5 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.18)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)]"
     >
       {children}
-    </button>
-  );
-}
-
-function WinBtn({
-  onClick,
-  label,
-  danger,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={`flex h-9 w-9 items-center justify-center rounded-full border border-edge-soft bg-surface text-ink-muted shadow-[0_2px_6px_-4px_rgba(15,15,18,0.18)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px ${danger ? "hover:border-danger/40 hover:text-danger" : "hover:border-edge hover:text-ink"}`}
-    >
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-        {children}
-      </svg>
     </button>
   );
 }

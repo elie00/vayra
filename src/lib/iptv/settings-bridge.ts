@@ -2,12 +2,22 @@ import type { XtreamContainer } from "./xtream";
 
 const STORAGE_KEY = "harbor.settings";
 
+let cachedRaw: string | null = null;
+let cachedParsed: Record<string, unknown> = {};
+
 function readSettings(): Record<string, unknown> {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      cachedRaw = null;
+      cachedParsed = {};
+      return cachedParsed;
+    }
+    if (raw === cachedRaw) return cachedParsed;
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    cachedRaw = raw;
+    cachedParsed = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    return cachedParsed;
   } catch {
     return {};
   }

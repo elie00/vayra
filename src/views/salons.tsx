@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { RadioTower, Settings as SettingsIcon, Users } from "lucide-react";
+import { ArrowLeft, RadioTower, Settings as SettingsIcon, Users } from "lucide-react";
 import { useCira } from "@/lib/cira/provider";
 import { useT } from "@/lib/i18n";
 import { hasNativeDesktopUx } from "@/lib/platform";
@@ -18,8 +18,9 @@ export function SalonsView({ active }: { active: boolean }) {
 
   const { status, me, autoProvisioning, retryProvision, inbox } = useCira();
   const { invitations, activeRoom } = useVara();
-  const { openSettings } = useView();
+  const { openSettings, canGoBack, goBack, meta } = useView();
   const [tab, setTab] = useState<SalonsSubTab>("rooms");
+  const backLabel = meta ? t("Back to {title}", { title: meta.name }) : t("common.back");
 
   const incomingInvitationsCount = invitations.filter((inv) => inv.direction === "incoming").length;
 
@@ -38,6 +39,18 @@ export function SalonsView({ active }: { active: boolean }) {
     >
       <div data-tauri-drag-region className="flex w-full flex-col gap-6">
         <header className="flex flex-col gap-5">
+          {canGoBack && (
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={goBack}
+                className="mac-secondary-button inline-flex h-9 max-w-full items-center gap-2"
+              >
+                <ArrowLeft size={14} strokeWidth={2.1} className="dir-icon shrink-0" />
+                <span className="truncate">{backLabel}</span>
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className="vayra-kicker">{t("Circle")}</span>

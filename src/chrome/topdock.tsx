@@ -1,59 +1,28 @@
-import { useEffect, useRef, useState } from "react";
-import { LogOut, Pencil, Search, Settings as SettingsIcon } from "lucide-react";
+import { Search } from "lucide-react";
 import { HarborMark } from "@/components/icons/harbor-mark";
-import { CatAvatar } from "@/components/icons/cat-avatar";
 import {
   COLLECTION_NAV_ITEMS,
   PRIMARY_NAV_ITEMS,
-  type NavItem as Tab,
 } from "@/chrome/nav-items";
+import { ChromeWindowStrip, useChromeNav } from "@/chrome/use-chrome-nav";
+import { ProfileChipCompact } from "@/chrome/cinematic-overlay/profile-chip-compact";
 import { RecordingPill } from "@/chrome/recording-pill";
 import { TogetherButton } from "@/chrome/topbar";
-import { useVayraAccount } from "@/lib/vayra-account";
 import { useT } from "@/lib/i18n";
-import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
-import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
-import { useParental } from "@/lib/parental";
-import { useView, type View } from "@/lib/view";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
-import { close, minimize, toggleMaximize, useMaximized } from "@/lib/window";
 import { OverflowNav, type NavEntry } from "@/chrome/nav-overflow";
-
-const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const PRIMARY = PRIMARY_NAV_ITEMS;
 const SECONDARY = COLLECTION_NAV_ITEMS.filter((item) => item.section === "collections");
 
 export function TopDock() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, setView, chromeHidden, settings, isVisible, navigate, pinModal, logoMark: customMark } =
+    useChromeNav();
   const { setOpen: setSearchOpen } = useSearch();
   const t = useT();
-  const [pinFor, setPinFor] = useState<View | null>(null);
-  const maxed = useMaximized();
-
-  const themePreset =
-    settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  const customMark = themePreset?.logo?.mark ?? null;
-
-  const navigate = (tab: Tab) => {
-    if (tab.parentalKey && locked && hiddenTabs[tab.parentalKey]) {
-      setPinFor(tab.view);
-      return;
-    }
-    setView(tab.view);
-  };
 
   const navEntries: NavEntry[] = [...PRIMARY, ...SECONDARY]
-    .filter(
-      (tab) =>
-        (tab.view !== "vod" || settings.showPlaylistsTab) &&
-        (!tab.hideKey || !settings.hideContent[tab.hideKey]) &&
-        (!tab.parentalKey || !locked || !hiddenTabs[tab.parentalKey]),
-    )
+    .filter(isVisible)
     .map((tab) => {
       const active = view === tab.view;
       const label = t(tab.label);
@@ -106,7 +75,7 @@ export function TopDock() {
             ) : (
               <HarborMark className="h-7 w-7" />
             )}
-            {themePreset?.id === "crunch" && (
+            {settings.theme.preset === "crunch" && (
               <span className="font-display text-[22px] font-bold leading-none text-ink">
                 VAYRA
               </span>
@@ -133,43 +102,11 @@ export function TopDock() {
               <Search size={15} strokeWidth={2.2} />
             </IconBtn>
             <ProfileChipCompact onOpenSettings={() => setView("settings")} settingsActive={view === "settings"} />
-            {IS_TAURI && !settings.useNativeTitleBar && (
-              <div className="ms-1 flex items-center gap-0.5">
-                <WinBtn onClick={minimize} label={t("chrome.minimize")}>
-                  <path d="M3 6.5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </WinBtn>
-                <WinBtn onClick={toggleMaximize} label={maxed ? t("chrome.restore") : t("chrome.maximize")}>
-                  {maxed ? (
-                    <>
-                      <rect x="2.5" y="4.5" width="6" height="6" stroke="currentColor" strokeWidth="1.4" rx="1" />
-                      <path d="M5 4.5V3a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-.5.5H9" stroke="currentColor" strokeWidth="1.4" fill="none" />
-                    </>
-                  ) : (
-                    <rect x="3" y="3" width="7" height="7" stroke="currentColor" strokeWidth="1.4" rx="1.2" />
-                  )}
-                </WinBtn>
-                <WinBtn onClick={close} label={t("common.close")}>
-                  <path d="M3.5 3.5l6 6M9.5 3.5l-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </WinBtn>
-              </div>
-            )}
+            <ChromeWindowStrip variant="glass" showRestore />
           </div>
         </div>
       </header>
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }
@@ -199,130 +136,5 @@ function IconBtn({
     >
       {children}
     </button>
-  );
-}
-
-function WinBtn({
-  onClick,
-  label,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-white/15 hover:text-ink"
-    >
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-        {children}
-      </svg>
-    </button>
-  );
-}
-
-function ProfileChipCompact({
-  onOpenSettings,
-  settingsActive,
-}: {
-  onOpenSettings: () => void;
-  settingsActive: boolean;
-}) {
-  const { user, signOut } = useVayraAccount();
-  const { settings } = useSettings();
-  const { activeProfile } = useProfiles();
-  const { openSettings } = useView();
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  const name =
-    activeProfile?.name ?? user?.email?.split("@")[0] ?? t("profile.fallback");
-  const color = activeProfile?.color ?? "#7cd6ff";
-  const avatarSrc = activeProfile?.avatar ?? settings.harborAvatar ?? null;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        data-open={String(open)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-full ps-1 pe-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-white/12 hover:text-ink"
-      >
-        <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-white/25"
-          style={{ background: color }}
-        >
-          {avatarSrc ? (
-            <img src={avatarSrc} alt="" className="h-full w-full object-cover" draggable={false} />
-          ) : (
-            <CatAvatar className="h-full w-full" />
-          )}
-        </span>
-        <span className="hidden max-w-[8rem] truncate sm:inline">{name}</span>
-      </button>
-      {open && (
-        <div className="harbor-profile-dropdown absolute end-0 top-[calc(100%+8px)] z-40 w-60 overflow-hidden rounded-2xl border border-white/15 bg-canvas/95 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
-          <div className="border-b border-white/10 px-4 py-3">
-            <div className="text-[13.5px] font-semibold text-ink">{name}</div>
-            {user?.email && (
-              <div className="truncate text-[11.5px] text-ink-subtle">{user.email}</div>
-            )}
-          </div>
-          <div className="flex flex-col">
-            <button
-              type="button"
-              onClick={() => {
-                openSettings("account");
-                setOpen(false);
-              }}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
-            >
-              <Pencil size={13} strokeWidth={2.2} /> {t("Edit profile")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenSettings();
-                setOpen(false);
-              }}
-              className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] transition-colors hover:bg-white/10 ${
-                settingsActive ? "text-ink" : "text-ink-muted hover:text-ink"
-              }`}
-            >
-              <SettingsIcon size={13} strokeWidth={2.2} /> {t("nav.settings")}
-            </button>
-            {user && (
-              <button
-                type="button"
-                onClick={() => {
-                  void signOut();
-                  setOpen(false);
-                }}
-                className="flex items-center gap-2.5 border-t border-white/10 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
-              >
-                <LogOut size={13} strokeWidth={2.2} /> {t("Sign out")}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
   );
 }

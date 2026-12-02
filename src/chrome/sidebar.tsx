@@ -7,6 +7,7 @@ import {
   NAV_ITEMS,
   type NavItem as CanonicalNavItem,
 } from "@/chrome/nav-items";
+import { resolveThemeLogos, useChromeNav } from "@/chrome/use-chrome-nav";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
 import { useSalonsIndicator } from "@/chrome/sidebar/use-salons-indicator";
 import { useActiveDownloadCount } from "@/lib/download/downloads-store";
@@ -14,9 +15,8 @@ import { effectiveBinding, formatBindingForDisplay } from "@/lib/hotkeys";
 import { useT } from "@/lib/i18n";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
-import { useParental, type LockableTab } from "@/lib/parental";
+import { useParental } from "@/lib/parental";
 import { useView, type View } from "@/lib/view";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
 import { desktopUx, hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
@@ -25,7 +25,7 @@ import { setNavDrawer, useNavDrawer } from "@/lib/nav-drawer";
 
 export function Sidebar() {
   const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
+  const { locked, unlock } = useParental();
   const { settings } = useSettings();
   const t = useT();
   const [pendingPinView, setPendingPinView] = useState<View | null>(null);
@@ -39,10 +39,7 @@ export function Sidebar() {
     if (mobile) setNavDrawer(false);
   };
 
-  const themePreset =
-    settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  const customMark = themePreset?.logo?.mark ?? null;
-  const customWordmark = themePreset?.logo?.wordmark ?? null;
+  const { mark: customMark, wordmark: customWordmark } = resolveThemeLogos(settings.theme.preset);
   const collapsed = mobile ? true : settings.sidebarCollapsed;
 
   return (
@@ -130,7 +127,6 @@ export function Sidebar() {
           setView={navigate}
           locked={locked}
           collapsed={collapsed}
-          hiddenTabs={hiddenTabs}
           onPinNav={(v) => setPendingPinView(v)}
         />
         <div className={`relative p-2.5 ${collapsed ? "" : "min-[960px]:px-3.5 min-[960px]:pb-3.5 min-[960px]:pt-2.5"}`}>
@@ -226,26 +222,19 @@ function ScrollableNav({
   setView,
   locked,
   collapsed,
-  hiddenTabs,
   onPinNav,
 }: {
   view: View;
   setView: (v: View) => void;
   locked: boolean;
   collapsed: boolean;
-  hiddenTabs: Record<LockableTab, boolean>;
   onPinNav: (v: View) => void;
 }) {
   const { settings, update } = useSettings();
+  const { isVisible: isItemVisible } = useChromeNav();
   const activeDownloads = useActiveDownloadCount();
   const salonsIndicator = useSalonsIndicator();
   const t = useT();
-  const isItemVisible = (item: CanonicalNavItem) => {
-    if (item.view === "vod" && !settings.showPlaylistsTab) return false;
-    if (item.hideKey && settings.hideContent[item.hideKey]) return false;
-    if (locked && item.parentalKey && hiddenTabs[item.parentalKey]) return false;
-    return true;
-  };
   const mac = hasNativeDesktopUx();
   const pins = sanitizeMacPins(settings.macPinnedViews);
   const visiblePrimary = (mac ? MAC_PRIMARY_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!) : PRIMARY_NAV_ITEMS).filter(isItemVisible);

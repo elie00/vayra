@@ -1,6 +1,5 @@
 const rails: Record<string, string> = {
   Favorites: "Favoris",
-  "My Watchlist": "Ma watchlist",
 
   "Trending This Week": "Tendances de la semaine",
   "In Theaters Now": "Actuellement au cinéma",
@@ -26,7 +25,6 @@ const rails: Record<string, string> = {
   Adventure: "Aventure",
   Documentaries: "Documentaires",
   Mystery: "Mystère",
-  Fantasy: "Fantasy",
   "Drama Series": "Séries dramatiques",
   "Comedy Series": "Séries comiques",
   "Crime Series": "Séries policières",
@@ -87,10 +85,7 @@ const rails: Record<string, string> = {
   Psychological: "Psychologique",
   "Horror & Supernatural": "Horreur et surnaturel",
 
-  "This Morning": "Ce matin",
   "This Afternoon": "Cet après-midi",
-  Tonight: "Ce soir",
-  "Late Night": "Tard dans la nuit",
 
   "Comfort Watch": "Visionnage réconfortant",
   "Mind Benders": "Casse-têtes",

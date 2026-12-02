@@ -57,26 +57,55 @@ const NEUTRAL_PRIORITY_BUMP = new Set([
   "DOCUMENTARY",
 ]);
 
+const COLLATOR = new Intl.Collator();
+
+function scoreGroupPrepared(
+  group: string,
+  regionTokens: string[],
+  langEntries: string[][],
+): number {
+  const tokens = tokenize(group);
+  if (tokens.length === 0) return 0;
+  const head = tokens[0];
+  for (let i = 0; i < regionTokens.length; i++) {
+    if (regionTokens[i] === head) return 100;
+  }
+  for (let i = 0; i < regionTokens.length; i++) {
+    if (tokens.includes(regionTokens[i])) return 80;
+  }
+  for (let i = 0; i < langEntries.length; i++) {
+    const langTokens = langEntries[i];
+    if (langTokens.length === 0) continue;
+    for (let j = 0; j < langTokens.length; j++) {
+      if (langTokens[j] === head) return 60 - i * 5;
+    }
+    for (let j = 0; j < langTokens.length; j++) {
+      if (tokens.includes(langTokens[j])) return 45 - i * 5;
+    }
+  }
+  if (NEUTRAL_PRIORITY_BUMP.has(head)) return 5;
+  return 0;
+}
+
+function prepareRelevanceContext(region: string, preferredLanguages: string[]): {
+  regionTokens: string[];
+  langEntries: string[][];
+} {
+  const regionTokens = REGION_TO_TOKENS[region.toUpperCase()] ?? [];
+  const langEntries: string[][] = new Array(preferredLanguages.length);
+  for (let i = 0; i < preferredLanguages.length; i++) {
+    langEntries[i] = LANG_TO_TOKENS[preferredLanguages[i].toLowerCase()] ?? [];
+  }
+  return { regionTokens, langEntries };
+}
+
 export function scoreGroupForUser(
   group: string,
   region: string,
   preferredLanguages: string[],
 ): number {
-  const tokens = tokenize(group);
-  if (tokens.length === 0) return 0;
-  const head = tokens[0];
-  const regionTokens = REGION_TO_TOKENS[region.toUpperCase()] ?? [];
-  if (regionTokens.includes(head)) return 100;
-  if (regionTokens.some((t) => tokens.includes(t))) return 80;
-  for (let i = 0; i < preferredLanguages.length; i++) {
-    const lang = preferredLanguages[i].toLowerCase();
-    const langTokens = LANG_TO_TOKENS[lang];
-    if (!langTokens) continue;
-    if (langTokens.includes(head)) return 60 - i * 5;
-    if (langTokens.some((t) => tokens.includes(t))) return 45 - i * 5;
-  }
-  if (NEUTRAL_PRIORITY_BUMP.has(head)) return 5;
-  return 0;
+  const { regionTokens, langEntries } = prepareRelevanceContext(region, preferredLanguages);
+  return scoreGroupPrepared(group, regionTokens, langEntries);
 }
 
 export function sortGroupsByRelevance(
@@ -84,24 +113,34 @@ export function sortGroupsByRelevance(
   region: string,
   preferredLanguages: string[],
 ): string[] {
+  const { regionTokens, langEntries } = prepareRelevanceContext(region, preferredLanguages);
+  const scoreMap = new Map<string, number>();
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    if (!scoreMap.has(g)) {
+      scoreMap.set(g, scoreGroupPrepared(g, regionTokens, langEntries));
+    }
+  }
   return [...groups].sort((a, b) => {
-    const sa = scoreGroupForUser(a, region, preferredLanguages);
-    const sb = scoreGroupForUser(b, region, preferredLanguages);
+    const sa = scoreMap.get(a)!;
+    const sb = scoreMap.get(b)!;
     if (sa !== sb) return sb - sa;
-    return a.localeCompare(b);
+    return COLLATOR.compare(a, b);
   });
 }
 
 export function sortChannelsByGroupRelevance<
   T extends { group: string | null },
 >(channels: T[], region: string, preferredLanguages: string[]): T[] {
+  const { regionTokens, langEntries } = prepareRelevanceContext(region, preferredLanguages);
   const scoreCache = new Map<string, number>();
   const scoreOf = (group: string | null): number => {
     if (!group) return -1;
-    const cached = scoreCache.get(group);
-    if (cached !== undefined) return cached;
-    const v = scoreGroupForUser(group, region, preferredLanguages);
-    scoreCache.set(group, v);
+    let v = scoreCache.get(group);
+    if (v === undefined) {
+      v = scoreGroupPrepared(group, regionTokens, langEntries);
+      scoreCache.set(group, v);
+    }
     return v;
   };
   return [...channels].sort((a, b) => {
@@ -110,15 +149,20 @@ export function sortChannelsByGroupRelevance<
     if (sa !== sb) return sb - sa;
     const ga = a.group ?? "";
     const gb = b.group ?? "";
-    if (ga !== gb) return ga.localeCompare(gb);
+    if (ga !== gb) return COLLATOR.compare(ga, gb);
     return 0;
   });
 }
 
+const TOKEN_SPLIT_RE = /[\s|/_\-:]+/;
+const NON_UPPER_RE = /[^A-Z]/g;
+
 function tokenize(group: string): string[] {
-  return group
-    .toUpperCase()
-    .split(/[\s|/_\-:]+/)
-    .map((t) => t.replace(/[^A-Z]/g, ""))
-    .filter(Boolean);
+  const parts = group.toUpperCase().split(TOKEN_SPLIT_RE);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const cleaned = parts[i].replace(NON_UPPER_RE, "");
+    if (cleaned) out.push(cleaned);
+  }
+  return out;
 }

@@ -15,6 +15,7 @@ import {
   useCachedEngineFiles,
 } from "@/lib/torrent/engine-cache";
 import { useView, type PlayEpisode } from "@/lib/view";
+import { rememberSeriesSeason } from "@/lib/season-memory";
 import { useT } from "@/lib/i18n";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 
@@ -63,6 +64,7 @@ export function EpisodeDownloadButton({
 
   const onClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (episode?.season != null) rememberSeriesSeason(meta.id, episode.season);
     if (downloading && dl) {
       pauseDownload(dl.id);
       return;

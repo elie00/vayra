@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { STANDARD_NAV_ITEMS, type NavItem as DockItem } from "@/chrome/nav-items";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
+import { STANDARD_NAV_ITEMS } from "@/chrome/nav-items";
+import { useChromeNav } from "@/chrome/use-chrome-nav";
 import { useT } from "@/lib/i18n";
-import { useParental } from "@/lib/parental";
-import { useSettings } from "@/lib/settings";
-import { useView, type View } from "@/lib/view";
 import { DockButton } from "./minui-dock/dock-button";
 import { FloatingTop } from "./minui-dock/floating-top";
 
@@ -16,11 +13,8 @@ const MAG_RANGE = 140;
 const MAG_PEAK = 1.42;
 
 export function MinUIDock() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, chromeHidden, isVisible, navigate, pinModal } = useChromeNav();
   const t = useT();
-  const [pinFor, setPinFor] = useState<View | null>(null);
   const [cursor, setCursor] = useState<number | null>(null);
   const [mounted, setMounted] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -31,12 +25,7 @@ export function MinUIDock() {
     return () => window.cancelAnimationFrame(id);
   }, []);
 
-  const visible = ITEMS.filter((it) => {
-    if (it.view === "vod" && !settings.showPlaylistsTab) return false;
-    if (it.hideKey && settings.hideContent[it.hideKey]) return false;
-    if (it.parentalKey && locked && hiddenTabs[it.parentalKey]) return false;
-    return true;
-  });
+  const visible = ITEMS.filter(isVisible);
 
   const computeCenters = (scales: number[]) => {
     const centers: number[] = [];
@@ -57,14 +46,6 @@ export function MinUIDock() {
     firstPassScales = centers.map((c) => magnify(Math.abs(cursor - c)));
   }
   buttonCentersRef.current = computeCenters(firstPassScales);
-
-  const navigate = (it: DockItem) => {
-    if (locked && (it.pinGated || (it.parentalKey && hiddenTabs[it.parentalKey]))) {
-      setPinFor(it.view);
-      return;
-    }
-    setView(it.view);
-  };
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!trackRef.current) return;
@@ -125,20 +106,7 @@ export function MinUIDock() {
           </div>
         </div>
       </div>
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }

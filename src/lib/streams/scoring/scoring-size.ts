@@ -9,10 +9,15 @@ const LOSSY_TRUSTED_GROUPS = new Set(["YTS", "YIFY", "YTSAG", "YTS-AG"]);
 export function camInFilenamePenalty(s: ParsedStream): number {
   if (s.source === "CAM" || s.source === "TS" || s.source === "HDTS" || s.source === "TC") return 0;
   if (s.resolution !== "1080p" && s.resolution !== "4K") return 0;
-  const haystack = [s.name, s.title, s.behaviorHints?.filename, s.behaviorHints?.fileName, s.description]
-    .filter((v): v is string => typeof v === "string")
-    .join(" \n ");
-  if (!CAM_MARKER_RX.test(haystack)) return 0;
+  const bhFn = s.behaviorHints?.filename;
+  const bhFn2 = s.behaviorHints?.fileName;
+  const hit =
+    (typeof s.name === "string" && CAM_MARKER_RX.test(s.name)) ||
+    (typeof s.title === "string" && CAM_MARKER_RX.test(s.title)) ||
+    (typeof bhFn === "string" && CAM_MARKER_RX.test(bhFn)) ||
+    (typeof bhFn2 === "string" && CAM_MARKER_RX.test(bhFn2)) ||
+    (typeof s.description === "string" && CAM_MARKER_RX.test(s.description));
+  if (!hit) return 0;
   return s.resolution === "4K" ? -200 : -100;
 }
 
@@ -29,14 +34,24 @@ export function sizeMislabelPenalty(s: ParsedStream, expectedMin: number | null)
   return 0;
 }
 
-export function impossiblySmallMoviePenalty(s: ParsedStream, opts: ScoreOptions): ScoreReason {
+function resolveReleaseDays(releaseDate: string | null | undefined, precomputedDays?: number | null): number | null {
+  if (precomputedDays !== undefined) return precomputedDays;
+  if (!releaseDate) return null;
+  const t = Date.parse(releaseDate);
+  return Number.isNaN(t) ? null : (Date.now() - t) / 86_400_000;
+}
+
+export function impossiblySmallMoviePenalty(
+  s: ParsedStream,
+  opts: ScoreOptions,
+  precomputedDays?: number | null,
+): ScoreReason {
   if (opts.mediaKind === "series") return { signal: "tiny-skip-series", delta: 0 };
   if (!s.size) return { signal: "tiny-skip-no-size", delta: 0 };
   if (!opts.releaseDate) return { signal: "tiny-skip-no-date", delta: 0 };
 
-  const t = Date.parse(opts.releaseDate);
-  if (Number.isNaN(t)) return { signal: "tiny-skip-bad-date", delta: 0 };
-  const days = (Date.now() - t) / 86_400_000;
+  const days = resolveReleaseDays(opts.releaseDate, precomputedDays);
+  if (days === null) return { signal: "tiny-skip-bad-date", delta: 0 };
   if (days >= 90) return { signal: "tiny-skip-mature", delta: 0 };
 
   const isTheaterCapture =
@@ -55,12 +70,15 @@ export function impossiblySmallMoviePenalty(s: ParsedStream, opts: ScoreOptions)
   return { signal: "tiny-ok", delta: 0 };
 }
 
-export function undersizedNewReleasePenalty(s: ParsedStream, opts: ScoreOptions): ScoreReason {
+export function undersizedNewReleasePenalty(
+  s: ParsedStream,
+  opts: ScoreOptions,
+  precomputedDays?: number | null,
+): ScoreReason {
   if (opts.mediaKind === "series") return { signal: "undersized-skip-series", delta: 0 };
   if (!opts.releaseDate || !s.size) return { signal: "undersized-skip-no-data", delta: 0 };
-  const t = Date.parse(opts.releaseDate);
-  if (Number.isNaN(t)) return { signal: "undersized-skip-bad-date", delta: 0 };
-  const days = (Date.now() - t) / 86_400_000;
+  const days = resolveReleaseDays(opts.releaseDate, precomputedDays);
+  if (days === null) return { signal: "undersized-skip-bad-date", delta: 0 };
   if (days >= 90) return { signal: "undersized-skip-mature", delta: 0 };
 
   const isTheaterCapture =

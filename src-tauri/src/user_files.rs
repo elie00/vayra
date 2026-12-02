@@ -230,14 +230,76 @@ pub async fn vayra_write_text_file(path: String, contents: String) -> Result<(),
         .map_err(|e| format!("{}: {}", path, e))
 }
 
+fn is_forbidden_ipv4(v4: std::net::Ipv4Addr) -> bool {
+    let o = v4.octets();
+    let is_cgnat = o[0] == 100 && (o[1] & 0b1100_0000) == 64;
+    let is_benchmark = o[0] == 198 && (o[1] == 18 || o[1] == 19);
+    v4.is_private()
+        || v4.is_loopback()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_multicast()
+        || is_cgnat
+        || is_benchmark
+}
+
+fn is_forbidden_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => is_forbidden_ipv4(v4),
+        std::net::IpAddr::V6(v6) => {
+            if let Some(mapped) = v6.to_ipv4_mapped() {
+                return is_forbidden_ipv4(mapped);
+            }
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || v6.is_unique_local()
+                || v6.is_unicast_link_local()
+        }
+    }
+}
+
+async fn validate_public_url(parsed: &url::Url) -> Result<Vec<std::net::SocketAddr>, String> {
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(format!("unsupported url scheme: {}", parsed.scheme()));
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "missing url host".to_string())?;
+    let trimmed = host.trim_start_matches('[').trim_end_matches(']');
+    if trimmed.eq_ignore_ascii_case("localhost") || trimmed.to_ascii_lowercase().ends_with(".localhost") {
+        return Err("blocked local/private host".to_string());
+    }
+    let port = parsed
+        .port_or_known_default()
+        .ok_or_else(|| "missing url port".to_string())?;
+    if let Ok(ip) = trimmed.parse::<std::net::IpAddr>() {
+        if is_forbidden_ip(ip) {
+            return Err(format!("blocked private/loopback IP: {}", ip));
+        }
+        return Ok(vec![std::net::SocketAddr::new(ip, port)]);
+    }
+    let resolved: Vec<std::net::SocketAddr> = tokio::net::lookup_host((trimmed, port))
+        .await
+        .map_err(|e| format!("dns lookup: {}", e))?
+        .collect();
+    if resolved.is_empty() {
+        return Err("dns returned no addresses".to_string());
+    }
+    for addr in &resolved {
+        if is_forbidden_ip(addr.ip()) {
+            return Err(format!("blocked private/loopback resolved IP: {}", addr.ip()));
+        }
+    }
+    Ok(resolved)
+}
+
 /// Fetch a URL straight to a file. Artwork alongside an exported .nfo runs to
 /// hundreds of kilobytes a piece, which has no business crossing the IPC bridge.
 #[tauri::command]
 pub async fn vayra_download_to_file(url: String, dest: String) -> Result<(), String> {
-    let parsed = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(format!("unsupported url scheme: {}", parsed.scheme()));
-    }
+    let mut current = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
     let raw_dest = validate_raw_path(&dest)?;
     if !has_allowed_ext(&raw_dest, DOWNLOAD_EXTS) {
         return Err(format!("{}: file extension not allowed", dest));
@@ -248,15 +310,40 @@ pub async fn vayra_download_to_file(url: String, dest: String) -> Result<(), Str
         return Err(format!("{}: resolved extension not allowed", dest));
     }
 
-    let client = reqwest::Client::builder()
-        .timeout(DOWNLOAD_TIMEOUT)
-        .build()
-        .map_err(|e| format!("client: {}", e))?;
-    let res = client
-        .get(parsed)
-        .send()
-        .await
-        .map_err(|e| format!("request: {}", e))?;
+    const MAX_REDIRECTS: usize = 5;
+    let mut res = None;
+    for hop in 0..=MAX_REDIRECTS {
+        let pinned_addrs = validate_public_url(&current).await?;
+        let host = current.host_str().unwrap_or_default().to_string();
+        let client = reqwest::Client::builder()
+            .timeout(DOWNLOAD_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
+            .resolve_to_addrs(&host, &pinned_addrs)
+            .build()
+            .map_err(|e| format!("client: {}", e))?;
+        let resp = client
+            .get(current.clone())
+            .send()
+            .await
+            .map_err(|e| format!("request: {}", e))?;
+        if resp.status().is_redirection() {
+            if hop == MAX_REDIRECTS {
+                return Err("too many redirects".to_string());
+            }
+            let loc = resp
+                .headers()
+                .get(reqwest::header::LOCATION)
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| "redirect missing Location".to_string())?;
+            current = current
+                .join(loc)
+                .map_err(|e| format!("invalid redirect url: {}", e))?;
+            continue;
+        }
+        res = Some(resp);
+        break;
+    }
+    let res = res.ok_or_else(|| "no response".to_string())?;
     if !res.status().is_success() {
         return Err(format!("HTTP {}", res.status().as_u16()));
     }
@@ -410,5 +497,22 @@ mod tests {
 
         assert!(vayra_read_text_file(link_nfo.to_string_lossy().to_string()).await.is_err());
         assert!(vayra_write_text_file(link_nfo.to_string_lossy().to_string(), "x".into()).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn inv22_blocks_ssrf_private_loopback_and_ipv4_mapped_v6() {
+        use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+        assert!(is_forbidden_ip(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1))));
+        assert!(is_forbidden_ip(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1))));
+        assert!(is_forbidden_ip(IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254))));
+        assert!(is_forbidden_ip(IpAddr::V4(Ipv4Addr::new(100, 64, 0, 1))));
+        assert!(is_forbidden_ip(IpAddr::V6(Ipv6Addr::LOCALHOST)));
+        assert!(is_forbidden_ip(IpAddr::V6("::ffff:169.254.169.254".parse().unwrap())));
+        assert!(!is_forbidden_ip(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1))));
+
+        let dir = scratch("dl-ssrf");
+        let dest = dir.join("poster.jpg").to_string_lossy().to_string();
+        assert!(vayra_download_to_file("http://169.254.169.254/latest.jpg".into(), dest.clone()).await.is_err());
+        assert!(vayra_download_to_file("http://[::ffff:127.0.0.1]/a.jpg".into(), dest).await.is_err());
     }
 }

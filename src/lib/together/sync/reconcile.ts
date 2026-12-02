@@ -24,9 +24,11 @@ export function shouldApply(incomingRev: number, appliedRev: number): boolean {
 // advancement freezes (treat as paused) so guests don't run ahead of a stall.
 export function extrapolateTarget(state: PlaybackState, nowMs: number): number {
   const advancing = state.playing && !state.buffering;
-  if (!advancing) return state.positionSec;
-  const elapsedSec = (nowMs - state.anchorAtMs) / 1000;
-  return state.positionSec + elapsedSec * state.rate;
+  if (!advancing) return Math.max(0, Number.isFinite(state.positionSec) ? state.positionSec : 0);
+  const elapsedSec = Math.max(0, (nowMs - state.anchorAtMs) / 1000);
+  const rate = Number.isFinite(state.rate) && state.rate > 0 ? state.rate : 1;
+  const base = Number.isFinite(state.positionSec) ? state.positionSec : 0;
+  return Math.max(0, base + elapsedSec * rate);
 }
 
 // Bucketed correction decision (§3.5). Local buffering suspends correction and

@@ -85,11 +85,12 @@ export function buildVodLibrary(
       }
 
       const show = showTitleFromEpisode(ch.name) || cleanTitle(ch.name);
-      const key = `${pl.id}|${norm(show)}`;
+      const showSlug = norm(show);
+      const key = `${pl.id}|${showSlug}`;
       let series = seriesMap.get(key);
       if (!series) {
         series = {
-          id: `vod:series:${pl.id}:${norm(show)}`,
+          id: `vod:series:${pl.id}:${showSlug}`,
           title: show,
           logo: ch.logo,
           group: ch.group,
@@ -113,12 +114,16 @@ export function buildVodLibrary(
   }
 
   const series = [...seriesMap.values()];
-  for (const s of series) {
+  const collator = new Intl.Collator();
+  for (let i = 0; i < series.length; i++) {
+    const s = series[i];
     numberFallbackEpisodes(s.episodes);
     s.episodes.sort((a, b) => a.season - b.season || a.episode - b.episode);
-    s.seasons = [...new Set(s.episodes.map((e) => e.season))].sort((a, b) => a - b);
+    const seasonSet = new Set<number>();
+    for (let j = 0; j < s.episodes.length; j++) seasonSet.add(s.episodes[j].season);
+    s.seasons = [...seasonSet].sort((a, b) => a - b);
   }
-  movies.sort((a, b) => a.title.localeCompare(b.title));
-  series.sort((a, b) => a.title.localeCompare(b.title));
+  movies.sort((a, b) => collator.compare(a.title, b.title));
+  series.sort((a, b) => collator.compare(a.title, b.title));
   return { movies, series };
 }

@@ -11,7 +11,7 @@ import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { openUrl } from "@/lib/window";
 import { CastChip } from "./critics-pick/cast-chip";
-import { Lightbox } from "./critics-pick/lightbox";
+import { Lightbox } from "./image-lightbox";
 import { LinkedReview } from "./critics-pick/linked-review";
 import { OverviewModal } from "./critics-pick/overview-modal";
 import { Still } from "./critics-pick/still";

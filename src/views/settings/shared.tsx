@@ -421,3 +421,188 @@ export function Segmented<T extends string>({
     </div>
   );
 }
+
+export type RadioCardOption<T extends string> = {
+  id: T;
+  label: string;
+  sub: string;
+  badge?: string;
+};
+
+/** Schema-driven radio option card list or grid; preserves aria-pressed via ChoiceButton. */
+export function RadioOptionCards<T extends string>({
+  value,
+  options,
+  onChange,
+  variant = "list",
+}: {
+  value: T;
+  options: ReadonlyArray<RadioCardOption<T>>;
+  onChange: (id: T) => void;
+  variant?: "list" | "grid";
+}) {
+  const isGrid = variant === "grid";
+  return (
+    <div className={isGrid ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-col gap-2.5"}>
+      {options.map((opt) => {
+        const selected = value === opt.id;
+        return (
+          <ChoiceButton
+            key={opt.id}
+            selected={selected}
+            onClick={() => onChange(opt.id)}
+            className={
+              isGrid
+                ? `flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-colors ${
+                    selected ? "border-ink bg-elevated" : "border-edge-soft bg-canvas/40 hover:border-edge"
+                  }`
+                : `flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
+                    selected
+                      ? "border-ink bg-elevated"
+                      : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
+                  }`
+            }
+          >
+            {!isGrid && (
+              <span
+                className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                  selected ? "border-ink" : "border-edge"
+                }`}
+              >
+                {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+              </span>
+            )}
+            <div className={isGrid ? "contents" : "flex min-w-0 flex-1 flex-col gap-1"}>
+              <div className={isGrid ? "contents" : "flex items-center gap-2"}>
+                <span className={isGrid ? "text-[13px] font-semibold text-ink" : "text-[15px] font-semibold text-ink"}>
+                  {opt.label}
+                </span>
+                {opt.badge && (
+                  <span className="rounded-md bg-accent/15 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-accent">
+                    {opt.badge}
+                  </span>
+                )}
+              </div>
+              <span className={isGrid ? "text-[11.5px] leading-snug text-ink-muted" : "text-[12.5px] leading-snug text-ink-muted"}>
+                {opt.sub}
+              </span>
+            </div>
+          </ChoiceButton>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Large card-style switch button preserving role="switch" and aria-checked. */
+export function SwitchCard({
+  id,
+  label,
+  sub,
+  checked,
+  onToggle,
+  className = "",
+}: {
+  id?: string;
+  label: string;
+  sub: React.ReactNode;
+  checked: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      id={id}
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={`flex items-start gap-3.5 rounded-2xl border border-edge-soft bg-canvas/40 px-5 py-4 text-start transition-colors hover:border-edge hover:bg-canvas/60 ${className}`}
+    >
+      <span
+        className={`mt-0.5 flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+          checked ? "justify-end bg-accent" : "justify-start bg-edge"
+        }`}
+      >
+        <span className="h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-[15px] font-semibold text-ink">{label}</span>
+        <span className="text-[12.5px] leading-snug text-ink-muted">{sub}</span>
+      </div>
+    </button>
+  );
+}
+
+/** Pill/button group preserving aria-pressed via ChoiceButton. */
+export function PillChoiceGroup<T extends string | number>({
+  value,
+  options,
+  onChange,
+  variant = "pill",
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string; disabled?: boolean }>;
+  onChange: (v: T) => void;
+  variant?: "pill" | "chip" | "compact";
+}) {
+  return (
+    <div className={variant === "compact" ? "flex gap-2" : "flex flex-wrap gap-1.5"}>
+      {options.map((o) => {
+        const selected = !o.disabled && value === o.value;
+        const cls =
+          variant === "pill"
+            ? `rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                selected ? "bg-ink text-canvas" : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+              }`
+            : variant === "chip"
+              ? `h-9 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
+                  selected
+                    ? "bg-ink text-canvas"
+                    : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
+                }`
+              : `h-9 rounded-lg border px-3 text-[13px] font-semibold transition-colors ${
+                  o.disabled
+                    ? "cursor-not-allowed border-edge-soft/40 bg-canvas/30 text-ink-subtle/40"
+                    : selected
+                      ? "border-accent bg-accent/15 text-accent"
+                      : "border-edge-soft bg-canvas/60 text-ink-muted hover:border-edge hover:text-ink"
+                }`;
+        return (
+          <ChoiceButton
+            key={String(o.value)}
+            selected={selected}
+            disabled={o.disabled}
+            onClick={() => onChange(o.value)}
+            className={cls}
+          >
+            {o.label}
+          </ChoiceButton>
+        );
+      })}
+    </div>
+  );
+}
+
+export type ToggleItem = {
+  key: string;
+  label: string;
+  sub?: React.ReactNode;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  leading?: React.ReactNode;
+  lockReason?: string;
+  note?: string;
+  preview?: React.ReactNode;
+};
+
+/** Renders a schema-driven list of ToggleRow controls. */
+export function ToggleList({ items }: { items: ReadonlyArray<ToggleItem> }) {
+  return (
+    <>
+      {items.map(({ key, ...props }) => (
+        <ToggleRow key={key} {...props} />
+      ))}
+    </>
+  );
+}

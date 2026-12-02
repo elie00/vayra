@@ -1,57 +1,25 @@
-import { useState } from "react";
 import { Search } from "lucide-react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { RecordingPill } from "@/chrome/recording-pill";
 import { TogetherButton } from "@/chrome/topbar";
 import { useT } from "@/lib/i18n";
 import { useSearch } from "@/lib/search-context";
-import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
-import { useParental } from "@/lib/parental";
-import { useView, type View } from "@/lib/view";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
-import { close, minimize, toggleMaximize, useMaximized } from "@/lib/window";
 import { OverflowNav, type NavEntry } from "@/chrome/nav-overflow";
-import { STANDARD_NAV_ITEMS, applyNavCustomization, type NavItem } from "@/chrome/nav-items";
+import { STANDARD_NAV_ITEMS, applyNavCustomization } from "@/chrome/nav-items";
+import { ChromeWindowStrip, useChromeNav } from "@/chrome/use-chrome-nav";
 import { ProfileChipCompact } from "@/chrome/cinematic-overlay/profile-chip-compact";
 
-const IS_TAURI =
-  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
 export function CinematicOverlay() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, setView, chromeHidden, settings, isVisible, navigate, pinModal, logoMark: customMark } =
+    useChromeNav();
   const { setOpen: setSearchOpen } = useSearch();
   const t = useT();
-  const [pinFor, setPinFor] = useState<View | null>(null);
-  const maxed = useMaximized();
-
-  const themePreset =
-    settings.theme.preset !== "custom"
-      ? getThemeById(settings.theme.preset)
-      : null;
-  const customMark = themePreset?.logo?.mark ?? null;
-
-  const navigate = (item: NavItem) => {
-    if (item.parentalKey && locked && hiddenTabs[item.parentalKey]) {
-      setPinFor(item.view);
-      return;
-    }
-    setView(item.view);
-  };
 
   const navEntries: NavEntry[] = applyNavCustomization(
     STANDARD_NAV_ITEMS,
     settings.navCustomization,
   )
-    .filter(
-      (item) =>
-        item.id !== "settings" &&
-        (item.view !== "vod" || settings.showPlaylistsTab) &&
-        (!item.hideKey || !settings.hideContent[item.hideKey]) &&
-        (!item.parentalKey || !locked || !hiddenTabs[item.parentalKey]),
-    )
+    .filter((item) => item.id !== "settings" && isVisible(item))
     .map((item) => {
       const active = view === item.view;
       const label = t(item.label);
@@ -109,7 +77,7 @@ export function CinematicOverlay() {
             ) : (
               <HarborMark className="h-7 w-7" />
             )}
-            {themePreset?.id === "crunch" && (
+            {settings.theme.preset === "crunch" && (
               <span className="font-display text-[22px] font-bold leading-none text-ink">
                 VAYRA
               </span>
@@ -141,77 +109,11 @@ export function CinematicOverlay() {
               onOpenSettings={() => setView("settings")}
               settingsActive={view === "settings"}
             />
-            {IS_TAURI && !settings.useNativeTitleBar && (
-              <div className="ms-1 flex items-center gap-0.5">
-                <WinBtn onClick={minimize} label={t("chrome.minimize")}>
-                  <path
-                    d="M3 6.5h7"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </WinBtn>
-                <WinBtn
-                  onClick={toggleMaximize}
-                  label={maxed ? t("chrome.restore") : t("chrome.maximize")}
-                >
-                  {maxed ? (
-                    <>
-                      <rect
-                        x="2.5"
-                        y="4.5"
-                        width="6"
-                        height="6"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        rx="1"
-                      />
-                      <path
-                        d="M5 4.5V3a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-.5.5H9"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        fill="none"
-                      />
-                    </>
-                  ) : (
-                    <rect
-                      x="3"
-                      y="3"
-                      width="7"
-                      height="7"
-                      stroke="currentColor"
-                      strokeWidth="1.4"
-                      rx="1.2"
-                    />
-                  )}
-                </WinBtn>
-                <WinBtn onClick={close} label={t("common.close")}>
-                  <path
-                    d="M3.5 3.5l6 6M9.5 3.5l-6 6"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  />
-                </WinBtn>
-              </div>
-            )}
+            <ChromeWindowStrip variant="glass" showRestore />
           </div>
         </div>
       </header>
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }
@@ -240,30 +142,6 @@ function IconBtn({
       }`}
     >
       {children}
-    </button>
-  );
-}
-
-function WinBtn({
-  onClick,
-  label,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-white/15 hover:text-ink"
-    >
-      <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-        {children}
-      </svg>
     </button>
   );
 }

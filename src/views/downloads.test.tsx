@@ -5,11 +5,27 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DownloadItem } from "@/lib/download/downloads-store";
 import { DownloadsView } from "./downloads";
 
-const mocks = vi.hoisted(() => ({ items: [] as DownloadItem[], remove: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  items: [] as DownloadItem[],
+  remove: vi.fn(),
+  canGoBack: false,
+  goBack: vi.fn(),
+  openMeta: vi.fn(),
+  meta: null as { id: string; name: string } | null,
+}));
 vi.mock("@/lib/download/downloads-store", () => ({ useDownloads: () => mocks.items, removeDownload: mocks.remove, revealDownload: vi.fn(), pauseDownload: vi.fn(), resumeDownload: vi.fn(), cancelDownload: vi.fn(), prioritizeDownload: vi.fn() }));
 vi.mock("@/components/poster", () => ({ Poster: () => null, usePosterChain: () => ({ src: undefined, onError: vi.fn() }) }));
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: {} }) }));
-vi.mock("@/lib/view", () => ({ useView: () => ({ setView: vi.fn(), openPlayer: vi.fn() }) }));
+vi.mock("@/lib/view", () => ({
+  useView: () => ({
+    setView: vi.fn(),
+    openPlayer: vi.fn(),
+    canGoBack: mocks.canGoBack,
+    goBack: mocks.goBack,
+    openMeta: mocks.openMeta,
+    meta: mocks.meta,
+  }),
+}));
 vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key, t: (key: string) => key, getUiLanguage: () => "fr" }));
 vi.mock("./downloads/download-dir-bar", () => ({ DownloadDirBar: () => null }));
 let host: HTMLDivElement;
@@ -116,4 +132,48 @@ it("selects every episode of a show at once", async () => {
   expect(Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).every((b) => b.checked)).toBe(true);
   await click(byText("Cancel"));
   expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+});
+
+it("hides redundant status pills on downloading and done rows while keeping paused/error pills", async () => {
+  mocks.items = [
+    { id: "d1", metaId: "m1", title: "Active Movie", season: null, status: "downloading", ratio: 0.25, receivedBytes: 100, totalBytes: 400, bytesPerSec: 10, path: "/a.mkv", startedAt: 1 } as DownloadItem,
+    { id: "d2", metaId: "m2", title: "Ready Movie", season: null, status: "done", ratio: 1, receivedBytes: 400, totalBytes: 400, bytesPerSec: 0, path: "/b.mkv", startedAt: 2 } as DownloadItem,
+    { id: "d3", metaId: "m3", title: "Paused Movie", season: null, status: "paused", ratio: 0.5, receivedBytes: 200, totalBytes: 400, bytesPerSec: 0, path: "/c.mkv", startedAt: 3 } as DownloadItem,
+  ];
+  await act(async () => root.render(<DownloadsView />));
+  const rows = Array.from(host.querySelectorAll("li"));
+  const rowByTitle = (title: string) => rows.find((r) => r.textContent?.includes(title))!;
+  expect(rowByTitle("Active Movie").textContent).not.toContain("Downloading");
+  expect(rowByTitle("Ready Movie").textContent).not.toContain("Ready to watch");
+  expect(rowByTitle("Ready Movie").textContent).toContain("Saved");
+  expect(rowByTitle("Paused Movie").textContent).toContain("Download paused");
+});
+
+it("returns to the originating show when clicking the show group header", async () => {
+  mocks.canGoBack = true;
+  mocks.meta = { id: "kitsu:123", name: "Black Clover" };
+  mocks.goBack.mockClear();
+  mocks.openMeta.mockClear();
+  mocks.items = [
+    { id: "ep7", metaId: "kitsu:123", title: "Black Clover Season 2", subtitle: "S2 · E07", season: 2, episode: 7, status: "downloading", ratio: 0.2, receivedBytes: 10, totalBytes: 100, bytesPerSec: 5, path: "/ep7.mkv", startedAt: 10 } as DownloadItem,
+  ];
+  try {
+    await act(async () => root.render(<DownloadsView />));
+    const showBtn = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      b.textContent?.includes("Black Clover Season 2"),
+    )!;
+    await click(showBtn);
+    expect(mocks.goBack).toHaveBeenCalledTimes(1);
+
+    mocks.canGoBack = false;
+    await act(async () => root.render(<DownloadsView />));
+    await click(showBtn);
+    expect(mocks.openMeta).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "kitsu:123", name: "Black Clover Season 2" }),
+      { episodeHint: { season: 2, episode: 7 } },
+    );
+  } finally {
+    mocks.canGoBack = false;
+    mocks.meta = null;
+  }
 });

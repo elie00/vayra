@@ -949,7 +949,7 @@ function Shell() {
   const sportsAlive = useIdleEvict(sportsTop);
   const queueAlive = useKeepAlive(queueTop, queueTop);
   const serviceAlive = useKeepAlive(serviceTop, serviceTop && !!service);
-  const detailAlive = useKeepAlive(detailTop, !!meta);
+  const detailAlive = useKeepAlive(detailTop, !!meta, stackKinds.includes("meta"));
   const personAlive = useKeepAlive(personTop, personId !== null);
   const collectionAlive = useKeepAlive(
     collectionTop,

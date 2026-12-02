@@ -215,45 +215,6 @@ export async function fetchAdjacentEpisodes(
   return computeAdjacent(eps, current);
 }
 
-export async function fetchUpcomingEpisodes(
-  meta: Meta,
-  current: { season: number; episode: number },
-  count: number,
-  opts: { tmdbKey: string },
-): Promise<PlayEpisode[]> {
-  if ((meta.type !== "series" && !isAnimeId(meta.id)) || count <= 0) return [];
-  if (meta.id.startsWith("tt")) {
-    const eps = await loadCinemetaEpisodes(meta.id);
-    if (!eps) return [];
-    const idx = eps.findIndex((v) => v.season === current.season && v.episode === current.episode);
-    if (idx === -1) return eps.slice(0, count);
-    return eps.slice(idx + 1, idx + 1 + count);
-  }
-  if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
-    const tvId = parseInt(meta.id.split(":")[2] ?? "", 10);
-    if (!Number.isFinite(tvId)) return [];
-    const out: PlayEpisode[] = [];
-    let season = current.season;
-    let cursor = current.episode;
-    while (out.length < count && season <= current.season + 3) {
-      const eps = await tmdbSeason(opts.tmdbKey, tvId, season);
-      const start = season === current.season
-        ? eps.findIndex((e) => e.episode === cursor) + 1
-        : 0;
-      if (start < 0) break;
-      for (let i = start; i < eps.length && out.length < count; i++) out.push(eps[i]);
-      season += 1;
-      cursor = 0;
-    }
-    return out;
-  }
-  const eps = await getNonStandardEpisodes(meta);
-  if (!eps) return [];
-  const idx = eps.findIndex((v) => v.season === current.season && v.episode === current.episode);
-  if (idx === -1) return eps.slice(0, count);
-  return eps.slice(idx + 1, idx + 1 + count);
-}
-
 async function loadCinemetaEpisodes(id: string): Promise<PlayEpisode[] | null> {
   if (cinemetaListCache.has(id)) return cinemetaListCache.get(id)!;
   const res = await fetch(`https://v3-cinemeta.strem.io/meta/series/${id}.json`);

@@ -287,6 +287,7 @@ function EmptyState() {
 function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadGroup, { kind: "show" }>; onRemove: (item: DownloadItem) => void; onRemoveMany: (items: DownloadItem[]) => void }) {
   const t = useT();
   const { settings } = useSettings();
+  const { canGoBack, goBack, meta, openMeta } = useView();
   const poster = usePosterChain(settings.rpdbKey, group.metaId, group.poster ?? undefined, "series");
   const episodes = useMemo(
     () =>
@@ -295,6 +296,19 @@ function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadG
       ),
     [group.items],
   );
+  const openShow = () => {
+    if (canGoBack && meta?.id === group.metaId) {
+      goBack();
+      return;
+    }
+    const latest = [...group.items].sort((a, b) => b.startedAt - a.startedAt)[0];
+    openMeta?.(
+      { id: group.metaId, type: "series", name: group.title, poster: group.poster ?? undefined },
+      latest?.season != null && latest?.episode != null
+        ? { episodeHint: { season: latest.season, episode: latest.episode } }
+        : undefined,
+    );
+  };
   // Episodes picked for deleting together; ids of episodes since removed are ignored.
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const selectable = episodes.filter((d) => d.status !== "removing");
@@ -314,16 +328,22 @@ function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadG
   return (
     <div className="vayra-surface overflow-hidden">
       <div className="flex flex-wrap items-center gap-3.5 px-4 py-3.5">
-        <div className="h-[56px] w-[38px] shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
-          <Poster src={poster.src} onError={poster.onError} seed={group.metaId} ratio="portrait" />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate font-display text-[15.5px] font-semibold tracking-[-0.01em] text-ink">{group.title}</span>
-          <span className="text-[12px] tabular-nums text-ink-subtle">
-            {episodes.length === 1 ? t("1 episode") : t("{n} episodes", { n: episodes.length })}
-            {totalBytes > 0 ? `  ·  ${fmtBytes(totalBytes)}` : ""}
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={openShow}
+          className="flex min-w-0 flex-1 items-center gap-3.5 rounded-lg text-start transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          <div className="h-[56px] w-[38px] shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+            <Poster src={poster.src} onError={poster.onError} seed={group.metaId} ratio="portrait" />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate font-display text-[15.5px] font-semibold tracking-[-0.01em] text-ink">{group.title}</span>
+            <span className="text-[12px] tabular-nums text-ink-subtle">
+              {episodes.length === 1 ? t("1 episode") : t("{n} episodes", { n: episodes.length })}
+              {totalBytes > 0 ? `  ·  ${fmtBytes(totalBytes)}` : ""}
+            </span>
+          </div>
+        </button>
         {episodes.length > 1 && (
           <div className="ms-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             {selected == null ? (
@@ -443,10 +463,12 @@ function DownloadRow({ d, compact = false, onRemove, selection }: {
         <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-tight ${badge.pill}`}>
-          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
-          {downloadStatusLabel(d.status, t)}
-        </span>
+        {d.status !== "downloading" && d.status !== "done" && (
+          <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-tight ${badge.pill}`}>
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
+            {downloadStatusLabel(d.status, t)}
+          </span>
+        )}
         {localError && <p role="alert" className="text-[12px] text-danger">{t("This file is missing or incomplete. Download it again from the title page.")}</p>}
         {(d.status === "error" || d.status === "interrupted") && <p className="max-w-[65ch] text-[12px] text-ink-muted">{downloadRecoveryHint(d.error, t)}</p>}
         {d.status === "removal-error" && <p role="alert" className="max-w-[65ch] text-[12px] text-danger">{t("The file could not be fully deleted. It remains in Downloads. Check folder permissions, then try again.")}</p>}

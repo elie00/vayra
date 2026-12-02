@@ -9,7 +9,6 @@ import {
   setCachedMeta,
 } from "./cache";
 import type {
-  LetterboxdFilm,
   LetterboxdFilmRating,
   LetterboxdListRef,
   LetterboxdLoginResponse,
@@ -162,13 +161,6 @@ export async function fetchStremboxdCatalog(
   skip = 0,
 ): Promise<CatalogPage> {
   return new StremboxdClient(configSegment).getCatalog(catalogId, skip);
-}
-
-export async function fetchStremboxdMeta(
-  configSegment: string,
-  imdbId: string,
-): Promise<StremboxdMeta | null> {
-  return new StremboxdClient(configSegment).getMeta(imdbId);
 }
 
 export async function fetchFullModeCatalog(
@@ -561,15 +553,6 @@ export class StremboxdLoginError extends Error {
     public code?: string,
   ) {
     super(message);
-  }
-}
-
-export async function resolveLetterboxdFilm(imdbId: string, userToken: string): Promise<LetterboxdFilm | null> {
-  try {
-    return await getJson<LetterboxdFilm>(`/v1/resolve-film?imdbId=${encodeURIComponent(imdbId)}`, userToken);
-  } catch (e) {
-    if (e instanceof StremboxdApiError && e.status === 404) return null;
-    throw e;
   }
 }
 

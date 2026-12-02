@@ -9,6 +9,9 @@ import { SalonsView } from "./salons";
 const mocks = vi.hoisted(() => ({
   openSettings: vi.fn(),
   openMeta: vi.fn(),
+  canGoBack: false,
+  goBack: vi.fn(),
+  meta: null as { id: string; name: string } | null,
   activateRoom: vi.fn().mockResolvedValue(undefined),
   leaveActiveRoom: vi.fn().mockResolvedValue(undefined),
   closeActiveRoom: vi.fn().mockResolvedValue(undefined),
@@ -98,6 +101,9 @@ vi.mock("@/lib/view", () => ({
   useView: () => ({
     openSettings: mocks.openSettings,
     openMeta: mocks.openMeta,
+    canGoBack: mocks.canGoBack,
+    goBack: mocks.goBack,
+    meta: mocks.meta,
     setView: vi.fn(),
   }),
 }));
@@ -433,5 +439,25 @@ describe("SalonsView", () => {
       await Promise.resolve();
     });
     expect(el.textContent).toContain("Something went wrong. Try again.");
+  });
+
+  it("shows a back button returning to the originating movie/series when opened from detail", () => {
+    mocks.canGoBack = true;
+    mocks.meta = { id: "tt1", name: "Black Clover" };
+    mocks.goBack.mockClear();
+    try {
+      const el = mount();
+      const backBtn = [...el.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Back to Black Clover"),
+      );
+      expect(backBtn).toBeTruthy();
+      act(() => {
+        backBtn!.click();
+      });
+      expect(mocks.goBack).toHaveBeenCalledTimes(1);
+    } finally {
+      mocks.canGoBack = false;
+      mocks.meta = null;
+    }
   });
 });

@@ -15,7 +15,7 @@ const ADDON_PRIORITY_STEP = 4;
 
 export function addonPriorityPoints(s: ParsedStream): ScoreReason {
   const p = s.addonPriority;
-  if (p == null) return { signal: "addon-priority-none", delta: 0 };
+  if (p == null || !Number.isFinite(p)) return { signal: "addon-priority-none", delta: 0 };
   const delta = Math.max(0, ADDON_PRIORITY_MAX - p * ADDON_PRIORITY_STEP);
   return { signal: `addon-priority-${p}`, delta };
 }

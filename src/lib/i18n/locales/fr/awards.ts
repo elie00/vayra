@@ -11,8 +11,6 @@ const awards: Record<string, string> = {
   "{n} year": "{n} an",
   "Winning films & shows": "Films et séries primés",
   "View all {n} winners": "Voir les {n} lauréats",
-  "{n} title": "{n} titre",
-  "{n} titles": "{n} titres",
   "Celebrated actors": "Acteurs célébrés",
   "Acclaimed directors": "Réalisateurs acclamés",
   "Honored writers": "Scénaristes honorés",

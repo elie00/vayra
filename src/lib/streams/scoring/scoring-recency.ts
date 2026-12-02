@@ -9,13 +9,20 @@ export function freshTheatricalAdjust(
   opts: ScoreOptions,
   hasValidSize: boolean,
   corpus?: CorpusStats,
+  precomputedDays?: number | null,
 ): ScoreReason {
   if (opts.mediaKind === "series") return { signal: "fresh-skip-series", delta: 0 };
   if (!opts.releaseDate) return { signal: "fresh-skip-no-date", delta: 0 };
 
-  const t = Date.parse(opts.releaseDate);
-  if (Number.isNaN(t)) return { signal: "fresh-skip-bad-date", delta: 0 };
-  const days = (Date.now() - t) / 86_400_000;
+  let days: number;
+  if (precomputedDays !== undefined) {
+    if (precomputedDays === null) return { signal: "fresh-skip-bad-date", delta: 0 };
+    days = precomputedDays;
+  } else {
+    const t = Date.parse(opts.releaseDate);
+    if (Number.isNaN(t)) return { signal: "fresh-skip-bad-date", delta: 0 };
+    days = (Date.now() - t) / 86_400_000;
+  }
   if (days >= THEATER_WINDOW_DAYS) return { signal: "fresh-skip-mature", delta: 0 };
 
   const isTheaterCapture =

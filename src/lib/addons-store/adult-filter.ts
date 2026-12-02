@@ -245,20 +245,3 @@ export function isAdultAnime(meta: { name?: string; genres?: string[] }): boolea
   if (meta.genres?.some((g) => ADULT_ANIME_GENRES.has(g.toLowerCase()))) return true;
   return isAdultText(meta.name);
 }
-
-export function debugMatchAdult(
-  ...fields: Array<string | undefined | null>
-): string | null {
-  const normalized = fields.map((f) => normalize(f ?? "")).join(" ");
-  for (const term of SUBSTRING_TERMS) {
-    if (normalized.includes(term)) return `substring:${term}`;
-  }
-  const tokens = fields.map((f) => lowerTokens(f ?? "")).join("");
-  if (tokens.length > 0) {
-    for (const term of WORD_TERMS) {
-      const rx = new RegExp(`(?:^| )${term}(?:$| )`, "i");
-      if (rx.test(tokens)) return `word:${term}`;
-    }
-  }
-  return null;
-}

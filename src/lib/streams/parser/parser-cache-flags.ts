@@ -44,8 +44,33 @@ const COMET_SERVICE_TO_SLUG: Record<string, DebridSlug> = {
   dl: "dl",
 };
 
+const INVISIBLE_TEST_RX = /[\u200B-\u200D\u2060\uFEFF\uFE0F]/;
+const INVISIBLE_STRIP_1 = /[\u200B-\u200D\u2060\uFEFF]/g;
+const INVISIBLE_STRIP_2 = /\uFE0F/g;
+const URL_HTTP_RX = /^https?:\/\//i;
+const URL_DEBRID_RX = /(?:realdebrid|real-debrid|torbox|alldebrid|premiumize|debridlink|debrid-link|elfhosted)/i;
+const ELFHOSTED_RX = /elfhosted/i;
+const AIOSTREAMS_RX = /aiostreams/i;
+const DEBRID_AWARE_RX = /(?:mediafusion|comet|torrentio|aiostreams|knightcrawler|jackettio|streamfusion|easynews)/i;
+const ADDON_TB_RX = /torbox|trb/;
+const ADDON_RD_RX = /real[\s\-]?debrid|\brd\b/;
+const ADDON_AD_RX = /all[\s\-]?debrid|\bad\b/;
+const ADDON_PM_RX = /premiumize|\bpm\b/;
+const ADDON_DL_RX = /debrid[\s\-]?link|\bdl\b/;
+const MF_TRB_RX = /\bTRB\b|\bTorBox\b/i;
+const MF_TB_RX = /\bTB\b(?!\w)/i;
+const MF_RD_FULL_RX = /\bReal[\s\-]?Debrid\b/i;
+const MF_RD_RX = /\bRD\b(?!\w)/i;
+const MF_AD_FULL_RX = /\bAllDebrid\b/i;
+const MF_AD_RX = /\bAD\b(?!\w)/i;
+const MF_PM_FULL_RX = /\bPremiumize\b/i;
+const MF_PM_RX = /\bPM\b(?!\w)/i;
+const MF_DL_FULL_RX = /\bDebrid[\s\-]?Link\b/i;
+const MF_DL_RX = /\bDL\b(?!\w)/i;
+
 function stripInvisibles(text: string): string {
-  return text.replace(/[​-‍⁠﻿]/g, "").replace(/️/g, "");
+  if (!INVISIBLE_TEST_RX.test(text)) return text;
+  return text.replace(INVISIBLE_STRIP_1, "").replace(INVISIBLE_STRIP_2, "");
 }
 
 export function parseCacheFlags(
@@ -61,16 +86,19 @@ export function parseCacheFlags(
     denied[slug] = true;
     out[slug] = false;
   };
+  const hasBracket = text.indexOf("[") >= 0;
 
-  if (RD_UNCACHED_RX.test(text)) markUncached("rd");
-  if (TB_UNCACHED_RX.test(text)) markUncached("tb");
-  if (AD_UNCACHED_RX.test(text)) markUncached("ad");
-  if (PM_UNCACHED_RX.test(text)) markUncached("pm");
-  if (DL_UNCACHED_RX.test(text)) markUncached("dl");
-  const jackettioBare = text.match(JACKETTIO_BARE_UNCACHED_RX);
-  if (jackettioBare) {
-    const slug = serviceNameToSlug(jackettioBare[1]);
-    if (slug) markUncached(slug);
+  if (hasBracket) {
+    if (RD_UNCACHED_RX.test(text)) markUncached("rd");
+    if (TB_UNCACHED_RX.test(text)) markUncached("tb");
+    if (AD_UNCACHED_RX.test(text)) markUncached("ad");
+    if (PM_UNCACHED_RX.test(text)) markUncached("pm");
+    if (DL_UNCACHED_RX.test(text)) markUncached("dl");
+    const jackettioBare = text.match(JACKETTIO_BARE_UNCACHED_RX);
+    if (jackettioBare) {
+      const slug = serviceNameToSlug(jackettioBare[1]);
+      if (slug) markUncached(slug);
+    }
   }
   const sfUncachedSvc = text.match(STREAMFUSION_UNCACHED_SERVICE_RX);
   if (sfUncachedSvc) {
@@ -82,7 +110,7 @@ export function parseCacheFlags(
     const slug = serviceNameToSlug(uncachedMatch[1]);
     if (slug) markUncached(slug);
   }
-  const isAioStreams = !!addonName && /aiostreams/i.test(addonName);
+  const isAioStreams = !!addonName && AIOSTREAMS_RX.test(addonName);
   if (
     AIOSTREAMS_PRISM_UNCACHED_RX.test(text) ||
     AIOSTREAMS_GDRIVE_UNCACHED_RX.test(text) ||
@@ -96,11 +124,13 @@ export function parseCacheFlags(
     if (slug) markUncached(slug);
   }
 
-  if (RD_CACHE_RX.test(text) && !denied.rd) out.rd = true;
-  if (TB_CACHE_RX.test(text) && !denied.tb) out.tb = true;
-  if (AD_CACHE_RX.test(text) && !denied.ad) out.ad = true;
-  if (PM_CACHE_RX.test(text) && !denied.pm) out.pm = true;
-  if (DL_CACHE_RX.test(text) && !denied.dl) out.dl = true;
+  if (hasBracket) {
+    if (RD_CACHE_RX.test(text) && !denied.rd) out.rd = true;
+    if (TB_CACHE_RX.test(text) && !denied.tb) out.tb = true;
+    if (AD_CACHE_RX.test(text) && !denied.ad) out.ad = true;
+    if (PM_CACHE_RX.test(text) && !denied.pm) out.pm = true;
+    if (DL_CACHE_RX.test(text) && !denied.dl) out.dl = true;
+  }
 
   const sfCachedSvc = text.match(STREAMFUSION_SERVICE_RX);
   if (sfCachedSvc) {
@@ -132,8 +162,8 @@ export function parseCacheFlags(
   if (url && addonName) {
     const slug = addonNameSlug(addonName);
     if (slug && !denied[slug] && !out[slug]) {
-      const isHttp = /^https?:\/\//i.test(url);
-      const looksDebrid = /(?:realdebrid|real-debrid|torbox|alldebrid|premiumize|debridlink|debrid-link|elfhosted)/i.test(url);
+      const isHttp = URL_HTTP_RX.test(url);
+      const looksDebrid = URL_DEBRID_RX.test(url);
       if (isHttp && (looksDebrid || isDebridAwareAddon(addonName))) {
         out[slug] = true;
       }
@@ -141,7 +171,7 @@ export function parseCacheFlags(
   }
 
   const isElfHosted =
-    (url ? /elfhosted/i.test(url) : false) || (addonName ? /elfhosted/i.test(addonName) : false);
+    (url ? ELFHOSTED_RX.test(url) : false) || (addonName ? ELFHOSTED_RX.test(addonName) : false);
   if (isElfHosted && ELFHOSTED_CACHE_RX.test(text)) {
     const slugFromBinge = bingeGroup ? cometServiceFrom(bingeGroup) : null;
     const targets: DebridSlug[] = slugFromBinge ? [slugFromBinge] : ["rd", "tb", "ad", "pm", "dl"];
@@ -154,32 +184,32 @@ export function parseCacheFlags(
 }
 
 function mediafusionAbbrevSlug(text: string): DebridSlug | null {
-  if (/\bTRB\b/i.test(text) || /\bTorBox\b/i.test(text)) return "tb";
-  if (/\bTB\b(?!\w)/i.test(text)) return "tb";
-  if (/\bReal[\s\-]?Debrid\b/i.test(text)) return "rd";
-  if (/\bRD\b(?!\w)/i.test(text)) return "rd";
-  if (/\bAllDebrid\b/i.test(text)) return "ad";
-  if (/\bAD\b(?!\w)/i.test(text)) return "ad";
-  if (/\bPremiumize\b/i.test(text)) return "pm";
-  if (/\bPM\b(?!\w)/i.test(text)) return "pm";
-  if (/\bDebrid[\s\-]?Link\b/i.test(text)) return "dl";
-  if (/\bDL\b(?!\w)/i.test(text)) return "dl";
+  if (MF_TRB_RX.test(text)) return "tb";
+  if (MF_TB_RX.test(text)) return "tb";
+  if (MF_RD_FULL_RX.test(text)) return "rd";
+  if (MF_RD_RX.test(text)) return "rd";
+  if (MF_AD_FULL_RX.test(text)) return "ad";
+  if (MF_AD_RX.test(text)) return "ad";
+  if (MF_PM_FULL_RX.test(text)) return "pm";
+  if (MF_PM_RX.test(text)) return "pm";
+  if (MF_DL_FULL_RX.test(text)) return "dl";
+  if (MF_DL_RX.test(text)) return "dl";
   return null;
 }
 
 function addonNameSlug(name: string | undefined): DebridSlug | null {
   if (!name) return null;
   const lower = name.toLowerCase();
-  if (/torbox|trb/.test(lower)) return "tb";
-  if (/real[\s\-]?debrid|\brd\b/.test(lower)) return "rd";
-  if (/all[\s\-]?debrid|\bad\b/.test(lower)) return "ad";
-  if (/premiumize|\bpm\b/.test(lower)) return "pm";
-  if (/debrid[\s\-]?link|\bdl\b/.test(lower)) return "dl";
+  if (ADDON_TB_RX.test(lower)) return "tb";
+  if (ADDON_RD_RX.test(lower)) return "rd";
+  if (ADDON_AD_RX.test(lower)) return "ad";
+  if (ADDON_PM_RX.test(lower)) return "pm";
+  if (ADDON_DL_RX.test(lower)) return "dl";
   return null;
 }
 
 function isDebridAwareAddon(name: string): boolean {
-  return /(?:mediafusion|comet|torrentio|aiostreams|knightcrawler|jackettio|streamfusion|easynews)/i.test(name);
+  return DEBRID_AWARE_RX.test(name);
 }
 
 function cometServiceFrom(bingeGroup: string): DebridSlug | null {

@@ -22,20 +22,53 @@ const TRACKING_MIN_SEEDERS: u32 = 30;
 const SHORT_FRESH_DAYS: f64 = 30.0;
 const THEATER_WINDOW_DAYS: f64 = 150.0;
 
-static TRUSTED_GROUPS: Lazy<&'static [&'static str]> = Lazy::new(|| {
-    &[
-        "FRDS", "FRAMESTOR", "FORM", "EVO", "RARBG", "ETHEL", "FLUX", "QXR", "MEGUSTA", "ION10",
-        "PSA", "AMIABLE", "GALAXYRG", "WEBDV", "RZEROX", "SIC", "TGX", "NTB", "NTG", "TEPES",
-        "GECKOS", "SUCCESSFULCRAB", "SUBSPLEASE", "ERAI", "ERAIRAWS", "JUDAS", "ASW", "EMBER",
-        "ANE", "CLEO", "BEATRICERAWS", "AKIHITO", "VODES", "NANDESUKA", "SMOL", "TENRAISENSEI",
-        "GST", "ANIMEKAIZOKU", "REINFORCE", "RAWS", "OZR", "PURGATORY", "SHK", "KOTUWA", "KIRION",
-        "COMMIE", "DAMEDESUYO", "MTBB", "GJM", "SOFCJ",
-    ]
-});
+#[inline]
+fn contains_ascii_ci(haystack: &[u8], needle_lower: &[u8]) -> bool {
+    let n = needle_lower.len();
+    if n == 0 {
+        return true;
+    }
+    if haystack.len() < n {
+        return false;
+    }
+    let first = needle_lower[0];
+    let first_upper = first.to_ascii_uppercase();
+    let limit = haystack.len() - n;
+    let mut i = 0;
+    while i <= limit {
+        let b = haystack[i];
+        if b == first || b == first_upper {
+            let mut j = 1;
+            while j < n && haystack[i + j].to_ascii_lowercase() == needle_lower[j] {
+                j += 1;
+            }
+            if j == n {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+#[inline]
+fn starts_with_ascii_ci(s: &str, prefix: &str) -> bool {
+    s.len() >= prefix.len() && s.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+}
 
 fn is_trusted_group(normalized: Option<&str>) -> bool {
     match normalized {
-        Some(g) => TRUSTED_GROUPS.contains(&g),
+        Some(g) => matches!(
+            g,
+            "FRDS" | "FRAMESTOR" | "FORM" | "EVO" | "RARBG" | "ETHEL" | "FLUX" | "QXR"
+                | "MEGUSTA" | "ION10" | "PSA" | "AMIABLE" | "GALAXYRG" | "WEBDV" | "RZEROX"
+                | "SIC" | "TGX" | "NTB" | "NTG" | "TEPES" | "GECKOS" | "SUCCESSFULCRAB"
+                | "SUBSPLEASE" | "ERAI" | "ERAIRAWS" | "JUDAS" | "ASW" | "EMBER" | "ANE"
+                | "CLEO" | "BEATRICERAWS" | "AKIHITO" | "VODES" | "NANDESUKA" | "SMOL"
+                | "TENRAISENSEI" | "GST" | "ANIMEKAIZOKU" | "REINFORCE" | "RAWS" | "OZR"
+                | "PURGATORY" | "SHK" | "KOTUWA" | "KIRION" | "COMMIE" | "DAMEDESUYO"
+                | "MTBB" | "GJM" | "SOFCJ"
+        ),
         None => false,
     }
 }
@@ -43,15 +76,8 @@ fn is_trusted_group(normalized: Option<&str>) -> bool {
 const LOSSY_TRUSTED_GROUPS: &[&str] = &["YTS", "YIFY", "YTSAG", "YTS-AG"];
 
 static CAM_MARKER_RX: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\b(?:cam|hdcam|hd[\s._-]?cam|tsrip|telesync|hdts|hd[\s._-]?ts|telecine|hd[\s._-]?tc|hc[\s._-]?hdrip|hc[\s._-]?cam|new[\s._-]?cam|cleancam|hqcam)\b").unwrap()
+    Regex::new(r"(?i-u)\b(?:cam|hdcam|hd[\s._-]?cam|tsrip|telesync|hdts|hd[\s._-]?ts|telecine|hd[\s._-]?tc|hc[\s._-]?hdrip|hc[\s._-]?cam|new[\s._-]?cam|cleancam|hqcam)\b").unwrap()
 });
-
-static EASYNEWS_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)easynews").unwrap());
-
-static TRUSTED_ADDON_RX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)mediafusion|comet|easynews|torrentio").unwrap());
-static STRONG_ADDON_RX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)mediafusion|comet").unwrap());
 
 fn is_theater_source(s: Source) -> bool {
     matches!(s, Source::CAM | Source::TS | Source::HDTS | Source::TC)
@@ -206,18 +232,35 @@ fn days_since(release_date: &Option<String>) -> Option<f64> {
 pub fn compute_corpus_stats(streams: &[ParsedStream], opts: &ScoreOptions) -> CorpusStats {
     let days = days_since(&opts.release_date);
 
-    let is_tracked = |s: &ParsedStream| -> bool {
-        opts.active_debrids
+    let mut trusted_tracked_count = 0usize;
+    let mut theater = 0usize;
+    let mut webish = 0usize;
+    let mut sizes: Vec<u64> = Vec::with_capacity(streams.len());
+    let mut seeders: Vec<u32> = Vec::with_capacity(streams.len());
+
+    for s in streams {
+        let tracked = opts
+            .active_debrids
             .iter()
             .any(|slug| s.cached.get(slug).copied().unwrap_or(false))
             || s.stream.url.is_some()
-            || s.seeders.map(|sd| sd >= TRACKING_MIN_SEEDERS).unwrap_or(false)
-    };
-
-    let tracked: Vec<&ParsedStream> = streams.iter().filter(|s| is_tracked(s)).collect();
-    let trusted_tracked_count = tracked.len();
-    let theater = tracked.iter().filter(|s| is_theater_source(s.source)).count();
-    let webish = tracked.iter().filter(|s| is_webish_source(s.source)).count();
+            || s.seeders.map(|sd| sd >= TRACKING_MIN_SEEDERS).unwrap_or(false);
+        if tracked {
+            trusted_tracked_count += 1;
+            if is_theater_source(s.source) {
+                theater += 1;
+            }
+            if is_webish_source(s.source) {
+                webish += 1;
+            }
+        }
+        if let Some(sz) = s.size {
+            sizes.push(sz);
+        }
+        if let Some(sd) = s.seeders {
+            seeders.push(sd);
+        }
+    }
 
     let total = if trusted_tracked_count == 0 {
         1
@@ -226,12 +269,10 @@ pub fn compute_corpus_stats(streams: &[ParsedStream], opts: &ScoreOptions) -> Co
     };
     let denom_streams = std::cmp::max(streams.len(), 1) as f64;
 
-    let mut sizes: Vec<u64> = streams.iter().filter_map(|s| s.size).collect();
     sizes.sort_unstable();
     let median_size = percentile_u64(&sizes, 0.5);
     let p90_size = percentile_u64(&sizes, 0.9);
 
-    let mut seeders: Vec<u32> = streams.iter().filter_map(|s| s.seeders).collect();
     seeders.sort_unstable();
     let p10_seeders = percentile_u32(&seeders, 0.1);
     let p90_seeders = percentile_u32(&seeders, 0.9);
@@ -277,93 +318,80 @@ fn hdr_label(h: HdrFormat) -> &'static str {
     }
 }
 
-fn resolution_points(s: &ParsedStream) -> ScoreReason {
+fn resolution_points(s: &ParsedStream) -> Option<ScoreReason> {
     match s.resolution {
-        Resolution::UHD => ScoreReason {
+        Resolution::UHD => Some(ScoreReason {
             signal: "4K".to_string(),
             delta: 25.0,
-        },
-        Resolution::P1080 => ScoreReason {
+        }),
+        Resolution::P1080 => Some(ScoreReason {
             signal: "1080p".to_string(),
             delta: 20.0,
-        },
-        Resolution::P720 => ScoreReason {
+        }),
+        Resolution::P720 => Some(ScoreReason {
             signal: "720p".to_string(),
             delta: 8.0,
-        },
-        Resolution::P480 => ScoreReason {
+        }),
+        Resolution::P480 => Some(ScoreReason {
             signal: "480p".to_string(),
             delta: 2.0,
-        },
-        Resolution::SD => ScoreReason {
-            signal: "SD".to_string(),
-            delta: 0.0,
-        },
+        }),
+        Resolution::SD => None,
     }
 }
 
-fn audio_points(s: &ParsedStream) -> ScoreReason {
+fn audio_points(s: &ParsedStream) -> Option<ScoreReason> {
     match s.audio.codec {
-        AudioCodec::Atmos => ScoreReason {
+        AudioCodec::Atmos => Some(ScoreReason {
             signal: "Atmos".to_string(),
             delta: 3.0,
-        },
-        AudioCodec::TrueHd => ScoreReason {
+        }),
+        AudioCodec::TrueHd => Some(ScoreReason {
             signal: "TrueHD".to_string(),
             delta: 2.0,
-        },
-        AudioCodec::DtsHdMa => ScoreReason {
+        }),
+        AudioCodec::DtsHdMa => Some(ScoreReason {
             signal: "DTS-HD MA".to_string(),
             delta: 2.0,
-        },
-        AudioCodec::DdPlus => ScoreReason {
+        }),
+        AudioCodec::DdPlus => Some(ScoreReason {
             signal: "DD+".to_string(),
             delta: 1.0,
-        },
-        _ => ScoreReason {
-            signal: "audio".to_string(),
-            delta: 0.0,
-        },
+        }),
+        _ => None,
     }
 }
 
-fn trusted_addon_points(s: &ParsedStream) -> ScoreReason {
-    let name = &s.stream.addon_name;
-    if STRONG_ADDON_RX.is_match(name) {
-        return ScoreReason {
+fn trusted_addon_points(s: &ParsedStream) -> Option<ScoreReason> {
+    let nb = s.stream.addon_name.as_bytes();
+    if contains_ascii_ci(nb, b"mediafusion") || contains_ascii_ci(nb, b"comet") {
+        return Some(ScoreReason {
             signal: "strong-addon".to_string(),
             delta: 8.0,
-        };
+        });
     }
-    if TRUSTED_ADDON_RX.is_match(name) {
-        return ScoreReason {
+    if contains_ascii_ci(nb, b"easynews") || contains_ascii_ci(nb, b"torrentio") {
+        return Some(ScoreReason {
             signal: "trusted-addon".to_string(),
             delta: 4.0,
-        };
+        });
     }
-    ScoreReason {
-        signal: "addon-neutral".to_string(),
-        delta: 0.0,
-    }
+    None
 }
 
 const ADDON_PRIORITY_MAX: f64 = 12.0;
 const ADDON_PRIORITY_STEP: f64 = 4.0;
 
-fn addon_priority_points(s: &ParsedStream) -> ScoreReason {
-    match s.stream.addon_priority {
-        Some(p) => {
-            let delta = (ADDON_PRIORITY_MAX - p as f64 * ADDON_PRIORITY_STEP).max(0.0);
-            ScoreReason {
-                signal: format!("addon-priority-{}", p),
-                delta,
-            }
-        }
-        None => ScoreReason {
-            signal: "addon-priority-none".to_string(),
-            delta: 0.0,
-        },
+fn addon_priority_points(s: &ParsedStream) -> Option<ScoreReason> {
+    let p = s.stream.addon_priority?;
+    let delta = (ADDON_PRIORITY_MAX - p as f64 * ADDON_PRIORITY_STEP).max(0.0);
+    if delta <= 0.0 {
+        return None;
     }
+    Some(ScoreReason {
+        signal: format!("addon-priority-{}", p),
+        delta,
+    })
 }
 
 fn playability_penalty(s: &ParsedStream) -> f64 {
@@ -416,6 +444,19 @@ fn tier_of(s: &ParsedStream) -> Tier {
     Tier::SD
 }
 
+#[inline]
+fn has_cam_marker(part: &str) -> bool {
+    let pb = part.as_bytes();
+    if !contains_ascii_ci(pb, b"cam")
+        && !contains_ascii_ci(pb, b"ts")
+        && !contains_ascii_ci(pb, b"tc")
+        && !contains_ascii_ci(pb, b"tele")
+    {
+        return false;
+    }
+    CAM_MARKER_RX.is_match(part)
+}
+
 fn cam_in_filename_penalty(s: &ParsedStream) -> f64 {
     if is_theater_source(s.source) {
         return 0.0;
@@ -423,26 +464,17 @@ fn cam_in_filename_penalty(s: &ParsedStream) -> f64 {
     if !matches!(s.resolution, Resolution::P1080 | Resolution::UHD) {
         return 0.0;
     }
-    let mut parts: Vec<&str> = Vec::new();
-    if let Some(n) = &s.stream.name {
-        parts.push(n);
-    }
-    if let Some(t) = &s.stream.title {
-        parts.push(t);
-    }
-    if let Some(bh) = &s.stream.behavior_hints {
-        if let Some(v) = bh.get("filename").and_then(|v| v.as_str()) {
-            parts.push(v);
-        }
-        if let Some(v) = bh.get("fileName").and_then(|v| v.as_str()) {
-            parts.push(v);
-        }
-    }
-    if let Some(d) = &s.stream.description {
-        parts.push(d);
-    }
-    let haystack = parts.join(" \n ");
-    if !CAM_MARKER_RX.is_match(&haystack) {
+    let bh = s.stream.behavior_hints.as_ref();
+    let matched = s.stream.name.as_deref().is_some_and(has_cam_marker)
+        || s.stream.title.as_deref().is_some_and(has_cam_marker)
+        || bh
+            .and_then(|b| b.get("filename").and_then(|v| v.as_str()))
+            .is_some_and(has_cam_marker)
+        || bh
+            .and_then(|b| b.get("fileName").and_then(|v| v.as_str()))
+            .is_some_and(has_cam_marker)
+        || s.stream.description.as_deref().is_some_and(has_cam_marker);
+    if !matched {
         return 0.0;
     }
     if matches!(s.resolution, Resolution::UHD) {
@@ -479,7 +511,10 @@ fn size_mislabel_penalty(s: &ParsedStream, expected_min: Option<f64>) -> f64 {
         return 0.0;
     }
     if let Some(g) = &s.release_group_normalized {
-        if LOSSY_TRUSTED_GROUPS.contains(&g.to_uppercase().as_str()) {
+        if LOSSY_TRUSTED_GROUPS
+            .iter()
+            .any(|&lg| lg.eq_ignore_ascii_case(g))
+        {
             return 0.0;
         }
     }
@@ -498,76 +533,42 @@ fn size_mislabel_penalty(s: &ParsedStream, expected_min: Option<f64>) -> f64 {
     }
 }
 
-fn undersized_new_release_penalty(s: &ParsedStream, opts: &ScoreOptions) -> ScoreReason {
+fn undersized_new_release_penalty(
+    s: &ParsedStream,
+    opts: &ScoreOptions,
+    days_since_rel: Option<f64>,
+) -> Option<ScoreReason> {
     if opts.media_kind.as_deref() == Some("series") {
-        return ScoreReason {
-            signal: "undersized-skip-series".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
-    let date = match &opts.release_date {
-        Some(d) => d,
-        None => {
-            return ScoreReason {
-                signal: "undersized-skip-no-data".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let size = match s.size {
-        Some(sz) => sz as f64,
-        None => {
-            return ScoreReason {
-                signal: "undersized-skip-no-data".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let t = match parse_iso_date_to_ms(date) {
-        Some(v) => v,
-        None => {
-            return ScoreReason {
-                signal: "undersized-skip-bad-date".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let days = (current_time_ms() - t) / 86_400_000.0;
+    let days = days_since_rel?;
     if days >= 90.0 {
-        return ScoreReason {
-            signal: "undersized-skip-mature".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
+    let size = s.size? as f64;
     if is_theater_source(s.source) {
-        return ScoreReason {
-            signal: "undersized-skip-theater".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
     let size_gb = size / (1024.0_f64.powi(3));
     if matches!(s.resolution, Resolution::UHD) && size_gb < 6.0 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: format!("4k-undersized-{}gb", format_one(size_gb)),
             delta: -250.0,
-        };
+        });
     }
     if matches!(s.resolution, Resolution::P1080) && size_gb < 1.5 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: format!("1080p-undersized-{}gb", format_one(size_gb)),
             delta: -200.0,
-        };
+        });
     }
     if matches!(s.resolution, Resolution::P720) && size_gb < 0.6 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: format!("720p-undersized-{}gb", format_one(size_gb)),
             delta: -80.0,
-        };
+        });
     }
-    ScoreReason {
-        signal: "undersized-ok".to_string(),
-        delta: 0.0,
-    }
+    None
 }
 
 fn format_one(x: f64) -> String {
@@ -575,15 +576,10 @@ fn format_one(x: f64) -> String {
     format!("{:.1}", rounded)
 }
 
-fn bitrate_budget_penalty(s: &ParsedStream, opts: &ScoreOptions, cached: bool) -> ScoreReason {
+fn bitrate_budget_penalty(s: &ParsedStream, opts: &ScoreOptions, cached: bool) -> Option<ScoreReason> {
     let budget = match opts.bandwidth_mbps {
         Some(b) if b > 0.0 => b,
-        _ => {
-            return ScoreReason {
-                signal: "bitrate-ok".to_string(),
-                delta: 0.0,
-            }
-        }
+        _ => return None,
     };
     let headroom = budget * 0.8;
     if let (Some(size), Some(runtime)) = (s.size, opts.runtime_minutes) {
@@ -591,111 +587,74 @@ fn bitrate_budget_penalty(s: &ParsedStream, opts: &ScoreOptions, cached: bool) -
             let required = (size as f64 * 8.0) / (runtime as f64 * 60.0) / 1_000_000.0;
             if required > budget * 1.1 {
                 let sev = if required > budget * 1.5 { -120.0 } else { -45.0 };
-                return ScoreReason {
+                return Some(ScoreReason {
                     signal: format!(
                         "bitrate-exceeds-budget:{}>{}Mbps",
                         required.round() as i64,
                         budget.round() as i64
                     ),
                     delta: if cached { sev + 10.0 } else { sev },
-                };
+                });
             }
             if required > headroom {
-                return ScoreReason {
+                return Some(ScoreReason {
                     signal: format!(
                         "bitrate-tight:{}/{}Mbps",
                         required.round() as i64,
                         budget.round() as i64
                     ),
                     delta: -12.0,
-                };
+                });
             }
         }
     }
     if matches!(s.resolution, Resolution::UHD) && budget < 25.0 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: "low-bandwidth-4k".to_string(),
             delta: if cached { -30.0 } else { -60.0 },
-        };
+        });
     }
     if matches!(s.resolution, Resolution::P1080) && budget < 8.0 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: "low-bandwidth-1080p".to_string(),
             delta: if cached { -20.0 } else { -45.0 },
-        };
+        });
     }
-    ScoreReason {
-        signal: "bitrate-ok".to_string(),
-        delta: 0.0,
-    }
+    None
 }
 
-fn impossibly_small_movie_penalty(s: &ParsedStream, opts: &ScoreOptions) -> ScoreReason {
+fn impossibly_small_movie_penalty(
+    s: &ParsedStream,
+    opts: &ScoreOptions,
+    days_since_rel: Option<f64>,
+) -> Option<ScoreReason> {
     if opts.media_kind.as_deref() == Some("series") {
-        return ScoreReason {
-            signal: "tiny-skip-series".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
-    let size = match s.size {
-        Some(sz) => sz as f64,
-        None => {
-            return ScoreReason {
-                signal: "tiny-skip-no-size".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let date = match &opts.release_date {
-        Some(d) => d,
-        None => {
-            return ScoreReason {
-                signal: "tiny-skip-no-date".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let t = match parse_iso_date_to_ms(date) {
-        Some(v) => v,
-        None => {
-            return ScoreReason {
-                signal: "tiny-skip-bad-date".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let days = (current_time_ms() - t) / 86_400_000.0;
+    let size = s.size? as f64;
+    let days = days_since_rel?;
     if days >= 90.0 {
-        return ScoreReason {
-            signal: "tiny-skip-mature".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
     if is_theater_source(s.source) {
-        return ScoreReason {
-            signal: "tiny-skip-theater".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
     let size_mb = size / (1024.0 * 1024.0);
     if size_mb < 250.0 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: format!("new-release-virus-{}mb", size_mb.round() as i64),
             delta: -250.0,
-        };
+        });
     }
     let runtime_floor = opts.runtime_minutes.map(|r| r as f64 * 5.0).unwrap_or(0.0);
     let floor = 500.0_f64.max(runtime_floor);
     if size_mb < floor {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: format!("new-release-no-label-{}mb", size_mb.round() as i64),
             delta: -200.0,
-        };
+        });
     }
-    ScoreReason {
-        signal: "tiny-ok".to_string(),
-        delta: 0.0,
-    }
+    None
 }
 
 fn fresh_theatrical_adjust(
@@ -703,37 +662,14 @@ fn fresh_theatrical_adjust(
     opts: &ScoreOptions,
     has_valid_size: bool,
     corpus: Option<&CorpusStats>,
-) -> ScoreReason {
+    days_since_rel: Option<f64>,
+) -> Option<ScoreReason> {
     if opts.media_kind.as_deref() == Some("series") {
-        return ScoreReason {
-            signal: "fresh-skip-series".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
-    let date = match &opts.release_date {
-        Some(d) => d,
-        None => {
-            return ScoreReason {
-                signal: "fresh-skip-no-date".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let t = match parse_iso_date_to_ms(date) {
-        Some(v) => v,
-        None => {
-            return ScoreReason {
-                signal: "fresh-skip-bad-date".to_string(),
-                delta: 0.0,
-            }
-        }
-    };
-    let days = (current_time_ms() - t) / 86_400_000.0;
+    let days = days_since_rel?;
     if days >= THEATER_WINDOW_DAYS {
-        return ScoreReason {
-            signal: "fresh-skip-mature".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
 
     let is_theater_capture = is_theater_source(s.source);
@@ -751,10 +687,7 @@ fn fresh_theatrical_adjust(
         .unwrap_or(false);
 
     if !theater_dominated && days >= SHORT_FRESH_DAYS {
-        return ScoreReason {
-            signal: "fresh-skip-mature".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
 
     if is_theater_capture {
@@ -764,71 +697,65 @@ fn fresh_theatrical_adjust(
                 Source::TS | Source::HDTS => 75.0,
                 _ => 65.0,
             };
-            return ScoreReason {
+            return Some(ScoreReason {
                 signal: "fresh-theater-cinema-window".to_string(),
                 delta: source_offset,
-            };
+            });
         }
         if days < 14.0 {
-            return ScoreReason {
+            return Some(ScoreReason {
                 signal: "fresh-theater-mild-boost".to_string(),
                 delta: 25.0,
-            };
+            });
         }
-        return ScoreReason {
-            signal: "fresh-theater-neutral".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
 
     if !claims_high_quality {
-        return ScoreReason {
-            signal: "fresh-low-quality-noise".to_string(),
-            delta: 0.0,
-        };
+        return None;
     }
 
     if theater_dominated {
         if is_remux_or_bluray {
-            return ScoreReason {
+            return Some(ScoreReason {
                 signal: "fresh-fake-remux".to_string(),
                 delta: -200.0,
-            };
+            });
         }
         if days < 0.0 {
-            return ScoreReason {
+            return Some(ScoreReason {
                 signal: "fresh-fake-prerelease".to_string(),
                 delta: -160.0,
-            };
+            });
         }
         if days < 14.0 {
-            return ScoreReason {
+            return Some(ScoreReason {
                 signal: "fresh-fake-prebluray".to_string(),
                 delta: -90.0,
-            };
+            });
         }
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: "fresh-fake-soft".to_string(),
             delta: -45.0,
-        };
+        });
     }
 
     if is_remux_or_bluray && days < 14.0 {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: "fresh-prebluray-suspect".to_string(),
             delta: -55.0,
-        };
+        });
     }
     if days < 0.0 && !has_valid_size {
-        return ScoreReason {
+        return Some(ScoreReason {
             signal: "fresh-prerelease-soft".to_string(),
             delta: -35.0,
-        };
+        });
     }
-    ScoreReason {
+    Some(ScoreReason {
         signal: "fresh-soft-flag".to_string(),
         delta: -10.0,
-    }
+    })
 }
 
 pub fn score_stream(
@@ -836,14 +763,13 @@ pub fn score_stream(
     opts: &ScoreOptions,
     corpus: &CorpusStats,
 ) -> ScoredStream {
-    let mut reasons: Vec<ScoreReason> = Vec::new();
+    let mut reasons: Vec<ScoreReason> = Vec::with_capacity(8);
     let mut score: f64 = 0.0;
 
     let cached = is_cached_on_active(&parsed, &opts.active_debrids);
     let direct_playable = parsed.stream.url.is_some();
-    let easynews_in_addon = EASYNEWS_RX.is_match(&parsed.stream.addon_name);
-    let easynews_in_title = EASYNEWS_RX.is_match(&parsed.parsed_title);
-    let is_easynews = easynews_in_addon || easynews_in_title;
+    let is_easynews = contains_ascii_ci(parsed.stream.addon_name.as_bytes(), b"easynews")
+        || contains_ascii_ci(parsed.parsed_title.as_bytes(), b"easynews");
 
     if cached || is_easynews {
         score += 60.0;
@@ -863,8 +789,7 @@ pub fn score_stream(
         });
     }
 
-    let res_boost = resolution_points(&parsed);
-    if res_boost.delta != 0.0 {
+    if let Some(res_boost) = resolution_points(&parsed) {
         score += res_boost.delta;
         reasons.push(res_boost);
     }
@@ -900,8 +825,7 @@ pub fn score_stream(
         _ => {}
     }
 
-    let audio_delta = audio_points(&parsed);
-    if audio_delta.delta != 0.0 {
+    if let Some(audio_delta) = audio_points(&parsed) {
         score += audio_delta.delta;
         reasons.push(audio_delta);
     }
@@ -944,6 +868,10 @@ pub fn score_stream(
         });
     }
 
+    let days_since_rel = corpus
+        .days_since_release
+        .or_else(|| days_since(&opts.release_date));
+
     let expected_year = opts
         .release_date
         .as_deref()
@@ -952,12 +880,7 @@ pub fn score_stream(
     if let (Some(ey), Some(sy)) = (expected_year, parsed.year) {
         let diff = (sy as i32 - ey).abs();
         if diff != 0 {
-            let days_from_release = opts
-                .release_date
-                .as_deref()
-                .and_then(parse_iso_date_to_ms)
-                .map(|ms| ((current_time_ms() - ms) / 86_400_000.0).abs())
-                .unwrap_or(f64::INFINITY);
+            let days_from_release = days_since_rel.map(|d| d.abs()).unwrap_or(f64::INFINITY);
             let is_recent = days_from_release < 365.0;
             let suffix = if is_recent { "-recent" } else { "" };
             if diff == 1 {
@@ -1067,16 +990,11 @@ pub fn score_stream(
                 delta: -3.0,
             });
         } else {
-            let is_multi = parsed
-                .audio_languages
-                .iter()
-                .any(|l| l == "Multi");
+            let is_multi = parsed.audio_languages.iter().any(|l| l == "Multi");
             let mut matched = false;
             for l in &parsed.audio_languages {
-                let ll = l.to_lowercase();
                 for p in preferred {
-                    let pp = p.to_lowercase();
-                    if ll == pp || ll.starts_with(&pp) {
+                    if l.eq_ignore_ascii_case(p) || starts_with_ascii_ci(l, p) {
                         matched = true;
                         break;
                     }
@@ -1150,14 +1068,12 @@ pub fn score_stream(
         }
     }
 
-    let trusted_addon_boost = trusted_addon_points(&parsed);
-    if trusted_addon_boost.delta > 0.0 {
+    if let Some(trusted_addon_boost) = trusted_addon_points(&parsed) {
         score += trusted_addon_boost.delta;
         reasons.push(trusted_addon_boost);
     }
 
-    let addon_priority_boost = addon_priority_points(&parsed);
-    if addon_priority_boost.delta > 0.0 {
+    if let Some(addon_priority_boost) = addon_priority_points(&parsed) {
         score += addon_priority_boost.delta;
         reasons.push(addon_priority_boost);
     }
@@ -1171,10 +1087,11 @@ pub fn score_stream(
         });
     }
 
-    let bitrate_penalty = bitrate_budget_penalty(&parsed, opts, cached);
-    if bitrate_penalty.delta < 0.0 {
-        score += bitrate_penalty.delta;
-        reasons.push(bitrate_penalty);
+    if let Some(bitrate_penalty) = bitrate_budget_penalty(&parsed, opts, cached) {
+        if bitrate_penalty.delta < 0.0 {
+            score += bitrate_penalty.delta;
+            reasons.push(bitrate_penalty);
+        }
     }
 
     let expected_min = opts
@@ -1203,22 +1120,27 @@ pub fn score_stream(
         });
     }
 
-    let undersized_penalty = undersized_new_release_penalty(&parsed, opts);
-    if undersized_penalty.delta < 0.0 {
-        score += undersized_penalty.delta;
-        reasons.push(undersized_penalty);
+    if let Some(undersized_penalty) = undersized_new_release_penalty(&parsed, opts, days_since_rel) {
+        if undersized_penalty.delta < 0.0 {
+            score += undersized_penalty.delta;
+            reasons.push(undersized_penalty);
+        }
     }
 
-    let tiny_penalty = impossibly_small_movie_penalty(&parsed, opts);
-    if tiny_penalty.delta < 0.0 {
-        score += tiny_penalty.delta;
-        reasons.push(tiny_penalty);
+    if let Some(tiny_penalty) = impossibly_small_movie_penalty(&parsed, opts, days_since_rel) {
+        if tiny_penalty.delta < 0.0 {
+            score += tiny_penalty.delta;
+            reasons.push(tiny_penalty);
+        }
     }
 
-    let recency = fresh_theatrical_adjust(&parsed, opts, has_valid_size, Some(corpus));
-    if recency.delta != 0.0 {
-        score += recency.delta;
-        reasons.push(recency);
+    if let Some(recency) =
+        fresh_theatrical_adjust(&parsed, opts, has_valid_size, Some(corpus), days_since_rel)
+    {
+        if recency.delta != 0.0 {
+            score += recency.delta;
+            reasons.push(recency);
+        }
     }
 
     let tier = tier_of(&parsed);
@@ -1243,6 +1165,20 @@ fn tier_key(t: Tier) -> &'static str {
     }
 }
 
+#[inline]
+fn tier_idx(t: Tier) -> usize {
+    match t {
+        Tier::UhdDv => 0,
+        Tier::UhdHdr => 1,
+        Tier::Uhd => 2,
+        Tier::P1080Hdr => 3,
+        Tier::P1080 => 4,
+        Tier::P720 => 5,
+        Tier::SD => 6,
+        Tier::Rough => 7,
+    }
+}
+
 fn is_cached_scored(s: &ScoredStream, active: &[String]) -> bool {
     s.parsed.stream.url.is_some()
         || active
@@ -1258,39 +1194,47 @@ pub fn rank_and_pick(
     let mut cached_first = scored;
     if respect_addon_order {
         cached_first.sort_by(|a, b| {
-            let pa = a.parsed.stream.addon_priority.unwrap_or(u32::MAX);
-            let pb = b.parsed.stream.addon_priority.unwrap_or(u32::MAX);
-            let ra = a.parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
-            let rb = b.parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
-            pa.cmp(&pb)
-                .then(ra.cmp(&rb))
-                .then(b.score.total_cmp(&a.score))
+            let ac = is_cached_scored(a, active_debrids);
+            let bc = is_cached_scored(b, active_debrids);
+            bc.cmp(&ac).then_with(|| {
+                let pa = a.parsed.stream.addon_priority.unwrap_or(u32::MAX);
+                let pb = b.parsed.stream.addon_priority.unwrap_or(u32::MAX);
+                let ra = a.parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
+                let rb = b.parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
+                pa.cmp(&pb)
+                    .then(ra.cmp(&rb))
+                    .then(b.score.total_cmp(&a.score))
+            })
         });
     } else {
-        cached_first.sort_by(|a, b| b.score.total_cmp(&a.score));
+        cached_first.sort_by(|a, b| {
+            let ac = is_cached_scored(a, active_debrids);
+            let bc = is_cached_scored(b, active_debrids);
+            bc.cmp(&ac).then_with(|| b.score.total_cmp(&a.score))
+        });
     }
-    cached_first.sort_by(|a, b| {
-        let ac = if is_cached_scored(a, active_debrids) { 1 } else { 0 };
-        let bc = if is_cached_scored(b, active_debrids) { 1 } else { 0 };
-        bc.cmp(&ac)
-    });
 
     let mut by_tier_map: BTreeMap<String, ScoredStream> = BTreeMap::new();
+    let mut seen_tiers = [false; 8];
+    let mut tier_count = 0u8;
     for s in &cached_first {
-        let key = tier_key(s.tier).to_string();
-        by_tier_map.entry(key).or_insert_with(|| s.clone());
+        let ti = tier_idx(s.tier);
+        if !seen_tiers[ti] {
+            seen_tiers[ti] = true;
+            by_tier_map.insert(tier_key(s.tier).to_string(), s.clone());
+            tier_count += 1;
+            if tier_count == 8 {
+                break;
+            }
+        }
     }
 
-    let cached_non_theater = || {
-        cached_first
-            .iter()
-            .filter(|s| is_cached_scored(s, active_debrids) && !is_theater_source(s.parsed.source))
-    };
-    let picked = if respect_addon_order {
-        cached_non_theater().next()
-    } else {
-        cached_non_theater().max_by(|a, b| a.score.total_cmp(&b.score))
-    };
+    // `cached_first` already places all cached streams first, sorted by addon order
+    // (or descending score when `!respect_addon_order`), so the first cached
+    // non-theater stream is already the winner.
+    let picked = cached_first
+        .iter()
+        .find(|s| is_cached_scored(s, active_debrids) && !is_theater_source(s.parsed.source));
     let primary = picked
         .or_else(|| cached_first.iter().find(|s| !is_theater_source(s.parsed.source)))
         .or_else(|| cached_first.first())
@@ -1391,21 +1335,25 @@ mod tests {
 
         let mut ts = base_parsed();
         ts.source = Source::TS;
-        let ts_adj = fresh_theatrical_adjust(&ts, &opts, false, Some(&corpus));
+        let ts_delta = fresh_theatrical_adjust(&ts, &opts, false, Some(&corpus), corpus.days_since_release)
+            .map(|r| r.delta)
+            .unwrap_or(0.0);
         assert!(
-            ts_adj.delta > 0.0,
+            ts_delta > 0.0,
             "telesync should stay boosted in a dominated window at day 50, got {}",
-            ts_adj.delta
+            ts_delta
         );
 
         let mut web = base_parsed();
         web.source = Source::WEBRip;
         web.resolution = Resolution::UHD;
-        let web_adj = fresh_theatrical_adjust(&web, &opts, false, Some(&corpus));
+        let web_delta = fresh_theatrical_adjust(&web, &opts, false, Some(&corpus), corpus.days_since_release)
+            .map(|r| r.delta)
+            .unwrap_or(0.0);
         assert!(
-            web_adj.delta < 0.0,
+            web_delta < 0.0,
             "fake webrip should be penalized in a dominated window at day 50, got {}",
-            web_adj.delta
+            web_delta
         );
     }
 
@@ -1426,9 +1374,11 @@ mod tests {
         let mut web = base_parsed();
         web.source = Source::WEBRip;
         web.resolution = Resolution::UHD;
-        let adj = fresh_theatrical_adjust(&web, &opts, false, Some(&corpus));
+        let adj_delta = fresh_theatrical_adjust(&web, &opts, false, Some(&corpus), corpus.days_since_release)
+            .map(|r| r.delta)
+            .unwrap_or(0.0);
         assert_eq!(
-            adj.delta, 0.0,
+            adj_delta, 0.0,
             "a non-theater-dominated pool past 30 days must skip the fresh heuristic"
         );
     }
