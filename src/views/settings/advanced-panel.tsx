@@ -281,6 +281,38 @@ function WebBuildBanner() {
   );
 }
 
+function InlineSwitch({
+  checked,
+  onToggle,
+  compact = false,
+  className = "",
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  compact?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={`flex shrink-0 items-center rounded-full px-0.5 transition-colors ${
+        compact ? "h-5 w-9" : "h-6 w-11"
+      } ${checked ? "bg-accent" : "bg-raised"} ${className}`}
+    >
+      <span
+        className={`rounded-full bg-canvas shadow-sm transition-transform ${
+          compact
+            ? `h-4 w-4 ${checked ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"}`
+            : `h-5 w-5 ${checked ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"}`
+        }`}
+      />
+    </button>
+  );
+}
+
 function BetaChannelRow() {
   const t = useT();
   const { settings, update } = useSettings();
@@ -300,24 +332,14 @@ function BetaChannelRow() {
           {t("Receive early builds with the newest fixes before they reach the stable release. Betas can be rough around the edges; switch this off to return to stable at the next update.")}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        onClick={() => {
+      <InlineSwitch
+        checked={on}
+        onToggle={() => {
           if (on) clearStagedUpdate();
           update({ betaUpdates: !on });
         }}
-        className={`mt-1 flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors ${
-          on ? "bg-accent" : "bg-raised"
-        }`}
-      >
-        <span
-          className={`h-5 w-5 rounded-full bg-canvas shadow-sm transition-transform ${
-            on ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"
-          }`}
-        />
-      </button>
+        className="mt-1"
+      />
     </div>
   );
 }
@@ -344,31 +366,17 @@ function StremioDeeplinkRow() {
             {t("VAYRA's in-app installer animates the manifest install and keeps you in context. Anything VAYRA installs is also synced to your Stremio account, so the official app stays the canonical library. Turn this off and Stremio becomes the only handler for stremio:// links; VAYRA still installs anything you trigger from inside the app (Configure & install, paste, drag-and-drop).")}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          onClick={() => update({ stremioDeeplinkInstall: !on })}
-          className={`mt-1 flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors ${
-            on ? "bg-accent" : "bg-raised"
-          }`}
-        >
-          <span
-            className={`h-5 w-5 rounded-full bg-canvas shadow-sm transition-transform ${
-              on ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"
-            }`}
-          />
-        </button>
+        <InlineSwitch
+          checked={on}
+          onToggle={() => update({ stremioDeeplinkInstall: !on })}
+          className="mt-1"
+        />
       </div>
-      {on ? (
-        <p className="px-1 text-[11.5px] leading-relaxed text-ink-subtle">
-          {t("Heads up: if Stremio is also installed, Windows may ask which app to use the first time a stremio:// link fires. Pick VAYRA to make it stick.")}
-        </p>
-      ) : (
-        <p className="px-1 text-[11.5px] leading-relaxed text-ink-subtle">
-          {t("stremio:// links now open in the Stremio app. VAYRA will only install when you trigger it from inside VAYRA.")}
-        </p>
-      )}
+      <p className="px-1 text-[11.5px] leading-relaxed text-ink-subtle">
+        {on
+          ? t("Heads up: if Stremio is also installed, Windows may ask which app to use the first time a stremio:// link fires. Pick VAYRA to make it stick.")
+          : t("stremio:// links now open in the Stremio app. VAYRA will only install when you trigger it from inside VAYRA.")}
+      </p>
     </div>
   );
 }
@@ -435,6 +443,15 @@ function DiscordPresenceRow() {
   const t = useT();
   const { settings, update } = useSettings();
   const on = settings.discordRichPresence;
+  const subToggles = [
+    { key: "discordHideTitle", label: t("Hide the title"), hint: t("Show 'Watching something' with no show name or poster.") },
+    { key: "discordShowWhenPaused", label: t("Show while paused"), hint: t("Keep the presence visible when playback is paused.") },
+    { key: "discordShowWhenBrowsing", label: t("Show while browsing"), hint: t("Display 'Browsing VAYRA' when nothing is playing.") },
+    { key: "discordShowPoster", label: t("Show poster"), hint: t("Reveal the show or movie artwork. Off keeps the title but hides the poster.") },
+    { key: "discordShowTimestamp", label: t("Show elapsed time"), hint: t("Display the live progress bar showing how far into the title you are.") },
+    { key: "discordShowPartyJoin", label: t("Watch party join button"), hint: t("Add a Join button with your room link while you're in a watch party.") },
+  ] as const;
+
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-start gap-3 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3.5">
@@ -450,101 +467,32 @@ function DiscordPresenceRow() {
             {t("Display what you are watching on your Discord profile, with the show poster and a live progress bar. Requires the Discord desktop app to be running.")}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          onClick={() => update({ discordRichPresence: !on })}
-          className={`mt-1 flex h-6 w-11 shrink-0 items-center rounded-full px-0.5 transition-colors ${
-            on ? "bg-accent" : "bg-raised"
-          }`}
-        >
-          <span
-            className={`h-5 w-5 rounded-full bg-canvas shadow-sm transition-transform ${
-              on ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0"
-            }`}
-          />
-        </button>
+        <InlineSwitch
+          checked={on}
+          onToggle={() => update({ discordRichPresence: !on })}
+          className="mt-1"
+        />
       </div>
       {on && (
         <div className="flex flex-col gap-1.5 ps-4">
-          <DiscordSubToggle
-            label={t("Hide the title")}
-            hint={t("Show 'Watching something' with no show name or poster.")}
-            on={settings.discordHideTitle}
-            onToggle={() => update({ discordHideTitle: !settings.discordHideTitle })}
-          />
-          <DiscordSubToggle
-            label={t("Show while paused")}
-            hint={t("Keep the presence visible when playback is paused.")}
-            on={settings.discordShowWhenPaused}
-            onToggle={() => update({ discordShowWhenPaused: !settings.discordShowWhenPaused })}
-          />
-          <DiscordSubToggle
-            label={t("Show while browsing")}
-            hint={t("Display 'Browsing VAYRA' when nothing is playing.")}
-            on={settings.discordShowWhenBrowsing}
-            onToggle={() => update({ discordShowWhenBrowsing: !settings.discordShowWhenBrowsing })}
-          />
-          <DiscordSubToggle
-            label={t("Show poster")}
-            hint={t("Reveal the show or movie artwork. Off keeps the title but hides the poster.")}
-            on={settings.discordShowPoster}
-            onToggle={() => update({ discordShowPoster: !settings.discordShowPoster })}
-          />
-          <DiscordSubToggle
-            label={t("Show elapsed time")}
-            hint={t("Display the live progress bar showing how far into the title you are.")}
-            on={settings.discordShowTimestamp}
-            onToggle={() => update({ discordShowTimestamp: !settings.discordShowTimestamp })}
-          />
-          <DiscordSubToggle
-            label={t("Watch party join button")}
-            hint={t("Add a Join button with your room link while you're in a watch party.")}
-            on={settings.discordShowPartyJoin}
-            onToggle={() => update({ discordShowPartyJoin: !settings.discordShowPartyJoin })}
-          />
+          {subToggles.map((item) => (
+            <div key={item.key} className="flex items-center gap-3 rounded-lg border border-edge-soft/60 bg-canvas/30 px-3.5 py-2.5">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[13px] font-medium text-ink">{item.label}</span>
+                <span className="text-[11.5px] leading-snug text-ink-subtle">{item.hint}</span>
+              </div>
+              <InlineSwitch
+                compact
+                checked={settings[item.key]}
+                onToggle={() => update({ [item.key]: !settings[item.key] })}
+              />
+            </div>
+          ))}
           <p className="px-1 pt-1 text-[11.5px] leading-snug text-ink-subtle">
             {t("And for the naughty ones: browsing or rating an adult addon never shows on Discord.")}
           </p>
         </div>
       )}
-    </div>
-  );
-}
-
-function DiscordSubToggle({
-  label,
-  hint,
-  on,
-  onToggle,
-}: {
-  label: string;
-  hint: string;
-  on: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-lg border border-edge-soft/60 bg-canvas/30 px-3.5 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px] font-medium text-ink">{label}</span>
-        <span className="text-[11.5px] leading-snug text-ink-subtle">{hint}</span>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        onClick={onToggle}
-        className={`flex h-5 w-9 shrink-0 items-center rounded-full px-0.5 transition-colors ${
-          on ? "bg-accent" : "bg-raised"
-        }`}
-      >
-        <span
-          className={`h-4 w-4 rounded-full bg-canvas shadow-sm transition-transform ${
-            on ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
-          }`}
-        />
-      </button>
     </div>
   );
 }

@@ -12,7 +12,7 @@ import {
   torrentEngineStatus,
 } from "@/lib/torrent/local-engine";
 import { portStatusLine, usePortStatus } from "@/lib/torrent/port-status";
-import { ChoiceButton, Section, ToggleRow } from "../shared";
+import { PillChoiceGroup, Section, ToggleRow } from "../shared";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -131,22 +131,12 @@ export function P2PAdvancedSection() {
           <p className="text-[12px] leading-relaxed text-ink-subtle">
             {t("After you stop watching, a stream file stays cached for this long so reopening resumes instead of re-downloading. Older files are cleaned up automatically. Off deletes the file as soon as you leave the player.")}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {RETENTIONS.map((r) => (
-              <ChoiceButton
-                selected={retention === r.h}
-                key={r.h}
-                onClick={() => setRetention(r.h)}
-                className={`h-9 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
-                  retention === r.h
-                    ? "bg-ink text-canvas"
-                    : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
-                }`}
-              >
-                {t(r.label)}
-              </ChoiceButton>
-            ))}
-          </div>
+          <PillChoiceGroup
+            value={retention}
+            variant="chip"
+            onChange={setRetention}
+            options={RETENTIONS.map((r) => ({ value: r.h, label: t(r.label) }))}
+          />
         </div>
 
         <div className="flex flex-col gap-2 pt-1">
@@ -154,22 +144,12 @@ export function P2PAdvancedSection() {
           <p className="text-[12px] leading-relaxed text-ink-subtle">
             {t("Cap how much disk the cache can use. When it goes over, VAYRA deletes the oldest files first. Enforced on launch and as streams close.")}
           </p>
-          <div className="flex flex-wrap gap-1.5">
-            {CACHE_LIMITS.map((c) => (
-              <ChoiceButton
-                selected={maxGb === c.gb}
-                key={c.gb}
-                onClick={() => setMaxGb(c.gb)}
-                className={`h-9 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
-                  maxGb === c.gb
-                    ? "bg-ink text-canvas"
-                    : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
-                }`}
-              >
-                {t(c.label)}
-              </ChoiceButton>
-            ))}
-          </div>
+          <PillChoiceGroup
+            value={maxGb}
+            variant="chip"
+            onChange={setMaxGb}
+            options={CACHE_LIMITS.map((c) => ({ value: c.gb, label: t(c.label) }))}
+          />
         </div>
 
         <ToggleRow
