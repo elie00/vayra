@@ -30,6 +30,15 @@ import { AnilistApiError } from "@/lib/anilist/client";
 import { useView } from "@/lib/view";
 import { useSettings } from "@/lib/settings";
 import { openUrl } from "@/lib/window";
+import {
+  CommentAvatar,
+  CommentBlurBox,
+  CommentComposer,
+  CommentSkeletonList,
+  formatTimeAgo,
+} from "./community-comments-kit";
+
+const timeAgo = (timestamp: number) => formatTimeAgo(timestamp * 1000);
 
 function extractAnilistError(e: unknown, fallback: string): string {
   if (e instanceof AnilistApiError) {
@@ -52,19 +61,6 @@ function extractAnilistError(e: unknown, fallback: string): string {
     return e.body.slice(0, 160) || `HTTP ${e.status}`;
   }
   return fallback;
-}
-
-function timeAgo(timestamp: number): string {
-  const diff = Date.now() - timestamp * 1000;
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  return `${months}mo ago`;
 }
 
 function sanitizeHtml(html: string): string {
@@ -114,31 +110,6 @@ function HtmlContent({ html, className }: { html: string; className?: string }) 
   );
 }
 
-function Avatar({ src, name, size = "sm" }: { src: string | null; name: string; size?: "sm" | "md" }) {
-  const [error, setError] = useState(false);
-  const dim = size === "sm" ? "h-8 w-8" : "h-9 w-9";
-  const font = size === "sm" ? "text-[12px]" : "text-[14px]";
-  const initial = name.charAt(0).toUpperCase();
-
-  if (error || !src) {
-    return (
-      <div className={`flex ${dim} shrink-0 items-center justify-center rounded-full bg-ink-muted/20 ${font} font-semibold text-ink-muted`}>
-        {initial}
-      </div>
-    );
-  }
-  return (
-    <img
-      src={src}
-      alt={name}
-      className={`${dim} shrink-0 rounded-full object-cover`}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setError(true)}
-    />
-  );
-}
-
 function CommentRow({
   comment,
   connected,
@@ -176,7 +147,7 @@ function CommentRow({
 
   return (
     <div className="flex gap-3 rounded-xl bg-elevated p-4 ring-1 ring-edge">
-      <Avatar src={comment.user.avatar} name={comment.user.name} />
+      <CommentAvatar src={comment.user.avatar} name={comment.user.name} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-semibold text-ink">{comment.user.name}</span>
@@ -230,7 +201,7 @@ function ThreadRow({
       onClick={() => onOpen(thread)}
       className="flex w-full items-center gap-3 rounded-xl bg-elevated p-4 text-left ring-1 ring-edge transition-colors hover:bg-raised"
     >
-      <Avatar src={thread.user.avatar} name={thread.user.name} />
+      <CommentAvatar src={thread.user.avatar} name={thread.user.name} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-[14px] font-semibold text-ink">{thread.title}</span>
@@ -477,24 +448,12 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
         )}
       </div>
 
-      <div className={`relative rounded-xl ${settings.anilistBlurComments && blurred ? "overflow-hidden" : ""}`}>
-        {settings.anilistBlurComments && blurred && (
-          <div
-            className="absolute inset-0 z-10 flex flex-col items-center gap-3 pt-16 backdrop-blur-sm"
-            style={{
-              background:
-                "linear-gradient(to bottom, color-mix(in srgb, var(--color-canvas) 5%, transparent) 0%, color-mix(in srgb, var(--color-canvas) 78%, transparent) 40%, color-mix(in srgb, var(--color-canvas) 95%, transparent) 100%)",
-            }}
-          >
-            <button
-              onClick={() => setBlurred(false)}
-              className="rounded-xl bg-ink px-5 py-2.5 text-[13px] font-semibold text-canvas shadow-lg transition-transform hover:scale-[1.03] active:scale-[0.97]"
-            >
-              {t("Reveal comments")}
-            </button>
-            <span className="text-[11px] text-ink-muted/60">{t("Comments are hidden")}</span>
-          </div>
-        )}
+      <CommentBlurBox
+        blurred={!!(settings.anilistBlurComments && blurred)}
+        revealLabel={t("Reveal comments")}
+        hiddenLabel={t("Comments are hidden")}
+        onReveal={() => setBlurred(false)}
+      >
         {showNewThread && !activeThread && (
           <div className="mb-5 rounded-xl bg-elevated p-4 ring-1 ring-edge">
             <input
@@ -544,7 +503,7 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
                 <HtmlContent html={activeThread.bodyHtml} className="mt-1.5 text-[13px] leading-relaxed text-ink-muted" />
               )}
               <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-muted">
-                <Avatar src={activeThread.user.avatar} name={activeThread.user.name} size="sm" />
+                <CommentAvatar src={activeThread.user.avatar} name={activeThread.user.name} size="sm" />
                 <span>{activeThread.user.name}</span>
                 <span>·</span>
                 <span>{timeAgo(activeThread.createdAt)}</span>
@@ -564,37 +523,16 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
 
             {!activeThread.isLocked && (
               <div className="mb-5">
-                <div className="flex items-start gap-3">
-                  <Avatar src={session?.avatar ?? null} name={session?.userName ?? "?"} size="sm" />
-                  <div className="flex flex-1 items-start gap-2">
-                    <textarea
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      placeholder={t("Write a comment...")}
-                      rows={1}
-                      className="min-h-[36px] max-h-32 flex-1 resize-none overflow-y-auto rounded-xl bg-elevated px-3.5 py-2 text-[13px] text-ink outline-none ring-1 ring-edge placeholder:text-ink-muted/50 focus:ring-2 focus:ring-ink/20"
-                      onInput={(e) => {
-                        const el = e.currentTarget;
-                        el.style.height = "auto";
-                        el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
-                      }}
-                    />
-                    <button
-                      onClick={handlePostComment}
-                      disabled={!commentText.trim() || posting}
-                      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-semibold transition-[transform,opacity,background-color,border-color,color] ${
-                        !commentText.trim() || posting
-                          ? "bg-ink-muted/20 text-ink-muted/50 cursor-not-allowed"
-                          : "bg-ink text-canvas hover:scale-[1.02]"
-                      }`}
-                    >
-                      {posting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                    </button>
-                  </div>
-                </div>
-                {postError && (
-                  <p className="mt-2 text-[12px] text-red-400">{postError}</p>
-                )}
+                <CommentComposer
+                  avatarSrc={session?.avatar ?? null}
+                  avatarName={session?.userName ?? "?"}
+                  value={commentText}
+                  placeholder={t("Write a comment...")}
+                  posting={posting}
+                  onChange={setCommentText}
+                  onSubmit={handlePostComment}
+                />
+                {postError && <p className="mt-2 text-[12px] text-red-400">{postError}</p>}
               </div>
             )}
 
@@ -605,20 +543,7 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
               </div>
             )}
 
-            {loadingComments && (
-              <div className="flex flex-col gap-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex gap-3 rounded-xl bg-elevated p-4 ring-1 ring-edge">
-                    <div className="h-9 w-9 animate-pulse rounded-full bg-ink-muted/20" />
-                    <div className="flex-1">
-                      <div className="mb-2 h-3 w-24 animate-pulse rounded bg-ink-muted/20" />
-                      <div className="mb-1 h-3 w-full animate-pulse rounded bg-ink-muted/20" />
-                      <div className="h-3 w-3/4 animate-pulse rounded bg-ink-muted/20" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            {loadingComments && <CommentSkeletonList />}
 
             {!loadingComments && comments.length === 0 && (
               <p className="text-[14px] text-ink-muted">{t("No comments yet")}</p>
@@ -640,19 +565,7 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
           </>
         ) : (
           <>
-            {loading && (
-              <div className="flex flex-col gap-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex gap-3 rounded-xl bg-elevated p-4 ring-1 ring-edge">
-                    <div className="h-9 w-9 animate-pulse rounded-full bg-ink-muted/20" />
-                    <div className="flex-1">
-                      <div className="mb-2 h-3 w-1/2 animate-pulse rounded bg-ink-muted/20" />
-                      <div className="mb-1 h-3 w-1/3 animate-pulse rounded bg-ink-muted/20" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            {loading && <CommentSkeletonList short />}
 
             {!loading && threads.length === 0 && (
               <div className="rounded-xl bg-elevated p-6 text-center ring-1 ring-edge">
@@ -681,7 +594,7 @@ export function AnilistComments({ harborId }: { harborId: string | null }) {
             )}
           </>
         )}
-      </div>
+      </CommentBlurBox>
     </section>
   );
 }

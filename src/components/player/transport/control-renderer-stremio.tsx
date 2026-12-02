@@ -14,29 +14,19 @@ import {
   Tv,
 } from "lucide-react";
 import { realQualityLabel } from "@/lib/player/resolution-label";
-import type { PlayerCapabilities, PlayerSnapshot } from "@/lib/player/bridge";
-import type { Meta } from "@/lib/cinemeta";
-import { getCustomIcon, type CustomIconMap, type PlayerControlId, type TimeFormat, type VolumeStyle } from "@/lib/player-chrome";
-import type { DownloadStatus } from "@/views/player/hooks/use-video-download";
+import { getCustomIcon, type PlayerControlId } from "@/lib/player-chrome";
 import { useT } from "@/lib/i18n";
-import { SubtitleMenu } from "../subtitle-menu";
-import { AudioMenu } from "../audio-menu";
-import { DownloadButton } from "./download-button";
+import {
+  getControlState,
+  renderSharedControl,
+  type SharedControlContext,
+} from "./shared-controls";
 import { Tooltip } from "./tooltip";
-import { DvrButton } from "./dvr-button";
-import { SpeedMenu } from "./speed-menu";
-import { AspectMenu } from "./aspect-menu";
-import { Anime4kMenu } from "./anime4k-menu";
 import { HdrToggleStremioBtn } from "./hdr-toggle-btn";
-import type { Anime4kChoice } from "@/views/player/hooks/use-anime4k";
-import { DrawToggle } from "./draw-toggle";
-import { CastButton } from "./cast-button";
 import { TimeStart } from "./time-display";
 import { StremioBtn } from "./stremio-btn";
 import { StremioVolume } from "./stremio-volume";
 import { renderCustomIconControlStremio } from "./custom-icon-renderer";
-import { WindowControlButtons } from "./window-control-buttons";
-import { IdentifySongButton } from "@/components/identify-song-button";
 
 function qualityInfoOn(): boolean {
   try {
@@ -47,106 +37,12 @@ function qualityInfoOn(): boolean {
   }
 }
 
-export type StremioRenderCtx = {
-  snap: PlayerSnapshot;
-  capabilities: PlayerCapabilities;
-  drawMode: boolean;
-  hideOthersDrawings: boolean;
-  showDraw: boolean;
-  isWatchTogether?: boolean;
-  playing: boolean;
-  showEpisodeNav: boolean;
-  isLiveChannel: boolean;
+export type StremioRenderCtx = SharedControlContext & {
   showRemaining: boolean;
-  active: boolean;
-  canPickAnother: boolean;
-  hasPrevEp: boolean;
-  hasNextEp: boolean;
-  engine: "html5" | "mpv" | "exo";
-  useOverlayPopups?: boolean;
-  editing?: boolean;
-  customIcons?: CustomIconMap;
-  previewStates?: Partial<Record<PlayerControlId, string>>;
-  timeFormat?: TimeFormat;
-  onCycleTimeFormat?: () => void;
-  volumeStyle?: VolumeStyle;
-  fullscreen?: boolean;
-  title?: string;
-  subtitle?: string;
   resolution?: string | null;
   quality?: string | null;
-  titleClickable?: boolean;
-  onBack?: () => void;
-  onFullscreen?: () => void;
-  onTitleClick?: () => void;
-  meta?: Meta;
-  metaImdbId?: string | null;
-  metaTitle?: string | null;
-  metaReleaseDate?: string | null;
-  season?: number | null;
-  episode?: number | null;
-  download?: DownloadStatus;
-  sleep?: import("@/views/player/hooks/use-sleep-timer").SleepTimerState;
   setShowRemaining: (fn: (r: boolean) => boolean) => void;
-  setAudioMenuOpen: (v: boolean) => void;
-  setSubtitleMenuOpen: (v: boolean) => void;
-  setSpeedMenuOpen: (v: boolean) => void;
-  setAspectMenuOpen: (v: boolean) => void;
-  cropMode?: string;
-  onCropMode?: (id: string) => void;
-  setAnime4kMenuOpen: (v: boolean) => void;
-  anime4kMode?: string;
-  onAnime4kMode?: (id: string) => void;
-  anime4kAvailable?: boolean;
-  onPlayPause: () => void;
-  onMute: () => void;
-  onVolume: (v: number) => void;
-  onAudio: (id: string) => void;
-  onSubtitle: (id: string | null) => void;
-  onSubDelay: (sec: number) => void;
-  onAudioDelay: (sec: number) => void;
-  onEnterSync?: () => void;
-  onAddSubtitle: (url: string, lang?: string, title?: string) => void;
-  onRate: (r: number) => void;
-  onPiP: () => void;
-  onCast: () => void;
-  onLuma?: () => void;
-  onToggleDraw: () => void;
-  onToggleHideOthers: () => void;
-  onClearDraw: () => void;
-  onScreenshot: () => void;
-  onPickAnother: () => void;
-  onPrevEp: () => void;
-  onNextEp: () => void;
-  onDownloadStart?: () => void;
-  onDownloadPause?: () => void;
-  onDownloadResume?: () => void;
-  onDownloadReveal?: () => void;
-  onDownloadReset?: () => void;
-  onOpenDvr?: () => void;
 };
-
-function getStremioState(id: PlayerControlId, ctx: StremioRenderCtx): string | undefined {
-  const preview = ctx.previewStates?.[id];
-  if (preview) return preview;
-  switch (id) {
-    case "play-pause":
-      return ctx.playing ? "playing" : "paused";
-    case "fullscreen":
-      return ctx.fullscreen ? "fullscreen" : "windowed";
-    case "draw-toggle":
-      return ctx.drawMode ? "active" : "inactive";
-    case "dvr":
-      return ctx.isLiveChannel ? "recording" : "idle";
-    case "cast":
-      return ctx.capabilities.chromecast ? "connected" : "idle";
-    case "pip":
-      return "inactive";
-    case "download":
-      return ctx.download?.kind ?? "idle";
-  }
-  return undefined;
-}
 
 export function RenderedStremioControl({
   id,
@@ -156,7 +52,7 @@ export function RenderedStremioControl({
   ctx: StremioRenderCtx;
 }) {
   const tr = useT();
-  const state = getStremioState(id, ctx);
+  const state = getControlState(id, ctx);
   const iconUrl = getCustomIcon(ctx.customIcons, id, state);
   if (iconUrl) {
     const custom = renderCustomIconControlStremio(id, ctx, iconUrl);
@@ -296,55 +192,9 @@ export function RenderedStremioControl({
           </StremioBtn>
         </Tooltip>
       );
-    case "dvr":
-      if (!ctx.isLiveChannel || !ctx.onOpenDvr) return null;
-      return <DvrButton channelName={ctx.meta?.name ?? tr("Live")} onClick={ctx.onOpenDvr} />;
-    case "download":
-      if (ctx.isLiveChannel) return null;
-      if (!ctx.download || !ctx.onDownloadStart || !ctx.onDownloadPause || !ctx.onDownloadResume || !ctx.onDownloadReveal || !ctx.onDownloadReset) return null;
-      return (
-        <DownloadButton
-          status={ctx.download}
-          onStart={ctx.onDownloadStart}
-          onPause={ctx.onDownloadPause}
-          onResume={ctx.onDownloadResume}
-          onReveal={ctx.onDownloadReveal}
-          onReset={ctx.onDownloadReset}
-        />
-      );
-    case "speed-menu":
-      if (ctx.isLiveChannel) return null;
-      return (
-        <SpeedMenu
-          rate={ctx.snap.rate}
-          onRate={ctx.onRate}
-          sleep={ctx.sleep}
-          onOpenChange={ctx.setSpeedMenuOpen}
-        />
-      );
-    case "aspect-menu":
-      if ((ctx.engine !== "mpv" && ctx.engine !== "exo") || !ctx.onCropMode) return null;
-      return (
-        <AspectMenu
-          mode={ctx.cropMode ?? "fit"}
-          onMode={ctx.onCropMode}
-          onOpenChange={ctx.setAspectMenuOpen}
-        />
-      );
-    case "anime4k-menu":
-      if (ctx.engine !== "mpv" || !ctx.onAnime4kMode || !ctx.anime4kAvailable) return null;
-      return (
-        <Anime4kMenu
-          mode={(ctx.anime4kMode as Anime4kChoice) ?? "auto"}
-          onMode={ctx.onAnime4kMode}
-          onOpenChange={ctx.setAnime4kMenuOpen}
-        />
-      );
     case "hdr-toggle":
       if (ctx.engine !== "mpv") return null;
       return <HdrToggleStremioBtn />;
-    case "cast":
-      return <CastButton onClick={ctx.onCast} capabilities={ctx.capabilities} />;
     case "luma":
       if (!ctx.onLuma) return null;
       return (
@@ -354,51 +204,6 @@ export function RenderedStremioControl({
           </StremioBtn>
         </Tooltip>
       );
-    case "subtitle-menu":
-      if (ctx.isLiveChannel && ctx.snap.subtitleTracks.length === 0) return null;
-      return (
-        <SubtitleMenu
-          tracks={ctx.snap.subtitleTracks}
-          selectedId={ctx.snap.subtitleTracks.find((t) => t.selected)?.id ?? null}
-          delaySec={ctx.snap.subDelaySec}
-          onSelect={ctx.onSubtitle}
-          onDelay={ctx.onSubDelay}
-          onEnterSync={ctx.onEnterSync}
-          onAddSubtitle={ctx.onAddSubtitle}
-          metaImdbId={ctx.metaImdbId}
-          metaTitle={ctx.metaTitle}
-          metaReleaseDate={ctx.metaReleaseDate}
-          season={ctx.season}
-          episode={ctx.episode}
-          useOverlayPopup={ctx.useOverlayPopups}
-          onOpenChange={ctx.setSubtitleMenuOpen}
-        />
-      );
-    case "audio-menu":
-      if (ctx.engine === "html5") return null;
-      return (
-        <AudioMenu
-          tracks={ctx.snap.audioTracks}
-          selectedId={ctx.snap.audioTracks.find((t) => t.selected)?.id ?? null}
-          delaySec={ctx.snap.audioDelaySec}
-          engine={ctx.engine}
-          onSelect={ctx.onAudio}
-          onDelay={ctx.onAudioDelay}
-          onOpenChange={ctx.setAudioMenuOpen}
-          useOverlayPopup={ctx.useOverlayPopups}
-        />
-      );
-    case "draw-toggle":
-      if (!ctx.showDraw) return null;
-      return (
-        <DrawToggle
-          active={ctx.drawMode}
-          hideOthers={ctx.hideOthersDrawings}
-          onToggle={ctx.onToggleDraw}
-          onToggleHideOthers={ctx.onToggleHideOthers}
-          onClear={ctx.onClearDraw}
-        />
-      );
     case "screenshot":
       return (
         <Tooltip label={tr("Screenshot")}>
@@ -407,8 +212,6 @@ export function RenderedStremioControl({
           </StremioBtn>
         </Tooltip>
       );
-    case "song-id":
-      return <IdentifySongButton editing={ctx.editing} />;
     case "pip":
       if (!ctx.capabilities.pictureInPicture) return null;
       return (
@@ -427,9 +230,9 @@ export function RenderedStremioControl({
           </StremioBtn>
         </Tooltip>
       );
-    case "window-controls":
-      return <WindowControlButtons t={tr} />;
-    default:
-      return null;
+    default: {
+      const shared = renderSharedControl(id, ctx, tr);
+      return shared.handled ? shared.node : null;
+    }
   }
 }

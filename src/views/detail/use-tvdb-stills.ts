@@ -1,27 +1,30 @@
 import { useEffect, useState } from "react";
 import { fetchTvdbProxyImages, type TvdbImageMap } from "@/lib/providers/tvdb-proxy";
 
-const LONG_SEASON_MIN = 60;
-
-export function useSeriesTvdbStills(
-  imdbId: string | null,
-  seasonEpisodeCount: number,
-  type: string,
-): TvdbImageMap {
+export function useTvdbStills({
+  kitsuId = null,
+  imdbId,
+  type,
+  enabled,
+}: {
+  kitsuId?: number | null;
+  imdbId: string | null;
+  type: string;
+  enabled: boolean;
+}): TvdbImageMap {
   const [map, setMap] = useState<TvdbImageMap>({});
-  const isLong = seasonEpisodeCount > LONG_SEASON_MIN;
   useEffect(() => {
-    if (!isLong || !imdbId) {
+    if (!enabled) {
       setMap({});
       return;
     }
     let cancel = false;
-    void fetchTvdbProxyImages({ imdb: imdbId, type }).then((m) => {
+    void fetchTvdbProxyImages({ kitsuId, imdb: imdbId, type }).then((m) => {
       if (!cancel) setMap(m);
     });
     return () => {
       cancel = true;
     };
-  }, [imdbId, type, isLong]);
+  }, [kitsuId, imdbId, type, enabled]);
   return map;
 }

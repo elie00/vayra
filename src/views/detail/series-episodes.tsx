@@ -32,7 +32,7 @@ import { useEpisodeEnrich } from "./series-episodes/use-episode-enrich";
 import { useWatchedSets } from "./series-episodes/use-watched-sets";
 import { useEpisodeProgressMap } from "./series-episodes/use-episode-progress-map";
 import { useTvdbSeasonTypes } from "./series-episodes/use-tvdb-season-types";
-import { useSeriesTvdbStills } from "./series-episodes/use-series-tvdb-stills";
+import { useTvdbStills } from "./use-tvdb-stills";
 import { TvdbOrderPanel } from "./series-episodes/tvdb-order-panel";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 
@@ -166,7 +166,11 @@ export function SeriesEpisodes({
     tvdbKey: settings.tvdbKey,
     omdbKey: settings.omdbKey,
   });
-  const tvdbStills = useSeriesTvdbStills(imdbId, enrichedBase.length, settings.tvdbSeasonType);
+  const tvdbStills = useTvdbStills({
+    imdbId,
+    type: settings.tvdbSeasonType,
+    enabled: !!imdbId && enrichedBase.length > 60,
+  });
   const enrichedEpisodes = useMemo(() => {
     if (Object.keys(tvdbStills).length === 0) return enrichedBase;
     return enrichedBase.map((ep) => {

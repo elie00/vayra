@@ -3,34 +3,20 @@ import { useState, type ReactNode } from "react";
 import { CatAvatar } from "@/components/icons/cat-avatar";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { STANDARD_NAV_ITEMS } from "@/chrome/nav-items";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
+import { useChromeNav } from "@/chrome/use-chrome-nav";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { useParental } from "@/lib/parental";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
-import { getThemeById } from "@/lib/theme";
-import { useView, type View } from "@/lib/view";
+import { useView } from "@/lib/view";
 
 const ITEMS = STANDARD_NAV_ITEMS;
 
 export function StremioRail() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, chromeHidden, locked, isVisible, navigate, pinModal, logoMark: customMark } =
+    useChromeNav();
   const t = useT();
-  const [pendingPin, setPendingPin] = useState<View | null>(null);
-
-  const themePreset =
-    settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  const customMark = themePreset?.logo?.mark ?? null;
-
-  const visible = ITEMS.filter((item) => {
-    if (item.view === "vod" && !settings.showPlaylistsTab) return false;
-    if (item.hideKey && settings.hideContent[item.hideKey]) return false;
-    if (locked && item.parentalKey && hiddenTabs[item.parentalKey]) return false;
-    return true;
-  });
+  const visible = ITEMS.filter(isVisible);
 
   return (
     <>
@@ -67,9 +53,7 @@ export function StremioRail() {
                 {...item}
                 gated={gated}
                 active={active}
-                onClick={() =>
-                  gated ? setPendingPin(item.view) : setView(item.view)
-                }
+                onClick={() => navigate(item)}
               />
             );
           })}
@@ -87,20 +71,7 @@ export function StremioRail() {
           )}
         </div>
       </aside>
-      {pendingPin && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pendingPin;
-              setPendingPin(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPendingPin(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }

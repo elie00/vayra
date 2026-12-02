@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Search } from "lucide-react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import {
@@ -6,48 +5,25 @@ import {
   PRIMARY_NAV_ITEMS,
   type NavItem as Tab,
 } from "@/chrome/nav-items";
+import { ChromeWindowStrip, useChromeNav } from "@/chrome/use-chrome-nav";
 import { ProfileBlock } from "@/chrome/siderail/profile-block";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
 import { RecordingPill } from "@/chrome/recording-pill";
 import { TogetherButton } from "@/chrome/topbar";
 import { useSearch } from "@/lib/search-context";
-import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { useParental } from "@/lib/parental";
-import { useView, type View } from "@/lib/view";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
-import { close, minimize, toggleMaximize } from "@/lib/window";
-
-const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const PRIMARY = PRIMARY_NAV_ITEMS;
 const SECONDARY = COLLECTION_NAV_ITEMS.filter((item) => item.section === "collections");
 const SETTINGS = COLLECTION_NAV_ITEMS.find((item) => item.section === "system")!;
 
 export function SideRail() {
-  const { view, setView, chromeHidden } = useView();
-  const { settings } = useSettings();
-  const { locked, unlock, hiddenTabs } = useParental();
+  const { view, setView, chromeHidden, settings, isVisible, navigate, pinModal } =
+    useChromeNav();
   const { setOpen: setSearchOpen } = useSearch();
   const t = useT();
-  const [pinFor, setPinFor] = useState<View | null>(null);
   const collapsed = settings.sidebarCollapsed;
-
-  const navigate = (tab: Tab) => {
-    if (locked && (tab.pinGated || (tab.parentalKey && hiddenTabs[tab.parentalKey]))) {
-      setPinFor(tab.view);
-      return;
-    }
-    setView(tab.view);
-  };
-
-  const visible = (tabs: readonly Tab[]) =>
-    tabs.filter(
-      (item) =>
-        (item.view !== "vod" || settings.showPlaylistsTab) &&
-        (!item.hideKey || !settings.hideContent[item.hideKey]) &&
-        (!item.parentalKey || !locked || !hiddenTabs[item.parentalKey]),
-    );
+  const visible = (tabs: readonly Tab[]) => tabs.filter(isVisible);
 
   return (
     <>
@@ -130,35 +106,10 @@ export function SideRail() {
             <CollapseToggle collapsed={collapsed} />
           </div>
           {!collapsed && <ProfileBlock onOpenSettings={() => setView("settings")} />}
-          {IS_TAURI && !settings.useNativeTitleBar && (
-            <div className="flex items-center justify-end gap-0.5 pt-1">
-              <WinBtn onClick={minimize} label={t("chrome.minimize")}>
-                <path d="M3 6.5h7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              </WinBtn>
-              <WinBtn onClick={toggleMaximize} label={t("chrome.maximize")}>
-                <rect x="3" y="3" width="7" height="7" stroke="currentColor" strokeWidth="1.4" rx="1.2" />
-              </WinBtn>
-              <WinBtn onClick={close} label={t("common.close")}>
-                <path d="M3.5 3.5l6 6M9.5 3.5l-6 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-              </WinBtn>
-            </div>
-          )}
+          <ChromeWindowStrip variant="rail" />
         </div>
       </aside>
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }
@@ -214,29 +165,5 @@ function GoldRule({ collapsed }: { collapsed: boolean }) {
       className={`my-4 h-px ${collapsed ? "mx-3" : "mx-7"}`}
       style={{ background: "linear-gradient(90deg, transparent, var(--color-accent-soft), transparent)" }}
     />
-  );
-}
-
-function WinBtn({
-  onClick,
-  label,
-  children,
-}: {
-  onClick: () => void;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="flex h-7 w-7 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated/60 hover:text-ink"
-    >
-      <svg width="12" height="12" viewBox="0 0 13 13" fill="none">
-        {children}
-      </svg>
-    </button>
   );
 }

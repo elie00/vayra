@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { observe, usePageVisible } from "@/lib/visibility";
 import { BigCardStack } from "./featured-banner/big-card-stack";
-import { Lightbox } from "./featured-banner/lightbox";
+import { Lightbox } from "./image-lightbox";
 import { SidePanel } from "./featured-banner/side-panel";
 import { Dots } from "./featured-banner/stepper";
 import type { LightboxState } from "./featured-banner/types";

@@ -11,7 +11,7 @@ import { useSimkl } from "@/lib/simkl/provider";
 import type { PlayEpisode } from "@/lib/view";
 import { useArcGroups } from "@/views/detail/series-episodes/use-arc-groups";
 import { useEpisodeOrder } from "@/views/detail/series-episodes/use-episode-order";
-import { useSeriesTvdbStills } from "@/views/detail/series-episodes/use-series-tvdb-stills";
+import { useTvdbStills } from "@/views/detail/use-tvdb-stills";
 import { useWatchedSets } from "@/views/detail/series-episodes/use-watched-sets";
 import { useTvdbSeasonTypes } from "@/views/detail/series-episodes/use-tvdb-season-types";
 import { TvdbOrderPanel } from "@/views/detail/series-episodes/tvdb-order-panel";
@@ -224,7 +224,11 @@ export function EpisodePicker({
     else setSeason(Number(k));
   };
 
-  const tvdbStills = useSeriesTvdbStills(imdbId, activeEpisodes.length, settings.tvdbSeasonType);
+  const tvdbStills = useTvdbStills({
+    imdbId,
+    type: settings.tvdbSeasonType,
+    enabled: !!imdbId && activeEpisodes.length > 60,
+  });
   const thumbFor = (ep: PlayEpisode) =>
     ep.still ?? tvdbStills[`s${ep.season}e${ep.episode}`] ?? tvdbStills[`abs${ep.episode}`];
   const progressFor = (ep: PlayEpisode) =>

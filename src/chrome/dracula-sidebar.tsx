@@ -1,44 +1,23 @@
 import { Lock } from "lucide-react";
-import { useState } from "react";
 import {
   COLLECTION_NAV_ITEMS,
   PRIMARY_NAV_ITEMS,
   type NavItem as NavDef,
 } from "@/chrome/nav-items";
+import { useChromeNav } from "@/chrome/use-chrome-nav";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
-import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useT } from "@/lib/i18n";
-import { useParental } from "@/lib/parental";
-import { useSettings } from "@/lib/settings";
-import { useView, type View } from "@/lib/view";
 
 const PRIMARY = PRIMARY_NAV_ITEMS;
 const COLLECTIONS = COLLECTION_NAV_ITEMS;
 
 export function DraculaSidebar() {
-  const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { view, setView, chromeHidden, settings, locked, isVisible, navigate: go, pinModal } =
+    useChromeNav();
   const t = useT();
   const collapsed = settings.sidebarCollapsed;
-  const [pinFor, setPinFor] = useState<View | null>(null);
-
-  const isVisible = (item: NavDef) => {
-    if (item.view === "vod" && !settings.showPlaylistsTab) return false;
-    if (item.hideKey && settings.hideContent[item.hideKey]) return false;
-    if (locked && item.parentalKey && hiddenTabs[item.parentalKey]) return false;
-    return true;
-  };
-
-  const go = (item: NavDef) => {
-    if (item.pinGated && locked) {
-      setPinFor(item.view);
-      return;
-    }
-    setView(item.view);
-  };
 
   return (
     <>
@@ -139,20 +118,7 @@ export function DraculaSidebar() {
         </div>
       </aside>
 
-      {pinFor !== null && (
-        <ParentalPinModal
-          mode={{
-            kind: "unlock",
-            onUnlock: () => {
-              const v = pinFor;
-              setPinFor(null);
-              if (v) setView(v);
-            },
-            onCancel: () => setPinFor(null),
-          }}
-          verify={unlock}
-        />
-      )}
+      {pinModal}
     </>
   );
 }

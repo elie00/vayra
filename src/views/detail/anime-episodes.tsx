@@ -5,7 +5,6 @@ import { type FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { fetchWatchedKeySet } from "@/lib/trakt/history";
 import { useTrakt } from "@/lib/trakt/provider";
 import { useAnilistWatched } from "@/lib/anilist/use-anilist-watched";
 import { useMalWatched } from "@/lib/mal/use-mal-watched";
@@ -33,7 +32,8 @@ import { useAnimePanelExtras } from "./anime-episodes/use-anime-panel-extras";
 import { useFranchiseEpisodes } from "./anime-episodes/use-franchise-episodes";
 import { useAnimeWatchedRouting } from "./anime-episodes/use-anime-watched-routing";
 import { useAnimeFranchiseNav } from "./anime-episodes/use-anime-franchise-nav";
-import { useTvdbProxyImages } from "./anime-episodes/use-tvdb-proxy-images";
+import { useWatchedSets } from "./series-episodes/use-watched-sets";
+import { useTvdbStills } from "./use-tvdb-stills";
 import { pickTvdbImage } from "@/lib/providers/tvdb-proxy";
 import { TvdbOrderPanel } from "./series-episodes/tvdb-order-panel";
 import { parseKitsuId } from "@/lib/providers/kitsu";
@@ -62,23 +62,12 @@ export function AnimeEpisodes({
 }) {
   const t = useT();
   const { isConnected: traktConnected } = useTrakt();
-  const [traktWatched, setTraktWatched] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    if (!traktConnected) {
-      setTraktWatched(new Set());
-      return;
-    }
-    let cancelled = false;
-    fetchWatchedKeySet()
-      .then((set) => {
-        if (!cancelled) setTraktWatched(set);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [traktConnected]);
+  const { traktWatched } = useWatchedSets({
+    traktConnected,
+    simklConnected: false,
+    imdbId: null,
+    metaId: meta.id,
+  });
 
   const { watchedKeys: anilistWatched, completed: anilistCompleted } = useAnilistWatched(
     trackId ?? meta.id,
@@ -152,12 +141,12 @@ export function AnimeEpisodes({
     preferredSeasonKey ?? undefined,
   );
   const panelExtras = useAnimePanelExtras(tvdbPanel.panel, franchise, currentId, openMeta);
-  const proxyImages = useTvdbProxyImages(
-    parseKitsuId(meta.id),
-    imdbId ?? null,
-    episodes.length,
-    settings.tvdbSeasonType,
-  );
+  const proxyImages = useTvdbStills({
+    kitsuId: parseKitsuId(meta.id),
+    imdbId: imdbId ?? null,
+    type: settings.tvdbSeasonType,
+    enabled: episodes.length > 100,
+  });
   const baseDisplay = tvdbPanel.panel
     ? tvdbPanel.panel.visibleEpisodes
     : !activeIsAnchor
