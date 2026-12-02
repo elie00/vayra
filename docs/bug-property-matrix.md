@@ -10,7 +10,7 @@ Extraction exhaustive via `git log --format="%h %s" --grep="^fix\|^security\|^re
 | Commits tracés directement vers une propriété PBT exécutable | **79** |
 | Commits non applicables en PBT pur (OS/Tauri/DB/UI/CI/Merge PR) avec invariant & justification | **384** |
 | Moteur PBT déterministe TypeScript | [`src/test-utils/pbt.ts`](../src/test-utils/pbt.ts) |
-| Suites PBT TypeScript (6 fichiers) | **79 propriétés passantes + 1 bug actif détecté (`BUG-ACTIVE-01`)** (100–200 essais/propriété) |
+| Suites PBT TypeScript (6 fichiers) | **80 propriétés passantes (79 + `BUG-ACTIVE-01` corrigé)** (100–200 essais/propriété) |
 | Suites PBT Rust (2 fichiers) | **25 propriétés passantes** (`vayra-core`: 13, `vara-broker`: 12 ; 100–150 essais/propriété) |
 | **Total propriétés PBT actives** | **104 propriétés passantes + 1 reproduction bug actif** |
 
@@ -31,7 +31,7 @@ Extraction exhaustive via `git log --format="%h %s" --grep="^fix\|^security\|^re
 
 - **`BUG-ACTIVE-01`** (`src/lib/streams/cached.ts:1`) — détecté par `PBT-STR-12` (`seed=0x56415952`, contre-exemple minimal : emoji `"🔥"` / `U+1F525`).
   - **Cause** : `UNCACHED_MARKER_RX` est défini sans le drapeau Unicode `/u` (`/[⬇⏳⌛⏬🔽📥☁]/i`), ce qui scinde les paires de substitution UTF-16 (`\uD83D\uDD3D`) et fait correspondre `\uD83D` à tout emoji `U+1F400..U+1F7FF` (`🔥`, `🚀`, `📺`, `💾`, `👍`), classant à tort des streams directs/cachés comme non-cachés dans `rankAndPick`.
-  - **Reproduction** : `it.fails("[BUG-ACTIVE-01] ...")` dans `src/lib/__tests__/pbt-history-streams.pbt.test.ts`. Non modifié directement car hors périmètre exclusif.
+  - **Reproduction & Correctif (Vague 2)** : flag `/u` ajouté à `UNCACHED_MARKER_RX` dans `src/lib/streams/cached.ts:1`, et test `BUG-ACTIVE-01` basculé en test passant dans `src/lib/__tests__/pbt-history-streams.pbt.test.ts`.
 
 ## Couverture par famille (100 % des 463 commits)
 

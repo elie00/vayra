@@ -23,7 +23,7 @@ unicode-normalization = "0.1"
 wasm-bindgen-test = "0.3"
 
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = true
 strip = true
 codegen-units = 1

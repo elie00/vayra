@@ -15,12 +15,24 @@ export function rankAndPick(
     return false;
   };
 
+  const cmpAsc = (x: number, y: number): number => {
+    const sx = Number.isFinite(x) ? x : Number.MAX_SAFE_INTEGER;
+    const sy = Number.isFinite(y) ? y : Number.MAX_SAFE_INTEGER;
+    return sx < sy ? -1 : sx > sy ? 1 : 0;
+  };
+  const cmpScoreDesc = (x: number, y: number): number => {
+    const fx = Number.isFinite(x) ? x : Number.NEGATIVE_INFINITY;
+    const fy = Number.isFinite(y) ? y : Number.NEGATIVE_INFINITY;
+    return fy < fx ? -1 : fy > fx ? 1 : 0;
+  };
   const pri = (s: ScoredStream) => s.addonPriority ?? Number.MAX_SAFE_INTEGER;
   const ret = (s: ScoredStream) => s.addonReturnIdx ?? Number.MAX_SAFE_INTEGER;
   const all = scored
     .slice()
     .sort((a, b) =>
-      respectAddonOrder ? pri(a) - pri(b) || ret(a) - ret(b) || b.score - a.score : b.score - a.score,
+      respectAddonOrder
+        ? cmpAsc(pri(a), pri(b)) || cmpAsc(ret(a), ret(b)) || cmpScoreDesc(a.score, b.score)
+        : cmpScoreDesc(a.score, b.score),
     );
 
   const byTier: Partial<Record<Tier, ScoredStream>> = {};

@@ -481,11 +481,8 @@ describe("PBT history: streams parser, trust, scoring & episode matching", () =>
     );
   });
 
-  // Active bug discovered by PBT-STR-12 (seed=0x56415952):
-  // `src/lib/streams/cached.ts:1` defines `UNCACHED_MARKER_RX` without the `/u`
-  // regex flag, so the surrogate pair emoji `🔽`/`📥` splits into `\uD83D` and
-  // falsely matches unrelated high-surrogate emojis like `🔥` (`U+1F525`).
-  it.fails("[BUG-ACTIVE-01] hasUncachedMarker must not misclassify non-uncached emojis (🔥/🚀/📺) as uncached", () => {
+  // Fixed in Wave 2: `UNCACHED_MARKER_RX` in `src/lib/streams/cached.ts` now uses `/iu`.
+  it("[BUG-ACTIVE-01] hasUncachedMarker must not misclassify non-uncached emojis (🔥/🚀/📺) as uncached", () => {
     assertProperty(
       elements(["🔥", "🚀", "📺", "🎥", "💾", "🔊", "👍"]),
       (emoji) => {

@@ -1,25 +1,24 @@
 ; Invariant: INV-29 — LRU cache bounds size even on non-finite / NaN max parameter
-; Source: src/lib/cache.ts:4 (while (map.size > max))
-; Expected: sat (COUNTEREXAMPLE FOUND — max = NaN makes (map.size > max) false,
-;           disabling eviction completely)
+; Source: src/lib/cache.ts:1-14 (cap = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0)
+; Expected: unsat (FIXED in Wave 2 — non-finite or <= 0 max clamps cap to 0 and clears map)
 
 (set-logic QF_FP)
 
 (declare-const mapSize Float64)
 (declare-const maxParam Float64)
 
-; Map size starts at 1000.0 (valid finite non-negative integer count)
 (assert (fp.eq mapSize ((_ to_fp 11 53) RNE 1000.0)))
 
-; Actual loop guard in cache.ts:4: (mapSize > maxParam)
-(define-const loopCondition Bool (fp.gt mapSize maxParam))
+(define-fun effective-cap () Float64
+  (ite (or (fp.isNaN maxParam) (fp.isInfinite maxParam) (fp.leq maxParam (_ +zero 11 53)))
+       (_ +zero 11 53)
+       maxParam))
 
-; Invariant: if maxParam is invalid (NaN or <= 0), eviction must NOT be skipped
-; when mapSize > 0 (i.e., loopCondition should hold or size should be bounded).
+(define-const evictsOrClears Bool (fp.gt mapSize effective-cap))
+
 (define-fun invariant () Bool
   (=> (or (fp.isNaN maxParam) (fp.leq maxParam (_ +zero 11 53)))
-      loopCondition))
+      evictsOrClears))
 
 (assert (not invariant))
 (check-sat)
-(get-model)

@@ -89,10 +89,10 @@ fn inv04_malware_extension_always_rejected_regardless_of_bonuses() {
 }
 
 #[test]
-fn inv05_z3_counterexample_older_catalog_bypasses_scam_score_dominance() {
+fn inv05_older_catalog_with_missing_size_never_bypasses_scam_score_dominance() {
     // Reproduces Z3 model from formal/invariants/trust-scam-dominance-bypass.smt2:
     // scam_score = 5, older_catalog = true (expected_year = 2018), allow_cam = false,
-    // is_cached = true, is_4k = true, prefer_addon_id = true.
+    // size = None, is_cached = true, is_4k = true, prefer_addon_id = true.
     let mut scam = mk_parsed("prefer-addon", None, 5);
     scam.resolution = Resolution::UHD;
     scam.cached.insert("rd".into(), true);
@@ -109,22 +109,11 @@ fn inv05_z3_counterexample_older_catalog_bypasses_scam_score_dominance() {
     };
     let trust_res = apply_trust(vec![scam.clone(), clean_720p.clone()], &trust_opts);
 
-    // Current behavior (Wave 2 bug): trust.rs:435 skips `scam_score >= 5` when older_catalog == true!
-    assert_eq!(trust_res.keep.len(), 2);
-
-    let score_opts = ScoreOptions {
-        active_debrids: vec!["rd".into()],
-        prefer_addon_id: Some("prefer-addon".into()),
-        ..Default::default()
-    };
-    let corpus = CorpusStats::default();
-    let scored_scam = score_stream(scam, &score_opts, &corpus);
-    let scored_clean = score_stream(clean_720p, &score_opts, &corpus);
-
-    // Current behavior (Wave 2 bug): scam stream (330.0) vastly outscores clean 720p cached (68.0)
-    assert!(scored_scam.score > scored_clean.score);
-    assert_eq!(scored_scam.score, 330.0);
-    assert_eq!(scored_clean.score, 68.0);
+    // Fixed in Wave 2: scam_score >= 5 with size == None is rejected even on older_catalog!
+    assert_eq!(trust_res.keep.len(), 1);
+    assert_eq!(trust_res.keep[0].stream.addon_id, "other-addon");
+    assert_eq!(trust_res.rejected.len(), 1);
+    assert_eq!(trust_res.rejected[0].reason, "scam-score-5");
 }
 
 #[test]

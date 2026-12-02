@@ -498,7 +498,7 @@ fn check_one(
         }
     }
 
-    if s.scam_score >= 5 && !opts.allow_cam && !older_catalog {
+    if s.scam_score >= 5 && !opts.allow_cam && (!older_catalog || s.size.is_none()) {
         return Some(format!("scam-score-{}", s.scam_score));
     }
 

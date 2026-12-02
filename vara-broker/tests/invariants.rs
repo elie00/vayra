@@ -92,7 +92,7 @@ async fn inv11_frame_exceeding_max_line_bytes_rejected_before_parsing() {
 }
 
 #[tokio::test]
-async fn inv13_z3_counterexample_author_spoof_echoes_host_and_drops_guest() {
+async fn inv13_author_spoof_still_excludes_authenticated_sender_and_delivers_to_guest() {
     // Reproduces Z3 model from formal/invariants/broker-author-spoof-fanout.smt2:
     // senderClientId = host (1), payloadAuthor = guest (2).
     let shared = Shared::new();
@@ -111,17 +111,15 @@ async fn inv13_z3_counterexample_author_spoof_echoes_host_and_drops_guest() {
         .handle_state("host", "r1", sample_state("guest", 42.0))
         .await;
 
-    // Current behavior (Wave 2 bug in broker.rs:289): host receives its own echo and guest receives nothing!
-    assert!(
-        matches!(rx_host.try_recv(), Ok(BrokerMsg::State { .. })),
-        "Z3 counterexample: host received its own state echo"
-    );
-    assert!(
-        rx_guest.try_recv().is_err(),
-        "Z3 counterexample: guest was wrongly excluded from fan-out"
-    );
+    // Fixed in Wave 2: authenticated sender (`host`) never receives its own echo,
+    // `updated_by` is stamped to `host`, and `guest` receives the update.
+    assert!(rx_host.try_recv().is_err());
+    match rx_guest.try_recv() {
+        Ok(BrokerMsg::State { state, .. }) => assert_eq!(state.updated_by, "host"),
+        other => panic!("expected BrokerMsg::State for guest, got {other:?}"),
+    }
 
-    // Same bug in handle_cmd (broker.rs:251) when corr.member = "guest"
+    // Same fix in handle_cmd when corr.member = "guest"
     shared
         .handle_cmd(
             "host",
@@ -138,8 +136,8 @@ async fn inv13_z3_counterexample_author_spoof_echoes_host_and_drops_guest() {
             },
         )
         .await;
-    assert!(matches!(rx_host.try_recv(), Ok(BrokerMsg::Cmd { .. })));
-    assert!(rx_guest.try_recv().is_err());
+    assert!(rx_host.try_recv().is_err());
+    assert!(matches!(rx_guest.try_recv(), Ok(BrokerMsg::Cmd { .. })));
 }
 
 #[tokio::test]

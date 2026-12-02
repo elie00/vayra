@@ -24,11 +24,15 @@ fn header_blob(headers: &HashMap<String, String>) -> String {
 fn parse_after(line: &str, tag: &str) -> Option<f32> {
     let idx = line.find(tag)?;
     let rest = &line[idx + tag.len()..];
-    rest.split_whitespace().next()?.parse::<f32>().ok()
+    rest.split_whitespace()
+        .next()?
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite())
 }
 
 fn complement(silences: &mut [(f32, f32)], len: f32, offset: f32) -> Vec<(f32, f32)> {
-    silences.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    silences.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut speech = Vec::new();
     let mut cursor = 0.0f32;
     for &(s, e) in silences.iter() {

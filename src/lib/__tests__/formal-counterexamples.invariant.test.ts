@@ -177,10 +177,8 @@ describe("Invariants corriges (perimetre exclusif)", () => {
   });
 });
 
-describe("Contre-exemples Z3 hors perimetre (reproduction exacte pour Vague 2)", () => {
-  it("INV-02 [scoring-rank.ts + scoring-addons.ts]: modele Z3 (NaN / +Infinity) casse l'ordre faible strict du tri JS", () => {
-    // Reproduit le modele Z3: addonPriority = -Infinity => delta = +Infinity => score = +Infinity;
-    // deux streams +Infinity produisent (Infinity - Infinity) === NaN dans rankAndPick.
+describe("Contre-exemples Z3 corriges en Vague 2", () => {
+  it("INV-02 [scoring-rank.ts + scoring-addons.ts]: gere NaN / +Infinity avec un ordre faible strict total", () => {
     const baseParsed: ParsedStream = {
       ...parseStream({
         addonId: "a1",
@@ -191,29 +189,21 @@ describe("Contre-exemples Z3 hors perimetre (reproduction exacte pour Vague 2)",
       addonPriority: Number.NEGATIVE_INFINITY,
     };
     const pts = addonPriorityPoints(baseParsed);
-    expect(pts.delta).toBe(Number.POSITIVE_INFINITY);
+    expect(pts.delta).toBe(0);
 
     const s1 = scoreStream(baseParsed, { activeDebrids: [] });
     const s2 = scoreStream({ ...baseParsed, addonId: "a2", addonName: "a2" }, { activeDebrids: [] });
-    const sMid = { ...(s1 as ScoredStream), score: 10, addonPriority: 1 };
-    expect(s1.score).toBe(Number.POSITIVE_INFINITY);
+    const sNan = { ...(s1 as ScoredStream), score: Number.NaN, addonPriority: 1 };
+    const sMid = { ...(s1 as ScoredStream), score: 10, addonPriority: 2 };
+    expect(Number.isFinite(s1.score)).toBe(true);
 
-    // Z3 model directly on comparator (b = NaN, a = finite > 0, c = finite > 0):
-    // JS cmp(x, y) = y - x treats (NaN ~ a) and (NaN ~ c) as 0 (equal) while a != c!
-    const jsCmp = (x: number, y: number) => y - x;
-    const nan = Number.NaN;
-    const a = 10;
-    const c = 20;
-    expect(Number.isNaN(jsCmp(a, nan))).toBe(true);
-    expect(Number.isNaN(jsCmp(nan, c))).toBe(true);
-    expect(jsCmp(a, c)).toBeGreaterThan(0);
-
-    // rankAndPick currently evaluates Infinity - Infinity => NaN without throwing or sanitizing
-    const ranked = rankAndPick([s1, sMid, s2], []);
-    expect(ranked.all).toHaveLength(3);
+    const ranked = rankAndPick([sNan, sMid, s1, s2], []);
+    expect(ranked.all).toHaveLength(4);
+    expect(ranked.all[3]!.score).toBeNaN();
+    expect(ranked.all[0]!.score).toBeGreaterThanOrEqual(ranked.all[1]!.score);
   });
 
-  it("INV-15 [reconcile.ts]: modele Z3 (nowMs=0, anchorAtMs=1, positionSec=0, rate=1) produit une position negative", () => {
+  it("INV-15 [reconcile.ts]: borne extrapolateTarget >= 0 meme sous derive d'horloge (nowMs < anchorAtMs)", () => {
     const target = extrapolateTarget(
       {
         rev: 1,
@@ -228,18 +218,16 @@ describe("Contre-exemples Z3 hors perimetre (reproduction exacte pour Vague 2)",
       },
       0,
     );
-    // Exact Z3 model output: (0 - 1) / 1000 * 1 = -0.001 < 0
-    expect(target).toBeLessThan(0);
-    expect(target).toBeCloseTo(-0.001, 6);
+    expect(target).toBeGreaterThanOrEqual(0);
+    expect(target).toBe(0);
   });
 
-  it("INV-29 [cache.ts]: modele Z3 (maxParam = NaN) desactive l'eviction LRU", () => {
+  it("INV-29 [cache.ts]: lruSet evince meme quand maxParam = NaN ou <= 0", () => {
     const m = new Map<string, number>();
     for (let i = 0; i < 10; i += 1) {
       lruSet(m, `k${i}`, i, Number.NaN);
     }
-    // Current buggy behavior: map.size > NaN is false, so size remains 10 instead of evicting
-    expect(m.size).toBe(10);
+    expect(m.size).toBe(0);
   });
 });
 

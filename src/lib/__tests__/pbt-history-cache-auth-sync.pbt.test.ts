@@ -360,8 +360,9 @@ describe("PBT history: cache TTL/LRU, inflight dedup, auth callback & VEYA sync 
         if (!playing || buffering) {
           expect(target).toBe(pos);
         } else {
-          const expected = pos + (elapsedMs / 1000) * rate;
+          const expected = Math.max(0, pos + (Math.max(0, elapsedMs) / 1000) * rate);
           expect(Math.abs(target - expected)).toBeLessThan(1e-6);
+          expect(target).toBeGreaterThanOrEqual(0);
         }
       },
       { name: "PBT-CAS-09", runs: 150 },

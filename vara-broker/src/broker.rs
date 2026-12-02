@@ -317,13 +317,12 @@ impl Shared {
             send_error_to(clients, client_id, "not_host", "host-only command");
             return;
         }
-        let author = cmd.author().to_string();
         let rev = room.bump_rev();
         cmd.set_rev(rev);
         fanout_to_members(
             clients,
             &room.members,
-            Some(&author),
+            Some(client_id),
             BrokerMsg::Cmd {
                 room: room_id.to_string(),
                 cmd,
@@ -332,7 +331,7 @@ impl Shared {
     }
 
     /// Host-only state heartbeat/snapshot: require membership + host role, stamp rev,
-    /// retain as snapshot, fan out to all EXCEPT the author (state.updatedBy).
+    /// retain as snapshot, fan out to all EXCEPT the authenticated sender (`client_id`).
     pub async fn handle_state(&self, client_id: &str, room_id: &str, mut state: PlaybackState) {
         let mut st = self.state.lock().await;
         let State { clients, rooms } = &mut *st;
@@ -350,12 +349,12 @@ impl Shared {
         }
         let rev = room.bump_rev();
         state.rev = rev;
+        state.updated_by = client_id.to_string();
         room.snapshot = Some(state.clone());
-        let author = state.updated_by.clone();
         fanout_to_members(
             clients,
             &room.members,
-            Some(&author),
+            Some(client_id),
             BrokerMsg::State {
                 room: room_id.to_string(),
                 state,
