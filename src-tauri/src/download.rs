@@ -87,13 +87,13 @@ pub async fn download_start(
     on_event: Channel<DownloadEvent>,
 ) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
-    state.tasks.lock().unwrap().insert(id.clone(), DownloadTask {
+    state.tasks.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), DownloadTask {
         cancel: cancel.clone(),
         folder: Path::new(&dest).parent().unwrap_or(Path::new("")).to_owned(),
     });
 
     let outcome = run_download(&url, &dest, &headers.unwrap_or_default(), &cancel, &on_event, max_bytes).await;
-    state.tasks.lock().unwrap().remove(&id);
+    state.tasks.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
 
     match outcome {
         Ok(()) => Ok(()),
@@ -115,18 +115,85 @@ pub async fn download_start(
 /// The frontend cannot do this itself: the fs plugin is scoped to the app's own
 /// picture folder, so a `remove` on the user's download directory is refused, and
 /// the file outlived the entry that was supposed to own it.
+fn resolve_existing_prefix(path: &Path) -> Result<PathBuf, String> {
+    let mut cur = path.to_path_buf();
+    let mut tail = Vec::new();
+    loop {
+        match cur.canonicalize() {
+            Ok(mut canonical) => {
+                for seg in tail.into_iter().rev() {
+                    canonical.push(seg);
+                }
+                return Ok(canonical);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let Some(name) = cur.file_name().map(|n| n.to_os_string()) else {
+                    return Err("destination has no existing ancestor".to_string());
+                };
+                tail.push(name);
+                if !cur.pop() {
+                    return Err("destination has no existing ancestor".to_string());
+                }
+            }
+            Err(e) => return Err(format!("invalid destination: {}", e)),
+        }
+    }
+}
+
+fn verify_dest_inside_root(dest: &Path, root: &Path) -> Result<(), String> {
+    if dest.as_os_str().is_empty() || root.as_os_str().is_empty() {
+        return Err("download path and root are required".to_string());
+    }
+    if dest.to_string_lossy().contains('\0') || root.to_string_lossy().contains('\0') {
+        return Err("invalid path".to_string());
+    }
+    if !dest.is_absolute() || !root.is_absolute() {
+        return Err("download path and root must be absolute".to_string());
+    }
+    if dest.components().any(|c| c == Component::ParentDir)
+        || root.components().any(|c| c == Component::ParentDir)
+    {
+        return Err("parent directory traversal is not allowed".to_string());
+    }
+    let Some(parent) = dest.parent() else {
+        return Err("destination must have a parent folder".to_string());
+    };
+    let Some(file_name) = dest.file_name() else {
+        return Err("destination must have a file name".to_string());
+    };
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("invalid download root: {}", e))?;
+    let resolved_parent = resolve_existing_prefix(parent)?;
+    let resolved_dest = resolved_parent.join(file_name);
+    if !resolved_parent.starts_with(&canonical_root) || resolved_dest == canonical_root {
+        return Err("destination is outside download root".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn download_remove_file(
     state: State<'_, DownloadState>,
     dest: String,
     download_root: Option<String>,
 ) -> Result<bool, String> {
+    let Some(root) = download_root.filter(|s| !s.trim().is_empty()) else {
+        return Err("download_root is required".to_string());
+    };
+    let dest_check = dest.clone();
+    let root_check = root.clone();
+    tokio::task::spawn_blocking(move || {
+        verify_dest_inside_root(Path::new(&dest_check), Path::new(&root_check))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
     remove_download_files(&dest).await?;
-    let Some(root) = download_root else { return Ok(true) };
     let tasks = state.tasks.clone();
     let cleanup = tokio::task::spawn_blocking(move || {
         // Registering a writer and removing its empty folder must not race.
-        let tasks = tasks.lock().unwrap();
+        let tasks = tasks.lock().unwrap_or_else(|e| e.into_inner());
         let active_folders = tasks.values().map(|task| task.folder.as_path());
         remove_empty_download_folder(Path::new(&dest), Path::new(&root), active_folders)
     }).await;
@@ -243,7 +310,7 @@ pub async fn download_available_space(path: String) -> Result<u64, String> {
 
 #[tauri::command]
 pub fn download_cancel(state: State<'_, DownloadState>, id: String) {
-    if let Some(task) = state.tasks.lock().unwrap().get(&id) {
+    if let Some(task) = state.tasks.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         task.cancel.store(true, Ordering::Relaxed);
     }
 }
@@ -709,5 +776,31 @@ mod tests {
         assert!(!download_file_valid(format!("{}.part", name), 10).await);
         tokio::fs::remove_file(&path).await.unwrap();
         assert!(!download_file_valid(name, 10).await);
+    }
+
+    #[test]
+    fn delete_guard_allows_only_canonical_descendants_of_download_root() {
+        let root = fixture_dir("remove-guard-root");
+        let outside = fixture_dir("remove-guard-outside");
+        let show = root.join("Show");
+        std::fs::create_dir_all(&show).unwrap();
+
+        assert!(verify_dest_inside_root(&root.join("film.mkv"), &root).is_ok());
+        assert!(verify_dest_inside_root(&show.join("ep1.mkv"), &root).is_ok());
+        assert!(verify_dest_inside_root(&root, &root).is_err());
+        assert!(verify_dest_inside_root(&outside.join("secret.txt"), &root).is_err());
+        assert!(verify_dest_inside_root(&root.join("../outside.txt"), &root).is_err());
+        assert!(verify_dest_inside_root(Path::new("relative.mkv"), &root).is_err());
+
+        #[cfg(unix)]
+        {
+            let link = root.join("escape");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            assert!(verify_dest_inside_root(&link.join("secret.txt"), &root).is_err());
+            std::fs::remove_file(&link).unwrap();
+        }
+
+        std::fs::remove_dir_all(&root).unwrap();
+        std::fs::remove_dir_all(&outside).unwrap();
     }
 }

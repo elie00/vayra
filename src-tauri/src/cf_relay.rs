@@ -23,15 +23,15 @@ pub struct DeployResult {
     pub subdomain: String,
 }
 
-fn client() -> reqwest::Client {
+fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent("harbor/0.1")
         .build()
-        .expect("reqwest client")
+        .map_err(|e| format!("http client: {e}"))
 }
 
 async fn cf_get(url: &str, token: &str) -> Result<Value, String> {
-    let res = client()
+    let res = client()?
         .get(url)
         .bearer_auth(token)
         .send()
@@ -166,7 +166,7 @@ fn is_namespace_propagating(e: &str) -> bool {
 
 async fn script_exists(api_token: &str, account_id: &str) -> Result<bool, String> {
     let url = format!("{CF_BASE}/accounts/{account_id}/workers/scripts/{SCRIPT_NAME}");
-    let res = client()
+    let res = client()?
         .get(&url)
         .bearer_auth(api_token)
         .send()
@@ -188,7 +188,7 @@ async fn upload_worker(api_token: &str, account_id: &str, metadata: String) -> R
         .part("metadata", metadata_part)
         .part("worker.js", worker_part);
 
-    let res = client()
+    let res = client()?
         .put(&url)
         .bearer_auth(api_token)
         .multipart(form)
@@ -207,7 +207,7 @@ async fn upload_worker(api_token: &str, account_id: &str, metadata: String) -> R
 
 async fn enable_subdomain_route(api_token: &str, account_id: &str) -> Result<(), String> {
     let url = format!("{CF_BASE}/accounts/{account_id}/workers/scripts/{SCRIPT_NAME}/subdomain");
-    let res = client()
+    let res = client()?
         .post(&url)
         .bearer_auth(api_token)
         .json(&json!({ "enabled": true }))
@@ -225,7 +225,7 @@ async fn enable_subdomain_route(api_token: &str, account_id: &str) -> Result<(),
 #[tauri::command]
 pub async fn cf_delete_relay(api_token: String, account_id: String) -> Result<(), String> {
     let url = format!("{CF_BASE}/accounts/{account_id}/workers/scripts/{SCRIPT_NAME}");
-    let res = client()
+    let res = client()?
         .delete(&url)
         .bearer_auth(&api_token)
         .query(&[("force", "true")])
@@ -243,7 +243,7 @@ pub async fn cf_delete_relay(api_token: String, account_id: String) -> Result<()
 #[tauri::command]
 pub async fn cf_relay_status(api_token: String, account_id: String) -> Result<bool, String> {
     let url = format!("{CF_BASE}/accounts/{account_id}/workers/scripts/{SCRIPT_NAME}");
-    let res = client()
+    let res = client()?
         .get(&url)
         .bearer_auth(&api_token)
         .send()

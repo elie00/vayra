@@ -25,6 +25,7 @@ fn replace_active_cancel(new_cancel: oneshot::Sender<()>) {
     }
 }
 
+#[cfg(test)]
 struct AuthServerHandle {
     port: u16,
     cancel: oneshot::Sender<()>,
@@ -46,11 +47,29 @@ const PAGE_OK: &str = r#"<!doctype html><html><head><meta charset="utf-8"><title
 
 const PAGE_FAIL: &str = r#"<!doctype html><html><head><meta charset="utf-8"><title>VAYRA</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;background:#0d0f14;color:#e9ebf2}.c{text-align:center;max-width:380px;padding:32px}p{color:#9aa1ad;font-size:14px;line-height:1.55;margin:0}</style></head><body><div class="c"><p>No sign-in key came through. Return to VAYRA and try again.</p></div></body></html>"#;
 
+#[cfg(test)]
 async fn spawn_auth_server<F>(
     timeout: Duration,
     grace_period: Duration,
     on_key: F,
 ) -> Result<AuthServerHandle, String>
+where
+    F: Fn(String) + Send + Sync + 'static,
+{
+    let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
+    let port = spawn_auth_server_with_cancel(timeout, grace_period, cancel_rx, on_key).await?;
+    Ok(AuthServerHandle {
+        port,
+        cancel: cancel_tx,
+    })
+}
+
+async fn spawn_auth_server_with_cancel<F>(
+    timeout: Duration,
+    grace_period: Duration,
+    mut cancel_rx: oneshot::Receiver<()>,
+    on_key: F,
+) -> Result<u16, String>
 where
     F: Fn(String) + Send + Sync + 'static,
 {
@@ -62,7 +81,6 @@ where
         .map_err(|e| format!("local_addr: {}", e))?
         .port();
 
-    let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
     let (key_tx, key_rx) = oneshot::channel::<()>();
     let first_delivery = Arc::new(Mutex::new(Some(key_tx)));
     let on_key = Arc::new(on_key);
@@ -112,10 +130,7 @@ where
             .await;
     });
 
-    Ok(AuthServerHandle {
-        port,
-        cancel: cancel_tx,
-    })
+    Ok(port)
 }
 
 #[tauri::command]
@@ -126,8 +141,11 @@ pub async fn stremio_auth_start(app: AppHandle) -> Result<u16, String> {
         }
     }
 
+    let (cancel_tx, cancel_rx) = oneshot::channel::<()>();
+    replace_active_cancel(cancel_tx);
+
     let app_handle = app.clone();
-    let handle = spawn_auth_server(AUTH_TIMEOUT, GRACE_PERIOD, move |key| {
+    spawn_auth_server_with_cancel(AUTH_TIMEOUT, GRACE_PERIOD, cancel_rx, move |key| {
         if let Some(state) = app_handle.try_state::<PendingAuthKey>() {
             if let Ok(mut slot) = state.0.lock() {
                 *slot = Some(key.clone());
@@ -135,10 +153,7 @@ pub async fn stremio_auth_start(app: AppHandle) -> Result<u16, String> {
         }
         let _ = app_handle.emit("stremio-auth", key);
     })
-    .await?;
-
-    replace_active_cancel(handle.cancel);
-    Ok(handle.port)
+    .await
 }
 
 #[cfg(test)]

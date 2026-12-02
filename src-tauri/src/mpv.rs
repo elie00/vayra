@@ -392,6 +392,10 @@ fn apply_extra_mpv_options(mpv: &Mpv, raw: &str) {
         if key.is_empty() {
             continue;
         }
+        if mpv_property_blocked(key) {
+            eprintln!("[harbor::mpv] extra option {} blocked", key);
+            continue;
+        }
         match mpv.set_property(key, value) {
             Ok(()) => eprintln!("[harbor::mpv] extra option set {}={}", key, value),
             Err(e) => eprintln!("[harbor::mpv] extra option {}={} rejected: {:?}", key, value, e),
@@ -469,9 +473,10 @@ pub async fn mpv_start(
         msg
     })?;
 
+    let mpv = Arc::new(mpv);
+
     unsafe {
-        let level = std::ffi::CString::new("warn").unwrap();
-        libmpv2_sys::mpv_request_log_messages(mpv.ctx.as_ptr(), level.as_ptr());
+        libmpv2_sys::mpv_request_log_messages(mpv.ctx.as_ptr(), c"warn".as_ptr());
     }
     {
         if let Ok(dir) = crate::profile_dir::data_dir(&app) {
@@ -492,6 +497,13 @@ pub async fn mpv_start(
         let _ = mpv.set_property("force-window", "no");
     }
 
+    #[derive(Copy, Clone, PartialEq, Eq)]
+    enum RenderInstallState {
+        Pending,
+        Installed,
+        Cancelled,
+    }
+
     #[cfg(target_os = "macos")]
     if use_render_api {
         let window = app
@@ -500,14 +512,37 @@ pub async fn mpv_start(
         let ns_window_ptr = window
             .ns_window()
             .map_err(|e| format!("ns_window: {:?}", e))? as i64;
-        let mpv_ctx_addr: usize = mpv.ctx.as_ptr() as usize;
         let mac_edr = args.mac_edr.unwrap_or(false);
+        let install_state = Arc::new(std::sync::Mutex::new(RenderInstallState::Pending));
+        let install_state_main = install_state.clone();
+        let mpv_for_main = mpv.clone();
         let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
         let _ = app.run_on_main_thread(move || {
-            let res = match std::ptr::NonNull::new(mpv_ctx_addr as *mut libmpv2_sys::mpv_handle) {
+            let _keep_alive = &mpv_for_main;
+            if *install_state_main.lock().unwrap_or_else(|e| e.into_inner())
+                == RenderInstallState::Cancelled
+            {
+                let _ = tx.send(Err("cancelled".into()));
+                return;
+            }
+            let res = match std::ptr::NonNull::new(mpv_for_main.ctx.as_ptr()) {
                 Some(p) => crate::mpv_render_mac::install(p, ns_window_ptr, mac_edr),
                 None => Err("null mpv ctx".into()),
             };
+            let mut uninstall_needed = false;
+            if res.is_ok() {
+                let mut st = install_state_main.lock().unwrap_or_else(|e| e.into_inner());
+                if *st == RenderInstallState::Cancelled {
+                    uninstall_needed = true;
+                } else {
+                    *st = RenderInstallState::Installed;
+                }
+            }
+            if uninstall_needed {
+                let _ = crate::mpv_render_mac::uninstall();
+                let _ = tx.send(Err("cancelled".into()));
+                return;
+            }
             let _ = tx.send(res);
         });
         match tokio::time::timeout(std::time::Duration::from_millis(3000), rx).await {
@@ -517,6 +552,22 @@ pub async fn mpv_start(
                 return Err(format!("mac render install: {}", e));
             }
             Ok(Err(_)) | Err(_) => {
+                let was_installed = {
+                    let mut st = install_state.lock().unwrap_or_else(|e| e.into_inner());
+                    if *st == RenderInstallState::Installed {
+                        true
+                    } else {
+                        *st = RenderInstallState::Cancelled;
+                        false
+                    }
+                };
+                if was_installed {
+                    let mpv_keep = mpv.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        let _keep = &mpv_keep;
+                        let _ = crate::mpv_render_mac::uninstall();
+                    });
+                }
                 eprintln!("[harbor::mpv_mac] install timed out");
                 return Err("mac render install timeout".into());
             }
@@ -528,17 +579,40 @@ pub async fn mpv_start(
         let window = app
             .get_webview_window("main")
             .ok_or_else(|| "main window missing for render API install".to_string())?;
-        let mpv_ctx_addr: usize = mpv.ctx.as_ptr() as usize;
+        let install_state = Arc::new(std::sync::Mutex::new(RenderInstallState::Pending));
+        let install_state_main = install_state.clone();
+        let mpv_for_main = mpv.clone();
         let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
         let _ = app.run_on_main_thread(move || {
+            let _keep_alive = &mpv_for_main;
+            if *install_state_main.lock().unwrap_or_else(|e| e.into_inner())
+                == RenderInstallState::Cancelled
+            {
+                let _ = tx.send(Err("cancelled".into()));
+                return;
+            }
             let res = (|| {
-                let p = std::ptr::NonNull::new(mpv_ctx_addr as *mut libmpv2_sys::mpv_handle)
+                let p = std::ptr::NonNull::new(mpv_for_main.ctx.as_ptr())
                     .ok_or_else(|| "null mpv ctx".to_string())?;
                 crate::mpv_render_linux::prepare(p)?;
                 let gtk_window = window.gtk_window().map_err(|e| format!("gtk_window: {:?}", e))?;
                 let vbox = window.default_vbox().map_err(|e| format!("default_vbox: {:?}", e))?;
                 crate::mpv_render_linux::install(&gtk_window, &vbox)
             })();
+            let mut uninstall_needed = false;
+            if res.is_ok() {
+                let mut st = install_state_main.lock().unwrap_or_else(|e| e.into_inner());
+                if *st == RenderInstallState::Cancelled {
+                    uninstall_needed = true;
+                } else {
+                    *st = RenderInstallState::Installed;
+                }
+            }
+            if uninstall_needed {
+                let _ = crate::mpv_render_linux::uninstall();
+                let _ = tx.send(Err("cancelled".into()));
+                return;
+            }
             let _ = tx.send(res);
         });
         match tokio::time::timeout(std::time::Duration::from_millis(3000), rx).await {
@@ -548,6 +622,22 @@ pub async fn mpv_start(
                 return Err(format!("linux render install: {}", e));
             }
             Ok(Err(_)) | Err(_) => {
+                let was_installed = {
+                    let mut st = install_state.lock().unwrap_or_else(|e| e.into_inner());
+                    if *st == RenderInstallState::Installed {
+                        true
+                    } else {
+                        *st = RenderInstallState::Cancelled;
+                        false
+                    }
+                };
+                if was_installed {
+                    let mpv_keep = mpv.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        let _keep = &mpv_keep;
+                        let _ = crate::mpv_render_linux::uninstall();
+                    });
+                }
                 eprintln!("[harbor::mpv_linux] install timed out");
                 return Err("linux render install timeout".into());
             }
@@ -642,7 +732,7 @@ pub async fn mpv_start(
         }
     }
 
-    let mpv_arc = Arc::new(mpv);
+    let mpv_arc = mpv;
 
     let event_ctx = EventContext::new(mpv_arc.ctx);
     for (name, id, kind) in OBSERVED_PROPS {
@@ -653,10 +743,26 @@ pub async fn mpv_start(
     spawn_event_loop(app.clone(), mpv_arc.clone(), event_ctx, want_embed, args.mac_edr.unwrap_or(false));
 
     eprintln!("[harbor::mpv] loadfile {}", args.url);
-    mpv_argv_command(&mpv_arc, &["loadfile", &args.url, "replace"]).map_err(|e| {
+    if let Err(e) = mpv_argv_command(&mpv_arc, &["loadfile", &args.url, "replace"]) {
         eprintln!("[harbor::mpv] loadfile FAILED: {}", e);
-        format!("loadfile: {}", e)
-    })?;
+        #[cfg(target_os = "macos")]
+        if use_render_api {
+            let mpv_keep = mpv_arc.clone();
+            let _ = app.run_on_main_thread(move || {
+                let _keep = &mpv_keep;
+                let _ = crate::mpv_render_mac::uninstall();
+            });
+        }
+        #[cfg(target_os = "linux")]
+        if use_render_api {
+            let mpv_keep = mpv_arc.clone();
+            let _ = app.run_on_main_thread(move || {
+                let _keep = &mpv_keep;
+                let _ = crate::mpv_render_linux::uninstall();
+            });
+        }
+        return Err(format!("loadfile: {}", e));
+    }
     eprintln!("[harbor::mpv] loadfile OK");
 
     *g = Some(MpvSession {
@@ -900,10 +1006,21 @@ const MPV_ALLOWED_COMMANDS: &[&str] = &[
 ];
 
 fn mpv_property_blocked(name: &str) -> bool {
-    let n = name.to_ascii_lowercase();
+    let n = name.trim().trim_start_matches('-').to_ascii_lowercase();
     const BLOCKED: &[&str] = &[
-        "script", "input-", "load-scripts", "ytdl-raw", "screenshot-directory",
-        "screenshot-template", "sub-add",
+        "script",
+        "input-",
+        "load-scripts",
+        "ytdl-raw",
+        "ytdl-path",
+        "screenshot-directory",
+        "screenshot-template",
+        "sub-add",
+        "log-file",
+        "stream-record",
+        "dump-stats",
+        "config-dir",
+        "audio-file",
     ];
     BLOCKED.iter().any(|b| n.starts_with(b))
 }
@@ -984,12 +1101,12 @@ pub async fn mpv_set_geometry(
         let y = geom.css_top;
         let w = geom.css_view_w;
         let h = geom.css_view_h;
-        let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
         let _ = app.run_on_main_thread(move || {
             let _ = crate::mpv_render_mac::resize_to(x, y, w, h);
             let _ = tx.send(());
         });
-        let _ = rx.recv_timeout(std::time::Duration::from_millis(300));
+        let _ = tokio::time::timeout(std::time::Duration::from_millis(300), rx).await;
         Ok(())
     }
     #[cfg(target_os = "linux")]
@@ -1005,12 +1122,12 @@ pub async fn mpv_set_geometry(
             let h = geom.css_height;
             let css_view_w = geom.css_view_w;
             let css_view_h = geom.css_view_h;
-            let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+            let (tx, rx) = tokio::sync::oneshot::channel::<()>();
             let _ = app.run_on_main_thread(move || {
                 let _ = crate::mpv_render_linux::resize_to(x, y, w, h, css_view_w, css_view_h);
                 let _ = tx.send(());
             });
-            let _ = rx.recv_timeout(std::time::Duration::from_millis(300));
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(300), rx).await;
             return Ok(());
         }
     }
@@ -1419,6 +1536,95 @@ pub struct ClipResult {
     duration: f64,
 }
 
+fn validate_clip_out_path(raw: &str) -> Result<PathBuf, String> {
+    use std::path::Component;
+    if raw.is_empty() || raw.contains('\0') {
+        return Err("invalid clip output path".to_string());
+    }
+    if raw.trim_start().starts_with('-') {
+        return Err("clip output path must not start with '-'".to_string());
+    }
+    let path = PathBuf::from(raw);
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase());
+    if ext.as_deref() != Some("mp4") {
+        return Err("clip output path must end in .mp4".to_string());
+    }
+    for comp in path.components() {
+        match comp {
+            Component::ParentDir => {
+                return Err("parent directory traversal is not allowed in clip output path".to_string());
+            }
+            Component::Normal(seg) => {
+                let s = seg.to_string_lossy().to_ascii_lowercase();
+                if matches!(s.as_str(), ".ssh" | ".gnupg" | ".aws" | ".kube" | ".docker" | ".git") {
+                    return Err("clip output path targets a restricted directory".to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    let norm = raw.replace('\\', "/").to_ascii_lowercase();
+    for blocked in [
+        "/etc",
+        "/private/etc",
+        "/system",
+        "/bin",
+        "/sbin",
+        "/usr",
+        "/var/db",
+        "/private/var/db",
+    ] {
+        if norm == blocked || norm.starts_with(&format!("{}/", blocked)) {
+            return Err("clip output path targets a system directory".to_string());
+        }
+    }
+    if let Ok(meta) = std::fs::symlink_metadata(&path) {
+        if meta.file_type().is_symlink() {
+            return Err("refusing to overwrite symlink for clip output".to_string());
+        }
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            let mut cur = parent.to_path_buf();
+            while !cur.as_os_str().is_empty() {
+                match std::fs::canonicalize(&cur) {
+                    Ok(canon) => {
+                        let canon_str = canon.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
+                        let stripped = canon_str
+                            .strip_prefix("//?/")
+                            .unwrap_or(&canon_str);
+                        for blocked in [
+                            "/etc",
+                            "/private/etc",
+                            "/system",
+                            "/bin",
+                            "/sbin",
+                            "/usr",
+                            "/var/db",
+                            "/private/var/db",
+                        ] {
+                            if stripped == blocked || stripped.starts_with(&format!("{}/", blocked)) {
+                                return Err("clip output resolves into a system directory".to_string());
+                            }
+                        }
+                        break;
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        if !cur.pop() {
+                            break;
+                        }
+                    }
+                    Err(e) => return Err(format!("invalid clip output folder: {}", e)),
+                }
+            }
+        }
+    }
+    Ok(path)
+}
+
 #[tauri::command]
 pub async fn mpv_clip_save(
     state: State<'_, MpvState>,
@@ -1426,6 +1632,9 @@ pub async fn mpv_clip_save(
     before_sec: f64,
     out_path: String,
 ) -> Result<ClipResult, String> {
+    let validated_out = validate_clip_out_path(&out_path)?;
+    let out_path_str = validated_out.to_string_lossy().to_string();
+
     let mpv = {
         let g = state.inner.lock().await;
         g.as_ref().map(|s| s.mpv.clone()).ok_or_else(|| "mpv not started".to_string())?
@@ -1461,12 +1670,15 @@ pub async fn mpv_clip_save(
     };
 
     let mpv_bin = crate::thumbs::locate_mpv().ok_or_else(|| "mpv binary not found".to_string())?;
-    if let Some(parent) = std::path::Path::new(&out_path).parent() {
-        let _ = std::fs::create_dir_all(parent);
+    if let Some(parent) = validated_out.parent() {
+        if !parent.as_os_str().is_empty() {
+            let _ = std::fs::create_dir_all(parent);
+        }
     }
-    let _ = std::fs::remove_file(&out_path);
+    let _ = std::fs::remove_file(&validated_out);
 
     let mut cmd = tokio::process::Command::new(&mpv_bin);
+    cmd.kill_on_drop(true);
     cmd.arg("--no-terminal")
         .arg("--really-quiet")
         .arg("--no-config")
@@ -1475,7 +1687,7 @@ pub async fn mpv_clip_save(
         .arg("--network-timeout=60")
         .arg(format!("--start={:.3}", start))
         .arg(format!("--length={:.3}", dur))
-        .arg(format!("--o={}", out_path))
+        .arg(format!("--o={}", out_path_str))
         .arg("--of=mp4")
         .arg("--ovc=libx264")
         .arg("--ovcopts=preset=veryfast,crf=18")
@@ -1491,7 +1703,7 @@ pub async fn mpv_clip_save(
     } else {
         cmd.arg("--sid=no").arg("--no-sub");
     }
-    cmd.arg(&src);
+    cmd.arg("--").arg(&src);
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
@@ -1503,11 +1715,11 @@ pub async fn mpv_clip_save(
         .await
         .map_err(|e| format!("spawn mpv encode: {}", e))?;
     if !status.success() {
-        let _ = std::fs::remove_file(&out_path);
+        let _ = std::fs::remove_file(&validated_out);
         return Err(format!("clip encode failed (mpv exit {:?})", status.code()));
     }
-    match std::fs::metadata(&out_path) {
-        Ok(m) if m.len() > 0 => Ok(ClipResult { path: out_path, duration: dur }),
+    match std::fs::metadata(&validated_out) {
+        Ok(m) if m.len() > 0 => Ok(ClipResult { path: out_path_str, duration: dur }),
         _ => Err("clip output missing".into()),
     }
 }
@@ -1616,10 +1828,45 @@ pub async fn mpv_sub_add(
     Ok(())
 }
 
+const MAX_SUB_BYTES: usize = 16 * 1024 * 1024;
+const SUB_CACHE_MAX_AGE_SECS: u64 = 24 * 60 * 60;
+
 fn sub_cache_dir() -> PathBuf {
     let dir = std::env::temp_dir().join("harbor-subs");
     let _ = std::fs::create_dir_all(&dir);
     dir
+}
+
+fn sweep_stale_sub_cache(dir: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let stale = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .map(|t| t.elapsed().map(|d| d.as_secs() > SUB_CACHE_MAX_AGE_SECS).unwrap_or(false))
+            .unwrap_or(false);
+        if stale {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+fn gunzip_bounded(raw: &[u8], max_bytes: usize) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let decoder = flate2::read::GzDecoder::new(raw);
+    let mut limited = decoder.take((max_bytes + 1) as u64);
+    let mut decoded = Vec::with_capacity(raw.len().saturating_mul(4).min(max_bytes));
+    limited
+        .read_to_end(&mut decoded)
+        .map_err(|e| format!("gunzip: {}", e))?;
+    if decoded.len() > max_bytes {
+        return Err(format!("subtitle exceeds {} byte limit", max_bytes));
+    }
+    Ok(decoded)
 }
 
 fn sub_extension(url: &str, content_type: Option<&str>) -> &'static str {
@@ -1635,14 +1882,18 @@ fn sub_extension(url: &str, content_type: Option<&str>) -> &'static str {
 
 #[tauri::command]
 pub async fn sub_download(url: String) -> Result<String, String> {
-    use std::io::Read;
+    use futures_util::StreamExt;
+    let parsed = url::Url::parse(&url).map_err(|e| format!("invalid url: {}", e))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(format!("unsupported url scheme: {}", parsed.scheme()));
+    }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .gzip(true)
         .build()
         .map_err(|e| format!("client: {}", e))?;
     let res = client
-        .get(&url)
+        .get(parsed)
         .header(
             "User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
@@ -1654,25 +1905,35 @@ pub async fn sub_download(url: String) -> Result<String, String> {
     if !res.status().is_success() {
         return Err(format!("status {}", res.status()));
     }
+    if let Some(len) = res.content_length() {
+        if len > MAX_SUB_BYTES as u64 {
+            return Err(format!("subtitle exceeds {} byte limit", MAX_SUB_BYTES));
+        }
+    }
     let ct = res
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_lowercase());
     let ext = sub_extension(&url, ct.as_deref());
-    let raw = res.bytes().await.map_err(|e| format!("read: {}", e))?;
+    let mut stream = res.bytes_stream();
+    let mut raw: Vec<u8> = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| format!("read: {}", e))?;
+        if raw.len().saturating_add(chunk.len()) > MAX_SUB_BYTES {
+            return Err(format!("subtitle exceeds {} byte limit", MAX_SUB_BYTES));
+        }
+        raw.extend_from_slice(&chunk);
+    }
     let bytes: Vec<u8> = if raw.len() >= 2 && raw[0] == 0x1f && raw[1] == 0x8b {
-        let mut decoder = flate2::read::GzDecoder::new(&raw[..]);
-        let mut decoded = Vec::with_capacity(raw.len() * 4);
-        decoder
-            .read_to_end(&mut decoded)
-            .map_err(|e| format!("gunzip: {}", e))?;
-        decoded
+        gunzip_bounded(&raw, MAX_SUB_BYTES)?
     } else {
-        raw.to_vec()
+        raw
     };
+    let dir = sub_cache_dir();
+    sweep_stale_sub_cache(&dir);
     let id = Uuid::new_v4();
-    let path = sub_cache_dir().join(format!("{}.{}", id, ext));
+    let path = dir.join(format!("{}.{}", id, ext));
     std::fs::write(&path, &bytes).map_err(|e| format!("write: {}", e))?;
     Ok(path.to_string_lossy().to_string())
 }
@@ -1683,25 +1944,25 @@ pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), 
     if let Some(session) = g.take() {
         #[cfg(target_os = "macos")]
         {
-            let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+            let (tx, rx) = tokio::sync::oneshot::channel::<()>();
             let _ = app.run_on_main_thread(move || {
                 let _ = crate::mpv_render_mac::uninstall();
                 let _ = session.mpv.command("quit", &[]);
                 drop(session);
                 let _ = tx.send(());
             });
-            let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(4000), rx).await;
         }
         #[cfg(target_os = "linux")]
         {
-            let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+            let (tx, rx) = tokio::sync::oneshot::channel::<()>();
             let _ = app.run_on_main_thread(move || {
                 let _ = crate::mpv_render_linux::uninstall();
                 let _ = session.mpv.command("quit", &[]);
                 drop(session);
                 let _ = tx.send(());
             });
-            let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            let _ = tokio::time::timeout(std::time::Duration::from_millis(4000), rx).await;
         }
         #[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
         {
@@ -1718,6 +1979,39 @@ pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), 
     }
     let _ = app;
     Ok(())
+}
+
+pub(crate) fn shutdown(app: &AppHandle) {
+    if let Ok(mut gif_g) = gif_slot().lock() {
+        if let Some(session) = gif_g.take() {
+            session.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            session.handle.abort();
+            let _ = std::fs::remove_dir_all(&session.dir);
+        }
+    }
+    let Some(state) = app.try_state::<MpvState>() else {
+        return;
+    };
+    let mut session = None;
+    for _ in 0..20 {
+        if let Ok(mut g) = state.inner.try_lock() {
+            session = g.take();
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if let Some(session) = session {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = crate::mpv_render_mac::uninstall();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = crate::mpv_render_linux::uninstall();
+        }
+        let _ = session.mpv.command("quit", &[]);
+        drop(session);
+    }
 }
 
 #[cfg(windows)]
@@ -1916,7 +2210,7 @@ fn position_embedded_mpv_child(
         }
         let new_rect = (first, x, y, w, h);
         let prev_rect = {
-            let mut guard = MPV_POS_LAST_RECT.lock().unwrap();
+            let mut guard = MPV_POS_LAST_RECT.lock().unwrap_or_else(|e| e.into_inner());
             let prev = *guard;
             *guard = Some(new_rect);
             prev
@@ -1986,7 +2280,9 @@ fn position_embedded_mpv_child(
 
 #[cfg(test)]
 mod tests {
-    use super::is_local_or_loopback_source;
+    use super::{
+        gunzip_bounded, is_local_or_loopback_source, mpv_property_blocked, validate_clip_out_path,
+    };
 
     #[test]
     fn identifies_local_and_loopback_streams_to_skip_redundant_disk_cache() {
@@ -1996,5 +2292,61 @@ mod tests {
         assert!(is_local_or_loopback_source("file:///Users/eybo/Movies/film.mkv"));
         assert!(!is_local_or_loopback_source("https://cdn.debrid.example/video.mkv"));
         assert!(!is_local_or_loopback_source("http://192.168.1.20:8080/live.ts"));
+    }
+
+    #[test]
+    fn blocks_dangerous_mpv_properties() {
+        for prop in [
+            "script",
+            "--script",
+            "script-opts",
+            "input-conf",
+            "load-scripts",
+            "ytdl-raw-options",
+            "ytdl-path",
+            "screenshot-directory",
+            "screenshot-template",
+            "sub-add",
+            "log-file",
+            "stream-record",
+            "dump-stats",
+            "config-dir",
+            "audio-file",
+            "audio-files",
+        ] {
+            assert!(mpv_property_blocked(prop), "expected {} to be blocked", prop);
+        }
+        assert!(!mpv_property_blocked("pause"));
+        assert!(!mpv_property_blocked("inverse-tone-mapping"));
+        assert!(!mpv_property_blocked("volume"));
+    }
+
+    #[test]
+    fn validates_clip_output_path_and_blocks_traversal() {
+        let dir = std::env::temp_dir().join("vayra-clip-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let valid = dir.join("clip.mp4");
+        assert!(validate_clip_out_path(&valid.to_string_lossy()).is_ok());
+
+        assert!(validate_clip_out_path("-evil.mp4").is_err());
+        assert!(validate_clip_out_path("/etc/passwd").is_err());
+        assert!(validate_clip_out_path("/etc/clip.mp4").is_err());
+        assert!(validate_clip_out_path(&format!("{}/../escape.mp4", dir.display())).is_err());
+        assert!(validate_clip_out_path(&dir.join("clip.sh").to_string_lossy()).is_err());
+        assert!(validate_clip_out_path(&dir.join(".ssh/clip.mp4").to_string_lossy()).is_err());
+    }
+
+    #[test]
+    fn gunzip_bounded_rejects_oversized_payloads() {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+
+        let mut enc = GzEncoder::new(Vec::new(), Compression::default());
+        enc.write_all(&vec![b'A'; 1024]).unwrap();
+        let gz = enc.finish().unwrap();
+
+        assert_eq!(gunzip_bounded(&gz, 1024).unwrap().len(), 1024);
+        assert!(gunzip_bounded(&gz, 512).is_err());
     }
 }

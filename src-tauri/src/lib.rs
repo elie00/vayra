@@ -164,6 +164,11 @@ mod mpv_render_linux;
 mod pip_mac;
 
 pub(crate) fn shutdown_services(app: &tauri::AppHandle) {
+    #[cfg(desktop)]
+    {
+        dvr::shutdown(app);
+        mpv::shutdown(app);
+    }
     cast_server::stop();
     torrent_engine::stop();
     discord_rp::shutdown(app);

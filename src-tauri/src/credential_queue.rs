@@ -8,27 +8,30 @@ use std::sync::OnceLock;
 
 type Job = Box<dyn FnOnce() + Send>;
 
-fn queue() -> &'static mpsc::Sender<Job> {
-    static QUEUE: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
-    QUEUE.get_or_init(|| {
-        let (tx, rx) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
-            .name("credentials".into())
-            .spawn(move || {
-                for job in rx {
-                    // A panicking call must not take later credential calls down with it.
-                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
-                }
-            })
-            .expect("credential thread");
-        tx
-    })
+fn queue() -> Result<&'static mpsc::Sender<Job>, String> {
+    static QUEUE: OnceLock<Result<mpsc::Sender<Job>, String>> = OnceLock::new();
+    QUEUE
+        .get_or_init(|| {
+            let (tx, rx) = mpsc::channel::<Job>();
+            std::thread::Builder::new()
+                .name("credentials".into())
+                .spawn(move || {
+                    for job in rx {
+                        // A panicking call must not take later credential calls down with it.
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+                    }
+                })
+                .map(|_| tx)
+                .map_err(|e| format!("credential thread spawn failed: {e}"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 /// Run `f` on the credential thread and wait for its result without blocking the caller.
 pub async fn run<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    queue()
+    queue()?
         .send(Box::new(move || {
             let _ = tx.send(f());
         }))

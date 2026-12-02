@@ -1,8 +1,38 @@
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
+use futures_util::Stream;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+const MAX_STDERR_LINE_LOG: usize = 512;
+
+fn validate_headers(headers: &HashMap<String, String>) -> Result<(), String> {
+    for (k, v) in headers {
+        if k.is_empty()
+            || k.contains(['\r', '\n', '\0', ':'])
+            || v.contains(['\r', '\n', '\0'])
+        {
+            return Err("invalid header characters".to_string());
+        }
+    }
+    Ok(())
+}
+
+struct TranscodeStream<S> {
+    inner: S,
+    _cancel_tx: tokio::sync::oneshot::Sender<()>,
+}
+
+impl<S: Stream + Unpin> Stream for TranscodeStream<S> {
+    type Item = S::Item;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Pin::new(&mut self.inner).poll_next(cx)
+    }
+}
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct TranscodeProfile {
@@ -214,11 +244,16 @@ pub struct ProbedCodecs {
 }
 
 pub async fn probe_codecs(url: &str, headers: &HashMap<String, String>) -> ProbedCodecs {
+    if validate_headers(headers).is_err() {
+        eprintln!("[harbor::transcode] rejected invalid headers in probe_codecs");
+        return ProbedCodecs::default();
+    }
     let Some(ffprobe) = locate_ffprobe() else {
         eprintln!("[harbor::transcode] ffprobe not found, skipping codec probe");
         return ProbedCodecs::default();
     };
     let mut cmd = tokio::process::Command::new(&ffprobe);
+    cmd.kill_on_drop(true);
     cmd.arg("-v").arg("error");
     let mut has_ua = false;
     if let Some((_, ua)) = headers.iter().find(|(k, _)| k.to_lowercase() == "user-agent") {
@@ -246,6 +281,7 @@ pub async fn probe_codecs(url: &str, headers: &HashMap<String, String>) -> Probe
         .arg("stream=codec_name,codec_type")
         .arg("-of")
         .arg("default=noprint_wrappers=1:nokey=0")
+        .arg("--")
         .arg(url);
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -317,6 +353,9 @@ pub async fn handle_transcode(
     profile: &TranscodeProfile,
     burn_sub: Option<&(String, String)>,
 ) -> Response {
+    if validate_headers(headers).is_err() {
+        return (StatusCode::BAD_REQUEST, "invalid header").into_response();
+    }
     let located = if burn_sub.is_some() { locate_subtitles_ffmpeg() } else { locate_ffmpeg() };
     let ffmpeg = match located {
         Some(p) => p,
@@ -345,6 +384,7 @@ pub async fn handle_transcode(
     );
 
     let mut cmd = tokio::process::Command::new(&ffmpeg);
+    cmd.kill_on_drop(true);
     cmd.arg("-hide_banner")
         .arg("-loglevel")
         .arg("error")
@@ -478,6 +518,8 @@ pub async fn handle_transcode(
     let stdout = match child.stdout.take() {
         Some(s) => s,
         None => {
+            let _ = child.kill().await;
+            let _ = child.wait().await;
             return (StatusCode::INTERNAL_SERVER_ERROR, "ffmpeg stdout missing").into_response();
         }
     };
@@ -489,20 +531,34 @@ pub async fn handle_transcode(
             use tokio::io::AsyncBufReadExt;
             let mut reader = tokio::io::BufReader::new(stderr).lines();
             while let Ok(Some(line)) = reader.next_line().await {
-                eprintln!("[harbor::transcode][ffmpeg] {line}");
+                let truncated: String = line.chars().take(MAX_STDERR_LINE_LOG).collect();
+                eprintln!("[harbor::transcode][ffmpeg] {truncated}");
             }
         });
     }
 
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
     tokio::spawn(async move {
-        match child.wait().await {
-            Ok(status) => eprintln!("[harbor::transcode] ffmpeg exited: {status}"),
-            Err(e) => eprintln!("[harbor::transcode] ffmpeg wait err: {e}"),
+        tokio::select! {
+            res = child.wait() => {
+                match res {
+                    Ok(status) => eprintln!("[harbor::transcode] ffmpeg exited: {status}"),
+                    Err(e) => eprintln!("[harbor::transcode] ffmpeg wait err: {e}"),
+                }
+            }
+            _ = cancel_rx => {
+                let _ = child.kill().await;
+                let _ = child.wait().await;
+                eprintln!("[harbor::transcode] ffmpeg killed on client disconnect");
+            }
         }
     });
 
     let reader = tokio_util::io::ReaderStream::with_capacity(stdout, 64 * 1024);
-    let body = Body::from_stream(reader);
+    let body = Body::from_stream(TranscodeStream {
+        inner: reader,
+        _cancel_tx: cancel_tx,
+    });
 
     let mut hmap = HeaderMap::new();
     hmap.insert("Content-Type", HeaderValue::from_static("video/mp2t"));
@@ -532,7 +588,9 @@ pub fn cast_ffmpeg_present() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::lists_subtitles_filter;
+    use super::{handle_transcode, lists_subtitles_filter, validate_headers, TranscodeProfile};
+    use axum::http::StatusCode;
+    use std::collections::HashMap;
 
     #[test]
     fn subtitles_filter_is_detected_only_when_listed() {
@@ -540,5 +598,29 @@ mod tests {
         let full = format!("{slim} .. subtitles         V->V       Render text subtitles onto input video using the libass library.\n");
         assert!(!lists_subtitles_filter(slim));
         assert!(lists_subtitles_filter(&full));
+    }
+
+    #[test]
+    fn validates_headers_against_crlf_injection() {
+        let mut ok = HashMap::new();
+        ok.insert("Referer".to_string(), "https://example.com".to_string());
+        assert!(validate_headers(&ok).is_ok());
+
+        for bad_val in ["a\r\nX-Injected: 1", "a\nb", "a\rb", "a\0b"] {
+            let mut bad = HashMap::new();
+            bad.insert("Referer".to_string(), bad_val.to_string());
+            assert!(validate_headers(&bad).is_err());
+        }
+        let mut bad_key = HashMap::new();
+        bad_key.insert("Bad:Key".to_string(), "val".to_string());
+        assert!(validate_headers(&bad_key).is_err());
+    }
+
+    #[tokio::test]
+    async fn handle_transcode_rejects_crlf_headers() {
+        let mut bad = HashMap::new();
+        bad.insert("Referer".to_string(), "https://x\r\nEvil: 1".to_string());
+        let resp = handle_transcode("https://example.com/v.mp4", &bad, &TranscodeProfile::default(), None).await;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 }

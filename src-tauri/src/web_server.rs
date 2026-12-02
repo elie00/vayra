@@ -76,7 +76,7 @@ fn unauthorized() -> Response<Body> {
             "VAYRA: access token required. Open the link shown in VAYRA \u{2192} \
              Settings \u{2192} \"Your streaming server address\".",
         ))
-        .unwrap()
+        .unwrap_or_else(|_| Response::new(Body::empty()))
 }
 
 fn serve_asset(app: &AppHandle, raw_path: &str) -> Response<Body> {
@@ -101,7 +101,7 @@ fn serve_asset(app: &AppHandle, raw_path: &str) -> Response<Body> {
                 .header(header::CONTENT_TYPE, a.mime_type)
                 .header(header::CACHE_CONTROL, cache)
                 .body(Body::from(a.bytes))
-                .unwrap()
+                .unwrap_or_else(|_| Response::new(Body::empty()))
         }
         None => Response::builder()
             .status(StatusCode::NOT_FOUND)
@@ -109,7 +109,7 @@ fn serve_asset(app: &AppHandle, raw_path: &str) -> Response<Body> {
             .body(Body::from(
                 "VAYRA web assets are not available in this build.",
             ))
-            .unwrap(),
+            .unwrap_or_else(|_| Response::new(Body::empty())),
     }
 }
 
@@ -122,7 +122,7 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
         .await
         .map_err(|e| format!("port {} unavailable: {}", WEB_PORT, e))?;
     let (tx, rx) = oneshot::channel::<()>();
-    *shutdown_slot().lock().unwrap() = Some(tx);
+    *shutdown_slot().lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
     RUNNING.store(true, Ordering::SeqCst);
     let app_for_routes = app.clone();
     let router = axum::Router::new().fallback(move |req: Request| {
@@ -180,7 +180,7 @@ pub async fn web_serve_start(app: AppHandle) -> Result<u16, String> {
 
 #[tauri::command]
 pub fn web_serve_stop() {
-    if let Some(tx) = shutdown_slot().lock().unwrap().take() {
+    if let Some(tx) = shutdown_slot().lock().unwrap_or_else(|e| e.into_inner()).take() {
         let _ = tx.send(());
     }
 }

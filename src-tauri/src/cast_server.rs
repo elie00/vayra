@@ -31,7 +31,7 @@ fn state() -> &'static Mutex<State> {
 
 pub fn start(app: &AppHandle) {
     {
-        let mut st = state().lock().unwrap();
+        let mut st = state().lock().unwrap_or_else(|e| e.into_inner());
         st.user_stopped = false;
     }
     spawn_once(app);
@@ -43,7 +43,7 @@ fn spawn_once(_app: &AppHandle) {
 
 pub fn stop() {
     {
-        let mut st = state().lock().unwrap();
+        let mut st = state().lock().unwrap_or_else(|e| e.into_inner());
         st.ready = false;
         st.child.take();
     }
@@ -51,7 +51,7 @@ pub fn stop() {
 
 #[tauri::command]
 pub fn cast_server_status() -> CastServerStatus {
-    let st = state().lock().unwrap();
+    let st = state().lock().unwrap_or_else(|e| e.into_inner());
     CastServerStatus {
         bundled: st.bundled,
         running: st.child.is_some(),
@@ -65,7 +65,7 @@ pub fn cast_server_status() -> CastServerStatus {
 pub fn cast_server_restart(app: AppHandle) -> Result<(), String> {
     stop();
     {
-        let mut st = state().lock().unwrap();
+        let mut st = state().lock().unwrap_or_else(|e| e.into_inner());
         st.restart_count = 0;
         st.last_error = None;
     }
@@ -100,7 +100,7 @@ pub fn stop_stremio_sidecar() {
 #[tauri::command]
 pub fn cast_server_stop() {
     {
-        let mut st = state().lock().unwrap();
+        let mut st = state().lock().unwrap_or_else(|e| e.into_inner());
         st.user_stopped = true;
         st.last_error = None;
     }
