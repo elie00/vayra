@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useSalonsIndicator } from "@/chrome/sidebar/use-salons-indicator";
+import { CiraError } from "@/lib/cira";
 import { SalonsView } from "./salons";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   activateRoom: vi.fn().mockResolvedValue(undefined),
   leaveActiveRoom: vi.fn().mockResolvedValue(undefined),
   closeActiveRoom: vi.fn().mockResolvedValue(undefined),
+  copyText: vi.fn().mockResolvedValue(true),
+  confirmDialog: vi.fn().mockResolvedValue(true),
   ciraStatus: "ready" as "ready" | "signedOut" | "restricted",
   ciraMe: {
     userId: "u-1",
@@ -20,10 +24,39 @@ const mocks = vi.hoisted(() => ({
     createdAt: "2026-11-26T00:00:00Z",
     updatedAt: "2026-11-26T00:00:00Z",
   } as Record<string, unknown> | null,
+  ciraInbox: { friendRequestCount: 0, groupInvitationCount: 0, unreadCount: 0 },
+  ciraRelationships: [
+    {
+      id: "rel-1",
+      direction: "accepted",
+      status: "accepted",
+      presence: "in_vara",
+      profile: { userId: "u-2", handle: "bob_02", displayName: "Bob", avatarKey: null },
+    },
+  ] as Array<Record<string, unknown>>,
+  ciraGroupInvitations: [] as Array<Record<string, unknown>>,
+  ciraRepo: {
+    sendRequest: vi.fn().mockResolvedValue(undefined),
+    acceptRequest: vi.fn().mockResolvedValue(undefined),
+    declineRequest: vi.fn().mockResolvedValue(undefined),
+    removeFriend: vi.fn().mockResolvedValue(undefined),
+    blockUser: vi.fn().mockResolvedValue(undefined),
+    createInvitation: vi.fn().mockResolvedValue({ url: "https://vayra.app/i/abc" }),
+    createGroup: vi.fn().mockResolvedValue(undefined),
+    acceptGroupInvitation: vi.fn().mockResolvedValue(undefined),
+    declineGroupInvitation: vi.fn().mockResolvedValue(undefined),
+    cancelGroupInvitation: vi.fn().mockResolvedValue(undefined),
+  },
   activeRoom: null as Record<string, unknown> | null,
+  varaRooms: [] as Array<Record<string, unknown>>,
+  varaInvitations: [] as Array<Record<string, unknown>>,
+  syncConflict: false,
   varaRepo: {
-    createRoom: vi.fn().mockResolvedValue({ id: "room-new", members: [] }),
+    createRoom: vi.fn().mockResolvedValue({ id: "room-new", ownerId: "u-1", hostId: "u-1", members: [] }),
     createLink: vi.fn().mockResolvedValue({ url: "https://vayra.app/r/abc" }),
+    acceptInvitation: vi.fn().mockResolvedValue({ id: "room-joined", ownerId: "u-2", hostId: "u-2", members: [] }),
+    declineInvitation: vi.fn().mockResolvedValue(undefined),
+    cancelInvitation: vi.fn().mockResolvedValue(undefined),
     listGroupCollectionsPage: vi.fn().mockResolvedValue({
       items: [{ id: "col-1", name: "Sci-Fi", description: null }],
       hasMore: false,
@@ -41,6 +74,14 @@ const mocks = vi.hoisted(() => ({
       hasMore: false,
     }),
   },
+}));
+
+vi.mock("@/lib/clipboard", () => ({
+  copyText: mocks.copyText,
+}));
+
+vi.mock("@/lib/dialog", () => ({
+  confirmDialog: mocks.confirmDialog,
 }));
 
 vi.mock("@/lib/i18n", () => ({
@@ -68,15 +109,8 @@ vi.mock("@/lib/cira/provider", () => ({
     autoProvisioning: false,
     autoProvisionError: null,
     retryProvision: vi.fn(),
-    inbox: { friendRequestCount: 0, groupInvitationCount: 0, unreadCount: 0 },
-    relationships: [
-      {
-        id: "rel-1",
-        status: "accepted",
-        presence: "in_vara",
-        profile: { userId: "u-2", handle: "bob_02", displayName: "Bob", avatarKey: null },
-      },
-    ],
+    inbox: mocks.ciraInbox,
+    relationships: mocks.ciraRelationships,
     groups: [
       {
         id: "grp-1",
@@ -86,13 +120,9 @@ vi.mock("@/lib/cira/provider", () => ({
         archivedAt: null,
       },
     ],
-    groupInvitations: [],
-    repo: {
-      sendFriendRequest: vi.fn(),
-      createInvitation: vi.fn(),
-      createGroup: vi.fn(),
-    },
-    refresh: vi.fn(),
+    groupInvitations: mocks.ciraGroupInvitations,
+    repo: mocks.ciraRepo,
+    refresh: vi.fn().mockResolvedValue(undefined),
   }),
 }));
 
@@ -100,12 +130,13 @@ vi.mock("@/lib/vara/provider", () => ({
   useVara: () => ({
     status: "ready",
     activeRoom: mocks.activeRoom,
-    rooms: [],
-    invitations: [],
+    rooms: mocks.varaRooms,
+    invitations: mocks.varaInvitations,
+    syncConflict: mocks.syncConflict,
     activateRoom: mocks.activateRoom,
     leaveActiveRoom: mocks.leaveActiveRoom,
     closeActiveRoom: mocks.closeActiveRoom,
-    refresh: vi.fn(),
+    refresh: vi.fn().mockResolvedValue(undefined),
     repo: mocks.varaRepo,
   }),
 }));
@@ -142,8 +173,31 @@ afterEach(() => {
     updatedAt: "2026-11-26T00:00:00Z",
   };
   mocks.activeRoom = null;
+  mocks.varaRooms = [];
+  mocks.varaInvitations = [];
+  mocks.syncConflict = false;
+  mocks.ciraInbox = { friendRequestCount: 0, groupInvitationCount: 0, unreadCount: 0 };
+  mocks.ciraRelationships = [
+    {
+      id: "rel-1",
+      direction: "accepted",
+      status: "accepted",
+      presence: "in_vara",
+      profile: { userId: "u-2", handle: "bob_02", displayName: "Bob", avatarKey: null },
+    },
+  ];
+  mocks.ciraGroupInvitations = [];
   mocks.openSettings.mockReset();
   mocks.openMeta.mockReset();
+  mocks.activateRoom.mockReset().mockResolvedValue(undefined);
+  mocks.copyText.mockReset().mockResolvedValue(true);
+  mocks.confirmDialog.mockReset().mockResolvedValue(true);
+  mocks.varaRepo.createLink.mockReset().mockResolvedValue({ url: "https://vayra.app/r/abc" });
+  mocks.varaRepo.cancelInvitation.mockReset().mockResolvedValue(undefined);
+  mocks.ciraRepo.acceptGroupInvitation.mockReset().mockResolvedValue(undefined);
+  mocks.ciraRepo.cancelGroupInvitation.mockReset().mockResolvedValue(undefined);
+  mocks.ciraRepo.acceptRequest.mockReset().mockResolvedValue(undefined);
+  mocks.ciraRepo.removeFriend.mockReset().mockResolvedValue(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -190,5 +244,194 @@ describe("SalonsView", () => {
     act(() => friendsTab?.click());
     expect(el.textContent).toContain("Bob");
     expect(el.textContent).toContain("In a room");
+  });
+
+  it("filters outgoing invitations from badge counts and separates incoming vs outgoing actions", async () => {
+    mocks.varaInvitations = [
+      {
+        id: "vi-in",
+        roomId: "r-in",
+        direction: "incoming",
+        inviter: { userId: "u-2", handle: "bob_02", displayName: "Bob" },
+        invitee: { userId: "u-1", handle: "alice_01", displayName: "Alice" },
+        memberCount: 2,
+      },
+      {
+        id: "vi-out",
+        roomId: "r-out",
+        direction: "outgoing",
+        inviter: { userId: "u-1", handle: "alice_01", displayName: "Alice" },
+        invitee: { userId: "u-3", handle: "claire_03", displayName: "Claire" },
+        memberCount: 1,
+      },
+    ];
+    mocks.ciraGroupInvitations = [
+      {
+        id: "gi-in",
+        groupId: "g-1",
+        groupName: "Incoming Club",
+        direction: "incoming",
+        inviter: { userId: "u-2", handle: "bob_02", displayName: "Bob" },
+        invitee: { userId: "u-1", handle: "alice_01", displayName: "Alice" },
+      },
+      {
+        id: "gi-out",
+        groupId: "g-2",
+        groupName: "Outgoing Club",
+        direction: "outgoing",
+        inviter: { userId: "u-1", handle: "alice_01", displayName: "Alice" },
+        invitee: { userId: "u-3", handle: "claire_03", displayName: "Claire" },
+      },
+    ];
+
+    function IndicatorProbe() {
+      const ind = useSalonsIndicator();
+      return <span data-testid="indicator">{ind.pendingCount}</span>;
+    }
+
+    const el = mount();
+    // Mount indicator probe separately to check count.
+    const probeHost = document.createElement("div");
+    document.body.appendChild(probeHost);
+    const probeRoot = createRoot(probeHost);
+    act(() => {
+      probeRoot.render(<IndicatorProbe />);
+    });
+    expect(probeHost.textContent).toBe("1");
+    act(() => probeRoot.unmount());
+    probeHost.remove();
+
+    const roomsTab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+      b.textContent?.includes("nav.salons"),
+    )!;
+    // Only 1 incoming room invitation counted in the tab badge.
+    expect(roomsTab.textContent).toContain("1");
+    expect(el.textContent).toContain("Room invitations");
+    expect(el.textContent).toContain("Active invitations");
+    expect(el.textContent).toContain("Invited Claire");
+
+    const cancelInviteBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Cancel invitation"),
+    )!;
+    await act(async () => {
+      cancelInviteBtn.click();
+    });
+    expect(mocks.varaRepo.cancelInvitation).toHaveBeenCalledWith("vi-out");
+
+    const groupsTab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+      b.textContent?.includes("Groups"),
+    )!;
+    await act(async () => {
+      groupsTab.click();
+      await Promise.resolve();
+    });
+    expect(el.textContent).toContain("Invited by Bob");
+    expect(el.textContent).toContain("Invited Claire");
+    const cancelGroupBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.trim() === "Cancel",
+    )!;
+    await act(async () => {
+      cancelGroupBtn.click();
+    });
+    expect(mocks.ciraRepo.cancelGroupInvitation).toHaveBeenCalledWith("gi-out");
+  });
+
+  it("does not claim link copied when createLink or copyText fails, and surfaces sync conflict on Open room", async () => {
+    mocks.copyText.mockResolvedValueOnce(false);
+    mocks.varaRooms = [
+      { id: "r-open", ownerId: "u-1", hostId: "u-1", members: [{ userId: "u-1" }] },
+    ];
+    const el = mount();
+
+    const newRoomBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("New room"),
+    )!;
+    await act(async () => {
+      newRoomBtn.click();
+    });
+    expect(mocks.activateRoom).toHaveBeenCalled();
+    expect(el.textContent).not.toContain("Room created and link copied");
+    expect(el.textContent).toContain("Could not copy invite link");
+
+    mocks.syncConflict = true;
+    act(() => {
+      root?.render(<SalonsView active />);
+    });
+    const openRoomBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Open room"),
+    )!;
+    await act(async () => {
+      openRoomBtn.click();
+    });
+    expect(el.textContent).toContain("Leave the current local watch session before entering a room.");
+  });
+
+  it("surfaces error feedback when group or friend RPC calls fail", async () => {
+    mocks.ciraGroupInvitations = [
+      {
+        id: "gi-in",
+        groupId: "g-1",
+        groupName: "Incoming Club",
+        direction: "incoming",
+        inviter: { userId: "u-2", handle: "bob_02", displayName: "Bob" },
+        invitee: { userId: "u-1", handle: "alice_01", displayName: "Alice" },
+      },
+    ];
+    mocks.ciraRelationships = [
+      {
+        id: "rel-in",
+        direction: "incoming",
+        status: "pending",
+        presence: null,
+        profile: { userId: "u-4", handle: "dave_04", displayName: "Dave", avatarKey: null },
+      },
+      {
+        id: "rel-1",
+        direction: "accepted",
+        status: "accepted",
+        presence: "in_vara",
+        profile: { userId: "u-2", handle: "bob_02", displayName: "Bob", avatarKey: null },
+      },
+    ];
+    mocks.ciraRepo.acceptGroupInvitation.mockRejectedValueOnce(
+      new CiraError("GROUP_INVITE_UNAVAILABLE"),
+    );
+    mocks.ciraRepo.acceptRequest.mockRejectedValueOnce(new CiraError("NETWORK"));
+    mocks.ciraRepo.removeFriend.mockRejectedValueOnce(new Error("boom"));
+
+    const el = mount();
+    const groupsTab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+      b.textContent?.includes("Groups"),
+    )!;
+    await act(async () => {
+      groupsTab.click();
+      await Promise.resolve();
+    });
+    const acceptGroupBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.trim() === "Accept",
+    )!;
+    await act(async () => {
+      acceptGroupBtn.click();
+    });
+    expect(el.textContent).toContain("This group invitation is no longer available.");
+
+    const friendsTab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+      b.textContent?.includes("Friends"),
+    )!;
+    act(() => friendsTab.click());
+    const acceptFriendBtn = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.trim() === "Accept",
+    )!;
+    await act(async () => {
+      acceptFriendBtn.click();
+    });
+    expect(el.textContent).toContain("Network error. Check your connection and try again.");
+
+    const removeBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Remove friend"]')!;
+    await act(async () => {
+      removeBtn.click();
+      await Promise.resolve();
+    });
+    expect(el.textContent).toContain("Something went wrong. Try again.");
   });
 });

@@ -21,8 +21,10 @@ export function SalonsView({ active }: { active: boolean }) {
   const { openSettings } = useView();
   const [tab, setTab] = useState<SalonsSubTab>("rooms");
 
+  const incomingInvitationsCount = invitations.filter((inv) => inv.direction === "incoming").length;
+
   const tabs: Array<{ id: SalonsSubTab; label: string; count?: number }> = [
-    { id: "rooms", label: t("nav.salons"), count: invitations.length > 0 ? invitations.length : undefined },
+    { id: "rooms", label: t("nav.salons"), count: incomingInvitationsCount > 0 ? incomingInvitationsCount : undefined },
     { id: "groups", label: t("Groups"), count: (inbox?.groupInvitationCount ?? 0) > 0 ? inbox?.groupInvitationCount : undefined },
     { id: "friends", label: t("Friends"), count: (inbox?.friendRequestCount ?? 0) > 0 ? inbox?.friendRequestCount : undefined },
   ];

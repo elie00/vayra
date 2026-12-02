@@ -134,4 +134,73 @@ describe("SyncDrawer", () => {
     await act(async () => root.unmount());
     container.remove();
   });
+
+  it("shows error feedback when claimHost, transferHost, or copyInviteLink fails", async () => {
+    const onClaimHost = vi.fn().mockRejectedValue(new Error("lease active"));
+    const onTransferHost = vi.fn().mockRejectedValue(new Error("failed"));
+    const onCopyInviteLink = vi.fn().mockResolvedValue(false);
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <SyncDrawer
+          room={ROOM}
+          currentUserId="u2"
+          syncActive
+          onClose={vi.fn()}
+          onCopyInviteLink={onCopyInviteLink}
+          onClaimHost={onClaimHost}
+          onTransferHost={onTransferHost}
+          onForceResync={vi.fn()}
+          onLeaveRoom={vi.fn()}
+        />,
+      );
+    });
+
+    const drawer = container.querySelector('[data-testid="sync-drawer"]')!;
+    const buttons = [...drawer.querySelectorAll("button")];
+    const copyBtn = buttons.find((b) => b.textContent?.includes("Copy invite link"))!;
+    const claimBtn = buttons.find((b) => b.textContent?.includes("Claim host"))!;
+
+    await act(async () => {
+      copyBtn.click();
+    });
+    expect(drawer.textContent).toContain("Could not copy invite link");
+
+    await act(async () => {
+      claimBtn.click();
+    });
+    expect(drawer.querySelector('[role="alert"]')?.textContent).toContain("Something went wrong. Try again.");
+
+    // Re-render as host to test transfer error handling.
+    await act(async () => {
+      root.render(
+        <SyncDrawer
+          room={ROOM}
+          currentUserId="u1"
+          syncActive
+          onClose={vi.fn()}
+          onCopyInviteLink={onCopyInviteLink}
+          onClaimHost={onClaimHost}
+          onTransferHost={onTransferHost}
+          onForceResync={vi.fn()}
+          onLeaveRoom={vi.fn()}
+        />,
+      );
+    });
+
+    const transferBtn = [...drawer.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Transfer host"),
+    )!;
+    await act(async () => {
+      transferBtn.click();
+    });
+    expect(drawer.querySelector('[role="alert"]')?.textContent).toContain("Something went wrong. Try again.");
+
+    await act(async () => root.unmount());
+    container.remove();
+  });
 });

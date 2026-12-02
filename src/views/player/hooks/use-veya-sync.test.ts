@@ -374,6 +374,59 @@ describe("createVeyaWiring — late-join snapshot", () => {
 
     wiring.dispose();
   });
+
+  it("resets appliedRev on explicit leave/rejoin (Force resync) even when rev did not advance", () => {
+    const hub = new FakeHub();
+    const host = new FakeTransport({ clientId: "host", name: "H", hub });
+    host.join("r");
+    host.publishState(state({ rev: 1, playing: false, positionSec: 500 }));
+
+    const clock = fakeClock();
+    const { bridge, calls } = mockBridge();
+    const guest = new FakeTransport({ clientId: "guest", name: "G", hub });
+    const wiring = createVeyaWiring({
+      transport: guest,
+      getBridge: () => bridge,
+      clientId: "guest",
+      getLocalPosition: () => 500,
+      now: clock.now,
+    });
+    guest.join("r");
+    expect(calls.seek).toHaveBeenCalledTimes(1);
+    calls.seek.mockClear();
+
+    // Force resync leaves and rejoins while host rev stays at 1.
+    guest.leave("r");
+    guest.join("r");
+    expect(calls.seek).toHaveBeenCalledTimes(1);
+    expect(calls.seek).toHaveBeenCalledWith(500);
+
+    wiring.dispose();
+  });
+
+  it("resets appliedRev when wiring.resync() is invoked directly", () => {
+    const clock = fakeClock();
+    const { bridge, calls } = mockBridge();
+    const t = new FakeTransport({ clientId: "guest", name: "G" });
+    t.join("r");
+    const wiring = createVeyaWiring({
+      transport: t,
+      getBridge: () => bridge,
+      clientId: "guest",
+      getLocalPosition: () => 300,
+      now: clock.now,
+    });
+
+    t._deliverState(state({ rev: 5, playing: false, positionSec: 300 }));
+    calls.seek.mockClear();
+
+    wiring.resync();
+    t._deliverSnapshot(state({ rev: 5, playing: false, positionSec: 300 }));
+    expect(calls.seek).toHaveBeenCalledTimes(1);
+    expect(calls.seek).toHaveBeenCalledWith(300);
+
+    wiring.dispose();
+  });
 });
 
 describe("createVeyaWiring — same-media guard (B2)", () => {

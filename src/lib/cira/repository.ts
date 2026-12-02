@@ -1,4 +1,5 @@
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { subscribeCiraInvalidations } from "./realtime-channel";
 import { CiraError, toCiraError } from "./errors";
 import { normalizeInviteCode, requireValidInviteCode } from "./invite-code";
 export { normalizeInviteCode, requireValidInviteCode } from "./invite-code";
@@ -521,22 +522,19 @@ export function createCiraRepository(client: SupabaseClient): CiraRepository {
     // jamais de donnée sociale. L'unsubscribe est idempotent et n'orpheline pas
     // le channel.
     subscribeInvalidations(onChange) {
-      let channel: RealtimeChannel | null = null;
+      let release: (() => void) | null = null;
       let disposed = false;
       void client.auth.getSession().then(({ data }) => {
         const userId = data.session?.user?.id;
         if (disposed || !userId) return;
-        channel = client
-          .channel(`cira:${userId}`, { config: { private: true } })
-          .on("broadcast", { event: "changed" }, () => onChange())
-          .subscribe();
+        release = subscribeCiraInvalidations(client, userId, onChange);
       });
       return () => {
         disposed = true;
-        if (!channel) return;
-        const current = channel;
-        channel = null;
-        void client.removeChannel(current);
+        if (!release) return;
+        const current = release;
+        release = null;
+        current();
       };
     },
   };

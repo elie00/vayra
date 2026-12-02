@@ -32,6 +32,7 @@ export function SyncDrawer(props: {
   const [copyFailed, setCopyFailed] = useState(false);
   const [resynced, setResynced] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -49,6 +50,7 @@ export function SyncDrawer(props: {
     if (busyAction) return;
     setBusyAction("copy");
     setCopyFailed(false);
+    setActionError(null);
     try {
       const ok = await onCopyInviteLink();
       if (ok) {
@@ -57,6 +59,8 @@ export function SyncDrawer(props: {
       } else {
         setCopyFailed(true);
       }
+    } catch {
+      setCopyFailed(true);
     } finally {
       setBusyAction(null);
     }
@@ -65,8 +69,11 @@ export function SyncDrawer(props: {
   const handleClaim = async () => {
     if (busyAction) return;
     setBusyAction("claim");
+    setActionError(null);
     try {
       await onClaimHost();
+    } catch {
+      setActionError(t("Something went wrong. Try again."));
     } finally {
       setBusyAction(null);
     }
@@ -75,8 +82,11 @@ export function SyncDrawer(props: {
   const handleTransfer = async (targetUserId: string) => {
     if (busyAction) return;
     setBusyAction(`transfer:${targetUserId}`);
+    setActionError(null);
     try {
       await onTransferHost(targetUserId);
+    } catch {
+      setActionError(t("Something went wrong. Try again."));
     } finally {
       setBusyAction(null);
     }
@@ -213,6 +223,11 @@ export function SyncDrawer(props: {
           <LogOut className="h-3.5 w-3.5" aria-hidden />
           <span>{t("Leave room")}</span>
         </button>
+        {actionError ? (
+          <p role="alert" className="text-center text-[11.5px] text-rose-300">
+            {actionError}
+          </p>
+        ) : null}
       </div>
     </aside>
   );

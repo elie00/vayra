@@ -38,6 +38,7 @@ export function SalonsTab() {
     rooms,
     invitations,
     activeRoom,
+    syncConflict,
     refresh,
     activateRoom,
     leaveActiveRoom,
@@ -52,6 +53,8 @@ export function SalonsTab() {
   const friends = relationships.filter(
     (r) => r.status === "accepted" && Boolean(r.profile.userId),
   );
+  const incomingInvitations = invitations.filter((inv) => inv.direction === "incoming");
+  const outgoingInvitations = invitations.filter((inv) => inv.direction === "outgoing");
   const activeMemberIds = new Set(activeRoom?.members.map((m) => m.userId) ?? []);
   const isOwner = Boolean(activeRoom && me && activeRoom.ownerId === me.userId);
   const isHost = Boolean(activeRoom && me && activeRoom.hostId === me.userId);
@@ -73,24 +76,36 @@ export function SalonsTab() {
 
   const createAndCopyRoom = async () => {
     if (!repo) return;
+    if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
     const room = await repo.createRoom();
     activateRoom(room);
+    let copied = false;
     try {
       const link = await repo.createLink(room.id, 1800, 4);
-      await copyText(link.url);
+      copied = await copyText(link.url);
+    } catch {
+      copied = false;
+    }
+    if (copied) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2000);
-    } catch {
-      // Room is active even if link generation is skipped.
+      setNotice({ tone: "ok", text: t("Room created and link copied") });
+    } else {
+      setNotice({ tone: "error", text: t("Could not copy invite link") });
     }
   };
 
   const copyRoomLink = async () => {
     if (!repo || !activeRoom) return;
     const link = await repo.createLink(activeRoom.id, 1800, 4);
-    await copyText(link.url);
+    const copied = await copyText(link.url);
+    if (!copied) {
+      setNotice({ tone: "error", text: t("Could not copy invite link") });
+      return;
+    }
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2000);
+    setNotice({ tone: "ok", text: t("Invite link copied") });
   };
 
   const otherRooms = rooms.filter((r) => r.id !== activeRoom?.id);
@@ -134,7 +149,7 @@ export function SalonsTab() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void run(copyRoomLink, t("Invite link copied"))}
+                  onClick={() => void run(copyRoomLink)}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
                 >
                   {copiedLink ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
@@ -257,7 +272,7 @@ export function SalonsTab() {
           <button
             type="button"
             disabled={busy || !repo}
-            onClick={() => void run(createAndCopyRoom, t("Room created and link copied"))}
+            onClick={() => void run(createAndCopyRoom)}
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
           >
             <Plus size={15} strokeWidth={2.4} aria-hidden />
@@ -266,13 +281,13 @@ export function SalonsTab() {
         </section>
       )}
 
-      {invitations.length > 0 && repo && (
+      {incomingInvitations.length > 0 && repo && (
         <section className="flex flex-col gap-2.5">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
             {t("Room invitations")}
           </h3>
           <div className="flex flex-col gap-2">
-            {invitations.map((inv) => (
+            {incomingInvitations.map((inv) => (
               <div
                 key={inv.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
@@ -296,6 +311,7 @@ export function SalonsTab() {
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
+                        if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
                         const joined = await repo.acceptInvitation(inv.id);
                         activateRoom(joined);
                       })
@@ -325,6 +341,49 @@ export function SalonsTab() {
         </section>
       )}
 
+      {outgoingInvitations.length > 0 && repo && (
+        <section className="flex flex-col gap-2.5">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+            {t("Active invitations")}
+          </h3>
+          <div className="flex flex-col gap-2">
+            {outgoingInvitations.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted">
+                    <Users size={15} aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[13.5px] font-medium text-ink">
+                      {t("Invited {name}", { name: inv.invitee.displayName })}
+                    </p>
+                    <p className="truncate text-[12px] text-ink-subtle">
+                      @{inv.invitee.handle}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await repo.cancelInvitation(inv.id);
+                      await refresh();
+                    })
+                  }
+                  className="inline-flex h-9 items-center rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
+                >
+                  {t("Cancel invitation")}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {otherRooms.length > 0 && (
         <section className="flex flex-col gap-2.5">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
@@ -345,7 +404,12 @@ export function SalonsTab() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => activateRoom(room)}
+                  onClick={() =>
+                    void run(async () => {
+                      if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
+                      activateRoom(room);
+                    })
+                  }
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
                 >
                   <LogIn size={13} aria-hidden />

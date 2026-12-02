@@ -1,12 +1,47 @@
 import { useEffect, useState } from "react";
 import { Film, Plus, RadioTower, Users } from "lucide-react";
 import type { Meta, MetaType } from "@/lib/cinemeta";
-import type { CiraGroup } from "@/lib/cira";
+import { CiraError, type CiraGroup } from "@/lib/cira";
 import { useCira } from "@/lib/cira/provider";
 import { useT } from "@/lib/i18n";
+import { VaraError } from "@/lib/vara/errors";
 import { useVara } from "@/lib/vara/provider";
 import type { VaraCollection, VaraCollectionItem } from "@/lib/vara/types";
 import { useView } from "@/lib/view";
+
+function groupTabErrorText(t: ReturnType<typeof useT>, error: unknown): string {
+  if (error instanceof VaraError) {
+    switch (error.code) {
+      case "VARA_SYNC_CONFLICT":
+        return t("Leave the current local watch session before entering a room.");
+      case "GROUP_ARCHIVED":
+        return t("This group is archived. Restore it to make changes.");
+      case "RATE_LIMITED":
+        return t("Too many attempts. Wait a moment and try again.");
+      case "NETWORK":
+        return t("Network error. Check your connection and try again.");
+      default:
+        return t("Something went wrong. Try again.");
+    }
+  }
+  const code = error instanceof CiraError ? error.code : "UNKNOWN";
+  switch (code) {
+    case "GROUP_INVITE_UNAVAILABLE":
+      return t("This group invitation is no longer available.");
+    case "GROUP_FULL":
+      return t("This group has reached its member limit.");
+    case "ALREADY_GROUP_MEMBER":
+      return t("This person is already in the group.");
+    case "GROUP_ARCHIVED":
+      return t("This group is archived. Restore it to make changes.");
+    case "RATE_LIMITED":
+      return t("Too many attempts. Wait a moment and try again.");
+    case "NETWORK":
+      return t("Network error. Check your connection and try again.");
+    default:
+      return t("Something went wrong. Try again.");
+  }
+}
 
 function itemToMeta(item: VaraCollectionItem): Meta {
   return {
@@ -151,7 +186,7 @@ function GroupCard({
 export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
   const t = useT();
   const { groups, groupInvitations, repo: ciraRepo, refresh: refreshCira } = useCira();
-  const { repo: varaRepo, activateRoom } = useVara();
+  const { repo: varaRepo, syncConflict, activateRoom } = useVara();
 
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -159,11 +194,25 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createGroup = async () => {
-    if (!ciraRepo || !name.trim() || busy) return;
+  const incomingInvitations = groupInvitations.filter((inv) => inv.direction === "incoming");
+  const outgoingInvitations = groupInvitations.filter((inv) => inv.direction === "outgoing");
+
+  const runGroupAction = async (action: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
+      await action();
+    } catch (err) {
+      setError(groupTabErrorText(t, err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createGroup = () =>
+    runGroupAction(async () => {
+      if (!ciraRepo || !name.trim()) return;
       await ciraRepo.createGroup({
         name: name.trim(),
         description: description.trim() || null,
@@ -174,27 +223,16 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
       setName("");
       setDescription("");
       setCreating(false);
-    } catch {
-      setError(t("Something went wrong. Try again."));
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
-  const startInRoom = async (groupId: string) => {
-    if (!varaRepo || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
+  const startInRoom = (groupId: string) =>
+    runGroupAction(async () => {
+      if (!varaRepo) return;
+      if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
       const room = await varaRepo.createRoom(undefined, undefined, groupId);
       activateRoom(room);
       onRoomStarted();
-    } catch {
-      setError(t("Something went wrong. Try again."));
-    } finally {
-      setBusy(false);
-    }
-  };
+    });
 
   return (
     <div className="flex flex-col gap-5">
@@ -252,12 +290,12 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
 
       {error && <p className="text-[12.5px] text-danger">{error}</p>}
 
-      {groupInvitations.length > 0 && ciraRepo && (
+      {(incomingInvitations.length > 0 || outgoingInvitations.length > 0) && ciraRepo && (
         <section className="flex flex-col gap-2">
           <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
             {t("Group invitations")}
           </h3>
-          {groupInvitations.map((inv) => (
+          {incomingInvitations.map((inv) => (
             <div
               key={inv.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
@@ -272,32 +310,56 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void ciraRepo
-                      .acceptGroupInvitation(inv.id)
-                      .then(refreshCira)
-                      .finally(() => setBusy(false));
-                  }}
-                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas"
+                  onClick={() =>
+                    void runGroupAction(async () => {
+                      await ciraRepo.acceptGroupInvitation(inv.id);
+                      await refreshCira();
+                    })
+                  }
+                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:opacity-45"
                 >
                   {t("Accept")}
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void ciraRepo
-                      .declineGroupInvitation(inv.id)
-                      .then(refreshCira)
-                      .finally(() => setBusy(false));
-                  }}
-                  className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink"
+                  onClick={() =>
+                    void runGroupAction(async () => {
+                      await ciraRepo.declineGroupInvitation(inv.id);
+                      await refreshCira();
+                    })
+                  }
+                  className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
                 >
                   {t("Decline")}
                 </button>
               </div>
+            </div>
+          ))}
+          {outgoingInvitations.map((inv) => (
+            <div
+              key={inv.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-[13.5px] font-medium text-ink">{inv.groupName}</p>
+                <p className="truncate text-[12px] text-ink-subtle">
+                  {t("Invited {name}", { name: inv.invitee.displayName })}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void runGroupAction(async () => {
+                    await ciraRepo.cancelGroupInvitation(inv.id);
+                    await refreshCira();
+                  })
+                }
+                className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
+              >
+                {t("Cancel")}
+              </button>
             </div>
           ))}
         </section>

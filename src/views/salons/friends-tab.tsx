@@ -49,6 +49,26 @@ export function FriendsTab() {
   );
   const friends = relationships.filter((r) => r.status === "accepted");
 
+  const friendErrorText = (err: unknown): string => {
+    const code = err instanceof CiraError ? err.code : "UNKNOWN";
+    if (code === "RATE_LIMITED") return t("Too many attempts. Wait a moment and try again.");
+    if (code === "NETWORK") return t("Network error. Check your connection and try again.");
+    return t("Something went wrong. Try again.");
+  };
+
+  const runAction = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await action();
+    } catch (err) {
+      setNotice({ tone: "error", text: friendErrorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const sendRequest = async () => {
     if (!repo || busy) return;
     const target = handleDraft.trim().toLowerCase().replace(/^@/, "");
@@ -72,7 +92,9 @@ export function FriendsTab() {
             ? t("You're already connected with this person.")
             : code === "RATE_LIMITED"
               ? t("Too many attempts. Wait a moment and try again.")
-              : t("This request can't be sent. Check the handle and try again."),
+              : code === "NETWORK"
+                ? t("Network error. Check your connection and try again.")
+                : t("This request can't be sent. Check the handle and try again."),
       });
     } finally {
       setBusy(false);
@@ -85,12 +107,16 @@ export function FriendsTab() {
     setNotice(null);
     try {
       const secret = await repo.createInvitation(3600);
-      await copyText(secret.url);
+      const copied = await copyText(secret.url);
+      if (!copied) {
+        setNotice({ tone: "error", text: t("Could not copy invite link") });
+        return;
+      }
       setCopiedInvite(true);
       window.setTimeout(() => setCopiedInvite(false), 2000);
       setNotice({ tone: "ok", text: t("Invite link copied") });
-    } catch {
-      setNotice({ tone: "error", text: t("Something went wrong. Try again.") });
+    } catch (err) {
+      setNotice({ tone: "error", text: friendErrorText(err) });
     } finally {
       setBusy(false);
     }
@@ -191,22 +217,26 @@ export function FriendsTab() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void repo.acceptRequest(r.id).then(refresh).finally(() => setBusy(false));
-                  }}
-                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await repo.acceptRequest(r.id);
+                      await refresh();
+                    })
+                  }
+                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:opacity-45"
                 >
                   {t("Accept")}
                 </button>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    setBusy(true);
-                    void repo.declineRequest(r.id).then(refresh).finally(() => setBusy(false));
-                  }}
-                  className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await repo.declineRequest(r.id);
+                      await refresh();
+                    })
+                  }
+                  className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
                 >
                   {t("Decline")}
                 </button>
@@ -250,22 +280,28 @@ export function FriendsTab() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
+                    disabled={busy}
                     aria-label={t("Remove friend")}
                     onClick={() => {
                       void confirmDialog(
                         t("Remove {name} from your Circle?", { name: r.profile.displayName }),
                       ).then((ok) => {
                         if (ok && r.profile.userId) {
-                          void repo.removeFriend(r.profile.userId).then(refresh);
+                          const targetId = r.profile.userId;
+                          void runAction(async () => {
+                            await repo.removeFriend(targetId);
+                            await refresh();
+                          });
                         }
                       });
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-edge hover:text-ink"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
                   >
                     <UserMinus size={14} aria-hidden />
                   </button>
                   <button
                     type="button"
+                    disabled={busy}
                     aria-label={t("Block user")}
                     onClick={() => {
                       void confirmDialog(
@@ -274,11 +310,15 @@ export function FriendsTab() {
                         }),
                       ).then((ok) => {
                         if (ok && r.profile.userId) {
-                          void repo.blockUser(r.profile.userId).then(refresh);
+                          const targetId = r.profile.userId;
+                          void runAction(async () => {
+                            await repo.blockUser(targetId);
+                            await refresh();
+                          });
                         }
                       });
                     }}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-danger/40 hover:text-danger"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-45"
                   >
                     <ShieldOff size={14} aria-hidden />
                   </button>
