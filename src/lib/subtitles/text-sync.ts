@@ -85,23 +85,3 @@ export function applyLinear(
 function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
 }
-
-export function evaluateAnchors(anchors: SyncAnchor[]): {
-  gapSec: number | null;
-  slopePct: number | null;
-} {
-  if (anchors.length < 2) {
-    return { gapSec: null, slopePct: null };
-  }
-  const sorted = [...anchors].sort((a, b) => a.t - b.t);
-  const a1 = sorted[0];
-  const a2 = sorted[sorted.length - 1];
-  const gap = Math.abs(a2.t - a1.t);
-  const gapSec = gap < MIN_GAP_SEC ? gap : null;
-  let slopePct: number | null = null;
-  if (gap > 1e-9) {
-    const m = Math.abs((a2.delta - a1.delta) / (a2.t - a1.t));
-    if (m > MAX_SLOPE) slopePct = m * 100;
-  }
-  return { gapSec, slopePct };
-}

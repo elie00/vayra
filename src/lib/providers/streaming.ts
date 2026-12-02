@@ -1,8 +1,5 @@
-import type { Meta } from "../cinemeta";
-import type { Settings, StreamingService } from "../settings";
+import type { StreamingService } from "../settings";
 import { get } from "./tmdb/tmdb-client";
-
-const IMG = "https://image.tmdb.org/t/p";
 
 type Service = {
   id: number;
@@ -76,97 +73,4 @@ export async function catalogRegion(key: string, svc: StreamingService, region: 
   const offered = await providersIn(key, user);
   const ids = SERVICES[svc].providerIds ?? [SERVICES[svc].id];
   return !offered || ids.some((id) => offered.has(id)) ? user : HOME_REGION;
-}
-
-export function serviceBadge(svc: StreamingService): { name: string; logo: string; tint: string } {
-  const s = SERVICES[svc];
-  return { name: s.name, logo: s.logo, tint: s.tint };
-}
-
-type RawMovie = {
-  id: number;
-  title: string;
-  overview?: string;
-  poster_path?: string | null;
-  backdrop_path?: string | null;
-  release_date?: string;
-  vote_average?: number;
-};
-
-type RawSeries = {
-  id: number;
-  name: string;
-  overview?: string;
-  poster_path?: string | null;
-  backdrop_path?: string | null;
-  first_air_date?: string;
-  vote_average?: number;
-};
-
-const poster = (p?: string | null) => (p ? `${IMG}/w342${p}` : undefined);
-const back = (p?: string | null) => (p ? `${IMG}/w780${p}` : undefined);
-const year = (s?: string) => (s ? s.slice(0, 4) : undefined);
-const rating = (v?: number) => (v && v > 0 ? v.toFixed(1) : undefined);
-
-async function discover<T>(
-  key: string,
-  kind: "movie" | "tv",
-  providerIds: string,
-  region: string,
-): Promise<T[]> {
-  const data = await get<{ results?: T[] }>(key, `discover/${kind}`, {
-    with_watch_providers: providerIds,
-    watch_region: region || "US",
-    with_watch_monetization_types: "flatrate",
-    "vote_count.gte": "300",
-    sort_by: "popularity.desc",
-  });
-  return data?.results ?? [];
-}
-
-export type ServiceRow = { service: StreamingService; name: string; metas: Meta[] };
-
-export async function streamingRows(settings: Settings): Promise<ServiceRow[]> {
-  if (!settings.tmdbKey) return [];
-  const enabled = (Object.keys(SERVICES) as StreamingService[]).filter((s) => settings.streaming[s]);
-  const tasks = enabled.map(async (svc): Promise<ServiceRow> => {
-    const { name } = SERVICES[svc];
-    const providers = providerIdsFor(SERVICES[svc]);
-    const region = await catalogRegion(settings.tmdbKey, svc, settings.region);
-    const [movies, series] = await Promise.all([
-      discover<RawMovie>(settings.tmdbKey, "movie", providers, region),
-      discover<RawSeries>(settings.tmdbKey, "tv", providers, region),
-    ]);
-    const movieMetas: Meta[] = movies.slice(0, 12).map((m) => ({
-      id: `tmdb:movie:${m.id}`,
-      type: "movie",
-      name: m.title,
-      poster: poster(m.poster_path),
-      background: back(m.backdrop_path),
-      description: m.overview,
-      releaseInfo: year(m.release_date),
-      releaseDate: m.release_date,
-      imdbRating: rating(m.vote_average),
-    }));
-    const seriesMetas: Meta[] = series.slice(0, 12).map((s) => ({
-      id: `tmdb:tv:${s.id}`,
-      type: "series",
-      name: s.name,
-      poster: poster(s.poster_path),
-      background: back(s.backdrop_path),
-      description: s.overview,
-      releaseInfo: year(s.first_air_date),
-      releaseDate: s.first_air_date,
-      imdbRating: rating(s.vote_average),
-    }));
-    const interleaved: Meta[] = [];
-    const max = Math.max(movieMetas.length, seriesMetas.length);
-    for (let i = 0; i < max; i++) {
-      if (movieMetas[i]) interleaved.push(movieMetas[i]);
-      if (seriesMetas[i]) interleaved.push(seriesMetas[i]);
-    }
-    return { service: svc, name, metas: interleaved };
-  });
-  const rows = await Promise.all(tasks);
-  return rows.filter((r) => r.metas.length > 0);
 }

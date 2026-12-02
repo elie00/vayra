@@ -7,7 +7,7 @@ import { BETA_THEMES, type ThemePreset } from "@/lib/theme";
 import { BetaThemesCard, BetaThemesModal } from "./beta-themes-modal";
 import { clearUnseenDownloads, getUnseenDownloads, subscribeUnseen } from "@/lib/theme-store";
 import { CommunityPane } from "./community-browser";
-import type { LibraryEntry } from "./library-grid";
+import type { LibraryEntry } from "../custom-themes-section";
 import { fileToPreviewDataUrl } from "./theme-upload/upload-utils";
 
 export function LibraryBrowser({

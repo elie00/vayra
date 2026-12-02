@@ -4,7 +4,12 @@ import { ActiveBanner } from "./custom-themes-section/active-banner";
 import { ExportBlock } from "./custom-themes-section/export-block";
 import { HeroCards } from "./custom-themes-section/hero-cards";
 import { LibraryBrowser } from "./custom-themes-section/library-browser";
-import type { LibraryEntry } from "./custom-themes-section/library-grid";
+
+export type LibraryEntry = {
+  theme: ThemePreset;
+  category: "Built-in" | "Featured" | "Template" | "Yours";
+  removable: boolean;
+};
 import { ThemeStudio } from "./theme-studio";
 import {
   getCustomThemes,

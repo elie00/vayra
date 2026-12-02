@@ -3,7 +3,7 @@ import type { Settings } from "@/lib/settings";
 import { topEntries } from "@/lib/discover/affinity";
 import { getStore } from "@/lib/discover/store";
 import { recentlyPlayed, watchTitleKey } from "@/lib/playback-history";
-import { tmdbDiscover, tmdbMovieRow, tmdbSeriesRow, tmdbTrending } from "@/lib/providers/tmdb";
+import { tmdbDiscover, tmdbMovieRow, tmdbTrending } from "@/lib/providers/tmdb";
 import { localizeFloor } from "./locale";
 import { getDownvotedIds, getUpvotedIds } from "./preferences";
 import { rankMetasByAffinity } from "./rank";
@@ -176,56 +176,6 @@ export async function fetchUnderNinety(tmdbKey: string, page = 1): Promise<Meta[
     "with_runtime.gte": "70",
     "vote_average.gte": "7.0",
     "vote_count.gte": "300",
-    sort_by: "vote_average.desc",
-    page: String(page),
-  });
-}
-
-export async function fetchRecentlyAdded(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  const day = 24 * 60 * 60 * 1000;
-  const fmt = (t: number) => new Date(t).toISOString().slice(0, 10);
-  return tmdbDiscover(tmdbKey, "movie", {
-    "primary_release_date.gte": fmt(Date.now() - 90 * day),
-    "primary_release_date.lte": fmt(Date.now()),
-    "vote_count.gte": "50",
-    "with_runtime.gte": "70",
-    sort_by: "popularity.desc",
-    page: String(page),
-  });
-}
-
-export async function fetchComingSoon(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbMovieRow(tmdbKey, "upcoming", "US", page);
-}
-
-export async function fetchInTheaters(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbMovieRow(tmdbKey, "now_playing", "US", page);
-}
-
-export async function fetchTopRated(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbMovieRow(tmdbKey, "top_rated", "US", page);
-}
-
-export async function fetchTrendingWeek(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbTrending(tmdbKey, "movie", "week", page);
-}
-
-export async function fetchTopSeries(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbSeriesRow(tmdbKey, "top_rated", page);
-}
-
-export async function fetchDocumentaries(tmdbKey: string, page = 1): Promise<Meta[]> {
-  if (!tmdbKey) return [];
-  return tmdbDiscover(tmdbKey, "movie", {
-    with_genres: String(MOVIE_GENRES.Documentary),
-    "vote_average.gte": "7.5",
-    "vote_count.gte": "200",
     sort_by: "vote_average.desc",
     page: String(page),
   });

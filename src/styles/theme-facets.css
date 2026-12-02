@@ -597,17 +597,11 @@ html[data-theme-layout="minui"] .anime-award-banner-logo {
   filter: none;
 }
 
-@keyframes harbor-twinkle {
-  0%, 100% { opacity: 0.2; transform: scale(0.7); }
-  50% { opacity: 1; transform: scale(1.1); }
-}
-
 @keyframes harbor-moon-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-2.5px); }
 }
 
-.harbor-dracula-twinkle { animation: harbor-twinkle 3.2s ease-in-out infinite; }
 .harbor-dracula-moon { animation: harbor-moon-bob 4.5s ease-in-out infinite; }
 
 @keyframes harbor-forest-ray {

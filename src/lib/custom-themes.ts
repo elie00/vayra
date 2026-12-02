@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, FONT_PAIRS, type ChromeConfig, type ChromeNavId, type FontPairId, type ThemePreset, type ThemeButtonStyle, type ThemeCardStyle, type ThemeLayout } from "./theme";
+import { FONT_PAIRS, type ChromeConfig, type ChromeNavId, type FontPairId, type ThemePreset, type ThemeButtonStyle, type ThemeCardStyle, type ThemeLayout } from "./theme";
 
 const STORAGE_KEY = "harbor.custom-themes.v1";
 const PREFIX = "user:";
@@ -288,46 +288,4 @@ export function exportThemeJson(theme: ThemePreset | CustomTheme): string {
   if (ext.js) out.js = ext.js;
   if (ext.html) out.html = ext.html;
   return JSON.stringify(out, null, 2);
-}
-
-export function getStarterTemplate(): string {
-  return JSON.stringify(
-    {
-      name: "My theme",
-      blurb: "A short tagline shown in the picker.",
-      swatch: ["#0a0b0d", "#242529", "#a8aaad"],
-      tokens: {
-        "--color-canvas": "#0a0b0d",
-        "--color-surface": "#111214",
-        "--color-elevated": "#18191c",
-        "--color-raised": "#242529",
-        "--color-ink": "#f4f2ed",
-        "--color-ink-muted": "#a8aaad",
-        "--color-ink-subtle": "#737579",
-        "--color-edge": "#4b4d50b8",
-        "--color-edge-soft": "#4b4d5061",
-        "--color-accent": "#a8aaad",
-        "--color-accent-soft": "#a8aaad29",
-        "--color-danger": "#ef5a5a",
-      },
-      layout: "sidebar",
-      cardStyle: "flat",
-      buttonStyle: "flat",
-      fontPair: DEFAULT_THEME.fontPair,
-      bokeh: false,
-      background: {
-        image: "linear-gradient(180deg, #0a0b0d 0%, #18191c 100%)",
-        dim: 0,
-      },
-      logo: {
-        wordmark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMjQiPjx0ZXh0IHg9IjAiIHk9IjE4IiBmb250LWZhbWlseT0iJ0ZyYXVuY2VzJyxzZXJpZiIgZm9udC1zaXplPSIyMiIgZmlsbD0iI2U4ZWJmMiI+TXkgVGhlbWU8L3RleHQ+PC9zdmc+",
-        mark: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiIGZpbGw9IiNhOGFhYWQiLz48L3N2Zz4=",
-      },
-      css: "/* Optional: extra CSS layered on top. Targets work like a regular stylesheet. */\n.harbor-cinema-badge { color: #a8aaad; border-color: rgba(168,170,173,0.35); }",
-      js: "/* Optional: runs once when this theme is applied. Wrap async with an IIFE. */\nconsole.info('[my-theme] hello from custom JS');",
-      html: "<!-- Optional: HTML injected into a fixed overlay. Useful for watermark widgets. -->\n<!-- <div style='position:fixed;bottom:8px;right:8px;font-size:11px;opacity:.4;color:#fff'>built with my theme</div> -->",
-    },
-    null,
-    2,
-  );
 }

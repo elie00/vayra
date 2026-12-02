@@ -1,6 +1,4 @@
 import { traktRequest } from "./client";
-import { TRAKT_API_BASE, TRAKT_CLIENT_ID } from "./config";
-import { getSession } from "./session";
 import type { TraktTarget, TraktIds } from "./types";
 
 export type TraktComment = {
@@ -145,15 +143,6 @@ export async function postComment(
   return mapComment(raw);
 }
 
-export function ratingPath(target: TraktTarget): string {
-  const id = showPath(target);
-  if (target.kind === "episode") {
-    return `/shows/${id}/seasons/${target.season}/episodes/${target.number}/rating`;
-  }
-  if (target.kind === "movie") return `/movies/${id}/rating`;
-  return `/shows/${id}/rating`;
-}
-
 function syncIds(target: TraktTarget): { tmdb?: number } | null {
   if (target.kind === "episode") {
     const epIds = (target as { ids?: TraktIds }).ids;
@@ -178,35 +167,4 @@ export async function removeRating(target: TraktTarget): Promise<void> {
   if (!ids) throw new Error("No TMDB ID available for rating");
   const body = { [syncType(target)]: [{ ids }] };
   await traktRequest("/sync/ratings/remove", { method: "POST", authed: true, body });
-}
-
-export async function getUserRating(target: TraktTarget): Promise<number | null> {
-  const session = getSession();
-  if (!session?.accessToken) return null;
-
-  const epIds = (target as { ids?: TraktIds }).ids;
-  const itemId = target.kind === "episode" ? (epIds?.tmdb ?? epIds?.imdb) : (target.ids?.tmdb ?? target.ids?.imdb);
-  if (!itemId) return null;
-
-  const param = typeof itemId === "number" ? `tmdb=${itemId}` : `imdb=${itemId}`;
-  const type = target.kind === "movie" ? "movies" : target.kind === "episode" ? "episodes" : "shows";
-
-  try {
-    const res = await fetch(`${TRAKT_API_BASE}/sync/ratings/${type}?${param}`, {
-      headers: {
-        "Content-Type": "application/json",
-        "trakt-api-version": "2",
-        "trakt-api-key": TRAKT_CLIENT_ID,
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-      redirect: "manual",
-    });
-    if (res.status >= 200 && res.status < 300) {
-      const data = (await res.json()) as { rating: number }[];
-      return data[0]?.rating ?? null;
-    }
-    return null;
-  } catch {
-    return null;
-  }
 }

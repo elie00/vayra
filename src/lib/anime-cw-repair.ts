@@ -27,28 +27,3 @@ export async function healCorruptAnimeEntries(
   }
   return removed;
 }
-
-export async function collectAnimeDiagnostics(authKey: string): Promise<{ text: string; count: number }> {
-  const items = await library(authKey);
-  const rows = items
-    .filter((i) => {
-      const watched = (i.state?.flaggedWatched ?? 0) > 0 || !!i.state?.video_id;
-      const rel = TT_ID.test(i._id) || ANIME_VID.test(i._id) || i.type === "series" || i.type === "anime";
-      return watched && rel;
-    })
-    .map((i) => ({
-      id: i._id,
-      type: i.type,
-      name: i.name,
-      isAnime: i.isAnime ?? null,
-      removed: i.removed ?? false,
-      video_id: i.state?.video_id ?? null,
-      season: i.state?.season ?? null,
-      episode: i.state?.episode ?? null,
-      flaggedWatched: i.state?.flaggedWatched ?? 0,
-      watchedLen: i.state?.watched ? i.state.watched.length : 0,
-      lastWatched: i.state?.lastWatched ?? null,
-    }));
-  const text = JSON.stringify({ v: "0.9.71", count: rows.length, items: rows }, null, 2);
-  return { text, count: rows.length };
-}

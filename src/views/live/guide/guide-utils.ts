@@ -20,30 +20,6 @@ export function formatTimeLabel(ms: number, locale?: string): string {
   }).format(d);
 }
 
-export function formatDayLabel(ms: number, todayMs: number): string {
-  const d = new Date(ms);
-  const today = new Date(todayMs);
-  const sameDay =
-    d.getFullYear() === today.getFullYear() &&
-    d.getMonth() === today.getMonth() &&
-    d.getDate() === today.getDate();
-  if (sameDay) return "Today";
-  const diff = Math.round((startOfDay(d).getTime() - startOfDay(today).getTime()) / 86_400_000);
-  if (diff === 1) return "Tomorrow";
-  if (diff === -1) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(d);
-}
-
-function startOfDay(d: Date): Date {
-  const out = new Date(d);
-  out.setHours(0, 0, 0, 0);
-  return out;
-}
-
 export function clampDuration(startMs: number, endMs: number, windowStart: number, windowEnd: number): {
   visibleStart: number;
   visibleEnd: number;
