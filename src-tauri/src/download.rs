@@ -348,8 +348,15 @@ async fn run_download(
         Err(_) => 0,
     };
 
-    let client = reqwest::Client::builder()
-        .user_agent(BROWSER_UA)
+    let is_loopback = reqwest::Url::parse(request_url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| matches!(h, "127.0.0.1" | "localhost" | "[::1]")))
+        .unwrap_or(false);
+    let mut client_builder = reqwest::Client::builder().user_agent(BROWSER_UA);
+    if is_loopback {
+        client_builder = client_builder.no_proxy();
+    }
+    let client = client_builder
         .build()
         .map_err(|e| DownloadEnd::Failed(format!("client: {}", e)))?;
     let has = |name: &str| headers.keys().any(|k| k.eq_ignore_ascii_case(name));
