@@ -9,6 +9,10 @@ function storageKey(id: string): string {
   return `harbor.curfew.${id}`;
 }
 
+export function sanitizeCurfewSeconds(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
 export function loadCurfew(id: string): CurfewRecord {
   const today = todayKey();
   try {
@@ -16,7 +20,7 @@ export function loadCurfew(id: string): CurfewRecord {
     if (!raw) return { date: today, seconds: 0, unlocked: false };
     const parsed = JSON.parse(raw) as Partial<CurfewRecord>;
     if (parsed.date !== today) return { date: today, seconds: 0, unlocked: false };
-    return { date: today, seconds: parsed.seconds ?? 0, unlocked: !!parsed.unlocked };
+    return { date: today, seconds: sanitizeCurfewSeconds(parsed.seconds), unlocked: parsed.unlocked === true };
   } catch {
     return { date: today, seconds: 0, unlocked: false };
   }
@@ -24,7 +28,12 @@ export function loadCurfew(id: string): CurfewRecord {
 
 export function saveCurfew(id: string, rec: CurfewRecord): void {
   try {
-    localStorage.setItem(storageKey(id), JSON.stringify(rec));
+    const safe: CurfewRecord = {
+      date: typeof rec.date === "string" && rec.date.length > 0 ? rec.date : todayKey(),
+      seconds: sanitizeCurfewSeconds(rec.seconds),
+      unlocked: rec.unlocked === true,
+    };
+    localStorage.setItem(storageKey(id), JSON.stringify(safe));
   } catch {
     return;
   }

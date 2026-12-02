@@ -52,30 +52,30 @@ export function ParentalProvider({ children }: { children: ReactNode }) {
 
   const setTabHidden = useCallback(
     (tab: LockableTab, hidden: boolean) => {
-      if (!activeProfile) return;
+      if (!activeProfile || locked) return;
       const current = activeProfile.lockedTabs ?? DEFAULT_HIDDEN;
       const next: HiddenTabs = { ...DEFAULT_HIDDEN, ...current, [tab]: hidden };
       const stillAny = anyTabLocked(next);
       updateProfile(activeProfile.id, { lockedTabs: stillAny ? next : null });
     },
-    [activeProfile, updateProfile],
+    [activeProfile, locked, updateProfile],
   );
 
   const setPin = useCallback(
     async (pin: string) => {
-      if (!activeProfile) return;
+      if (!activeProfile || locked) return;
       const hash = await hashProfilePassword(pin);
       updateProfile(activeProfile.id, { passwordHash: hash });
       setSessionUnlockedFor(activeProfile.id);
     },
-    [activeProfile, updateProfile],
+    [activeProfile, locked, updateProfile],
   );
 
   const clearPin = useCallback(() => {
-    if (!activeProfile) return;
+    if (!activeProfile || locked) return;
     updateProfile(activeProfile.id, { passwordHash: null });
     setSessionUnlockedFor(activeProfile.id);
-  }, [activeProfile, updateProfile]);
+  }, [activeProfile, locked, updateProfile]);
 
   const lock = useCallback(() => {
     setSessionUnlockedFor(null);

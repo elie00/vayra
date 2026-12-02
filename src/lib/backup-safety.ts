@@ -137,6 +137,8 @@ export function sanitizeBackupEntry(key: string, raw: string, includeActivity: b
   return cleaned === undefined ? undefined : JSON.stringify(cleaned);
 }
 
+const UNSAFE_MERGE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 /** Safe patches never replace locally held credentials, links or unknown fields. */
 export function mergeBackupSettings(current: string | null, incoming: string): string {
   let previous: unknown = {};
@@ -144,12 +146,22 @@ export function mergeBackupSettings(current: string | null, incoming: string): s
     previous = JSON.parse(current);
     if (!record(previous)) throw new Error("Invalid current preferences");
   }
+  const parsedIncoming: unknown = JSON.parse(incoming);
+  if (!record(parsedIncoming)) throw new Error("Invalid incoming preferences");
   const merge = (before: unknown, patch: Record<string, unknown>): Record<string, unknown> => {
-    const result = record(before) ? { ...before } : {};
-    for (const [key, value] of Object.entries(patch)) result[key] = record(value) ? merge(result[key], value) : value;
+    const result: Record<string, unknown> = {};
+    if (record(before)) {
+      for (const [key, val] of Object.entries(before)) {
+        if (!UNSAFE_MERGE_KEYS.has(key)) result[key] = val;
+      }
+    }
+    for (const [key, value] of Object.entries(patch)) {
+      if (UNSAFE_MERGE_KEYS.has(key)) continue;
+      result[key] = record(value) ? merge(result[key], value) : value;
+    }
     return result;
   };
-  return JSON.stringify(merge(previous, JSON.parse(incoming) as Record<string, unknown>));
+  return JSON.stringify(merge(previous, parsedIncoming));
 }
 
 export function portableBackground(value: unknown): string | null | undefined {
