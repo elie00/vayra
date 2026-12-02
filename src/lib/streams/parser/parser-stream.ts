@@ -27,9 +27,10 @@ const HARDCODED_RX = /\b(HC|HARDCODED|HARDSUB)\b/i;
 
 export function parseStream(stream: Stream): ParsedStream {
   const filenameLine = extractFilenameLine(stream);
-  const text = [filenameLine, stream.title, stream.description, stream.name]
-    .filter(Boolean)
-    .join(" ");
+  let text = filenameLine;
+  if (stream.title) text = text ? `${text} ${stream.title}` : stream.title;
+  if (stream.description) text = text ? `${text} ${stream.description}` : stream.description;
+  if (stream.name) text = text ? `${text} ${stream.name}` : stream.name;
   const ptt = parse(filenameLine || text) as DefaultParserResult;
 
   const resolution = mapResolution(ptt.resolution);

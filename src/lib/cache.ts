@@ -1,7 +1,12 @@
 export function lruSet<K, V>(map: Map<K, V>, key: K, value: V, max: number): void {
-  if (map.has(key)) map.delete(key);
+  const cap = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : 0;
+  if (cap === 0) {
+    map.clear();
+    return;
+  }
+  map.delete(key);
   map.set(key, value);
-  while (map.size > max) {
+  while (map.size > cap) {
     const first = map.keys().next();
     if (first.done) break;
     map.delete(first.value);

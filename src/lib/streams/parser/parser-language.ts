@@ -150,31 +150,54 @@ const ISO_PAIR_TO_LANGUAGE: Record<string, string> = {
   IR: "Persian", FA: "Persian",
 };
 
+const HAS_RI_SURROGATE_RE = /[\uD83C]/;
+
 export function parseLanguages(text: string): string[] {
-  const out = new Set<string>();
-  const tokens = text.match(LANG_RX) ?? [];
-  for (const raw of tokens) {
-    const upper = raw.toUpperCase();
+  const concrete: string[] = [];
+  const seen = new Set<string>();
+  let hasMulti = false;
+
+  LANG_RX.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = LANG_RX.exec(text)) != null) {
+    const upper = m[0].toUpperCase();
     const mapped = LANG_TOKENS[upper];
-    if (mapped) out.add(mapped);
-    else if (upper === "MULTI" || upper === "DUAL") out.add("Multi");
+    if (mapped) {
+      if (!seen.has(mapped)) {
+        seen.add(mapped);
+        concrete.push(mapped);
+      }
+    } else if (upper === "MULTI" || upper === "DUAL") {
+      hasMulti = true;
+    }
   }
-  for (const flag of text.match(FLAG_RX) ?? []) {
-    const a = flag.codePointAt(0);
-    const b = flag.codePointAt(2);
-    if (a == null || b == null) continue;
-    const code = String.fromCharCode(a - 0x1f1e6 + 65) + String.fromCharCode(b - 0x1f1e6 + 65);
-    const lang = FLAG_TO_LANGUAGE[code];
-    if (lang) out.add(lang);
+
+  if (HAS_RI_SURROGATE_RE.test(text)) {
+    FLAG_RX.lastIndex = 0;
+    while ((m = FLAG_RX.exec(text)) != null) {
+      const flag = m[0];
+      const a = flag.codePointAt(0);
+      const b = flag.codePointAt(2);
+      if (a == null || b == null) continue;
+      const code = String.fromCharCode(a - 0x1f1e6 + 65) + String.fromCharCode(b - 0x1f1e6 + 65);
+      const lang = FLAG_TO_LANGUAGE[code];
+      if (lang && !seen.has(lang)) {
+        seen.add(lang);
+        concrete.push(lang);
+      }
+    }
   }
-  let pairMatch: RegExpExecArray | null;
+
   ISO_PAIR_RX.lastIndex = 0;
-  while ((pairMatch = ISO_PAIR_RX.exec(text)) != null) {
-    const lang = ISO_PAIR_TO_LANGUAGE[pairMatch[1].toUpperCase()];
-    if (lang) out.add(lang);
+  while ((m = ISO_PAIR_RX.exec(text)) != null) {
+    const lang = ISO_PAIR_TO_LANGUAGE[m[1].toUpperCase()];
+    if (lang && !seen.has(lang)) {
+      seen.add(lang);
+      concrete.push(lang);
+    }
   }
-  const concrete = [...out].filter((l) => l !== "Multi");
+
   if (concrete.length > 1) return ["Multi", ...concrete];
   if (concrete.length === 1) return concrete;
-  return out.has("Multi") ? ["Multi"] : [];
+  return hasMulti ? ["Multi"] : [];
 }

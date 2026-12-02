@@ -82,12 +82,10 @@ const FILENAME_BLACKLIST: &[&str] = &[
 
 static SHORT_FORMAT_RX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r"(?i)\b(short|shorts|mini|mini[\s.\-_]?episode|ova|special|specials|skit|sketch|chibi|micro|webisode|vignette|interlude)\b",
+        r"(?i-u)\b(short|shorts|mini|mini[\s.\-_]?episode|ova|special|specials|skit|sketch|chibi|micro|webisode|vignette|interlude)\b",
     )
     .unwrap()
 });
-
-static UNCACHED_EMOJI_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"[⬇⏳⌛⏬🔽📥☁]").unwrap());
 
 static PLACEHOLDER_BANNER_RX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
@@ -98,13 +96,13 @@ static PLACEHOLDER_BANNER_RX: Lazy<Regex> = Lazy::new(|| {
 
 static STATUS_LINE_RX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
-        r"(?i)\b(?:expires?\s+in|days?\s+left|premium\s+(?:active|expir(?:ed|ing))|api\s+limit|quota\s+used)\b",
+        r"(?i-u)\b(?:expires?\s+in|days?\s+left|premium\s+(?:active|expir(?:ed|ing))|api\s+limit|quota\s+used)\b",
     )
     .unwrap()
 });
 
 static VIDEO_EXT_RX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\.(mkv|mp4|m4v|avi|webm|mov|ts)(\?|$)").unwrap());
+    Lazy::new(|| Regex::new(r"(?i-u)\.(mkv|mp4|m4v|avi|webm|mov|ts)(\?|$)").unwrap());
 
 static TRAILER_RX: Lazy<Regex> = Lazy::new(|| {
     Regex::new(
@@ -114,16 +112,16 @@ static TRAILER_RX: Lazy<Regex> = Lazy::new(|| {
 });
 
 static SEQUEL_TAIL_RX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)(?:\s|^)(\d{1,2}|[ivx]+)\s*$").unwrap());
+    Lazy::new(|| Regex::new(r"(?i-u)(?:\s|^)(\d{1,2}|[ivx]+)\s*$").unwrap());
 
-static YEAR_PAREN_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"\(\d{4}\)").unwrap());
+static YEAR_PAREN_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?-u)\(\d{4}\)").unwrap());
 
 static PART_WORD_RX: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\b(part|chapter|vol|volume)\b").unwrap());
+    Lazy::new(|| Regex::new(r"(?i-u)\b(part|chapter|vol|volume)\b").unwrap());
 
-static WORD_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"[a-z0-9]+").unwrap());
+static WORD_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?-u)[a-z0-9]+").unwrap());
 
-static ANIME_JA_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^(ja|jp|jap|japanese)").unwrap());
+static ANIME_JA_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i-u)^(ja|jp|jap|japanese)").unwrap());
 
 static TITLE_STOPWORDS: Lazy<HashSet<&'static str>> = Lazy::new(|| {
     [
@@ -154,6 +152,17 @@ pub struct TrustResult {
     pub rejected: Vec<Rejection>,
 }
 
+struct PreparedTrust {
+    strict: bool,
+    in_cinema_window: bool,
+    older_catalog: bool,
+    year_tolerance: i32,
+    expected_seq: Option<i32>,
+    expected_tokens: Vec<String>,
+    expected_set: HashSet<String>,
+    allowed_langs: Vec<(String, String)>,
+}
+
 pub fn apply_trust(streams: Vec<ParsedStream>, opts: &TrustOptions) -> TrustResult {
     if opts.disabled {
         return TrustResult {
@@ -161,14 +170,52 @@ pub fn apply_trust(streams: Vec<ParsedStream>, opts: &TrustOptions) -> TrustResu
             rejected: Vec::new(),
         };
     }
-    let strict = opts.strict;
-    let in_cinema_window = is_in_cinema_window(opts.release_date.as_deref());
-    let older_catalog = is_older_catalog(opts.release_date.as_deref(), opts.expected_year);
+    let now_ms = now_unix_ms();
+    let in_cinema_window = is_in_cinema_window_at(opts.release_date.as_deref(), now_ms);
+    let older_catalog = is_older_catalog_at(opts.release_date.as_deref(), opts.expected_year, now_ms);
+    let cur_year = (civil_from_days(now_ms / 86_400_000).0) as i32;
+    let year_tolerance = match opts.expected_year {
+        None => 1,
+        Some(ey) => {
+            let age = cur_year - ey as i32;
+            if age >= 30 { 4 } else if age >= 15 { 3 } else if age >= 5 { 2 } else { 1 }
+        }
+    };
+    let expected_seq = opts.expected_title.as_deref().and_then(sequel_marker);
+    let expected_tokens = opts
+        .expected_title
+        .as_deref()
+        .map(tokenize)
+        .unwrap_or_default();
+    let expected_set: HashSet<String> = expected_tokens.iter().cloned().collect();
+    let allowed_langs: Vec<(String, String)> = if opts.require_preferred_language {
+        effective_preferred_languages(opts)
+            .into_iter()
+            .map(|p| {
+                let low = p.trim().to_ascii_lowercase();
+                let code = normalize_lang_code(&p);
+                (low, code)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let prep = PreparedTrust {
+        strict: opts.strict,
+        in_cinema_window,
+        older_catalog,
+        year_tolerance,
+        expected_seq,
+        expected_tokens,
+        expected_set,
+        allowed_langs,
+    };
 
     let mut keep: Vec<ParsedStream> = Vec::with_capacity(streams.len());
     let mut rejected: Vec<Rejection> = Vec::new();
     for s in streams {
-        match check_one(&s, opts, strict, in_cinema_window, older_catalog) {
+        match check_one(&s, opts, &prep) {
             Some(reason) => rejected.push(Rejection { stream: s, reason }),
             None => keep.push(s),
         }
@@ -176,13 +223,38 @@ pub fn apply_trust(streams: Vec<ParsedStream>, opts: &TrustOptions) -> TrustResu
     TrustResult { keep, rejected }
 }
 
+#[inline]
+fn ends_with_ascii_ci(s: &str, suffix: &str) -> bool {
+    s.len() >= suffix.len()
+        && s.as_bytes()[s.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
+}
+
+#[inline]
+fn has_uncached_emoji(s: &str) -> bool {
+    if s.is_ascii() {
+        return false;
+    }
+    s.chars()
+        .any(|c| matches!(c, '⬇' | '⏳' | '⌛' | '⏬' | '🔽' | '📥' | '☁'))
+}
+
+#[inline]
+fn has_banner_emoji(s: &str) -> bool {
+    if s.is_ascii() {
+        return false;
+    }
+    s.chars().any(|c| matches!(c, '🚫' | '⚠' | '❗' | 'ℹ'))
+}
+
 fn check_one(
     s: &ParsedStream,
     opts: &TrustOptions,
-    strict: bool,
-    in_cinema_window: bool,
-    older_catalog: bool,
+    prep: &PreparedTrust,
 ) -> Option<String> {
+    let strict = prep.strict;
+    let in_cinema_window = prep.in_cinema_window;
+    let older_catalog = prep.older_catalog;
+
     let has_playable = s.stream.url.is_some()
         || s.stream.info_hash.is_some()
         || s.stream.yt_id.is_some()
@@ -192,25 +264,18 @@ fn check_one(
         return Some("no-playable-source".to_string());
     }
 
-    let title_name_desc = format!(
-        "{} {} {}",
-        s.stream.title.as_deref().unwrap_or(""),
-        s.stream.name.as_deref().unwrap_or(""),
-        s.stream.description.as_deref().unwrap_or("")
-    );
-    if PLACEHOLDER_BANNER_RX.is_match(&title_name_desc) {
-        return Some("addon-placeholder-banner".to_string());
+    let raw_title = s.stream.title.as_deref().unwrap_or("");
+    let raw_name = s.stream.name.as_deref().unwrap_or("");
+    let raw_desc = s.stream.description.as_deref().unwrap_or("");
+
+    if has_banner_emoji(raw_title) || has_banner_emoji(raw_name) || has_banner_emoji(raw_desc) {
+        let title_name_desc = format!("{raw_title} {raw_name} {raw_desc}");
+        if PLACEHOLDER_BANNER_RX.is_match(&title_name_desc) {
+            return Some("addon-placeholder-banner".to_string());
+        }
     }
-    let url_is_video = s
-        .stream
-        .url
-        .as_deref()
-        .map(|u| VIDEO_EXT_RX.is_match(u))
-        .unwrap_or(false);
-    if s.stream.info_hash.is_none()
-        && !url_is_video
-        && STATUS_LINE_RX.is_match(&title_name_desc)
-    {
+
+    if s.stream.info_hash.is_none() {
         let bh = s.stream.behavior_hints.as_ref();
         let has_video_size = bh
             .and_then(|b| b.get("videoSize"))
@@ -223,26 +288,37 @@ fn check_one(
             .map(|f| !f.is_empty())
             .unwrap_or(false);
         if !has_video_size && !has_filename {
-            return Some("addon-status-card".to_string());
+            let url_is_video = s
+                .stream
+                .url
+                .as_deref()
+                .map(|u| VIDEO_EXT_RX.is_match(u))
+                .unwrap_or(false);
+            if !url_is_video
+                && (STATUS_LINE_RX.is_match(raw_title)
+                    || STATUS_LINE_RX.is_match(raw_name)
+                    || STATUS_LINE_RX.is_match(raw_desc))
+            {
+                return Some("addon-status-card".to_string());
+            }
         }
     }
 
-    let filename = behavior_hint_filename(s).unwrap_or_default().to_lowercase();
-    let title_lower = s.stream.title.as_deref().unwrap_or("").to_lowercase();
-    let name_lower = s.stream.name.as_deref().unwrap_or("").to_lowercase();
-    let haystack = format!("{filename} {title_lower} {name_lower}");
-
+    let filename = behavior_hint_filename(s).unwrap_or("");
     for ext in FILENAME_BLACKLIST {
-        if filename.ends_with(ext) {
+        if ends_with_ascii_ci(filename, ext) {
             return Some(format!("suspicious-extension:{ext}"));
         }
     }
 
-    if TRAILER_RX.is_match(&haystack) {
+    if (!filename.is_empty() && TRAILER_RX.is_match(filename))
+        || (!raw_title.is_empty() && TRAILER_RX.is_match(raw_title))
+        || (!raw_name.is_empty() && TRAILER_RX.is_match(raw_name))
+    {
         return Some("trailer-or-extra".to_string());
     }
 
-    if UNCACHED_EMOJI_RX.is_match(&title_name_desc) {
+    if has_uncached_emoji(raw_title) || has_uncached_emoji(raw_name) || has_uncached_emoji(raw_desc) {
         return Some("addon-uncached-emoji".to_string());
     }
 
@@ -312,18 +388,14 @@ fn check_one(
         return Some("cinema-bare-untagged".to_string());
     }
 
-    if strict && kind_is_movie {
-        if let Some(expected) = opts.expected_title.as_deref() {
-            if !s.parsed_title.is_empty()
-                && !title_matches(
-                    expected,
-                    &s.parsed_title,
-                    s.year.map(|y| y as i32),
-                    opts.expected_year.map(|y| y as i32),
-                )
-            {
-                return Some("title-mismatch".to_string());
-            }
+    if strict && kind_is_movie && opts.expected_title.is_some() && !s.parsed_title.is_empty() {
+        if !title_matches_prepared(
+            prep,
+            &s.parsed_title,
+            s.year.map(|y| y as i32),
+            opts.expected_year.map(|y| y as i32),
+        ) {
+            return Some("title-mismatch".to_string());
         }
     }
 
@@ -336,14 +408,10 @@ fn check_one(
     }
 
     if strict && kind_is_movie {
-        if let Some(expected) = opts.expected_title.as_deref() {
-            if let Some(expected_seq) = sequel_marker(expected) {
-                if expected_seq >= 2 {
-                    let title_str = s.stream.title.as_deref().unwrap_or("");
-                    let haystack = format!("{filename} {title_str}").to_lowercase();
-                    if !haystack_has_sequel_token(&haystack, expected_seq) {
-                        return Some("filename-missing-sequel".to_string());
-                    }
+        if let Some(expected_seq) = prep.expected_seq {
+            if expected_seq >= 2 {
+                if !haystack_has_sequel_token_parts(filename, raw_title, expected_seq) {
+                    return Some("filename-missing-sequel".to_string());
                 }
             }
         }
@@ -386,18 +454,16 @@ fn check_one(
         }
     }
 
-    if strict && kind_is_series && !opts.is_anime {
-        if let Some(expected) = opts.expected_title.as_deref() {
-            if !s.parsed_title.is_empty()
-                && !title_matches(
-                    expected,
-                    &s.parsed_title,
-                    s.year.map(|y| y as i32),
-                    opts.expected_year.map(|y| y as i32),
-                )
-            {
-                return Some("title-mismatch".to_string());
-            }
+    if strict && kind_is_series && !opts.is_anime && opts.expected_title.is_some() {
+        if !s.parsed_title.is_empty()
+            && !title_matches_prepared(
+                prep,
+                &s.parsed_title,
+                s.year.map(|y| y as i32),
+                opts.expected_year.map(|y| y as i32),
+            )
+        {
+            return Some("title-mismatch".to_string());
         }
     }
 
@@ -436,27 +502,23 @@ fn check_one(
         return Some(format!("scam-score-{}", s.scam_score));
     }
 
-    if opts.require_preferred_language && !s.audio_languages.is_empty() {
-        let allowed = effective_preferred_languages(opts);
-        if !allowed.is_empty() {
-            let is_multi = s
-                .audio_languages
-                .iter()
-                .any(|l| l.eq_ignore_ascii_case("multi"));
-            if !is_multi {
-                let matches_lang = s.audio_languages.iter().any(|l| {
-                    let l_low = l.trim().to_lowercase();
-                    let l_code = normalize_lang_code(l);
-                    allowed.iter().any(|p| {
-                        let p_low = p.trim().to_lowercase();
-                        l_low == p_low
-                            || l_low.starts_with(&p_low)
-                            || (!l_code.is_empty() && l_code == normalize_lang_code(p))
-                    })
-                });
-                if !matches_lang {
-                    return Some("language-mismatch".to_string());
-                }
+    if opts.require_preferred_language && !s.audio_languages.is_empty() && !prep.allowed_langs.is_empty() {
+        let is_multi = s
+            .audio_languages
+            .iter()
+            .any(|l| l.eq_ignore_ascii_case("multi"));
+        if !is_multi {
+            let matches_lang = s.audio_languages.iter().any(|l| {
+                let l_low = l.trim().to_ascii_lowercase();
+                let l_code = normalize_lang_code(l);
+                prep.allowed_langs.iter().any(|(p_low, p_code)| {
+                    l_low == *p_low
+                        || l_low.starts_with(p_low)
+                        || (!l_code.is_empty() && l_code == *p_code)
+                })
+            });
+            if !matches_lang {
+                return Some("language-mismatch".to_string());
             }
         }
     }
@@ -529,18 +591,23 @@ fn behavior_hint_filename(s: &ParsedStream) -> Option<&str> {
 }
 
 fn is_short_format(s: &ParsedStream) -> bool {
-    let filename = behavior_hint_filename(s).unwrap_or_default();
-    let haystack = format!(
-        "{} {} {}",
-        filename,
-        s.stream.title.as_deref().unwrap_or(""),
-        s.stream.name.as_deref().unwrap_or("")
-    );
-    SHORT_FORMAT_RX.is_match(&haystack)
+    let filename = behavior_hint_filename(s).unwrap_or("");
+    let title = s.stream.title.as_deref().unwrap_or("");
+    let name = s.stream.name.as_deref().unwrap_or("");
+    (!filename.is_empty() && SHORT_FORMAT_RX.is_match(filename))
+        || (!title.is_empty() && SHORT_FORMAT_RX.is_match(title))
+        || (!name.is_empty() && SHORT_FORMAT_RX.is_match(name))
 }
 
-fn haystack_has_sequel_token(haystack: &str, expected_seq: i32) -> bool {
-    let digit = expected_seq.to_string();
+fn haystack_has_sequel_token_parts(filename: &str, title: &str, expected_seq: i32) -> bool {
+    let mut digit_buf = [0u8; 12];
+    let digit_s = {
+        use std::io::Write;
+        let mut cursor = std::io::Cursor::new(&mut digit_buf[..]);
+        let _ = write!(cursor, "{expected_seq}");
+        let n = cursor.position() as usize;
+        std::str::from_utf8(&digit_buf[..n]).unwrap_or("")
+    };
     let roman = match expected_seq {
         2 => Some("ii"),
         3 => Some("iii"),
@@ -565,23 +632,29 @@ fn haystack_has_sequel_token(haystack: &str, expected_seq: i32) -> bool {
         10 => Some("ten"),
         _ => None,
     };
-    for token in WORD_RX.find_iter(haystack) {
-        let tok = token.as_str();
-        if tok == digit {
-            return true;
-        }
-        if let Some(r) = roman {
-            if tok == r {
-                return true;
+    let check_str = |s: &str| -> bool {
+        let b = s.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i].is_ascii_alphanumeric() {
+                let start = i;
+                while i < b.len() && b[i].is_ascii_alphanumeric() {
+                    i += 1;
+                }
+                let tok = &s[start..i];
+                if tok.eq_ignore_ascii_case(digit_s)
+                    || roman.is_some_and(|r| tok.eq_ignore_ascii_case(r))
+                    || word.is_some_and(|w| tok.eq_ignore_ascii_case(w))
+                {
+                    return true;
+                }
+            } else {
+                i += 1;
             }
         }
-        if let Some(w) = word {
-            if tok == w {
-                return true;
-            }
-        }
-    }
-    false
+        false
+    };
+    check_str(filename) || check_str(title)
 }
 
 fn sequel_marker(title: &str) -> Option<i32> {
@@ -589,7 +662,7 @@ fn sequel_marker(title: &str) -> Option<i32> {
     let no_part = PART_WORD_RX.replace_all(&no_year, "");
     let trimmed = no_part.trim();
     let m = SEQUEL_TAIL_RX.captures(trimmed)?;
-    let tok = m.get(1)?.as_str().to_lowercase();
+    let tok = m.get(1)?.as_str().to_ascii_lowercase();
     if tok.chars().all(|c| c.is_ascii_digit()) {
         let n: i32 = tok.parse().ok()?;
         if (2..=20).contains(&n) {
@@ -600,6 +673,7 @@ fn sequel_marker(title: &str) -> Option<i32> {
     roman_to_num(&tok)
 }
 
+#[cfg(test)]
 fn year_tolerance_for(expected_year: Option<i32>) -> i32 {
     let Some(ey) = expected_year else { return 1 };
     let age = current_year() - ey;
@@ -614,6 +688,65 @@ fn year_tolerance_for(expected_year: Option<i32>) -> i32 {
     }
 }
 
+fn title_matches_prepared(
+    prep: &PreparedTrust,
+    parsed: &str,
+    parsed_year: Option<i32>,
+    expected_year: Option<i32>,
+) -> bool {
+    let expected_seq = prep.expected_seq;
+    let parsed_seq = sequel_marker(parsed);
+    let year_tolerance = prep.year_tolerance;
+    if let (Some(e), Some(p)) = (expected_seq, parsed_seq) {
+        if e != p {
+            return false;
+        }
+    }
+    if expected_seq.is_some() && parsed_seq.is_none() {
+        match (expected_year, parsed_year) {
+            (Some(ey), Some(py)) => {
+                if (py - ey).abs() > year_tolerance {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    if expected_seq.is_none() {
+        if let Some(ps) = parsed_seq {
+            if ps >= 2 {
+                match (expected_year, parsed_year) {
+                    (Some(ey), Some(py)) => {
+                        if (py - ey).abs() > year_tolerance {
+                            return false;
+                        }
+                    }
+                    _ => return false,
+                }
+            }
+        }
+    }
+
+    if prep.expected_tokens.is_empty() {
+        return true;
+    }
+    let parsed_tokens = tokenize(parsed);
+    if parsed_tokens.is_empty() {
+        return true;
+    }
+    let parsed_set: HashSet<&str> = parsed_tokens.iter().map(|s| s.as_str()).collect();
+    let expected_set_ref: HashSet<&str> = prep.expected_set.iter().map(|s| s.as_str()).collect();
+    let overlap = count_overlap(&prep.expected_tokens, &parsed_set);
+    let reverse_overlap = count_overlap(&parsed_tokens, &expected_set_ref);
+    let expected_ratio = overlap as f64 / prep.expected_tokens.len() as f64;
+    let parsed_ratio = reverse_overlap as f64 / parsed_tokens.len() as f64;
+    if prep.expected_tokens.len() <= 2 && parsed_tokens.len().saturating_sub(overlap) > 2 {
+        return false;
+    }
+    expected_ratio >= 0.5 || parsed_ratio >= 0.5 || overlap >= 2
+}
+
+#[cfg(test)]
 fn title_matches(
     expected: &str,
     parsed: &str,
@@ -691,6 +824,28 @@ fn count_overlap(words: &[String], lookup: &HashSet<&str>) -> usize {
 }
 
 fn tokenize(text: &str) -> Vec<String> {
+    if text.is_ascii() {
+        let mut out = Vec::new();
+        let b = text.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i].is_ascii_alphanumeric() {
+                let start = i;
+                while i < b.len() && b[i].is_ascii_alphanumeric() {
+                    i += 1;
+                }
+                if i - start >= 3 {
+                    let w = text[start..i].to_ascii_lowercase();
+                    if !TITLE_STOPWORDS.contains(w.as_str()) {
+                        out.push(w);
+                    }
+                }
+            } else {
+                i += 1;
+            }
+        }
+        return out;
+    }
     use unicode_normalization::UnicodeNormalization;
     let stripped: String = text
         .to_lowercase()
@@ -746,6 +901,7 @@ fn now_unix_ms() -> i64 {
         .unwrap_or(0)
 }
 
+#[cfg(test)]
 fn current_year() -> i32 {
     let ms = now_unix_ms();
     let days = ms / 86_400_000;
@@ -766,24 +922,25 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (yr, m, d)
 }
 
-fn is_in_cinema_window(release_date: Option<&str>) -> bool {
+fn is_in_cinema_window_at(release_date: Option<&str>, now_ms: i64) -> bool {
     let Some(s) = release_date else { return false };
     let Some(ts) = parse_iso_date_to_unix_ms(s) else {
         return false;
     };
-    let days = (now_unix_ms() - ts) as f64 / 86_400_000.0;
+    let days = (now_ms - ts) as f64 / 86_400_000.0;
     days > -90.0 && days < 60.0
 }
 
-fn is_older_catalog(release_date: Option<&str>, expected_year: Option<u16>) -> bool {
+fn is_older_catalog_at(release_date: Option<&str>, expected_year: Option<u16>, now_ms: i64) -> bool {
     if let Some(s) = release_date {
         if let Some(ts) = parse_iso_date_to_unix_ms(s) {
-            let days = (now_unix_ms() - ts) as f64 / 86_400_000.0;
+            let days = (now_ms - ts) as f64 / 86_400_000.0;
             return days > 365.0 * 2.0;
         }
     }
     if let Some(ey) = expected_year {
-        return current_year() - (ey as i32) > 2;
+        let cur_year = (civil_from_days(now_ms / 86_400_000).0) as i32;
+        return cur_year - (ey as i32) > 2;
     }
     false
 }

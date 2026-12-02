@@ -59,6 +59,18 @@ const ANIME_EPISODE_MIN_SIZE: Record<Resolution, [number, number, number]> = {
 };
 
 
+const VIDEO_EXT_RE = /\.(mkv|mp4|m4v|avi|webm|mov|ts)(?:\?|$)/i;
+
+type PreparedTrust = {
+  strict: boolean;
+  inCinemaWindow: boolean;
+  olderCatalog: boolean;
+  yearTolerance: number;
+  expectedSeq: number | null;
+  expectedTokens: string[];
+  expectedSet: Set<string>;
+};
+
 export function applyTrust(
   streams: ParsedStream[],
   opts: TrustOptions = {},
@@ -68,11 +80,28 @@ export function applyTrust(
   }
   const keep: ParsedStream[] = [];
   const rejected: Rejection[] = [];
-  const inCinemaWindow = isInCinemaWindow(opts.releaseDate);
-  const olderCatalog = isOlderCatalog(opts.releaseDate, opts.expectedYear);
-  const strict = opts.strict ?? true;
-  for (const s of streams) {
-    const reason = checkOne(s, opts, strict, inCinemaWindow, olderCatalog);
+  const nowMs = Date.now();
+  const currentYear = new Date(nowMs).getFullYear();
+  const releaseMs = opts.releaseDate ? Date.parse(opts.releaseDate) : Number.NaN;
+  const releaseDays = Number.isNaN(releaseMs) ? Number.NaN : (nowMs - releaseMs) / 86_400_000;
+  const inCinemaWindow = Number.isFinite(releaseDays) && releaseDays > -90 && releaseDays < 60;
+  const olderCatalog = Number.isFinite(releaseDays)
+    ? releaseDays > 365 * 2
+    : opts.expectedYear != null && currentYear - opts.expectedYear > 2;
+  const expectedTitle = opts.expectedTitle ?? null;
+  const expectedTokens = expectedTitle ? tokenize(expectedTitle) : [];
+  const prep: PreparedTrust = {
+    strict: opts.strict ?? true,
+    inCinemaWindow,
+    olderCatalog,
+    yearTolerance: yearToleranceFor(opts.expectedYear ?? null, currentYear),
+    expectedSeq: expectedTitle ? sequelMarker(expectedTitle) : null,
+    expectedTokens,
+    expectedSet: new Set(expectedTokens),
+  };
+  for (let i = 0; i < streams.length; i++) {
+    const s = streams[i];
+    const reason = checkOne(s, opts, prep);
     if (reason) rejected.push({ stream: s, reason });
     else keep.push(s);
   }
@@ -83,8 +112,11 @@ const SHORT_FORMAT_RX = /\b(short|shorts|mini|mini[\s.\-_]?episode|ova|special|s
 
 function isShortFormat(s: ParsedStream): boolean {
   const filenameRaw = s.behaviorHints?.filename ?? s.behaviorHints?.fileName ?? "";
-  const haystack = `${filenameRaw} ${s.title ?? ""} ${s.name ?? ""}`;
-  return SHORT_FORMAT_RX.test(haystack);
+  return (
+    (filenameRaw !== "" && SHORT_FORMAT_RX.test(filenameRaw)) ||
+    (s.title != null && SHORT_FORMAT_RX.test(s.title)) ||
+    (s.name != null && SHORT_FORMAT_RX.test(s.name))
+  );
 }
 
 function pickFloor(
@@ -102,37 +134,58 @@ function pickFloor(
 function checkOne(
   s: ParsedStream,
   opts: TrustOptions,
-  strict: boolean,
-  inCinemaWindow: boolean,
-  olderCatalog: boolean,
+  prep: PreparedTrust,
 ): string | null {
+  const { strict, inCinemaWindow, olderCatalog } = prep;
   const hasPlayableUrl =
     !!s.url || !!s.infoHash || !!s.ytId || !!s.externalUrl || !!s.nzbUrl;
-  const titleNameDesc = `${s.title ?? ""} ${s.name ?? ""} ${s.description ?? ""}`;
   if (!hasPlayableUrl) {
     return "no-playable-source";
   }
-  if (PLACEHOLDER_BANNER_RX.test(titleNameDesc)) {
+  const titleStr = s.title ?? "";
+  const nameStr = s.name ?? "";
+  const descStr = s.description ?? "";
+  if (
+    (titleStr && PLACEHOLDER_BANNER_RX.test(titleStr)) ||
+    (nameStr && PLACEHOLDER_BANNER_RX.test(nameStr)) ||
+    (descStr && PLACEHOLDER_BANNER_RX.test(descStr))
+  ) {
     return "addon-placeholder-banner";
   }
-  if (!s.infoHash && !s.url?.match(/\.(mkv|mp4|m4v|avi|webm|mov|ts)(?:\?|$)/i)) {
-    if (STATUS_LINE_RX.test(titleNameDesc) && !s.behaviorHints?.videoSize && !s.behaviorHints?.filename) {
+  if (!s.infoHash && (!s.url || !VIDEO_EXT_RE.test(s.url))) {
+    if (
+      !s.behaviorHints?.videoSize &&
+      !s.behaviorHints?.filename &&
+      ((titleStr && STATUS_LINE_RX.test(titleStr)) ||
+        (nameStr && STATUS_LINE_RX.test(nameStr)) ||
+        (descStr && STATUS_LINE_RX.test(descStr)))
+    ) {
       return "addon-status-card";
     }
   }
 
   const filenameRaw = s.behaviorHints?.filename ?? s.behaviorHints?.fileName ?? "";
-  const filename = filenameRaw.toLowerCase();
-  const haystack = `${filename} ${s.title ?? ""} ${s.name ?? ""}`.toLowerCase();
-  for (const ext of FILENAME_BLACKLIST) {
-    if (filename.endsWith(ext)) return `suspicious-extension:${ext}`;
+  if (filenameRaw) {
+    const filename = filenameRaw.toLowerCase();
+    for (let i = 0; i < FILENAME_BLACKLIST.length; i++) {
+      const ext = FILENAME_BLACKLIST[i];
+      if (filename.endsWith(ext)) return `suspicious-extension:${ext}`;
+    }
   }
 
-  if (TRAILER_RX.test(haystack)) {
+  if (
+    (filenameRaw && TRAILER_RX.test(filenameRaw)) ||
+    (titleStr && TRAILER_RX.test(titleStr)) ||
+    (nameStr && TRAILER_RX.test(nameStr))
+  ) {
     return "trailer-or-extra";
   }
 
-  if (UNCACHED_EMOJI_RX.test(titleNameDesc)) {
+  if (
+    (titleStr && UNCACHED_EMOJI_RX.test(titleStr)) ||
+    (nameStr && UNCACHED_EMOJI_RX.test(nameStr)) ||
+    (descStr && UNCACHED_EMOJI_RX.test(descStr))
+  ) {
     return "addon-uncached-emoji";
   }
 
@@ -181,7 +234,7 @@ function checkOne(
   }
 
   if (strict && opts.kind === "movie" && opts.expectedTitle && s.parsedTitle) {
-    if (!titleMatches(opts.expectedTitle, s.parsedTitle, s.year, opts.expectedYear ?? null)) {
+    if (!titleMatchesPrepared(prep, s.parsedTitle, s.year, opts.expectedYear ?? null)) {
       return "title-mismatch";
     }
   }
@@ -197,14 +250,10 @@ function checkOne(
     return `cinema-year-mismatch:${s.year}-vs-${opts.expectedYear}`;
   }
 
-  if (strict && opts.kind === "movie" && opts.expectedTitle) {
-    const expectedSeq = sequelMarker(opts.expectedTitle);
-    if (expectedSeq != null && expectedSeq >= 2) {
-      const filename = s.behaviorHints?.filename ?? s.behaviorHints?.fileName ?? "";
-      const haystack = `${filename} ${s.title ?? ""}`.toLowerCase();
-      if (!haystackHasSequelToken(haystack, expectedSeq)) {
-        return "filename-missing-sequel";
-      }
+  if (strict && opts.kind === "movie" && prep.expectedSeq != null && prep.expectedSeq >= 2) {
+    const haystack = filenameRaw ? `${filenameRaw} ${titleStr}` : titleStr;
+    if (!haystackHasSequelToken(haystack, prep.expectedSeq)) {
+      return "filename-missing-sequel";
     }
   }
 
@@ -230,7 +279,7 @@ function checkOne(
   }
 
   if (strict && opts.kind === "series" && !opts.isAnime && opts.expectedTitle && s.parsedTitle) {
-    if (!titleMatches(opts.expectedTitle, s.parsedTitle, s.year, opts.expectedYear ?? null)) {
+    if (!titleMatchesPrepared(prep, s.parsedTitle, s.year, opts.expectedYear ?? null)) {
       return "title-mismatch";
     }
   }
@@ -283,29 +332,35 @@ const NUM_TO_ROMAN: Record<number, string> = {
 const NUM_TO_WORD: Record<number, string> = {
   2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
 };
+const SEQUEL_TOKEN_RX_CACHE = new Map<number, RegExp>();
 
 function haystackHasSequelToken(haystack: string, expectedSeq: number): boolean {
-  const tokens = haystack.match(/[a-z0-9]+/gi) ?? [];
-  const lower = tokens.map((t) => t.toLowerCase());
-  const digit = expectedSeq.toString();
-  const roman = NUM_TO_ROMAN[expectedSeq];
-  const word = NUM_TO_WORD[expectedSeq];
-  for (const tok of lower) {
-    if (tok === digit) return true;
-    if (roman && tok === roman) return true;
-    if (word && tok === word) return true;
+  let re = SEQUEL_TOKEN_RX_CACHE.get(expectedSeq);
+  if (!re) {
+    const parts = [String(expectedSeq)];
+    const roman = NUM_TO_ROMAN[expectedSeq];
+    if (roman) parts.push(roman);
+    const word = NUM_TO_WORD[expectedSeq];
+    if (word) parts.push(word);
+    re = new RegExp(`(?<![A-Za-z0-9])(?:${parts.join("|")})(?![A-Za-z0-9])`, "i");
+    SEQUEL_TOKEN_RX_CACHE.set(expectedSeq, re);
   }
-  return false;
+  return re.test(haystack);
 }
+
+const YEAR_PAREN_RE = /\(\d{4}\)/g;
+const SEQUEL_WORD_RE = /\b(part|chapter|vol|volume)\b/gi;
+const SEQUEL_END_RE = /(?:\s|^)(\d{1,2}|[ivx]+)\s*$/i;
+const DIGITS_ONLY_RE = /^\d+$/;
 
 function sequelMarker(title: string): number | null {
   const cleaned = title
-    .replace(/\(\d{4}\)/g, "")
-    .replace(/\b(part|chapter|vol|volume)\b/gi, "");
-  const m = cleaned.trim().match(/(?:\s|^)(\d{1,2}|[ivx]+)\s*$/i);
+    .replace(YEAR_PAREN_RE, "")
+    .replace(SEQUEL_WORD_RE, "");
+  const m = cleaned.trim().match(SEQUEL_END_RE);
   if (!m) return null;
   const tok = m[1].toLowerCase();
-  if (/^\d+$/.test(tok)) {
+  if (DIGITS_ONLY_RE.test(tok)) {
     const n = parseInt(tok, 10);
     if (n >= 2 && n <= 20) return n;
     return null;
@@ -313,38 +368,52 @@ function sequelMarker(title: string): number | null {
   return ROMAN_TO_NUM[tok] ?? null;
 }
 
+const NON_ASCII_RE = /[^\x00-\x7f]/;
+const COMBINING_MARKS_RE = /[\u0300-\u036f]/g;
+const ALNUM_RUN_RE = /[a-z0-9]+/g;
+
 function tokenize(text: string): string[] {
-  const lower = text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
-  const words = lower.match(/[a-z0-9]+/g) ?? [];
-  return words.filter((w) => w.length >= 3 && !TITLE_STOPWORDS.has(w));
+  const norm = NON_ASCII_RE.test(text)
+    ? text.toLowerCase().normalize("NFKD").replace(COMBINING_MARKS_RE, "")
+    : text.toLowerCase();
+  const words = norm.match(ALNUM_RUN_RE);
+  if (!words) return [];
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w.length >= 3 && !TITLE_STOPWORDS.has(w)) out.push(w);
+  }
+  return out;
 }
 
 function countOverlap(words: string[], lookup: Set<string>): number {
   let hits = 0;
-  for (const w of words) {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
     if (lookup.has(w)) {
       hits++;
       continue;
     }
-    for (const l of lookup) {
-      if (w.length >= 4 && l.length >= 4 && (w.startsWith(l) || l.startsWith(w))) {
-        hits++;
-        break;
+    if (w.length >= 4) {
+      for (const l of lookup) {
+        if (l.length >= 4 && (w.startsWith(l) || l.startsWith(w))) {
+          hits++;
+          break;
+        }
       }
     }
   }
   return hits;
 }
 
-function titleMatches(
-  expected: string,
+function titleMatchesPrepared(
+  prep: PreparedTrust,
   parsed: string,
   parsedYear: number | null,
   expectedYear: number | null,
 ): boolean {
-  const expectedSeq = sequelMarker(expected);
+  const { expectedSeq, expectedTokens, expectedSet, yearTolerance } = prep;
   const parsedSeq = sequelMarker(parsed);
-  const yearTolerance = yearToleranceFor(expectedYear);
   if (expectedSeq != null && parsedSeq != null && parsedSeq !== expectedSeq) return false;
   if (expectedSeq != null && parsedSeq == null) {
     if (parsedYear == null || expectedYear == null) return false;
@@ -354,52 +423,25 @@ function titleMatches(
     if (parsedYear == null || expectedYear == null) return false;
     if (Math.abs(parsedYear - expectedYear) > yearTolerance) return false;
   }
-  const expectedTokens = tokenize(expected);
+  if (expectedTokens.length === 0) return true;
   const parsedTokens = tokenize(parsed);
-  if (expectedTokens.length === 0 || parsedTokens.length === 0) return true;
-  const expectedSet = new Set(expectedTokens);
+  if (parsedTokens.length === 0) return true;
   const parsedSet = new Set(parsedTokens);
   const overlap = countOverlap(expectedTokens, parsedSet);
   const reverseOverlap = countOverlap(parsedTokens, expectedSet);
   const expectedRatio = overlap / expectedTokens.length;
   const parsedRatio = reverseOverlap / parsedTokens.length;
-  // Short-title guard: when the expected title is 1-2 tokens (e.g. "Obsession"),
-  // a parsed file like "DBM OBSESSION - Viva Las Vegas" technically overlaps on
-  // "obsession" but has 4+ extra tokens that don't belong. Reject those before
-  // they leak in as movie matches.
   if (expectedTokens.length <= 2 && parsedTokens.length - overlap > 2) {
     return false;
   }
   return expectedRatio >= 0.5 || parsedRatio >= 0.5 || overlap >= 2;
 }
 
-function yearToleranceFor(expectedYear: number | null): number {
+function yearToleranceFor(expectedYear: number | null, currentYear: number): number {
   if (expectedYear == null) return 1;
-  const age = new Date().getFullYear() - expectedYear;
+  const age = currentYear - expectedYear;
   if (age >= 30) return 4;
   if (age >= 15) return 3;
   if (age >= 5) return 2;
   return 1;
-}
-
-function isInCinemaWindow(releaseDate?: string | null): boolean {
-  if (!releaseDate) return false;
-  const d = new Date(releaseDate);
-  if (Number.isNaN(d.getTime())) return false;
-  const days = (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24);
-  return days > -90 && days < 60;
-}
-
-function isOlderCatalog(releaseDate?: string | null, expectedYear?: number | null): boolean {
-  if (releaseDate) {
-    const d = new Date(releaseDate);
-    if (!Number.isNaN(d.getTime())) {
-      const days = (Date.now() - d.getTime()) / (1000 * 60 * 60 * 24);
-      return days > 365 * 2;
-    }
-  }
-  if (expectedYear != null) {
-    return new Date().getFullYear() - expectedYear > 2;
-  }
-  return false;
 }

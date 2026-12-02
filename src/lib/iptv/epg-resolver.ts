@@ -10,23 +10,45 @@ const NOISE_WORDS = new Set([
   "us", "usa", "uk", "ca", "mx", "br", "am", "fm",
 ]);
 
+const NON_ALNUM_SPACE_RE = /[^a-z0-9\s]/g;
+const WS_SPLIT_RE = /\s+/;
+const ONLY_DIGITS_RE = /^\d+$/;
+const TVG_SEP_RE = /[._\-:]+/g;
+const CAMEL_LOW_UP_RE = /([a-z])([A-Z])/g;
+const CAMEL_UP_LOW_RE = /([A-Z]+)([A-Z][a-z])/g;
+const NON_ALNUM_RE = /[^a-z0-9]/g;
+
 function tokenize(name: string): string[] {
-  return name
+  const parts = name
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => (w.length >= 2 || /^\d+$/.test(w)) && !NOISE_WORDS.has(w));
+    .replace(NON_ALNUM_SPACE_RE, " ")
+    .split(WS_SPLIT_RE);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const w = parts[i];
+    if ((w.length >= 2 || ONLY_DIGITS_RE.test(w)) && !NOISE_WORDS.has(w)) {
+      out.push(w);
+    }
+  }
+  return out;
 }
 
-function normalizeTvgId(tvgId: string): string {
-  let s = tvgId.replace(/[._\-:]+/g, " ");
-  s = s.replace(/([a-z])([A-Z])/g, "$1 $2");
-  s = s.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
-  return s;
+const idTokensCache = new Map<string, string[]>();
+
+function normalizedTvgTokens(tvgId: string): string[] {
+  let cached = idTokensCache.get(tvgId);
+  if (cached) return cached;
+  let s = tvgId.replace(TVG_SEP_RE, " ");
+  s = s.replace(CAMEL_LOW_UP_RE, "$1 $2");
+  s = s.replace(CAMEL_UP_LOW_RE, "$1 $2");
+  cached = tokenize(s);
+  if (idTokensCache.size >= 4096) idTokensCache.clear();
+  idTokensCache.set(tvgId, cached);
+  return cached;
 }
 
 function alnum(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return s.toLowerCase().replace(NON_ALNUM_RE, "");
 }
 
 const nameIndexCache = new WeakMap<EpgIndex, Map<string, string>>();
@@ -88,13 +110,14 @@ export function epgProgramsForChannel(
   const count = tvgIdCounts.get(channel.tvgId) ?? 0;
   if (count <= 1) return applyShift(programs, shift);
 
-  const idTokens = tokenize(normalizeTvgId(channel.tvgId));
+  const idTokens = normalizedTvgTokens(channel.tvgId);
   if (idTokens.length === 0) return undefined;
-  const chTokens = new Set(tokenize(channel.name));
+  const chTokensList = tokenize(channel.name);
   const chAlnum = alnum(channel.name);
 
-  for (const t of idTokens) {
-    if (chTokens.has(t)) continue;
+  for (let i = 0; i < idTokens.length; i++) {
+    const t = idTokens[i];
+    if (chTokensList.includes(t)) continue;
     if (t.length >= 4 && chAlnum.includes(t)) continue;
     return undefined;
   }

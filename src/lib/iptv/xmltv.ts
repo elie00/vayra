@@ -150,32 +150,62 @@ export function parseXmltv(text: string): XmltvParseResult {
   return { programs, channelMeta };
 }
 
+const CDATA_RE = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
+const ENTITY_RE = /&(lt|gt|quot|apos|amp|#x[0-9a-fA-F]+|#\d+);/g;
+
+function replaceEntity(match: string, body: string): string {
+  switch (body) {
+    case "lt":
+      return "<";
+    case "gt":
+      return ">";
+    case "quot":
+      return '"';
+    case "apos":
+      return "'";
+    case "amp":
+      return "&";
+    default:
+      if (body.charCodeAt(0) === 35 /* '#' */) {
+        const cp =
+          body.charCodeAt(1) === 120 /* 'x' */
+            ? Number.parseInt(body.slice(2), 16)
+            : Number(body.slice(1));
+        return Number.isFinite(cp) ? String.fromCodePoint(cp) : match;
+      }
+      return match;
+  }
+}
+
 function drainBlocks(
   buffer: string,
   out: EpgProgram[],
   channelMeta: Map<string, EpgChannelMeta>,
 ): string {
+  let pos = 0;
+  let searchCh = true;
   while (true) {
-    const chIdx = buffer.indexOf("<channel ");
-    const prIdx = buffer.indexOf("<programme");
-    if (chIdx < 0 && prIdx < 0) return trimLeftover(buffer);
+    const chIdx = searchCh ? buffer.indexOf("<channel ", pos) : -1;
+    if (chIdx < 0) searchCh = false;
+    const prIdx = buffer.indexOf("<programme", pos);
+    if (chIdx < 0 && prIdx < 0) {
+      return pos === 0 ? trimLeftover(buffer) : trimLeftover(buffer.slice(pos));
+    }
     const channelFirst = chIdx >= 0 && (prIdx < 0 || chIdx < prIdx);
     if (channelFirst) {
-      const close = buffer.indexOf("</channel>", chIdx);
-      if (close < 0) return buffer.slice(chIdx);
-      const block = buffer.slice(chIdx, close + "</channel>".length);
-      parseChannel(block, channelMeta);
-      buffer = buffer.slice(close + "</channel>".length);
+      const close = buffer.indexOf("</channel>", chIdx + 9);
+      if (close < 0) return pos === 0 && chIdx === 0 ? buffer : buffer.slice(chIdx);
+      parseChannelRange(buffer, chIdx, close, channelMeta);
+      pos = close + 10; // "</channel>".length
       continue;
     }
-    const closeOpen = buffer.indexOf(">", prIdx);
-    if (closeOpen < 0) return buffer.slice(prIdx);
-    const endIdx = buffer.indexOf("</programme>", closeOpen);
-    if (endIdx < 0) return buffer.slice(prIdx);
-    const block = buffer.slice(prIdx, endIdx + "</programme>".length);
-    const prog = parseProgramme(block);
+    const closeOpen = buffer.indexOf(">", prIdx + 10);
+    if (closeOpen < 0) return pos === 0 && prIdx === 0 ? buffer : buffer.slice(prIdx);
+    const endIdx = buffer.indexOf("</programme>", closeOpen + 1);
+    if (endIdx < 0) return pos === 0 && prIdx === 0 ? buffer : buffer.slice(prIdx);
+    const prog = parseProgrammeRange(buffer, prIdx, closeOpen, endIdx);
     if (prog) out.push(prog);
-    buffer = buffer.slice(endIdx + "</programme>".length);
+    pos = endIdx + 12; // "</programme>".length
   }
 }
 
@@ -183,91 +213,149 @@ function trimLeftover(buffer: string): string {
   return buffer.length > 64 ? buffer.slice(-64) : buffer;
 }
 
-function parseChannel(block: string, channelMeta: Map<string, EpgChannelMeta>): void {
-  const id = attr(block, "id");
+function parseChannelRange(
+  src: string,
+  start: number,
+  end: number,
+  channelMeta: Map<string, EpgChannelMeta>,
+): void {
+  const openClose = src.indexOf(">", start + 9);
+  const attrEnd = openClose >= 0 && openClose < end ? openClose : end;
+  const id = findAttr(src, start + 9, attrEnd, "id");
   if (!id) return;
-  const displayName = childText(block, "display-name");
-  const icon = childAttr(block, "icon", "src");
+  const body = attrEnd < end ? src.slice(attrEnd + 1, end) : "";
+  const displayName = body ? childTextLocal(body, "display-name") : null;
+  const icon = body ? childAttrLocal(body, "icon", "src") : null;
   if (channelMeta.has(id) && !displayName && !icon) return;
   channelMeta.set(id, { displayName, icon });
 }
 
-function parseProgramme(block: string): EpgProgram | null {
-  const start = attr(block, "start");
-  const stop = attr(block, "stop");
-  const channel = attr(block, "channel");
-  if (!start || !stop || !channel) return null;
-  const startMs = parseXmltvTime(start);
-  const endMs = parseXmltvTime(stop);
+function parseProgrammeRange(
+  src: string,
+  start: number,
+  closeOpen: number,
+  end: number,
+): EpgProgram | null {
+  const startAttr = findAttr(src, start + 10, closeOpen, "start");
+  const stopAttr = findAttr(src, start + 10, closeOpen, "stop");
+  const channel = findAttr(src, start + 10, closeOpen, "channel");
+  if (!startAttr || !stopAttr || !channel) return null;
+  const startMs = parseXmltvTime(startAttr);
+  const endMs = parseXmltvTime(stopAttr);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+  const body = src.slice(closeOpen + 1, end);
   return {
     channelTvgId: channel,
-    title: childText(block, "title") || "Untitled",
-    description: childText(block, "desc"),
-    category: childText(block, "category"),
-    iconUrl: childAttr(block, "icon", "src"),
+    title: childTextLocal(body, "title") || "Untitled",
+    description: childTextLocal(body, "desc"),
+    category: childTextLocal(body, "category"),
+    iconUrl: childAttrLocal(body, "icon", "src"),
     startMs,
     endMs,
   };
 }
 
-function attr(block: string, name: string): string | null {
-  const re = new RegExp(`\\b${name}="([^"]*)"`);
-  const m = block.match(re);
-  return m ? m[1] : null;
+function isWordCharCode(c: number): boolean {
+  return (
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    (c >= 48 && c <= 57) ||
+    c === 95
+  );
 }
 
-function childText(block: string, tag: string): string | null {
-  const open = block.indexOf(`<${tag}`);
+function findAttr(src: string, start: number, end: number, name: string): string | null {
+  const needle = `${name}="`;
+  const nLen = needle.length;
+  let idx = start;
+  while (idx < end) {
+    const found = src.indexOf(needle, idx);
+    if (found < 0 || found + nLen > end) return null;
+    if (found === start || !isWordCharCode(src.charCodeAt(found - 1))) {
+      const valStart = found + nLen;
+      const valEnd = src.indexOf('"', valStart);
+      if (valEnd < 0 || valEnd > end) return null;
+      return src.slice(valStart, valEnd);
+    }
+    idx = found + 1;
+  }
+  return null;
+}
+
+function childTextLocal(body: string, tag: string): string | null {
+  const openNeedle = `<${tag}`;
+  const open = body.indexOf(openNeedle);
   if (open < 0) return null;
-  const openClose = block.indexOf(">", open);
+  const openClose = body.indexOf(">", open + openNeedle.length);
   if (openClose < 0) return null;
   const closeTag = `</${tag}>`;
-  const close = block.indexOf(closeTag, openClose);
+  const close = body.indexOf(closeTag, openClose + 1);
   if (close < 0) return null;
-  const raw = block.slice(openClose + 1, close);
-  return decode(stripCdata(raw)).trim() || null;
+  const raw = body.slice(openClose + 1, close);
+  const unCdata = raw.indexOf("<![CDATA[") >= 0 ? stripCdata(raw) : raw;
+  const decoded = unCdata.indexOf("&") >= 0 ? decode(unCdata) : unCdata;
+  const trimmed = decoded.trim();
+  return trimmed || null;
 }
 
-function childAttr(block: string, tag: string, attrName: string): string | null {
-  const open = block.indexOf(`<${tag}`);
+function childAttrLocal(body: string, tag: string, attrName: string): string | null {
+  const openNeedle = `<${tag}`;
+  const open = body.indexOf(openNeedle);
   if (open < 0) return null;
-  const openClose = block.indexOf(">", open);
+  const openClose = body.indexOf(">", open + openNeedle.length);
   if (openClose < 0) return null;
-  const head = block.slice(open, openClose);
-  const re = new RegExp(`\\b${attrName}="([^"]*)"`);
-  const m = head.match(re);
-  return m ? m[1] : null;
+  return findAttr(body, open + openNeedle.length, openClose, attrName);
 }
 
 function stripCdata(s: string): string {
-  return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, inner: string) => inner);
+  return s.replace(CDATA_RE, (_, inner: string) => inner);
 }
 
 function decode(s: string): string {
-  return s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&amp;/g, "&");
+  return s.replace(ENTITY_RE, replaceEntity);
 }
 
+function digits2(s: string, i: number): number {
+  const a = s.charCodeAt(i) - 48;
+  const b = s.charCodeAt(i + 1) - 48;
+  if (a < 0 || a > 9 || b < 0 || b > 9) return -1;
+  return a * 10 + b;
+}
+
+const dayUtcCache = new Map<number, number>();
+
 export function parseXmltvTime(s: string): number {
-  const m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/);
-  if (!m) return Number.NaN;
-  const [, y, mo, d, h, mi, sec, tz] = m;
+  if (s.length < 14) return Number.NaN;
+  const yHi = digits2(s, 0);
+  const yLo = digits2(s, 2);
+  const mo = digits2(s, 4);
+  const d = digits2(s, 6);
+  const h = digits2(s, 8);
+  const mi = digits2(s, 10);
+  const sec = digits2(s, 12);
+  if (yHi < 0 || yLo < 0 || mo < 0 || d < 0 || h < 0 || mi < 0 || sec < 0) return Number.NaN;
+  const y = yHi * 100 + yLo;
   let offsetMin = 0;
-  if (tz) {
-    const sign = tz[0] === "-" ? -1 : 1;
-    const hh = Number(tz.slice(1, 3));
-    const mm = Number(tz.slice(3, 5));
-    offsetMin = sign * (hh * 60 + mm);
+  let i = 14;
+  while (i < s.length && s.charCodeAt(i) <= 32) i++;
+  if (i + 5 <= s.length) {
+    const signChar = s.charCodeAt(i);
+    if (signChar === 43 || signChar === 45) {
+      const th = digits2(s, i + 1);
+      const tm = digits2(s, i + 3);
+      if (th >= 0 && tm >= 0) {
+        offsetMin = (signChar === 45 ? -1 : 1) * (th * 60 + tm);
+      }
+    }
   }
-  const utc = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(sec));
-  return utc - offsetMin * 60 * 1000;
+  const dayKey = y * 10000 + mo * 100 + d;
+  let dayMs = dayUtcCache.get(dayKey);
+  if (dayMs === undefined) {
+    dayMs = Date.UTC(y, mo - 1, d, 0, 0, 0);
+    if (dayUtcCache.size >= 512) dayUtcCache.clear();
+    dayUtcCache.set(dayKey, dayMs);
+  }
+  return dayMs + ((h * 60 + mi) * 60 + sec - offsetMin * 60) * 1000;
 }
 
 export function indexProgramsByChannel(programs: EpgProgram[]): Map<string, EpgProgram[]> {

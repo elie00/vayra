@@ -14,6 +14,8 @@ import {
 } from "./scoring-size";
 import type { CorpusStats, ScoreOptions } from "./scoring-types";
 
+const EASYNEWS_RX = /easynews/i;
+
 export function scoreStream(
   s: ParsedStream,
   opts: ScoreOptions,
@@ -24,7 +26,9 @@ export function scoreStream(
 
   const cached = isCachedOnActive(s, opts.activeDebrids);
   const directPlayable = !!s.url;
-  const isEasynews = /easynews/i.test(s.addonName ?? "") || /easynews/i.test(s.parsedTitle ?? "");
+  const isEasynews =
+    (s.addonName != null && EASYNEWS_RX.test(s.addonName)) ||
+    (s.parsedTitle != null && EASYNEWS_RX.test(s.parsedTitle));
   if (cached || isEasynews) {
     score += 60;
     reasons.push({ signal: cached ? "cached" : "easynews-direct", delta: 60 });
@@ -90,6 +94,16 @@ export function scoreStream(
     reasons.push({ signal: `swarm-peers=${reached}`, delta });
   }
 
+  let releaseDays: number | null = null;
+  if (opts.releaseDate) {
+    if (corpus && corpus.daysSinceRelease !== undefined) {
+      releaseDays = corpus.daysSinceRelease;
+    } else {
+      const t = Date.parse(opts.releaseDate);
+      if (!Number.isNaN(t)) releaseDays = (Date.now() - t) / 86_400_000;
+    }
+  }
+
   const expectedYear = opts.releaseDate
     ? parseInt(opts.releaseDate.slice(0, 4), 10)
     : null;
@@ -100,10 +114,7 @@ export function scoreStream(
   ) {
     const diff = Math.abs(s.year - expectedYear);
     if (diff !== 0) {
-      const releaseMs = opts.releaseDate ? Date.parse(opts.releaseDate) : NaN;
-      const daysFromRelease = Number.isFinite(releaseMs)
-        ? Math.abs(Date.now() - releaseMs) / 86_400_000
-        : Infinity;
+      const daysFromRelease = releaseDays != null ? Math.abs(releaseDays) : Infinity;
       const isRecent = daysFromRelease < 365;
       if (diff === 1) {
         const delta = isRecent ? -75 : -18;
@@ -225,7 +236,8 @@ export function scoreStream(
   // held to the speed the engine reached lately.
   const p2p = !!s.infoHash && !s.url && !cached;
   const budget = opts.bandwidthMbps ?? (p2p ? opts.p2pBandwidthMbps : undefined);
-  const bitratePenalty = bitrateBudgetPenalty(s, { ...opts, bandwidthMbps: budget }, cached);
+  const bitrateOpts = budget === opts.bandwidthMbps ? opts : { ...opts, bandwidthMbps: budget };
+  const bitratePenalty = bitrateBudgetPenalty(s, bitrateOpts, cached);
   if (bitratePenalty.delta < 0) {
     score += bitratePenalty.delta;
     reasons.push(bitratePenalty);
@@ -246,19 +258,19 @@ export function scoreStream(
     reasons.push({ signal: "title-says-hires-filename-says-cam", delta: desyncPenalty });
   }
 
-  const undersizedPenalty = undersizedNewReleasePenalty(s, opts);
+  const undersizedPenalty = undersizedNewReleasePenalty(s, opts, releaseDays);
   if (undersizedPenalty.delta < 0) {
     score += undersizedPenalty.delta;
     reasons.push(undersizedPenalty);
   }
 
-  const tinyPenalty = impossiblySmallMoviePenalty(s, opts);
+  const tinyPenalty = impossiblySmallMoviePenalty(s, opts, releaseDays);
   if (tinyPenalty.delta < 0) {
     score += tinyPenalty.delta;
     reasons.push(tinyPenalty);
   }
 
-  const recency = freshTheatricalAdjust(s, opts, hasValidSize, corpus);
+  const recency = freshTheatricalAdjust(s, opts, hasValidSize, corpus, releaseDays);
   if (recency.delta !== 0) {
     score += recency.delta;
     reasons.push(recency);

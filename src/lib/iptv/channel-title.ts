@@ -16,6 +16,15 @@ const SKIP_HYDRATION_TOKENS = [
   "EVENTS", "MATCH", "GAME", "LIVE",
 ];
 
+const SEASON_EP_RE = /\bS\d{1,3}E\d{1,3}\b/i;
+const SEASON_ONLY_RE = /\bS\d{1,3}\b/i;
+const RES_P_RE = /\b\d{2,4}p\b/gi;
+const ALWAYS_ON_RE = /\b24\/7\b/gi;
+const QUALITY_TOKENS_RE = new RegExp(`\\b(?:${QUALITY_TOKENS.join("|")})\\b`, "gi");
+const COUNTRY_PREFIX_RE = new RegExp(`^(?:${COUNTRY_PREFIXES.join("|")})\\s*[:\\-|]\\s*`, "i");
+const SYMBOLS_RE = /[#*_~`<>]+/g;
+const MULTI_SPACE_RE = /\s+/g;
+
 export type ExtractedTitle = {
   raw: string;
   query: string | null;
@@ -34,31 +43,37 @@ export function extractTitleFromChannelName(name: string): ExtractedTitle {
     const after = working.slice(lastDash + 3).trim();
     if (after.length >= 3) working = after;
   }
-  const seasonEpRe = /\bS\d{1,3}E\d{1,3}\b/i;
-  const isEpisodic = seasonEpRe.test(working);
-  working = working.replace(seasonEpRe, "").trim();
-  working = working.replace(/\bS\d{1,3}\b/i, "").trim();
-  working = working.replace(/\b(\d{2,4}p)\b/gi, "").trim();
-  working = working.replace(/\b24\/7\b/gi, "").trim();
-  for (const q of QUALITY_TOKENS) {
-    const re = new RegExp(`\\b${q}\\b`, "gi");
-    working = working.replace(re, "").trim();
+  const isEpisodic = SEASON_EP_RE.test(working);
+  working = working
+    .replace(SEASON_EP_RE, "")
+    .replace(SEASON_ONLY_RE, "")
+    .replace(RES_P_RE, "")
+    .replace(ALWAYS_ON_RE, "")
+    .replace(QUALITY_TOKENS_RE, "")
+    .trim();
+  // Apply COUNTRY_PREFIX_RE repeatedly only if matched (preserves loop over COUNTRY_PREFIXES if chained, usually 0-1 times)
+  while (COUNTRY_PREFIX_RE.test(working)) {
+    working = working.replace(COUNTRY_PREFIX_RE, "").trim();
   }
-  for (const prefix of COUNTRY_PREFIXES) {
-    const re = new RegExp(`^${prefix}\\s*[:\\-|]\\s*`, "i");
-    working = working.replace(re, "").trim();
+  working = working.replace(SYMBOLS_RE, " ").replace(MULTI_SPACE_RE, " ").trim();
+  if (!working) {
+    return { raw, query: null, preferType: null };
   }
-  working = working.replace(/[#*_~`<>]+/g, " ").trim();
-  working = working.replace(/\s+/g, " ").trim();
-  const lowerWords = working.toLowerCase().split(/\s+/);
-  const meaningfulWords = lowerWords.filter((w) => !NOISE_WORDS.has(w.toUpperCase()));
-  const cleaned = meaningfulWords.join(" ").trim();
+  const lower = working.toLowerCase();
+  const words = lower.split(" ");
+  let cleaned = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (w && !NOISE_WORDS.has(w.toUpperCase())) {
+      cleaned = cleaned ? `${cleaned} ${w}` : w;
+    }
+  }
   if (!cleaned || cleaned.length < 3) {
     return { raw, query: null, preferType: null };
   }
   const upper = raw.toUpperCase();
-  for (const skip of SKIP_HYDRATION_TOKENS) {
-    if (upper.includes(skip)) {
+  for (let i = 0; i < SKIP_HYDRATION_TOKENS.length; i++) {
+    if (upper.includes(SKIP_HYDRATION_TOKENS[i])) {
       return { raw, query: null, preferType: null };
     }
   }

@@ -28,6 +28,14 @@ export function parseEpisodeTitle(filename: string, season?: number, episode?: n
   return cleaned;
 }
 
+function matchContainerExt(ext: string): Container | null {
+  const e = ext.toLowerCase();
+  if (e === "mkv" || e === "mp4" || e === "m4v" || e === "avi" || e === "webm" || e === "mov" || e === "ts" || e === "wmv") {
+    return e as Container;
+  }
+  return null;
+}
+
 export function parseContainer(
   filenameHint: string | undefined,
   filenameLine: string,
@@ -35,6 +43,11 @@ export function parseContainer(
 ): Container | null {
   for (const src of [filenameHint, filenameLine, text]) {
     if (!src) continue;
+    const dot = src.lastIndexOf(".");
+    if (dot >= 0 && src.length - dot - 1 >= 2 && src.length - dot - 1 <= 4) {
+      const quick = matchContainerExt(src.slice(dot + 1));
+      if (quick) return quick;
+    }
     const m = src.match(CONTAINER_RX);
     if (m) return m[1].toLowerCase() as Container;
   }

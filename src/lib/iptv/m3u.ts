@@ -5,35 +5,46 @@ const EXTGRP = "#EXTGRP:";
 const EXTVLCOPT = "#EXTVLCOPT:";
 const KODIPROP = "#KODIPROP:";
 
+const DECORATIVE_RUN_RE = /^[#=─━▓█▀▄░♦◆■▼▲★☆\-_*+~|·•:.\s]+$/;
+const HAS_ALNUM_RE = /[\p{L}\p{N}]/u;
+
 export function parseM3u(text: string, baseId: string): IptvChannel[] {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
   const out: IptvChannel[] = [];
   let pending: PendingEntry | null = null;
   let stickyGroup: string | null = null;
   let autoIndex = 0;
-  for (const raw of lines) {
+  const len = text.length;
+  let pos = len > 0 && text.charCodeAt(0) === 0xfeff ? 1 : 0;
+
+  while (pos < len) {
+    let nl = text.indexOf("\n", pos);
+    if (nl < 0) nl = len;
+    const raw = text.slice(pos, nl);
+    pos = nl + 1;
     const line = raw.trim();
     if (!line) continue;
-    if (line.startsWith("#EXTM3U")) continue;
-    if (line.startsWith(EXTINF)) {
-      pending = parseExtinf(line.slice(EXTINF.length));
+    if (line.charCodeAt(0) === 35 /* '#' */) {
+      if (line.startsWith("#EXTM3U")) continue;
+      if (line.startsWith(EXTINF)) {
+        pending = parseExtinf(line.slice(EXTINF.length));
+        continue;
+      }
+      if (line.startsWith(EXTGRP)) {
+        const g = line.slice(EXTGRP.length).trim();
+        stickyGroup = g || null;
+        if (pending) pending.attrs["group-title"] = g;
+        continue;
+      }
+      if (line.startsWith(EXTVLCOPT)) {
+        if (pending) captureVlcOpt(line.slice(EXTVLCOPT.length), pending.attrs);
+        continue;
+      }
+      if (line.startsWith(KODIPROP)) {
+        if (pending) captureKodiProp(line.slice(KODIPROP.length), pending.attrs);
+        continue;
+      }
       continue;
     }
-    if (line.startsWith(EXTGRP)) {
-      const g = line.slice(EXTGRP.length).trim();
-      stickyGroup = g || null;
-      if (pending) pending.attrs["group-title"] = g;
-      continue;
-    }
-    if (line.startsWith(EXTVLCOPT)) {
-      if (pending) captureVlcOpt(line.slice(EXTVLCOPT.length), pending.attrs);
-      continue;
-    }
-    if (line.startsWith(KODIPROP)) {
-      if (pending) captureKodiProp(line.slice(KODIPROP.length), pending.attrs);
-      continue;
-    }
-    if (line.startsWith("#")) continue;
     const pipe = line.indexOf("|");
     const url = pipe >= 0 ? line.slice(0, pipe) : line;
     if (!pending) {
@@ -71,10 +82,8 @@ export function parseM3u(text: string, baseId: string): IptvChannel[] {
 function isDecorativeRow(name: string): boolean {
   const trimmed = name.trim();
   if (trimmed.length === 0) return true;
-  if (/^[#=─━▓█▀▄░♦◆■▼▲★☆\-_*+~|·•:.\s]+$/.test(trimmed)) return true;
-  const alphanumeric = trimmed.match(/[\p{L}\p{N}]/gu);
-  if (!alphanumeric || alphanumeric.length < 1) return true;
-  return false;
+  if (DECORATIVE_RUN_RE.test(trimmed)) return true;
+  return !HAS_ALNUM_RE.test(trimmed);
 }
 
 type PendingEntry = {
@@ -85,47 +94,44 @@ type PendingEntry = {
 
 function parseExtinf(rest: string): PendingEntry {
   const commaIdx = attrTitleSplit(rest);
-  const attrsPart = commaIdx >= 0 ? rest.slice(0, commaIdx) : rest;
+  const attrsEnd = commaIdx >= 0 ? commaIdx : rest.length;
   const titlePart = commaIdx >= 0 ? rest.slice(commaIdx + 1).trim() : "";
-  const tokens = attrsPart.trim().split(/\s+/);
   let durationSec: number | null = null;
   const attrs: Record<string, string> = {};
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    if (!tok) continue;
-    const eq = tok.indexOf("=");
-    if (eq < 0) {
-      if (i === 0) {
-        const n = Number.parseFloat(tok);
+  let i = 0;
+  let tokenIdx = 0;
+  while (i < attrsEnd) {
+    while (i < attrsEnd && rest.charCodeAt(i) <= 32) i++;
+    if (i >= attrsEnd) break;
+    let j = i;
+    let inQuote = false;
+    while (j < attrsEnd) {
+      const c = rest.charCodeAt(j);
+      if (c === 34 /* '"' */) {
+        inQuote = !inQuote;
+      } else if (!inQuote && c <= 32) {
+        break;
+      }
+      j++;
+    }
+    const eq = rest.indexOf("=", i);
+    if (eq < 0 || eq >= j) {
+      if (tokenIdx === 0) {
+        const n = Number.parseFloat(rest.slice(i, j));
         if (!Number.isNaN(n) && n > 0) durationSec = n;
       }
-      continue;
+    } else {
+      const key = rest.slice(i, eq).toLowerCase();
+      let vStart = eq + 1;
+      let vEnd = j;
+      if (vStart < vEnd && rest.charCodeAt(vStart) === 34) vStart++;
+      if (vEnd > vStart && rest.charCodeAt(vEnd - 1) === 34) vEnd--;
+      attrs[key] = rest.slice(vStart, vEnd);
     }
-    const key = tok.slice(0, eq).toLowerCase();
-    let val = tok.slice(eq + 1);
-    if (val.startsWith('"')) {
-      let combined = val;
-      while (!isClosedQuoted(combined) && i + 1 < tokens.length) {
-        i += 1;
-        combined += " " + tokens[i];
-      }
-      val = combined.replace(/^"|"$/g, "");
-    }
-    attrs[key] = val;
+    tokenIdx++;
+    i = j + 1;
   }
   return { durationSec, title: titlePart, attrs };
-}
-
-function isClosedQuoted(s: string): boolean {
-  if (s.length < 2) return false;
-  if (!s.startsWith('"')) return true;
-  return s.endsWith('"') && countQuotes(s) % 2 === 0;
-}
-
-function countQuotes(s: string): number {
-  let n = 0;
-  for (const c of s) if (c === '"') n += 1;
-  return n;
 }
 
 function attrTitleSplit(s: string): number {
