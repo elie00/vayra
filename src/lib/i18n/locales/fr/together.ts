@@ -1,5 +1,4 @@
 const together: Record<string, string> = {
-  "Play Together": "Regarder ensemble",
   Host: "Hôte",
   " · host": " · hôte",
   " · you": " · vous",
@@ -30,15 +29,12 @@ const together: Record<string, string> = {
   "Does this stream look right?": "Ce stream vous semble-t-il correct ?",
 
   "Resume from {time}": "Reprendre à {time}",
-  "Resume S{s}:E{e}": "Reprendre S{s}:E{e}",
   "Start Over": "Recommencer",
 
   "Find closer match": "Chercher une correspondance plus proche",
   "Close match": "Correspondance proche",
   "Pick another": "Choisissez-en une autre",
   "Something else": "Autre chose",
-  "Nothing matched. Try the franchise's first film name.":
-    "Aucun résultat. Essayez le nom du premier film de la franchise.",
   "Not officially released yet. Click to search anyway in case of an early release.":
     "Pas encore sorti officiellement. Cliquez pour chercher quand même, au cas où il y aurait une sortie anticipée.",
 
@@ -60,24 +56,18 @@ const together: Record<string, string> = {
   "Dismiss episode panel": "Fermer le panneau des épisodes",
   "Advance Continue Watching to the next episode": "Faire avancer Reprendre la lecture à l'épisode suivant",
 
-  "Invite via link": "Inviter par lien",
   "VARA": "VARA",
-  "Back": "Retour",
   "Invite": "Inviter",
   "Paste invite link": "Collez le lien d'invitation",
-  "Join": "Rejoindre",
-  "Open Settings": "Ouvrir les Paramètres",
   "Your name": "Votre nom",
   "Starting…": "Démarrage…",
   "Start a new room": "Créer une nouvelle salle",
   "or join": "ou rejoins",
   "or paste an invite link": "ou colle un lien d'invitation",
-  "Try again": "Réessayer",
   "Room code": "Code de la salle",
   "{n} watching": "{n} spectateurs",
   "Show cursors": "Afficher les curseurs",
   "Leave room": "Quitter la salle",
-  "VARA needs a relay.": "VARA nécessite un relais.",
   "VEYA synchronizes playback between participants in the same VARA room.":
     "VEYA synchronise la lecture entre les participants d’une même room VARA.",
   "Play without VEYA": "Lire sans VEYA",

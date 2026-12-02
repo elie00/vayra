@@ -120,8 +120,6 @@ const desktop: Record<string, string> = {
   "Paused at {pct}%  ·  resume": "En pause à {pct} % · reprendre",
   "Paused at {pct}% · click to resume": "En pause à {pct} % · clique pour reprendre",
   "Paused at {pct}%, click to resume": "En pause à {pct} %, clique pour reprendre",
-  "Pause download": "Mettre le téléchargement en pause",
-  "Resume download": "Reprendre le téléchargement",
   "click to pause": "clique pour mettre en pause",
   "Email sign-in is not configured in this build yet.": "La connexion par e-mail n’est pas encore configurée dans cette version.",
   "Export failed: {reason}": "Échec de l’export : {reason}",

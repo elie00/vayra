@@ -83,7 +83,6 @@ const common: Record<string, string> = {
   "{n} active": "{n} actifs",
   "{n} hidden": "{n} masqués",
   "{n} min": "{n} min",
-  min: "min",
   "{n} votes": "{n} votes",
   "{n} award": "{n} récompense",
   "{n} awards": "{n} récompenses",

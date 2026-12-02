@@ -14,7 +14,6 @@ const discover: Record<string, string> = {
   "Vote average ≥ 8.0": "Note moyenne ≥ 8,0",
   "Highly Rated, Quietly Loved": "Très bien notés, discrètement aimés",
   "High score, low fanfare": "Grosse note, peu de bruit",
-  "Cult Classics": "Classiques cultes",
   "Beloved, slightly forgotten": "Adorés, un peu oubliés",
   "Series, Critically Acclaimed": "Séries acclamées par la critique",
   "Top rated television": "Les séries les mieux notées",
@@ -44,7 +43,6 @@ const discover: Record<string, string> = {
   "Behind the sound": "Derrière le son",
   "WWII on Film": "La Seconde Guerre mondiale à l'écran",
   "The real footage": "Les vraies images",
-  "Modern Warfare": "Guerres modernes",
   "Wars of our time": "Les guerres de notre temps",
   "Ancient Civilizations": "Civilisations anciennes",
   "Lost worlds rediscovered": "Mondes perdus redécouverts",
@@ -56,8 +54,6 @@ const discover: Record<string, string> = {
   "More stories like these": "Plus d'histoires comme celles-ci",
   "Themes you keep returning to": "Des thèmes vers lesquels vous revenez toujours",
 
-  "Collections": "Collections",
-  "Collection": "Collection",
   "VAYRA Anthology": "Anthologie VAYRA",
   "VAYRA Collection": "Collection VAYRA",
   "VAYRA Selection": "Sélection VAYRA",
@@ -65,9 +61,7 @@ const discover: Record<string, string> = {
   "A–Z": "A–Z",
   "Films": "Films",
   "{n} film": "{n} film",
-  "{count} films": "{count} films",
   "{watched}/{total} seen": "{watched}/{total} vus",
-  "Featured": "En vedette",
   "Featured saga": "Saga à la une",
   "Previous saga": "Saga précédente",
   "Next saga": "Saga suivante",
@@ -81,21 +75,14 @@ const discover: Record<string, string> = {
   "Saga progress": "Progression dans la saga",
   "Breadcrumb": "Fil d'Ariane",
   "Read more": "Lire la suite",
-  "Show less": "Réduire",
   "Sort collections": "Trier les collections",
   "Sort films": "Trier les films",
   "Chronological": "Chronologique",
-  "Newest": "Plus récents",
-  "Top rated": "Mieux notés",
   "Display mode": "Mode d'affichage",
   "Grid": "Grille",
   "Timeline": "Chronologie",
-  "Upcoming": "À venir",
   "Watched": "Vu",
-  "Reset": "Réinitialiser",
-  "Retry": "Réessayer",
   "Open Settings": "Ouvrir les paramètres",
-  "All": "Tout",
   "Complete sagas and film universes, curated and tracked as you watch.":
     "Des sagas et univers complets, réunis et suivis au fil de vos visionnages.",
   "Every saga in one place. Search anything: if it exists, it's here.":
@@ -105,15 +92,10 @@ const discover: Record<string, string> = {
   "Search every collection on TMDB...": "Rechercher une saga, une franchise ou un univers...",
   "End of catalog.": "Fin du catalogue.",
   "Couldn't load this collection right now.": "Impossible de charger cette collection pour le moment.",
-  "{label} · {n} collection": "{label} · {n} collection",
-  "{label} · {n} collections": "{label} · {n} collections",
-  "More {category}": "Plus de {category}",
   "That's every {category} collection we could find.":
     "C'est toutes les collections {category} qu'on a pu trouver.",
-  "No more found for this category.": "Rien de plus pour cette catégorie.",
   "Nothing matched. Try the franchise's first film name.":
     "Aucun résultat. Essayez le nom du premier film de la franchise.",
-  'Results for "{query}"': "Résultats pour « {query} »",
   "That's every collection TMDB knows about.": "C'est toutes les collections que TMDB connaît.",
   "Add a TMDB key in Settings to browse collections.":
     "Ajoutez une clé TMDB dans les Paramètres pour parcourir les collections.",
@@ -121,13 +103,6 @@ const discover: Record<string, string> = {
 
   "Sagas": "Sagas",
   "Superheroes": "Super-héros",
-  "Action": "Action",
-  "Adventure": "Aventure",
-  "Fantasy": "Fantasy",
-  "Animation": "Animation",
-  "Horror": "Horreur",
-  "Comedy": "Comédie",
-  "Crime": "Policier",
 };
 
 export default discover;

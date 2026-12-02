@@ -2,7 +2,6 @@ const downloads: Record<string, string> = {
   "Download folder is unavailable. Choose a folder.": "Le dossier de téléchargement est indisponible. Choisissez un dossier.",
   "The folder chooser could not be opened. Try again.": "Impossible d’ouvrir le sélecteur de dossier. Réessayez.",
   "The folder could not be opened. Your download has not been changed. Try again from Downloads.": "Impossible d’ouvrir le dossier. Votre téléchargement reste inchangé. Réessayez depuis Téléchargements.",
-  Downloads: "Téléchargements",
   "Saved movies and episodes for offline watching": "Films et épisodes enregistrés pour le visionnage hors ligne",
   "1 item": "1 élément",
   "{count} items": "{count} éléments",
@@ -82,7 +81,6 @@ const downloads: Record<string, string> = {
   "{n} queued": "{n} en file d'attente",
   "{n} already saved": "{n} déjà enregistrés",
   "{n} not in this pack": "{n} absents de ce pack",
-  Stop: "Arrêter",
   "Only multi-episode torrents are listed: every episode of this season is pulled from the one source you pick.":
     "Seuls les torrents multi-épisodes sont listés : chaque épisode de cette saison est extrait de la source que vous choisissez.",
   "No season pack found for this season. Download episodes one by one instead.":
@@ -98,7 +96,6 @@ const downloads: Record<string, string> = {
   Completed: "Terminé",
   Failed: "Échec",
   Interrupted: "Interrompu",
-  Remove: "Retirer",
   "In the cache, click to keep this file": "Dans le cache, clique pour garder ce fichier",
   "In the cache  ·  click to keep this file": "Dans le cache  ·  clique pour garder ce fichier",
   "{title} leaves the cache in {minutes} min": "{title} quitte le cache dans {minutes} min",

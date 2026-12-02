@@ -1,4 +1,4 @@
-import { TrackerSyncToast } from "@/components/tracker-device-modal";
+import { TrackerSyncToast } from "@/components/tracker-sync-toast";
 import { subscribeSync } from "@/lib/anilist/sync";
 import { useT } from "@/lib/i18n";
 

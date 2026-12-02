@@ -48,7 +48,6 @@ const appearance: Record<string, string> = {
   "Release to add it to your library": "Relâchez pour l’ajouter à votre bibliothèque",
   "Drop a theme file here or click to browse.": "Déposez un fichier de thème ici ou cliquez pour le choisir.",
   "Built-in": "Intégré",
-  Featured: "À la une",
   Template: "Modèle",
   Yours: "Personnel",
 };

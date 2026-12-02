@@ -120,7 +120,6 @@ const sweep3: Record<string, string> = {
   "Diagonal stripes across the fill, retro vibe.": "Rayures diagonales sur le remplissage, ambiance rétro.",
   "Rainbow": "Arc-en-ciel",
   "Six horizontal stripes. Pairs with nyan cat dot.": "Six bandes horizontales. Va avec le curseur Nyan Cat.",
-  "Circle": "Cercle",
   "The default round dot.": "Le point rond par défaut.",
   "Square": "Carré",
   "Rounded square in the same color.": "Carré arrondi de la même couleur.",
@@ -215,7 +214,6 @@ const sweep3: Record<string, string> = {
   "Mute or unmute audio.": "Coupe ou rétablit le son.",
   "MyAnimeList scores for anime titles.": "Notes MyAnimeList pour les animes.",
   "NAVIGATION": "NAVIGATION",
-  "Navigation": "Navigation",
   "Night mode": "Mode nuit",
   "No Cloudflare accounts found for this token.": "Aucun compte Cloudflare trouvé pour ce jeton.",
   "Off (use CPU)": "Désactivé (processeur)",
@@ -304,7 +302,6 @@ const sweep3: Record<string, string> = {
   "Previous episodes": "Épisodes précédents",
   "More episodes": "Plus d'épisodes",
   // Font pairs
-  "Geist Serif for titles, Geist for text.": "Geist Serif pour les titres et Geist pour le texte.",
   "Humanist serif, warm sans.": "Serif humaniste, sans chaleureuse.",
   // Calendar months and weekdays
   "January": "Janvier",

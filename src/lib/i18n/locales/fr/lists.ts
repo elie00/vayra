@@ -15,17 +15,10 @@ const lists: Record<string, string> = {
     "Collez une liste publique depuis Trakt, MDBList, TMDB, Letterboxd, IMDb ou MyAnimeList. VAYRA récupère les titres et garde des visuels impeccables.",
 
   "Every collection": "Toutes les collections",
-  "Every saga in one place. Search anything: if it exists, it's here.":
-    "Toutes les sagas au même endroit. Cherchez n'importe quoi : si cela existe, c'est ici.",
-  "Search every collection on TMDB...": "Rechercher dans toutes les collections TMDB...",
-  "That's every collection TMDB knows about.": "C'est toutes les collections que TMDB connaît.",
-  "That's every {category} collection we could find.":
-    "C'est toutes les collections {category} qu'on a pu trouver.",
 
   Title: "Titre",
   Source: "Source",
   "From {source}": "Depuis {source}",
-  "Name (optional)": "Nom (facultatif)",
   Size: "Taille",
   "Custom length": "Durée personnalisée",
   "Around {min} min": "Environ {min} min",

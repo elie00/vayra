@@ -2,7 +2,6 @@ const library: Record<string, string> = {
   "My library": "مكتبتي",
   "Your collection.": "مجموعتك.",
   "Watchlist is what you've saved for later. History is everything you've watched. Local is files on your computer.": "قائمة المشاهدة هي ما حفظته لوقت لاحق. السجل هو كل ما شاهدته. المحلّي هي الملفات الموجودة على جهازك.",
-  History: "السجل",
   Local: "المحلّي",
   Watchlist: "قائمة المشاهدة",
   "Watchlist only": "قائمة المشاهدة فقط",
@@ -15,7 +14,6 @@ const library: Record<string, string> = {
   "Remove from library": "إزالة من المكتبة",
   "Confirm remove from library": "تأكيد الإزالة من المكتبة",
   "Confirm remove": "تأكيد الإزالة",
-  Watched: "تمت المشاهدة",
   "Watched {ago}": "تمت المشاهدة {ago}",
 
   "No history yet": "لا يوجد سجلّ بعد",
@@ -69,7 +67,6 @@ const library: Record<string, string> = {
 
   Watching: "قيد المشاهدة",
   "Plan to Watch": "خطة للمشاهدة",
-  Completed: "مكتمل",
   Rewatching: "إعادة مشاهدة",
   "On Hold": "متوقّف مؤقتًا",
   Dropped: "مهجور",

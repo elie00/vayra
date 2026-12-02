@@ -90,7 +90,6 @@ const addons: Record<string, string> = {
     "Attention : quelques addons (comme AIOStatus) ne se pré-remplissent pas depuis l'URL. Si le formulaire s'ouvre vide, collez l'URL du manifest existant dans leur champ « Import from URL » pour restaurer vos réglages.",
   "Or paste the install link manually": "Ou colle le lien d'installation manuellement",
   Read: "Lire",
-  Continue: "Continuer",
   Reading: "Lecture",
   "Couldn't read that addon URL.": "Impossible de lire cette URL d'addon.",
   "Reading manifest": "Lecture du manifest",
@@ -153,7 +152,6 @@ const addons: Record<string, string> = {
 
   "Catalogs & metadata": "Catalogues et métadonnées",
   Streams: "Streams",
-  Sports: "Sports",
   Tools: "Outils",
 
   Documentation: "Documentation",
@@ -165,7 +163,6 @@ const addons: Record<string, string> = {
   "No velocity data yet": "Aucune donnée de progression pour l'instant",
   "Trending tracks star growth across your VAYRA visits. Open the addons page again tomorrow and the top risers will appear here.":
     "Les tendances suivent la croissance des étoiles au fil de vos visites de VAYRA. Rouvrez la page des addons demain et les plus fortes progressions apparaîtront ici.",
-  New: "Nouveau",
 
   "Organize addons": "Organiser les addons",
   "Back to addons": "Retour aux addons",
@@ -233,21 +230,8 @@ const addons: Record<string, string> = {
   "{names} +{n} more": "{names} +{n} autres",
   Restore: "Restaurer",
 
-  Cancel: "Annuler",
-  Close: "Fermer",
-  Done: "Terminé",
   Copied: "Copié",
-  "Copy URL": "Copier l'URL",
-  Hide: "Masquer",
-  Manage: "Gérer",
-  Retry: "Réessayer",
-  "Try again": "Réessayer",
-  Remove: "Retirer",
-  "Show less": "Voir moins",
-  "Move up": "Monter",
-  "Move down": "Descendre",
   "See all ({n})": "Tout voir ({n})",
-  Anime: "Animés",
   "Loading…": "Chargement…",
   "Untitled addon": "Addon sans titre",
   "Paste manifest URL or stremio:// link": "Collez l'URL du manifest ou un lien stremio://",
