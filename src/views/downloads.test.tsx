@@ -134,11 +134,13 @@ it("selects every episode of a show at once", async () => {
   expect(host.querySelector('input[type="checkbox"]')).toBeNull();
 });
 
-it("hides redundant status pills on downloading and done rows while keeping paused/error pills", async () => {
+it("hides top status pills on all download rows while keeping inline status details", async () => {
   mocks.items = [
     { id: "d1", metaId: "m1", title: "Active Movie", season: null, status: "downloading", ratio: 0.25, receivedBytes: 100, totalBytes: 400, bytesPerSec: 10, path: "/a.mkv", startedAt: 1 } as DownloadItem,
     { id: "d2", metaId: "m2", title: "Ready Movie", season: null, status: "done", ratio: 1, receivedBytes: 400, totalBytes: 400, bytesPerSec: 0, path: "/b.mkv", startedAt: 2 } as DownloadItem,
     { id: "d3", metaId: "m3", title: "Paused Movie", season: null, status: "paused", ratio: 0.5, receivedBytes: 200, totalBytes: 400, bytesPerSec: 0, path: "/c.mkv", startedAt: 3 } as DownloadItem,
+    { id: "d4", metaId: "m4", title: "Waiting Film", season: null, status: "queued", ratio: 0, receivedBytes: 0, totalBytes: null, bytesPerSec: 0, path: "/d.mkv", startedAt: 4 } as DownloadItem,
+    { id: "d5", metaId: "m5", title: "Failed Film", season: null, status: "error", ratio: 0.1, receivedBytes: 40, totalBytes: 400, bytesPerSec: 0, error: "timeout", path: "/e.mkv", startedAt: 5 } as DownloadItem,
   ];
   await act(async () => root.render(<DownloadsView />));
   const rows = Array.from(host.querySelectorAll("li"));
@@ -146,7 +148,11 @@ it("hides redundant status pills on downloading and done rows while keeping paus
   expect(rowByTitle("Active Movie").textContent).not.toContain("Downloading");
   expect(rowByTitle("Ready Movie").textContent).not.toContain("Ready to watch");
   expect(rowByTitle("Ready Movie").textContent).toContain("Saved");
-  expect(rowByTitle("Paused Movie").textContent).toContain("Download paused");
+  expect(rowByTitle("Paused Movie").textContent).not.toContain("Download paused");
+  expect(rowByTitle("Paused Movie").textContent).toContain("Paused at {pct}%");
+  expect(rowByTitle("Waiting Film").textContent).not.toContain("Queued");
+  expect(rowByTitle("Waiting Film").textContent).toContain("Waiting for a free slot");
+  expect(rowByTitle("Failed Film").textContent).not.toContain("Needs retry");
 });
 
 it("returns to the originating show when clicking the show group header", async () => {
