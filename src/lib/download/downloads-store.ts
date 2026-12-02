@@ -6,7 +6,13 @@ import { emitAppFeedback } from "@/lib/app-feedback";
 import { t } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
-import { releaseTorrentForDownload, resolveCurrentEngineUrl, retainTorrentForDownload } from "@/lib/torrent/local-engine";
+import {
+  engineFileFromUrl,
+  releaseTorrentForDownload,
+  resolveCurrentEngineUrl,
+  retainTorrentForDownload,
+  torrentEngineStats,
+} from "@/lib/torrent/local-engine";
 import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { buildDefaultFilename, sanitizeName } from "./filename";
 import { DEFAULT_DOWNLOAD_POLICY, remainingBudget, sanitizeDownloadPolicy, type DownloadPolicy } from "./policy";
@@ -47,12 +53,25 @@ export type DownloadItem = {
   startedAt: number;
 };
 
+export type DownloadFallbackResult = {
+  url: string;
+  headers?: Record<string, string> | null;
+  streamLabel?: string | null;
+};
+
+export type DownloadFallbackCandidate = {
+  label: string | null;
+  resolve: () => Promise<DownloadFallbackResult | null>;
+};
+
 type EnqueueArgs = {
   meta: Meta;
   episode?: PlayEpisode;
   streamLabel?: string | null;
   url: string;
   headers?: Record<string, string> | null;
+  /** Alternative sources to try automatically if a torrent stalls. */
+  fallbacks?: DownloadFallbackCandidate[];
   /** A path chosen in the save dialog; existing files still receive a suffix. */
   destinationPath?: string;
 };
@@ -95,6 +114,10 @@ export function prioritizeDownload(id: string): void {
  * request holds a connection open the whole time.
  */
 export const MAX_ACTIVE_DOWNLOADS = 3;
+export const MAX_ACTIVE_TORRENT_DOWNLOADS = 2;
+export const STALL_CHECK_INTERVAL_MS = 5_000;
+export const STALL_GRACE_MS = 40_000;
+export const STALL_MIN_BPS = 150 * 1024;
 
 // Downloads accepted but not started yet, oldest first, with the headers their
 // request needs once a slot frees up.
@@ -103,6 +126,10 @@ const waitingHeaders = new Map<string, Record<string, string> | undefined>();
 // Authorization headers are not persisted, but must survive a pause during the
 // current session so resuming the same protected source still works.
 const requestHeaders = new Map<string, Record<string, string> | undefined>();
+const downloadFallbacks = new Map<string, DownloadFallbackCandidate[]>();
+const stallWatchdogs = new Map<string, ReturnType<typeof setInterval>>();
+const lastProgressAt = new Map<string, number>();
+const switchingSource = new Set<string>();
 const resumeWhenSettled = new Set<string>();
 const removals = new Map<string, Promise<boolean>>();
 
@@ -294,6 +321,9 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
     };
     items.set(id, { ...item, status: "queued" });
     requestHeaders.set(id, headers);
+    if (args.fallbacks && args.fallbacks.length > 0) {
+      downloadFallbacks.set(id, [...args.fallbacks]);
+    }
     rebuild();
     // The player may close even while this transfer waits for a queue slot.
     // Register ownership now, not only when its HTTP copy begins.
@@ -309,6 +339,123 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
   } finally {
     releasePath(path);
   }
+}
+
+function activeTorrentCount(): number {
+  let count = 0;
+  for (const id of handles.keys()) {
+    const item = items.get(id);
+    if (item && isLocalEngineUrl(item.url)) count += 1;
+  }
+  return count;
+}
+
+function canStartItem(item: DownloadItem): boolean {
+  if (handles.size >= policy.concurrent) return false;
+  if (isLocalEngineUrl(item.url)) {
+    return activeTorrentCount() < Math.min(policy.concurrent, MAX_ACTIVE_TORRENT_DOWNLOADS);
+  }
+  return true;
+}
+
+function stopStallWatchdog(id: string): void {
+  const timer = stallWatchdogs.get(id);
+  if (timer) {
+    clearInterval(timer);
+    stallWatchdogs.delete(id);
+  }
+  lastProgressAt.delete(id);
+}
+
+async function tryFallbackSource(id: string): Promise<void> {
+  if (switchingSource.has(id)) return;
+  const candidates = downloadFallbacks.get(id);
+  if (!candidates || candidates.length === 0) return;
+
+  stopStallWatchdog(id);
+  switchingSource.add(id);
+  try {
+    let chosen: { candidate: DownloadFallbackCandidate; result: DownloadFallbackResult } | null = null;
+    while (candidates.length > 0) {
+      const currentItem = items.get(id);
+      if (!currentItem || currentItem.status !== "downloading") return;
+      const candidate = candidates.shift()!;
+      const resolved = await candidate.resolve().catch(() => null);
+      if (!resolved || !resolved.url || resolved.url === currentItem.url) continue;
+      chosen = { candidate, result: resolved };
+      break;
+    }
+
+    const currentItem = items.get(id);
+    if (!chosen || !currentItem || currentItem.status !== "downloading") return;
+
+    const targetLabel = chosen.result.streamLabel || chosen.candidate.label || "une autre source";
+    emitAppFeedback({
+      kind: "info",
+      text: `Source lente détectée — bascule vers ${targetLabel}…`,
+    });
+
+    const oldHandle = handles.get(id);
+    oldHandle?.abort();
+    if (oldHandle) await oldHandle.promise.catch(() => {});
+    await releaseTorrentForDownload(id);
+
+    const latest = items.get(id);
+    if (!latest || ["paused", "canceled", "removing", "removal-error"].includes(latest.status)) {
+      return;
+    }
+
+    const nextHeaders = chosen.result.headers ? { ...chosen.result.headers } : undefined;
+    requestHeaders.set(id, nextHeaders);
+    patch(id, {
+      url: chosen.result.url,
+      streamLabel: chosen.result.streamLabel ?? chosen.candidate.label ?? latest.streamLabel,
+      receivedBytes: 0,
+      totalBytes: null,
+      ratio: 0,
+      bytesPerSec: 0,
+      error: null,
+      status: "downloading",
+    });
+    switchingSource.delete(id);
+    beginDownload(id, nextHeaders);
+  } finally {
+    switchingSource.delete(id);
+  }
+}
+
+function startStallWatchdog(id: string, url: string): void {
+  stopStallWatchdog(id);
+  if (!isLocalEngineUrl(url)) return;
+  const candidates = downloadFallbacks.get(id);
+  if (!candidates || candidates.length === 0) return;
+  lastProgressAt.set(id, Date.now());
+  const timer = setInterval(() => {
+    void (async () => {
+      const item = items.get(id);
+      if (!item || item.status !== "downloading" || switchingSource.has(id)) {
+        stopStallWatchdog(id);
+        return;
+      }
+      const remaining = downloadFallbacks.get(id);
+      if (!remaining || remaining.length === 0) {
+        stopStallWatchdog(id);
+        return;
+      }
+      const stalledFor = Date.now() - (lastProgressAt.get(id) ?? item.startedAt);
+      if (stalledFor < STALL_GRACE_MS) return;
+      const file = engineFileFromUrl(item.url);
+      if (file) {
+        const stats = await torrentEngineStats(file.infoHash, file.fileIdx).catch(() => null);
+        if (stats && stats.peers >= 3 && stats.downloadSpeed >= STALL_MIN_BPS) {
+          lastProgressAt.set(id, Date.now());
+          return;
+        }
+      }
+      await tryFallbackSource(id);
+    })();
+  }, STALL_CHECK_INTERVAL_MS);
+  stallWatchdogs.set(id, timer);
 }
 
 // Tauri rejects commands with a plain string; keep it rather than a generic label.
@@ -330,6 +477,7 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
   if (available !== undefined) reserved.set(id, available);
   let transport: DownloadHandle | undefined;
   let canceled = false;
+  startStallWatchdog(id, url);
   const handle: DownloadHandle = {
     abort: () => { canceled = true; transport?.abort(); },
     promise: (async () => {
@@ -344,6 +492,7 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
       if (canceled) {
         const error = new Error("Download canceled"); error.name = "AbortError"; throw error;
       }
+      let prevReceived = item.receivedBytes;
       transport = startDownload(id, effectiveUrl, path, (p) => {
         if (maxBytes !== undefined) reserved.set(id, Math.max(0, Math.min(p.totalBytes ?? maxBytes, maxBytes) - p.receivedBytes));
         const now = Date.now();
@@ -352,6 +501,10 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
         if (s && now - s.at >= 500) {
           bps = ((p.receivedBytes - s.bytes) / (now - s.at)) * 1000;
           speed.set(id, { bytes: p.receivedBytes, at: now });
+        }
+        if (bps >= STALL_MIN_BPS || p.receivedBytes - prevReceived >= STALL_MIN_BPS) {
+          lastProgressAt.set(id, now);
+          prevReceived = p.receivedBytes;
         }
         patch(id, {
           receivedBytes: p.receivedBytes,
@@ -373,16 +526,18 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
   handles.set(id, handle);
   handle.promise
     .then(() => {
-      if (items.get(id)?.status === "removing") return;
+      if (items.get(id)?.status === "removing" || switchingSource.has(id)) return;
       patch(id, { status: "done", ratio: 1, bytesPerSec: 0 });
       requestHeaders.delete(id);
+      downloadFallbacks.delete(id);
     })
     .catch((e: unknown) => {
-      if (items.get(id)?.status === "removing") return;
+      if (items.get(id)?.status === "removing" || switchingSource.has(id)) return;
       if (e instanceof Error && e.name === "AbortError") {
         if (items.get(id)?.status !== "paused") {
           patch(id, { status: "canceled", bytesPerSec: 0 });
           requestHeaders.delete(id);
+          downloadFallbacks.delete(id);
         }
         return;
       }
@@ -392,6 +547,8 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
       reserved.delete(id);
       handles.delete(id);
       speed.delete(id);
+      stopStallWatchdog(id);
+      if (switchingSource.has(id)) return;
       const status = items.get(id)?.status;
       if (!status || status === "done" || status === "canceled") await releaseTorrentForDownload(id);
       if (resumeWhenSettled.delete(id) && items.get(id)?.status === "paused") {
@@ -406,7 +563,7 @@ function startOrQueue(id: string): void {
   if (!item || handles.has(id)) return;
   speed.set(id, { bytes: item.receivedBytes, at: Date.now() });
   const budget = remainingBudget(policy, [...items.values()].map((d) => d.receivedBytes), [...reserved.values()]);
-  if (handles.size < policy.concurrent && (budget === undefined || budget > 0 || handles.size === 0)) {
+  if (canStartItem(item) && (budget === undefined || budget > 0 || handles.size === 0)) {
     patch(id, { status: "downloading", error: null, bytesPerSec: 0 });
     beginDownload(id, requestHeaders.get(id));
     return;
@@ -422,11 +579,25 @@ function pump(): void {
   while (handles.size < policy.concurrent) {
     const available = remainingBudget(policy, [...items.values()].map((d) => d.receivedBytes), [...reserved.values()]);
     if (available !== undefined && available <= 0) return;
-    const id = waiting.shift();
-    if (id === undefined) return;
+    let pickedIndex = -1;
+    for (let i = 0; i < waiting.length; ) {
+      const candidateId = waiting[i];
+      const candidateItem = items.get(candidateId);
+      if (!candidateItem || candidateItem.status !== "queued") {
+        waiting.splice(i, 1);
+        waitingHeaders.delete(candidateId);
+        continue;
+      }
+      if (canStartItem(candidateItem)) {
+        pickedIndex = i;
+        break;
+      }
+      i += 1;
+    }
+    if (pickedIndex < 0) return;
+    const [id] = waiting.splice(pickedIndex, 1);
     const headers = waitingHeaders.get(id);
     waitingHeaders.delete(id);
-    if (items.get(id)?.status !== "queued") continue;
     patch(id, { status: "downloading" });
     beginDownload(id, headers);
   }
@@ -440,6 +611,8 @@ function dropFromQueue(id: string): void {
 
 export function cancelDownload(id: string): void {
   if (["removing", "removal-error"].includes(items.get(id)?.status ?? "")) return;
+  stopStallWatchdog(id);
+  downloadFallbacks.delete(id);
   const handle = handles.get(id);
   if (handle) {
     resumeWhenSettled.delete(id);
@@ -460,6 +633,7 @@ export function cancelDownload(id: string): void {
 export function pauseDownload(id: string): void {
   const item = items.get(id);
   if (!item || (item.status !== "downloading" && item.status !== "queued")) return;
+  stopStallWatchdog(id);
   if (item.status === "queued") dropFromQueue(id);
   patch(id, { status: "paused", bytesPerSec: 0 });
   handles.get(id)?.abort();
@@ -485,6 +659,8 @@ export function removeDownload(id: string): Promise<boolean> {
   // Retain ownership while the native task stops and deletion is in flight.
   // Otherwise a new enqueue could take the name and be deleted by this one.
   for (const path of downloadPaths(item.path)) reservedPaths.add(path);
+  stopStallWatchdog(id);
+  downloadFallbacks.delete(id);
   resumeWhenSettled.delete(id);
   requestHeaders.delete(id);
   patch(id, { status: "removing", error: null, bytesPerSec: 0 });

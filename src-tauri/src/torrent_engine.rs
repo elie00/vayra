@@ -228,7 +228,7 @@ fn cached_file(info_hash: &str, file_idx: usize) -> Option<PathBuf> {
 }
 
 /// The torrent file a local engine stream URL serves.
-fn parse_stream_url(url: &str) -> Option<(String, usize)> {
+pub fn parse_stream_url(url: &str) -> Option<(String, usize)> {
     let rest = url
         .strip_prefix("http://127.0.0.1:")
         .or_else(|| url.strip_prefix("http://localhost:"))?;
@@ -242,6 +242,95 @@ fn parse_stream_url(url: &str) -> Option<(String, usize)> {
         return None;
     }
     Some((hash.to_ascii_lowercase(), idx.parse().ok()?))
+}
+
+pub struct TorrentFileProgress {
+    pub received: u64,
+    pub total: u64,
+    pub finished: bool,
+    pub error: Option<String>,
+    pub cache_path: Option<PathBuf>,
+}
+
+pub fn has_torrent(info_hash: &str) -> bool {
+    let Some(session) = current_session() else {
+        return false;
+    };
+    let Ok(id) = TorrentIdOrHash::parse(info_hash) else {
+        return false;
+    };
+    session.get(id).is_some()
+}
+
+fn direct_complete_file_path(
+    handle: &librqbit::ManagedTorrent,
+    file_idx: usize,
+    expected_len: u64,
+) -> Option<PathBuf> {
+    let dir = current_dir()?;
+    let rel = handle
+        .with_metadata(|m| {
+            let folder = match (m.file_infos.len() > 1, m.info.name()) {
+                (false, _) => PathBuf::new(),
+                (true, Some(name)) if !name.is_empty() => PathBuf::from(name.as_ref()),
+                (true, _) => return None,
+            };
+            m.file_infos.get(file_idx).map(|fi| folder.join(&fi.relative_filename))
+        })
+        .ok()
+        .flatten()?;
+    let full = dir.join(rel);
+    let meta = std::fs::metadata(&full).ok()?;
+    (meta.is_file() && meta.len() == expected_len).then_some(full)
+}
+
+/// Ensure a torrent file is selected and actively downloading in parallel
+/// (rarest-first) directly in librqbit without sequential `/stream/` throttling.
+pub async fn ensure_file_downloading(info_hash: &str, file_idx: usize) -> Result<u64, String> {
+    let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
+    let id = TorrentIdOrHash::parse(info_hash).map_err(|e| e.to_string())?;
+    let handle = session.get(id).ok_or_else(|| "no torrent".to_string())?;
+    remember_saved(info_hash, &[file_idx]);
+    apply_selection(info_hash, wanted_files(info_hash, None)).await?;
+    let total = handle
+        .with_metadata(|m| m.file_infos.get(file_idx).map(|fi| fi.len))
+        .map_err(|e| format!("{e:#}"))?
+        .ok_or_else(|| "torrent file index out of bounds".to_string())?;
+    Ok(total)
+}
+
+pub fn poll_file_progress(info_hash: &str, file_idx: usize) -> Result<TorrentFileProgress, String> {
+    let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
+    let id = TorrentIdOrHash::parse(info_hash).map_err(|e| e.to_string())?;
+    let handle = session.get(id).ok_or_else(|| "no torrent".to_string())?;
+    let s = handle.stats();
+    let error = if let Some(err) = s.error.clone() {
+        Some(err)
+    } else if matches!(s.state, librqbit::TorrentStatsState::Error) {
+        Some("Torrent engine error".to_string())
+    } else {
+        None
+    };
+    let total = handle
+        .with_metadata(|m| m.file_infos.get(file_idx).map(|fi| fi.len))
+        .ok()
+        .flatten()
+        .unwrap_or(s.total_bytes);
+    let received = s.file_progress.get(file_idx).copied().unwrap_or(0).min(total);
+    let finished = total > 0 && received >= total;
+    let cache_path = if finished {
+        cached_file(info_hash, file_idx)
+            .or_else(|| direct_complete_file_path(&handle, file_idx, total))
+    } else {
+        None
+    };
+    Ok(TorrentFileProgress {
+        received,
+        total,
+        finished,
+        error,
+        cache_path,
+    })
 }
 
 /// The complete copy in the cache of the file a local engine stream URL serves, so a
@@ -421,6 +510,7 @@ async fn init_unlocked(app: AppHandle) -> Result<() , String> {
     let max_gb = cfg.max_gb.unwrap_or(0);
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         std::fs::create_dir_all(&prep_dir).map_err(|e| e.to_string())?;
+        trackers::load_cached(&prep_dir);
         cache_sweep::run(&prep_dir, retention, max_gb);
         for hash in persistence::drop_torrents_without_metadata(&prep_dir) {
             eprintln!(
@@ -433,6 +523,7 @@ async fn init_unlocked(app: AppHandle) -> Result<() , String> {
     })
     .await
     .map_err(|e| format!("engine prep join: {e}"))??;
+    trackers::spawn_refresh(dir.clone());
     let session_fut = async {
         match new_session(&dir, true, true, true).await {
             Ok(s) => Ok((s, 1u8)),
@@ -614,12 +705,10 @@ fn free_listen_port() -> u16 {
 
 fn peer_opts() -> PeerConnectionOptions {
     PeerConnectionOptions {
-        connect_timeout: Some(Duration::from_secs(4)),
-        // A connected peer may be temporarily choked or serving other clients.
-        // Keep the short TCP connect budget, but allow idle established peers
-        // time to contribute instead of repeatedly reconnecting after 10s.
-        read_write_timeout: Some(Duration::from_secs(60)),
-        keep_alive_interval: Some(Duration::from_secs(20)),
+        connect_timeout: Some(Duration::from_secs(3)),
+        // Evict stalled/unresponsive peers faster so slots recycle to active seeders.
+        read_write_timeout: Some(Duration::from_secs(20)),
+        keep_alive_interval: Some(Duration::from_secs(10)),
     }
 }
 
@@ -636,7 +725,7 @@ fn add_opts(
         trackers: Some(merge_trackers(trackers)),
         initial_peers: (!seed.is_empty()).then_some(seed),
         peer_opts: Some(peer_opts()),
-        force_tracker_interval: Some(Duration::from_secs(300)),
+        force_tracker_interval: Some(Duration::from_secs(120)),
         ..Default::default()
     }
 }

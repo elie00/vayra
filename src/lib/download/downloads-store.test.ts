@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   downloadDir: vi.fn(),
   retainTorrentForDownload: vi.fn(),
   releaseTorrentForDownload: vi.fn(),
+  torrentEngineStats: vi.fn(),
   removeDownloadFile: vi.fn(),
   downloadFileExists: vi.fn(),
   reveal: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("@/lib/torrent/local-engine", async (orig) => ({
   ...(await orig<typeof import("@/lib/torrent/local-engine")>()),
   retainTorrentForDownload: mocks.retainTorrentForDownload,
   releaseTorrentForDownload: mocks.releaseTorrentForDownload,
+  torrentEngineStats: mocks.torrentEngineStats,
 }));
 
 import type { Meta } from "@/lib/cinemeta";
@@ -34,10 +36,13 @@ import {
   downloadSnapshot,
   enqueueDownload,
   MAX_ACTIVE_DOWNLOADS,
+  MAX_ACTIVE_TORRENT_DOWNLOADS,
   pauseDownload,
   removeDownload,
   resumeDownload,
   revealDownload,
+  STALL_CHECK_INTERVAL_MS,
+  STALL_GRACE_MS,
 } from "./downloads-store";
 
 const meta = { id: "tt1", name: "Show" } as unknown as Meta;
@@ -79,6 +84,7 @@ beforeEach(() => {
   mocks.downloadDir.mockResolvedValue("/dl");
   mocks.downloadFileExists.mockResolvedValue(false);
   mocks.removeDownloadFile.mockResolvedValue(true);
+  mocks.torrentEngineStats.mockResolvedValue(null);
   mocks.startDownload.mockImplementation(() => startable().handle);
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => store.get(k) ?? null,
@@ -566,5 +572,111 @@ describe("removing a download", () => {
     expect(await removeDownload(id)).toBe(true);
     resumeDownload(waitingId);
     expect(mocks.startDownload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("torrent concurrency and stalled fallback", () => {
+  it("caps parallel local-engine torrents without blocking waiting HTTP downloads", async () => {
+    configureDownloads({ concurrent: 3 });
+    const t1 = await enqueueDownload({
+      meta,
+      url: "http://127.0.0.1:42000/stream/1111111111111111111111111111111111111111/0",
+    });
+    const t2 = await enqueueDownload({
+      meta,
+      url: "http://127.0.0.1:42000/stream/2222222222222222222222222222222222222222/0",
+    });
+    const t3 = await enqueueDownload({
+      meta,
+      url: "http://127.0.0.1:42000/stream/3333333333333333333333333333333333333333/0",
+    });
+    const httpId = await enqueueDownload({ meta, url: "https://cdn.example/debrid.mkv" });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(MAX_ACTIVE_TORRENT_DOWNLOADS).toBe(2);
+    expect(downloadSnapshot().find((d) => d.id === t1)?.status).toBe("downloading");
+    expect(downloadSnapshot().find((d) => d.id === t2)?.status).toBe("downloading");
+    expect(downloadSnapshot().find((d) => d.id === t3)?.status).toBe("queued");
+    expect(downloadSnapshot().find((d) => d.id === httpId)?.status).toBe("downloading");
+  });
+
+  it("switches a stalled local-engine torrent to the next working fallback source", async () => {
+    const first = startable();
+    const second = startable();
+    mocks.startDownload
+      .mockReturnValueOnce(first.handle)
+      .mockReturnValueOnce(second.handle);
+    mocks.torrentEngineStats.mockResolvedValue({
+      peers: 0,
+      unchoked: 0,
+      downloaded: 0,
+      downloadSpeed: 0,
+      streamProgress: 0,
+      streamLen: 1000,
+      peerSearchRunning: true,
+      peersSeen: 0,
+      peersDead: 5,
+      peersTrying: 0,
+      finished: false,
+      state: "Live",
+    });
+
+    const id = await enqueueDownload({
+      meta,
+      streamLabel: "1080p Slow P2P",
+      url: "http://127.0.0.1:42000/stream/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/0",
+      fallbacks: [
+        { label: "Dead Mirror", resolve: async () => null },
+        {
+          label: "1080p Fast Debrid",
+          resolve: async () => ({
+            url: "https://cdn.example/fast-debrid.mkv",
+            headers: { Authorization: "Bearer ok" },
+            streamLabel: "1080p Fast Debrid",
+          }),
+        },
+      ],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.startDownload).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(STALL_GRACE_MS + STALL_CHECK_INTERVAL_MS);
+
+    expect(first.handle.abort).toHaveBeenCalledTimes(1);
+    expect(mocks.releaseTorrentForDownload).toHaveBeenCalledWith(id);
+    expect(mocks.feedback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "info",
+        text: expect.stringContaining("1080p Fast Debrid"),
+      }),
+    );
+    expect(mocks.startDownload).toHaveBeenCalledTimes(2);
+    expect(mocks.startDownload.mock.calls[1][1]).toBe("https://cdn.example/fast-debrid.mkv");
+    expect(downloadSnapshot().find((d) => d.id === id)).toMatchObject({
+      status: "downloading",
+      streamLabel: "1080p Fast Debrid",
+    });
+
+    second.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(downloadSnapshot().find((d) => d.id === id)?.status).toBe("done");
+  });
+
+  it("keeps the original torrent running if every fallback fails to resolve", async () => {
+    const first = startable();
+    mocks.startDownload.mockReturnValueOnce(first.handle);
+
+    const id = await enqueueDownload({
+      meta,
+      streamLabel: "1080p Only P2P",
+      url: "http://127.0.0.1:42000/stream/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/0",
+      fallbacks: [{ label: "Unavailable", resolve: async () => null }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(STALL_GRACE_MS + STALL_CHECK_INTERVAL_MS);
+
+    expect(first.handle.abort).not.toHaveBeenCalled();
+    expect(mocks.feedback).not.toHaveBeenCalled();
+    expect(downloadSnapshot().find((d) => d.id === id)?.status).toBe("downloading");
   });
 });

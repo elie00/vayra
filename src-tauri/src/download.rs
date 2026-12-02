@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -45,11 +45,30 @@ enum DownloadEnd {
 const EMIT_INTERVAL_MS: u128 = 250;
 const EMIT_BYTES: u64 = 4 * 1024 * 1024;
 const MIN_VIDEO_BYTES: u64 = 512 * 1024;
+const MULTISEG_MIN_BYTES: u64 = 16 * 1024 * 1024;
+const MULTISEG_LARGE_THRESHOLD: u64 = 100 * 1024 * 1024;
+const MULTISEG_WORKERS_SMALL: usize = 4;
+const MULTISEG_WORKERS_LARGE: usize = 6;
+const MULTISEG_WRITE_BUF: usize = 512 * 1024;
+const MULTISEG_PROBE_TIMEOUT: Duration = Duration::from_secs(8);
+const MULTISEG_PERSIST_MS: u128 = 2_000;
 const BROWSER_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+struct SegmentState {
+    start: u64,
+    end: u64,
+    cursor: u64,
+}
+
 #[derive(Serialize, Deserialize, Default)]
-struct ResumeIdentity { validator: Option<String>, total: Option<u64> }
+struct ResumeIdentity {
+    validator: Option<String>,
+    total: Option<u64>,
+    #[serde(default)]
+    segments: Option<Vec<SegmentState>>,
+}
 
 fn response_validator(headers: &reqwest::header::HeaderMap) -> Option<String> {
     headers.get(reqwest::header::ETAG).and_then(|h| h.to_str().ok())
@@ -323,6 +342,30 @@ async fn run_download(
     on_event: &Channel<DownloadEvent>,
     max_bytes: Option<u64>,
 ) -> Result<(), DownloadEnd> {
+    run_download_inner(
+        url,
+        dest,
+        headers,
+        cancel,
+        on_event,
+        max_bytes,
+        MULTISEG_MIN_BYTES,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_download_inner(
+    url: &str,
+    dest: &str,
+    headers: &HashMap<String, String>,
+    cancel: &Arc<AtomicBool>,
+    on_event: &Channel<DownloadEvent>,
+    max_bytes: Option<u64>,
+    multiseg_min_bytes: u64,
+    allow_multiseg_loopback: bool,
+) -> Result<(), DownloadEnd> {
     let part = format!("{}.part", dest);
     let identity_path = format!("{}.part.vayra-resume.json", dest);
     let saved_identity: ResumeIdentity = tokio::fs::read(&identity_path).await.ok()
@@ -343,6 +386,15 @@ async fn run_download(
     let rewritten_url = crate::torrent_engine::rewrite_stream_url_to_current_port(url);
     let request_url = rewritten_url.as_deref().unwrap_or(url);
 
+    if let Some((info_hash, file_idx)) = crate::torrent_engine::parse_stream_url(request_url) {
+        if crate::torrent_engine::has_torrent(&info_hash) {
+            return download_from_torrent_engine(
+                &info_hash, file_idx, dest, cancel, on_event, max_bytes,
+            )
+            .await;
+        }
+    }
+
     let start_byte = match tokio::fs::metadata(&part).await {
         Ok(meta) => meta.len(),
         Err(_) => 0,
@@ -360,6 +412,95 @@ async fn run_download(
         .build()
         .map_err(|e| DownloadEnd::Failed(format!("client: {}", e)))?;
     let has = |name: &str| headers.keys().any(|k| k.eq_ignore_ascii_case(name));
+
+    let allow_multiseg = (!is_loopback || allow_multiseg_loopback) && !has("range");
+    if allow_multiseg && start_byte > 0 {
+        if let Some(saved_segments) = saved_identity.segments.clone() {
+            let head_probe = probe_head(&client, request_url, headers).await;
+            let Ok(probe) = head_probe else {
+                return Err(DownloadEnd::Failed(
+                    "Source changed or resuming unsupported. The partial file was preserved.".to_string(),
+                ));
+            };
+            if !same_identity(&saved_identity, &probe.validator, probe.total) {
+                return Err(DownloadEnd::Failed(
+                    "Source changed or resuming unsupported. The partial file was preserved.".to_string(),
+                ));
+            }
+            let total = probe.total.or(saved_identity.total).ok_or_else(|| {
+                DownloadEnd::Failed("The source could not confirm the file size".to_string())
+            })?;
+            if max_bytes.is_some_and(|limit| total > limit) {
+                return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
+            }
+            match run_multisegment_download(
+                &client,
+                request_url,
+                dest,
+                &part,
+                &identity_path,
+                headers,
+                probe.validator,
+                total,
+                saved_segments,
+                false,
+                cancel,
+                on_event,
+            )
+            .await
+            {
+                Ok(()) => return Ok(()),
+                Err(MultiSegError::End(end)) => return Err(end),
+                Err(MultiSegError::FallbackSingleStream) => {
+                    return Err(DownloadEnd::Failed(
+                        "Source rejected ranged resume. The partial file was preserved.".to_string(),
+                    ));
+                }
+            }
+        }
+    } else if allow_multiseg && start_byte == 0 {
+        if let Ok(probe) = probe_head(&client, request_url, headers).await {
+            if probe.accepts_ranges
+                && !is_non_video_content_type(&probe.content_type)
+                && probe.total.is_some_and(|t| t >= multiseg_min_bytes)
+            {
+                let total = probe.total.unwrap();
+                if max_bytes.is_some_and(|limit| total > limit) {
+                    return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
+                }
+                let workers = if total >= MULTISEG_LARGE_THRESHOLD {
+                    MULTISEG_WORKERS_LARGE
+                } else {
+                    MULTISEG_WORKERS_SMALL
+                };
+                let segments = build_segments(total, workers);
+                match run_multisegment_download(
+                    &client,
+                    request_url,
+                    dest,
+                    &part,
+                    &identity_path,
+                    headers,
+                    probe.validator,
+                    total,
+                    segments,
+                    true,
+                    cancel,
+                    on_event,
+                )
+                .await
+                {
+                    Ok(()) => return Ok(()),
+                    Err(MultiSegError::End(end)) => return Err(end),
+                    Err(MultiSegError::FallbackSingleStream) => {
+                        let _ = tokio::fs::remove_file(&part).await;
+                        let _ = tokio::fs::remove_file(&identity_path).await;
+                    }
+                }
+            }
+        }
+    }
+
     let mut req = client.get(request_url);
     if !has("accept") {
         req = req.header(reqwest::header::ACCEPT, "*/*");
@@ -452,7 +593,7 @@ async fn run_download(
     if max_bytes.is_some_and(|limit| total.unwrap_or(received) > limit) {
         return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
     }
-    let identity = serde_json::to_vec(&ResumeIdentity { validator, total }).map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
+    let identity = serde_json::to_vec(&ResumeIdentity { validator, total, segments: None }).map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
     tokio::fs::write(&identity_path, identity).await.map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
     let file = if resuming {
         tokio::fs::OpenOptions::new().append(true).open(&part).await
@@ -525,6 +666,608 @@ async fn run_download(
     Ok(())
 }
 
+struct HeadProbe {
+    validator: Option<String>,
+    total: Option<u64>,
+    accepts_ranges: bool,
+    content_type: String,
+}
+
+enum MultiSegError {
+    FallbackSingleStream,
+    End(DownloadEnd),
+}
+
+fn is_non_video_content_type(content_type: &str) -> bool {
+    content_type.starts_with("text/")
+        || content_type.contains("html")
+        || content_type.contains("json")
+        || content_type.contains("xml")
+}
+
+async fn probe_head(
+    client: &reqwest::Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+) -> Result<HeadProbe, ()> {
+    let has = |name: &str| headers.keys().any(|k| k.eq_ignore_ascii_case(name));
+    let mut req = client.head(url);
+    if !has("accept") {
+        req = req.header(reqwest::header::ACCEPT, "*/*");
+    }
+    for (k, v) in headers {
+        req = req.header(k.as_str(), v.as_str());
+    }
+    req = req.header(reqwest::header::ACCEPT_ENCODING, "identity");
+    let resp = tokio::time::timeout(MULTISEG_PROBE_TIMEOUT, req.send())
+        .await
+        .map_err(|_| ())?
+        .map_err(|_| ())?;
+    if !resp.status().is_success() {
+        return Err(());
+    }
+    let accepts_ranges = resp
+        .headers()
+        .get(reqwest::header::ACCEPT_RANGES)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
+    let content_type = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_lowercase();
+    let total = resp
+        .headers()
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.trim().parse::<u64>().ok());
+    let validator = response_validator(resp.headers());
+    Ok(HeadProbe {
+        validator,
+        total,
+        accepts_ranges,
+        content_type,
+    })
+}
+
+fn build_segments(total: u64, workers: usize) -> Vec<SegmentState> {
+    let count = (workers as u64).min(total).max(1) as usize;
+    let base = total / count as u64;
+    let rem = total % count as u64;
+    let mut out = Vec::with_capacity(count);
+    let mut start = 0u64;
+    for i in 0..count {
+        let len = base + if (i as u64) < rem { 1 } else { 0 };
+        let end = start + len - 1;
+        out.push(SegmentState {
+            start,
+            end,
+            cursor: start,
+        });
+        start = end + 1;
+    }
+    out
+}
+
+fn segments_received(segments: &[SegmentState]) -> u64 {
+    segments
+        .iter()
+        .map(|s| {
+            let seg_len = s.end.saturating_sub(s.start).saturating_add(1);
+            s.cursor.saturating_sub(s.start).min(seg_len)
+        })
+        .sum()
+}
+
+fn write_all_at_offset(file: &std::fs::File, buf: &[u8], offset: u64) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::FileExt;
+        file.write_all_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt;
+        let mut written = 0usize;
+        while written < buf.len() {
+            let n = file.seek_write(&buf[written..], offset + written as u64)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "failed to write whole buffer",
+                ));
+            }
+            written += n;
+        }
+        Ok(())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (file, buf, offset);
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "positional writes unsupported on this target",
+        ))
+    }
+}
+
+async fn flush_segment_buffer(
+    file: &Arc<std::fs::File>,
+    seg_states: &Arc<Mutex<Vec<SegmentState>>>,
+    received_total: &Arc<AtomicU64>,
+    idx: usize,
+    offset: u64,
+    buf: Vec<u8>,
+) -> Result<u64, String> {
+    if buf.is_empty() {
+        return Ok(offset);
+    }
+    let len = buf.len() as u64;
+    let f = Arc::clone(file);
+    tokio::task::spawn_blocking(move || write_all_at_offset(&f, &buf, offset))
+        .await
+        .map_err(|e| format!("write join: {}", e))?
+        .map_err(|e| format!("write: {}", e))?;
+    let next_cursor = offset + len;
+    if let Ok(mut guard) = seg_states.lock() {
+        if let Some(seg) = guard.get_mut(idx) {
+            seg.cursor = next_cursor;
+        }
+    }
+    received_total.fetch_add(len, Ordering::Relaxed);
+    Ok(next_cursor)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn download_segment_worker(
+    idx: usize,
+    seg: SegmentState,
+    client: reqwest::Client,
+    url: String,
+    headers: HashMap<String, String>,
+    validator: Option<String>,
+    file: Arc<std::fs::File>,
+    seg_states: Arc<Mutex<Vec<SegmentState>>>,
+    received_total: Arc<AtomicU64>,
+    cancel: Arc<AtomicBool>,
+    abort_all: Arc<AtomicBool>,
+) -> Result<(), MultiSegError> {
+    let mut cur = seg.cursor;
+    if cur > seg.end {
+        return Ok(());
+    }
+    let has = |name: &str| headers.keys().any(|k| k.eq_ignore_ascii_case(name));
+    let mut attempt: u32 = 0;
+
+    while cur <= seg.end {
+        if cancel.load(Ordering::Relaxed) || abort_all.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        let mut req = client.get(&url);
+        if !has("accept") {
+            req = req.header(reqwest::header::ACCEPT, "*/*");
+        }
+        for (k, v) in &headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+        req = req.header(reqwest::header::ACCEPT_ENCODING, "identity");
+        if let Some(val) = validator.as_ref() {
+            req = req.header(reqwest::header::IF_RANGE, val);
+        }
+        req = req.header(reqwest::header::RANGE, format!("bytes={}-{}", cur, seg.end));
+
+        let resp = tokio::select! {
+            biased;
+            _ = wait_cancelled(&cancel) => return Ok(()),
+            _ = wait_cancelled(&abort_all) => return Ok(()),
+            r = req.send() => match r {
+                Ok(resp) => resp,
+                Err(e) => {
+                    attempt += 1;
+                    if attempt <= 2 {
+                        tokio::time::sleep(Duration::from_millis(350 * attempt as u64)).await;
+                        continue;
+                    }
+                    return Err(MultiSegError::End(DownloadEnd::Failed(format!("request: {}", e))));
+                }
+            }
+        };
+
+        let status = resp.status();
+        if status == reqwest::StatusCode::OK
+            || status == reqwest::StatusCode::TOO_MANY_REQUESTS
+            || status == reqwest::StatusCode::SERVICE_UNAVAILABLE
+            || status == reqwest::StatusCode::NOT_IMPLEMENTED
+        {
+            if received_total.load(Ordering::Acquire) == 0 {
+                return Err(MultiSegError::FallbackSingleStream);
+            }
+            return Err(MultiSegError::End(DownloadEnd::Failed(format!(
+                "HTTP {}",
+                status.as_u16()
+            ))));
+        }
+        if status != reqwest::StatusCode::PARTIAL_CONTENT {
+            return Err(MultiSegError::End(DownloadEnd::Failed(format!(
+                "HTTP {}",
+                status.as_u16()
+            ))));
+        }
+        let expected_len = seg.end - cur + 1;
+        let range_ok = resp
+            .headers()
+            .get(reqwest::header::CONTENT_RANGE)
+            .and_then(|h| h.to_str().ok())
+            .and_then(|h| valid_partial_range(h, cur, resp.content_length().or(Some(expected_len))))
+            .is_some();
+        if !range_ok {
+            if received_total.load(Ordering::Acquire) == 0 {
+                return Err(MultiSegError::FallbackSingleStream);
+            }
+            return Err(MultiSegError::End(DownloadEnd::Failed(
+                "The source returned an invalid segment range".to_string(),
+            )));
+        }
+
+        let mut stream = resp.bytes_stream();
+        let mut buf: Vec<u8> = Vec::with_capacity(MULTISEG_WRITE_BUF);
+        let mut stream_err: Option<String> = None;
+
+        loop {
+            let next = tokio::select! {
+                biased;
+                _ = wait_cancelled(&cancel) => break,
+                _ = wait_cancelled(&abort_all) => break,
+                n = stream.next() => n,
+            };
+            let Some(chunk_res) = next else { break };
+            let bytes = match chunk_res {
+                Ok(b) => b,
+                Err(e) => {
+                    stream_err = Some(format!("stream: {}", e));
+                    break;
+                }
+            };
+            let remaining = (seg.end + 1)
+                .saturating_sub(cur + buf.len() as u64) as usize;
+            if remaining == 0 {
+                break;
+            }
+            let take = bytes.len().min(remaining);
+            buf.extend_from_slice(&bytes[..take]);
+            if buf.len() >= MULTISEG_WRITE_BUF || cur + buf.len() as u64 > seg.end {
+                let to_write = std::mem::take(&mut buf);
+                cur = flush_segment_buffer(&file, &seg_states, &received_total, idx, cur, to_write)
+                    .await
+                    .map_err(|m| MultiSegError::End(DownloadEnd::Failed(m)))?;
+            }
+            if cur > seg.end {
+                break;
+            }
+        }
+
+        if !buf.is_empty() {
+            cur = flush_segment_buffer(&file, &seg_states, &received_total, idx, cur, buf)
+                .await
+                .map_err(|m| MultiSegError::End(DownloadEnd::Failed(m)))?;
+        }
+
+        if cancel.load(Ordering::Relaxed) || abort_all.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        if let Some(err_msg) = stream_err {
+            attempt += 1;
+            if attempt <= 2 {
+                tokio::time::sleep(Duration::from_millis(350 * attempt as u64)).await;
+                continue;
+            }
+            return Err(MultiSegError::End(DownloadEnd::Failed(err_msg)));
+        }
+        if cur <= seg.end {
+            attempt += 1;
+            if attempt <= 2 {
+                tokio::time::sleep(Duration::from_millis(350 * attempt as u64)).await;
+                continue;
+            }
+            return Err(MultiSegError::End(DownloadEnd::Failed(
+                "The segment ended before completion. Resume the download to continue.".to_string(),
+            )));
+        }
+    }
+    Ok(())
+}
+
+async fn persist_multiseg_identity(
+    identity_path: &str,
+    validator: &Option<String>,
+    total: u64,
+    seg_states: &Arc<Mutex<Vec<SegmentState>>>,
+) -> Result<(), DownloadEnd> {
+    let snapshot = seg_states
+        .lock()
+        .map(|g| g.clone())
+        .map_err(|_| DownloadEnd::Failed("Could not lock resume state".to_string()))?;
+    let payload = serde_json::to_vec(&ResumeIdentity {
+        validator: validator.clone(),
+        total: Some(total),
+        segments: Some(snapshot),
+    })
+    .map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
+    tokio::fs::write(identity_path, payload)
+        .await
+        .map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_multisegment_download(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &str,
+    part: &str,
+    identity_path: &str,
+    headers: &HashMap<String, String>,
+    validator: Option<String>,
+    total: u64,
+    segments: Vec<SegmentState>,
+    fresh: bool,
+    cancel: &Arc<AtomicBool>,
+    on_event: &Channel<DownloadEvent>,
+) -> Result<(), MultiSegError> {
+    let part_owned = part.to_string();
+    let std_file = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(&part_owned)?;
+        if fresh || f.metadata()?.len() < total {
+            f.set_len(total)?;
+        }
+        Ok(f)
+    })
+    .await
+    .map_err(|e| MultiSegError::End(DownloadEnd::Failed(format!("open join: {}", e))))?
+    .map_err(|e| MultiSegError::End(DownloadEnd::Failed(format!("open: {}", e))))?;
+
+    let file = Arc::new(std_file);
+    let resumed = segments_received(&segments);
+    let received_total = Arc::new(AtomicU64::new(resumed));
+    let seg_states = Arc::new(Mutex::new(segments.clone()));
+    let abort_all = Arc::new(AtomicBool::new(false));
+
+    persist_multiseg_identity(identity_path, &validator, total, &seg_states)
+        .await
+        .map_err(MultiSegError::End)?;
+
+    let _ = on_event.send(DownloadEvent::Started {
+        total: Some(total),
+        resumed,
+    });
+    eprintln!(
+        "[harbor::download] multiseg ({} workers) GET {} total={} resumed={}",
+        segments.len(),
+        log_host(url),
+        total,
+        resumed
+    );
+
+    let mut join_set = tokio::task::JoinSet::new();
+    for (idx, seg) in segments.into_iter().enumerate() {
+        if seg.cursor > seg.end {
+            continue;
+        }
+        join_set.spawn(download_segment_worker(
+            idx,
+            seg,
+            client.clone(),
+            url.to_string(),
+            headers.clone(),
+            validator.clone(),
+            Arc::clone(&file),
+            Arc::clone(&seg_states),
+            Arc::clone(&received_total),
+            Arc::clone(cancel),
+            Arc::clone(&abort_all),
+        ));
+    }
+
+    let mut tick = tokio::time::interval(Duration::from_millis(250));
+    let mut last_emitted = resumed;
+    let mut last_emit_at = Instant::now();
+    let mut last_persist_at = Instant::now();
+    let mut failure: Option<MultiSegError> = None;
+
+    while !join_set.is_empty() {
+        tokio::select! {
+            biased;
+            _ = wait_cancelled(cancel) => {
+                abort_all.store(true, Ordering::Release);
+                while join_set.join_next().await.is_some() {}
+                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                return Err(MultiSegError::End(DownloadEnd::Canceled(received_total.load(Ordering::Relaxed))));
+            }
+            joined = join_set.join_next() => {
+                match joined {
+                    Some(Ok(Ok(()))) => {}
+                    Some(Ok(Err(err))) => {
+                        if failure.is_none() {
+                            failure = Some(err);
+                            abort_all.store(true, Ordering::Release);
+                        }
+                    }
+                    Some(Err(join_err)) => {
+                        if failure.is_none() {
+                            failure = Some(MultiSegError::End(DownloadEnd::Failed(format!("worker: {}", join_err))));
+                            abort_all.store(true, Ordering::Release);
+                        }
+                    }
+                    None => break,
+                }
+            }
+            _ = tick.tick() => {
+                let current = received_total.load(Ordering::Relaxed);
+                if current != last_emitted || last_emit_at.elapsed().as_millis() >= EMIT_INTERVAL_MS {
+                    let _ = on_event.send(DownloadEvent::Progress {
+                        received: current,
+                        total: Some(total),
+                    });
+                    last_emitted = current;
+                    last_emit_at = Instant::now();
+                }
+                if last_persist_at.elapsed().as_millis() >= MULTISEG_PERSIST_MS {
+                    let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                    last_persist_at = Instant::now();
+                }
+            }
+        }
+    }
+
+    if let Some(err) = failure {
+        match err {
+            MultiSegError::FallbackSingleStream if fresh && received_total.load(Ordering::Acquire) == 0 => {
+                drop(file);
+                return Err(MultiSegError::FallbackSingleStream);
+            }
+            MultiSegError::FallbackSingleStream => {
+                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                return Err(MultiSegError::End(DownloadEnd::Failed(
+                    "The source rejected ranged requests mid-transfer. Resume to continue.".to_string(),
+                )));
+            }
+            MultiSegError::End(end) => {
+                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                return Err(MultiSegError::End(end));
+            }
+        }
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+        return Err(MultiSegError::End(DownloadEnd::Canceled(
+            received_total.load(Ordering::Relaxed),
+        )));
+    }
+
+    let complete = seg_states
+        .lock()
+        .map(|g| g.iter().all(|s| s.cursor == s.end + 1))
+        .unwrap_or(false);
+    let final_received = received_total.load(Ordering::Acquire);
+    drop(file);
+
+    if !complete || final_received != total {
+        let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+        return Err(MultiSegError::End(DownloadEnd::Failed(
+            "The video is incomplete. Resume the download to continue.".to_string(),
+        )));
+    }
+
+    if total < MIN_VIDEO_BYTES {
+        let _ = tokio::fs::remove_file(part).await;
+        let _ = tokio::fs::remove_file(identity_path).await;
+        return Err(MultiSegError::End(DownloadEnd::Failed(format!(
+            "source returned only {} bytes, not the video (try a different source)",
+            total
+        ))));
+    }
+
+    tokio::fs::rename(part, dest)
+        .await
+        .map_err(|e| MultiSegError::End(DownloadEnd::Failed(format!("rename: {}", e))))?;
+    let _ = tokio::fs::remove_file(identity_path).await;
+    eprintln!("[harbor::download] multiseg done {} bytes -> {}", total, dest);
+    let _ = on_event.send(DownloadEvent::Progress {
+        received: total,
+        total: Some(total),
+    });
+    let _ = on_event.send(DownloadEvent::Done { received: total });
+    Ok(())
+}
+
+async fn download_from_torrent_engine(
+    info_hash: &str,
+    file_idx: usize,
+    dest: &str,
+    cancel: &Arc<AtomicBool>,
+    on_event: &Channel<DownloadEvent>,
+    max_bytes: Option<u64>,
+) -> Result<(), DownloadEnd> {
+    let total = crate::torrent_engine::ensure_file_downloading(info_hash, file_idx)
+        .await
+        .map_err(DownloadEnd::Failed)?;
+    if max_bytes.is_some_and(|limit| total > limit) {
+        return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
+    }
+    let part = format!("{}.part", dest);
+    let identity_path = format!("{}.part.vayra-resume.json", dest);
+    let _ = tokio::fs::remove_file(&part).await;
+    let _ = tokio::fs::remove_file(&identity_path).await;
+
+    let initial = crate::torrent_engine::poll_file_progress(info_hash, file_idx)
+        .map_err(DownloadEnd::Failed)?;
+    if let Some(err) = initial.error {
+        return Err(DownloadEnd::Failed(err));
+    }
+    if initial.finished {
+        if let Some(cache_path) = initial.cache_path {
+            return finalize_from_cache(&cache_path, dest, on_event, max_bytes, true).await;
+        }
+    }
+
+    let mut last_received = initial.received;
+    let mut last_emit = Instant::now();
+    let mut missing_cache_ticks: u8 = 0;
+    let _ = on_event.send(DownloadEvent::Started {
+        total: (total > 0).then_some(total),
+        resumed: last_received,
+    });
+    eprintln!(
+        "[harbor::download] native P2P download {} file={} total={} resumed={}",
+        info_hash.get(..8).unwrap_or(info_hash),
+        file_idx,
+        total,
+        last_received
+    );
+
+    loop {
+        tokio::select! {
+            biased;
+            _ = wait_cancelled(cancel) => return Err(DownloadEnd::Canceled(last_received)),
+            _ = tokio::time::sleep(Duration::from_millis(250)) => {}
+        }
+        let progress = crate::torrent_engine::poll_file_progress(info_hash, file_idx)
+            .map_err(DownloadEnd::Failed)?;
+        if let Some(err) = progress.error {
+            return Err(DownloadEnd::Failed(err));
+        }
+        let received = progress.received;
+        let effective_total = if progress.total > 0 { progress.total } else { total };
+        if max_bytes.is_some_and(|limit| received > limit) {
+            return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
+        }
+        if received != last_received || last_emit.elapsed().as_millis() >= EMIT_INTERVAL_MS {
+            let _ = on_event.send(DownloadEvent::Progress {
+                received,
+                total: (effective_total > 0).then_some(effective_total),
+            });
+            last_received = received;
+            last_emit = Instant::now();
+        }
+        if progress.finished {
+            if let Some(cache_path) = progress.cache_path {
+                return finalize_from_cache(&cache_path, dest, on_event, max_bytes, false).await;
+            }
+            missing_cache_ticks = missing_cache_ticks.saturating_add(1);
+            if missing_cache_ticks >= 20 {
+                return Err(DownloadEnd::Failed(
+                    "The completed torrent file could not be located in cache".to_string(),
+                ));
+            }
+        }
+    }
+}
+
 /// Save a file the torrent engine already finished by copying it out of its cache
 /// instead of streaming it again. On APFS the copy is a clone: instant, and the two
 /// files share their space until one of them changes.
@@ -533,6 +1276,16 @@ async fn copy_from_cache(
     dest: &str,
     on_event: &Channel<DownloadEvent>,
     max_bytes: Option<u64>,
+) -> Result<(), DownloadEnd> {
+    finalize_from_cache(src, dest, on_event, max_bytes, true).await
+}
+
+async fn finalize_from_cache(
+    src: &std::path::Path,
+    dest: &str,
+    on_event: &Channel<DownloadEvent>,
+    max_bytes: Option<u64>,
+    emit_started: bool,
 ) -> Result<(), DownloadEnd> {
     let total = tokio::fs::metadata(src)
         .await
@@ -545,7 +1298,9 @@ async fn copy_from_cache(
     // The copy replaces an earlier partial transfer, and a clone needs a free name.
     let _ = tokio::fs::remove_file(&part).await;
     let _ = tokio::fs::remove_file(format!("{}.vayra-resume.json", part)).await;
-    let _ = on_event.send(DownloadEvent::Started { total: Some(total), resumed: 0 });
+    if emit_started {
+        let _ = on_event.send(DownloadEvent::Started { total: Some(total), resumed: 0 });
+    }
     let copied = tokio::fs::copy(src, &part)
         .await
         .map_err(|e| DownloadEnd::Failed(format!("copy: {}", e)))?;
@@ -706,7 +1461,7 @@ mod tests {
             let dir = fixture_dir(label); let dest = dir.join("video.mkv").to_string_lossy().into_owned();
             let part = format!("{dest}.part"); let identity = format!("{part}.vayra-resume.json");
             tokio::fs::write(&part, vec![0; MIN_VIDEO_BYTES as usize]).await.unwrap();
-            tokio::fs::write(&identity, serde_json::to_vec(&ResumeIdentity { validator: Some("\"one\"".into()), total: Some(MIN_VIDEO_BYTES + 3) }).unwrap()).await.unwrap();
+            tokio::fs::write(&identity, serde_json::to_vec(&ResumeIdentity { validator: Some("\"one\"".into()), total: Some(MIN_VIDEO_BYTES + 3), segments: None }).unwrap()).await.unwrap();
             let response = format!("HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp4\r\nContent-Length: 3\r\nContent-Range: bytes {}-{}/{}\r\nETag: \"{}\"\r\nConnection: close\r\n\r\nabc", MIN_VIDEO_BYTES, MIN_VIDEO_BYTES + 2, MIN_VIDEO_BYTES + 3, tag);
             let (url, task) = serve_once(response.into_bytes()).await;
             let result = run_download(&url, &dest, &HashMap::new(), &Arc::new(AtomicBool::new(false)), &Channel::new(|_| Ok(())), None).await;
@@ -812,5 +1567,215 @@ mod tests {
 
         std::fs::remove_dir_all(&root).unwrap();
         std::fs::remove_dir_all(&outside).unwrap();
+    }
+
+    async fn serve_range_server(
+        payload: Arc<Vec<u8>>,
+        allow_head: bool,
+        throttle_ms: u64,
+    ) -> (
+        String,
+        Arc<std::sync::atomic::AtomicUsize>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/video.mkv", listener.local_addr().unwrap());
+        let active_get = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let max_concurrent_get = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let max_clone = Arc::clone(&max_concurrent_get);
+        let server_task = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let data = Arc::clone(&payload);
+                let active = Arc::clone(&active_get);
+                let max_seen = Arc::clone(&max_clone);
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 4096];
+                    let Ok(n) = socket.read(&mut buf).await else {
+                        return;
+                    };
+                    if n == 0 {
+                        return;
+                    }
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let mut lines = req.lines();
+                    let req_line = lines.next().unwrap_or("");
+                    let method = req_line.split_whitespace().next().unwrap_or("GET");
+                    let range_hdr = lines.find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        k.eq_ignore_ascii_case("range").then(|| v.trim().to_string())
+                    });
+
+                    if method.eq_ignore_ascii_case("HEAD") {
+                        if !allow_head {
+                            let _ = socket
+                                .write_all(b"HTTP/1.1 405 Method Not Allowed\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                                .await;
+                            return;
+                        }
+                        let head_resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: video/x-matroska\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nETag: \"ms-v1\"\r\nConnection: close\r\n\r\n",
+                            data.len()
+                        );
+                        let _ = socket.write_all(head_resp.as_bytes()).await;
+                        return;
+                    }
+
+                    let cur = active.fetch_add(1, Ordering::SeqCst) + 1;
+                    max_seen.fetch_max(cur, Ordering::SeqCst);
+                    if throttle_ms > 0 {
+                        tokio::time::sleep(Duration::from_millis(throttle_ms)).await;
+                    }
+
+                    if let Some(rng) = range_hdr.and_then(|r| r.strip_prefix("bytes=").map(str::to_string)) {
+                        let (s_str, e_str) = rng.split_once('-').unwrap_or(("0", ""));
+                        let start = s_str.parse::<usize>().unwrap_or(0);
+                        let end = if e_str.is_empty() {
+                            data.len().saturating_sub(1)
+                        } else {
+                            e_str.parse::<usize>().unwrap_or(data.len().saturating_sub(1)).min(data.len().saturating_sub(1))
+                        };
+                        if start <= end && end < data.len() {
+                            let slice = &data[start..=end];
+                            let hdr = format!(
+                                "HTTP/1.1 206 Partial Content\r\nContent-Type: video/x-matroska\r\nAccept-Ranges: bytes\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: \"ms-v1\"\r\nConnection: close\r\n\r\n",
+                                slice.len(),
+                                start,
+                                end,
+                                data.len()
+                            );
+                            let _ = socket.write_all(hdr.as_bytes()).await;
+                            let _ = socket.write_all(slice).await;
+                        } else {
+                            let _ = socket
+                                .write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nConnection: close\r\n\r\n")
+                                .await;
+                        }
+                    } else {
+                        let hdr = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: video/x-matroska\r\nContent-Length: {}\r\nETag: \"ms-v1\"\r\nConnection: close\r\n\r\n",
+                            data.len()
+                        );
+                        let _ = socket.write_all(hdr.as_bytes()).await;
+                        let _ = socket.write_all(&data).await;
+                    }
+                    active.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        });
+        (url, max_concurrent_get, server_task)
+    }
+
+    #[tokio::test]
+    async fn multisegment_downloads_in_parallel_and_matches_bytes() {
+        let dir = fixture_dir("multiseg-parallel");
+        let dest = dir.join("movie.mkv").to_string_lossy().into_owned();
+        let total = (2 * 1024 * 1024) as usize;
+        let expected: Vec<u8> = (0..total).map(|i| ((i * 31 + (i >> 8)) & 0xff) as u8).collect();
+        let payload = Arc::new(expected.clone());
+        let (url, max_concurrent, server_task) = serve_range_server(payload, true, 40).await;
+
+        let res = run_download_inner(
+            &url,
+            &dest,
+            &HashMap::new(),
+            &Arc::new(AtomicBool::new(false)),
+            &Channel::new(|_| Ok(())),
+            None,
+            1024 * 1024,
+            true,
+        )
+        .await;
+        server_task.abort();
+        assert!(res.is_ok(), "multiseg download failed");
+        assert!(
+            max_concurrent.load(Ordering::SeqCst) >= 2,
+            "expected >= 2 concurrent range workers, got {}",
+            max_concurrent.load(Ordering::SeqCst)
+        );
+        let actual = tokio::fs::read(&dest).await.unwrap();
+        assert_eq!(actual, expected);
+        assert!(!std::path::Path::new(&format!("{dest}.part")).exists());
+        assert!(!std::path::Path::new(&format!("{dest}.part.vayra-resume.json")).exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn multisegment_resumes_after_partial_segments() {
+        let dir = fixture_dir("multiseg-resume");
+        let dest = dir.join("movie.mkv").to_string_lossy().into_owned();
+        let part = format!("{dest}.part");
+        let identity_path = format!("{part}.vayra-resume.json");
+        let total = (2 * 1024 * 1024) as u64;
+        let expected: Vec<u8> = (0..total as usize)
+            .map(|i| ((i * 17 + 5) & 0xff) as u8)
+            .collect();
+
+        // Pre-populate .part with the first half of segment 0 and segment 1 already written.
+        let mut segments = build_segments(total, 4);
+        let mut partial = vec![0u8; total as usize];
+        let seg0_done = 128 * 1024;
+        partial[0..seg0_done].copy_from_slice(&expected[0..seg0_done]);
+        segments[0].cursor = seg0_done as u64;
+        let s1 = segments[1].start as usize;
+        let s1_mid = s1 + 64 * 1024;
+        partial[s1..s1_mid].copy_from_slice(&expected[s1..s1_mid]);
+        segments[1].cursor = s1_mid as u64;
+        tokio::fs::write(&part, &partial).await.unwrap();
+        let identity = ResumeIdentity {
+            validator: Some("\"ms-v1\"".to_string()),
+            total: Some(total),
+            segments: Some(segments),
+        };
+        tokio::fs::write(&identity_path, serde_json::to_vec(&identity).unwrap())
+            .await
+            .unwrap();
+
+        let (url, _, server_task) = serve_range_server(Arc::new(expected.clone()), true, 0).await;
+        let res = run_download_inner(
+            &url,
+            &dest,
+            &HashMap::new(),
+            &Arc::new(AtomicBool::new(false)),
+            &Channel::new(|_| Ok(())),
+            None,
+            1024 * 1024,
+            true,
+        )
+        .await;
+        server_task.abort();
+        assert!(res.is_ok(), "multiseg resume failed");
+        let actual = tokio::fs::read(&dest).await.unwrap();
+        assert_eq!(actual, expected);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn multisegment_falls_back_when_head_rejected() {
+        let dir = fixture_dir("multiseg-fallback");
+        let dest = dir.join("movie.mkv").to_string_lossy().into_owned();
+        let total = (1024 * 1024) as usize;
+        let expected: Vec<u8> = (0..total).map(|i| (i & 0xff) as u8).collect();
+        let (url, _, server_task) = serve_range_server(Arc::new(expected.clone()), false, 0).await;
+
+        let res = run_download_inner(
+            &url,
+            &dest,
+            &HashMap::new(),
+            &Arc::new(AtomicBool::new(false)),
+            &Channel::new(|_| Ok(())),
+            None,
+            512 * 1024,
+            true,
+        )
+        .await;
+        server_task.abort();
+        assert!(res.is_ok(), "fallback single-stream download failed");
+        let actual = tokio::fs::read(&dest).await.unwrap();
+        assert_eq!(actual, expected);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
