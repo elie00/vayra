@@ -9,6 +9,7 @@ import { Topbar } from "@/chrome/topbar";
 import { useFirstRunLocaleDetect } from "@/lib/region/locale-cascade";
 import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
+import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { startWindowFullscreenSync, toggleWindowFullscreen } from "@/lib/fullscreen-state";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
 import { setNativeMemoryActive } from "@/lib/native-memory";
@@ -17,7 +18,7 @@ import { forgetUnusedTorrents } from "@/lib/torrent/local-engine";
 import { downloadSnapshot } from "@/lib/download/downloads-store";
 import { torrentsKeptByDownloads } from "@/lib/download/kept-torrents";
 import { useOverlayPinned } from "@/lib/overlay-pin";
-import { hasNativeDesktopUx, isMobileDevice, isMobileTauri, isWeb } from "@/lib/platform";
+import { hasNativeDesktopUx, isMacDesktop, isMobileDevice, isMobileTauri, isWeb } from "@/lib/platform";
 import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
@@ -106,7 +107,6 @@ const SearchOverlay = lazy(() => import("@/components/search/search-overlay").th
 const CommandPalette = lazy(() => import("@/components/command-palette").then((m) => ({ default: m.CommandPalette })));
 const WatchLocalModal = lazy(() => import("@/components/player/watch-local-modal").then((m) => ({ default: m.WatchLocalModal })));
 const LocalEpisodesModal = lazy(() => import("@/components/player/local-episodes-modal").then((m) => ({ default: m.LocalEpisodesModal })));
-const ProfilePickerModal = lazy(() => import("@/components/profile-picker/picker-modal").then((m) => ({ default: m.ProfilePickerModal })));
 const TopRankModal = lazy(() => import("@/components/top-rank-modal").then((m) => ({ default: m.TopRankModal })));
 const TogetherLeaveForLiveModal = lazy(() => import("@/components/together-leave-for-live-modal").then((m) => ({ default: m.TogetherLeaveForLiveModal })));
 const PrivateBetaLaunchModal = lazy(() => import("@/components/private-beta-launch-modal").then((m) => ({ default: m.PrivateBetaLaunchModal })));
@@ -140,6 +140,7 @@ const importService = () => import("@/views/service");
 const importSettings = () => import("@/views/settings");
 const importShows = () => import("@/views/shows");
 const importLibrary = () => import("@/views/library");
+const importSalons = () => import("@/views/salons");
 const importLive = () => import("@/views/live");
 const importVod = () => import("@/views/playlist-vod");
 const importDownloads = () => import("@/views/downloads");
@@ -176,6 +177,7 @@ const ServiceView = lazy(() => importService().then((m) => ({ default: m.Service
 const Settings = lazy(() => importSettings().then((m) => ({ default: m.Settings })));
 const Shows = lazy(() => importShows().then((m) => ({ default: m.Shows })));
 const LibraryView = lazy(() => importLibrary().then((m) => ({ default: m.LibraryView })));
+const SalonsView = lazy(() => importSalons().then((m) => ({ default: m.SalonsView })));
 const LiveView = lazy(() => importLive().then((m) => ({ default: m.LiveView })));
 const MatchDetailView = lazy(() => importMatchDetail().then((m) => ({ default: m.MatchDetailView })));
 const PlaylistVodView = lazy(() => importVod().then((m) => ({ default: m.PlaylistVodView })));
@@ -200,6 +202,7 @@ function usePlaybackPathPreloader() {
       void importDetail();
       void importPlayPicker();
       void importPlayer();
+      void import("@/lib/streams/pipeline").then((m) => m.warmStreamCore());
     });
     return () => {
       cancelled = true;
@@ -341,7 +344,6 @@ export function App() {
                       <CustomHoverCssMount />
                       <Suspense fallback={null}>
                         <TopRankModal />
-                        <ProfilePickerModal />
                       </Suspense>
                       <CurfewGuard />
                       <Suspense fallback={null}>
@@ -506,6 +508,8 @@ function parseDeepLinkEpisode(videoId?: string): { season: number; episode: numb
 }
 
 function Shell() {
+  const fullscreen = useWindowFullscreen();
+  const macFullscreen = fullscreen && isMacDesktop();
   const { topKind, service, meta, metaLiveContext, metaEpisodeHint, episodeDetail, personId, collectionId, filter, grid, awardType, animeAwardSource, picker, player, setView, canGoBack, goBack, canGoForward, goForward, openMeta, openPlayer, openPicker, stackKinds, chromeHidden } = useView();
   const { settings, update } = useSettings();
   const { setOpen: setSearchOpen, setQuery: setSearchQuery } = useSearch();
@@ -698,7 +702,14 @@ function Shell() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "F11") {
+      const macFullscreenShortcut =
+        isMacDesktop() &&
+        e.ctrlKey &&
+        e.metaKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === "f";
+      if (e.key === "F11" || macFullscreenShortcut) {
         e.preventDefault();
         void toggleWindowFullscreen();
       }
@@ -892,6 +903,7 @@ function Shell() {
   const showsTop = topKind === "shows";
   const unifiedLibraryDownloads = hasNativeDesktopUx();
   const libraryTop = topKind === "library" || (unifiedLibraryDownloads && topKind === "downloads");
+  const salonsTop = topKind === "salons";
   const liveTop = topKind === "live";
   const vodTop = topKind === "vod";
   const downloadsTop = !unifiedLibraryDownloads && topKind === "downloads";
@@ -960,6 +972,7 @@ function Shell() {
   const kidsAlive = useIdleEvict(kidsTop);
   const showsAlive = useIdleEvict(showsTop);
   const libraryAlive = useIdleEvict(libraryTop);
+  const salonsAlive = useIdleEvict(salonsTop);
   const liveAlive = useIdleEvict(liveTop);
   const vodAlive = useIdleEvict(vodTop);
   const downloadsAlive = useIdleEvict(downloadsTop);
@@ -1064,6 +1077,13 @@ function Shell() {
         </Suspense>
       </div>
     ) : null,
+    salons: salonsAlive ? (
+      <div className={layer(salonsTop)}>
+        <Suspense fallback={<ViewLoading />}>
+          <SalonsView active={salonsTop} />
+        </Suspense>
+      </div>
+    ) : null,
     live: liveAlive ? (
       <div className={layer(liveTop)}>
         <Suspense fallback={<ViewLoading />}>
@@ -1088,7 +1108,11 @@ function Shell() {
   } satisfies Record<View, ReactNode>;
 
   return (
-    <div data-kids={kidsTop || kid ? "on" : undefined} className="relative flex h-full">
+    <div
+      data-kids={kidsTop || kid ? "on" : undefined}
+      data-mac-fullscreen-chrome={macFullscreen && !playerActive ? "" : undefined}
+      className="relative flex h-full"
+    >
       {!settingsTop && !playerActive && (!liveTop || hasNativeDesktopUx()) && !pickerTop && layout === "sidebar" && <Sidebar />}
       <Suspense fallback={null}>
         {!settingsTop && !playerActive && !liveTop && !pickerTop && layout === "dracula" && <DraculaSidebar />}
@@ -1111,7 +1135,7 @@ function Shell() {
           <WindowControls />
         </div>
       )}
-      {!playerActive && <WindowResizeEdges />}
+      {!playerActive && !macFullscreen && <WindowResizeEdges />}
       <div className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${playerActive ? "invisible" : ""}`}>
         {Object.entries(primaryViewMounts).map(([view, mount]) => (
           <Fragment key={view}>{mount}</Fragment>

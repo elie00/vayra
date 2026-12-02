@@ -29,6 +29,7 @@ describe("canonical chrome navigation", () => {
       "vod",
       "calendar",
       "library",
+      "salons",
       "downloads",
       "addons",
       "settings",
@@ -40,6 +41,7 @@ describe("canonical chrome navigation", () => {
     expect(COLLECTION_NAV_ITEMS.map((item) => item.view)).toEqual([
       "calendar",
       "library",
+      "salons",
       "downloads",
       "addons",
       "settings",

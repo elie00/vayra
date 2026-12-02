@@ -66,6 +66,8 @@ export type VeyaSender = (intent: LocalIntent) => void;
 export interface VeyaWiring {
   // Outgoing seam (RoomCommandSender.send equivalent).
   send: VeyaSender;
+  // Reset monotonic revision gate so the next snapshot applies unconditionally.
+  resync: () => void;
   // Tear down all transport subscriptions.
   dispose: () => void;
 }
@@ -202,6 +204,24 @@ export function createVeyaWiring(deps: VeyaWiringDeps): VeyaWiring {
     else b.pause();
   };
 
+  const resync = (): void => {
+    appliedRev = 0;
+  };
+
+  // Explicit leave/rejoin (e.g. Force resync) must clear the revision watermark
+  // so the host's retained snapshot applies even when rev has not advanced.
+  const hadOwnLeave = Object.prototype.hasOwnProperty.call(transport, "leave");
+  const prevLeave = transport.leave;
+  const wrappedLeave: SyncTransport["leave"] = (room) => {
+    resync();
+    prevLeave.call(transport, room);
+  };
+  try {
+    transport.leave = wrappedLeave;
+  } catch {
+    // Non-writable mock transport: callers can still invoke wiring.resync().
+  }
+
   const offCmd = transport.onCommand(applyCommand);
   const offState = transport.onState(applyState);
   const offSnap = transport.onSnapshot(applySnapshot);
@@ -240,10 +260,15 @@ export function createVeyaWiring(deps: VeyaWiringDeps): VeyaWiring {
 
   return {
     send,
+    resync,
     dispose: () => {
       offCmd();
       offState();
       offSnap();
+      if (transport.leave === wrappedLeave) {
+        if (hadOwnLeave) transport.leave = prevLeave;
+        else delete (transport as { leave?: SyncTransport["leave"] }).leave;
+      }
     },
   };
 }
@@ -259,7 +284,7 @@ export function useVeyaSync(params: {
   getLocalPosition: () => number;
   getLocalContentKey?: () => string | null;
   now?: () => number;
-}): { send: VeyaSender } {
+}): { send: VeyaSender; resync: () => void } {
   const { inRoom, transport, bridgeRef, clientId, getLocalPosition } = params;
   const now = params.now ?? Date.now;
 
@@ -300,5 +325,9 @@ export function useVeyaSync(params: {
     wiringRef.current?.send(intent);
   });
 
-  return { send: sendRef.current };
+  const resyncRef = useRef<() => void>(() => {
+    wiringRef.current?.resync();
+  });
+
+  return { send: sendRef.current, resync: resyncRef.current };
 }

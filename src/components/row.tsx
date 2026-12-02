@@ -98,7 +98,16 @@ function Skeleton({ shape }: { shape: RowShape }) {
     return <div className="aspect-[5/4] w-full rounded-2xl bg-elevated/30" />;
   }
   if (shape === "banner") {
-    return <div className="aspect-[16/9] w-full rounded-2xl bg-elevated/35" />;
+    return (
+      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-edge-soft/60 bg-surface/75">
+        <div className="absolute start-3.5 top-3 h-5 w-20 rounded-full bg-elevated/60" />
+        <div className="absolute bottom-3.5 start-4 flex flex-col gap-2">
+          <div className="h-5 w-40 rounded bg-elevated/70" />
+          <div className="h-3 w-24 rounded bg-elevated/45" />
+        </div>
+        <div className="absolute bottom-3.5 end-4 hidden h-[76px] w-[52px] rotate-[6deg] rounded-md bg-elevated/55 sm:block" />
+      </div>
+    );
   }
   const aspect = shape === "landscape" ? "aspect-[16/9]" : "aspect-[2/3]";
   const hideText = shape === "portrait" && settings.hidePosterTitles;
@@ -175,13 +184,17 @@ export function Row({
     const available = container.clientWidth;
     if (available <= 0) return;
     const fits = Math.max(1, Math.floor((available + GAP) / (effMin + GAP)));
-    setCellWidth((available - (fits - 1) * GAP) / fits);
+    const nextWidth = (available - (fits - 1) * GAP) / fits;
+    setCellWidth((prev) => (prev !== null && Math.abs(prev - nextWidth) < 0.25 ? prev : nextWidth));
   }, [effMin]);
 
-  const isRtlTrack = (el: HTMLDivElement) => getComputedStyle(el).direction === "rtl";
-  const readPos = useCallback((el: HTMLDivElement) => (isRtlTrack(el) ? -el.scrollLeft : el.scrollLeft), []);
+  // Avoid getComputedStyle() on every scroll/resize frame (forces synchronous
+  // style recalc in WebKit across every mounted row).
+  const isRtlTrack = (_el?: HTMLDivElement) =>
+    typeof document !== "undefined" && document.documentElement.dir === "rtl";
+  const readPos = useCallback((el: HTMLDivElement) => (isRtlTrack() ? -el.scrollLeft : el.scrollLeft), []);
   const writePos = useCallback((el: HTMLDivElement, pos: number) => {
-    el.scrollLeft = isRtlTrack(el) ? -pos : pos;
+    el.scrollLeft = isRtlTrack() ? -pos : pos;
   }, []);
 
   const measureScroll = useCallback(() => {
@@ -235,7 +248,6 @@ export function Row({
       });
     });
     ro.observe(container);
-    ro.observe(track);
     let saveTimer: number | null = null;
     let scrollRaf: number | null = null;
     const onScroll = () => {

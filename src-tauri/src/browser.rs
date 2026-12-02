@@ -56,9 +56,17 @@ const STREMIO_CAPTURE_SCRIPT: &str = r#"
 })();
 "#;
 
+fn validate_browser_url(url: &str) -> Result<Url, String> {
+    let parsed = Url::parse(url).map_err(|e| format!("parse url: {}", e))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(format!("unsupported url scheme: {}", parsed.scheme()));
+    }
+    Ok(parsed)
+}
+
 #[tauri::command]
 pub async fn browser_open(app: AppHandle, url: String) -> Result<(), String> {
-    let parsed = Url::parse(&url).map_err(|e| format!("parse url: {}", e))?;
+    let parsed = validate_browser_url(&url)?;
 
     if let Some(existing) = app.get_webview_window(BROWSER_LABEL) {
         let _ = existing.eval(format!(
@@ -154,4 +162,19 @@ pub async fn browser_close(app: AppHandle) -> Result<(), String> {
         let _ = w.close();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_browser_url;
+
+    #[test]
+    fn allows_only_http_and_https_schemes() {
+        assert!(validate_browser_url("https://example.com/addons").is_ok());
+        assert!(validate_browser_url("http://127.0.0.1:8080/test").is_ok());
+        assert!(validate_browser_url("javascript:alert(1)").is_err());
+        assert!(validate_browser_url("file:///etc/passwd").is_err());
+        assert!(validate_browser_url("data:text/html,<script>alert(1)</script>").is_err());
+        assert!(validate_browser_url("stremio://addon.example/manifest.json").is_err());
+    }
 }

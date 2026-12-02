@@ -55,14 +55,15 @@ export function CinematicPlayerLoader({
   const hasProgress = usePlaybackFlag(() => getPlaybackPosition() > 0.3);
   // Prefer the real first-frame signal when the engine reports it (mpv / html5):
   // this keeps the loader up until pixels actually render, instead of dropping
-  // it on the early "playing" status flip. Engines that never emit `rendered`
-  // (undefined) fall back to the position/status heuristic.
+  // it on the early "playing" status flip. Fall back to active playback progress
+  // if an engine omits `rendered` (undefined) or misses `playback-restart` while
+  // audio/clock is already advancing without buffering.
   if (snap.rendered === true) {
     everPlayedRef.current = true;
   } else if (
-    snap.rendered === undefined &&
     hasProgress &&
-    (snap.durationSec > 0 || snap.status === "playing")
+    ((snap.rendered === undefined && (snap.durationSec > 0 || snap.status === "playing")) ||
+      (!snap.buffering && snap.status === "playing"))
   ) {
     everPlayedRef.current = true;
   }

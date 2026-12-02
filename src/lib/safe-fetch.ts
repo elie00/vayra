@@ -73,9 +73,50 @@ type HarborFetchResponse = {
   ok: boolean;
   body: string;
   contentType: string | null;
+  contentLength?: string | null;
 };
 
+let nextFetchRequestId = 1;
+
+function abortError(): DOMException {
+  return new DOMException("The operation was aborted.", "AbortError");
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === "AbortError";
+}
+
+function raceWithSignal<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal | null,
+  onAbort?: () => void,
+): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    onAbort?.();
+    return Promise.reject(abortError());
+  }
+  return new Promise<T>((resolve, reject) => {
+    const handleAbort = () => {
+      onAbort?.();
+      reject(abortError());
+    };
+    signal.addEventListener("abort", handleAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", handleAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener("abort", handleAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
 async function tauriHarborFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (init?.signal?.aborted) throw abortError();
   const headers: Record<string, string> = {};
   if (init?.headers) {
     const h = new Headers(init.headers as HeadersInit);
@@ -91,18 +132,33 @@ async function tauriHarborFetch(input: string, init?: RequestInit): Promise<Resp
         : init?.body
           ? JSON.stringify(init.body)
           : undefined;
-  const resp = await invoke<HarborFetchResponse>("vayra_fetch", {
-    args: {
-      url: input,
-      method: init?.method ?? "GET",
-      headers,
-      body,
-      timeoutMs: 30000,
-    },
-  });
+  const requestId = init?.signal ? nextFetchRequestId++ : undefined;
+  const resp = await raceWithSignal(
+    invoke<HarborFetchResponse>("vayra_fetch", {
+      args: {
+        url: input,
+        method: init?.method ?? "GET",
+        headers,
+        body,
+        timeoutMs: 15000,
+        requestId,
+      },
+    }),
+    init?.signal,
+    requestId !== undefined
+      ? () => {
+          invoke("vayra_fetch_cancel", { requestId }).catch(() => {
+            /* best-effort cancellation of native inflight socket */
+          });
+        }
+      : undefined,
+  );
+  const resHeaders: Record<string, string> = {};
+  if (resp.contentType) resHeaders["content-type"] = resp.contentType;
+  if (resp.contentLength) resHeaders["content-length"] = resp.contentLength;
   return new Response(resp.body, {
     status: resp.status,
-    headers: resp.contentType ? { "content-type": resp.contentType } : {},
+    headers: resHeaders,
   });
 }
 
@@ -118,22 +174,25 @@ export const safeFetch: typeof fetch = (input, init) => {
     let host = target;
     try {
       host = new URL(target).hostname;
-    } catch {}
+    } catch {
+      /* invalid URL string; preserve raw target as host label */
+    }
     return Promise.reject(new TrackerBlockedError(host));
   }
   if (isTauri) {
-    if (typeof input === "string") {
+    if (target) {
       if (isIdempotent(init?.method)) {
-        return tauriHarborFetch(input, init).catch(
-          () => tauriFetchImpl(input as string, init as RequestInit) as Promise<Response>,
-        );
+        return tauriHarborFetch(target, init).catch((err) => {
+          if (isAbortError(err) || init?.signal?.aborted) throw err;
+          return tauriFetchImpl(target, init as RequestInit) as Promise<Response>;
+        });
       }
-      return tauriHarborFetch(input, init);
+      return tauriHarborFetch(target, init);
     }
     return tauriFetchImpl(input as unknown as string, init as RequestInit) as Promise<Response>;
   }
-  if (typeof input === "string") {
-    const r = rewriteForWeb(input, init);
+  if (target) {
+    const r = rewriteForWeb(target, init);
     return fetch(r.url, r.init);
   }
   return fetch(input, init);

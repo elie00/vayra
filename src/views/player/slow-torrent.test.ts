@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { torrentTooSlow } from "./slow-torrent";
+import {
+  hasMeaningfulLoadProgress,
+  shouldSuppressTorrentFailover,
+  torrentTooSlow,
+} from "./slow-torrent";
 
 const GB = 1e9;
 // The Diplomat S04E03 in 2160p: 8.3 GB for a 55-minute episode needs about 2.5 MB/s.
@@ -40,4 +44,18 @@ it("assumes a typical running time when the title has none", () => {
 
 it("cannot judge the pace without the file size", () => {
   expect(torrentTooSlow({ fileBytes: null, runtimeMin: 55, type: "series", ageMs: 60_000, flowingMs: 50_000, bytesSinceFlow: 1 })).toBe(false);
+});
+
+it("suppresses slowLoad when playback is advancing even without duration or rendered", () => {
+  expect(hasMeaningfulLoadProgress({ rendered: false, status: "playing", durationSec: 0, hasProgress: true })).toBe(true);
+  expect(hasMeaningfulLoadProgress({ rendered: true, status: "loading", durationSec: 0, hasProgress: false })).toBe(true);
+  expect(hasMeaningfulLoadProgress({ rendered: false, status: "loading", durationSec: 0, hasProgress: false })).toBe(false);
+});
+
+it("suppresses torrentTooSlow failover when audio/clock is already advancing", () => {
+  expect(shouldSuppressTorrentFailover({ rendered: false, status: "playing", buffering: false, positionSec: 0.4 })).toBe(true);
+  expect(shouldSuppressTorrentFailover({ rendered: false, status: "playing", buffering: true, positionSec: 0.8 })).toBe(true);
+  expect(shouldSuppressTorrentFailover({ rendered: false, status: "playing", buffering: true, positionSec: 0.3 })).toBe(false);
+  expect(shouldSuppressTorrentFailover({ rendered: false, status: "loading", buffering: false, positionSec: 0.1 })).toBe(false);
+  expect(shouldSuppressTorrentFailover({ rendered: true, status: "loading", buffering: false, positionSec: 0 })).toBe(true);
 });

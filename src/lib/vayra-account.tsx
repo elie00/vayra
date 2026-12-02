@@ -128,11 +128,17 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void accountClient().then((loadedClient) => {
-      if (cancelled) return;
-      setClient(loadedClient);
-      if (!loadedClient) setLoading(false);
-    });
+    void accountClient()
+      .then((loadedClient) => {
+        if (cancelled) return;
+        setClient(loadedClient);
+        if (!loadedClient) setLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to initialize account client.");
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -157,12 +163,20 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    void client.auth.getSession().then(({ data, error: sessionError }) => {
-      if (cancelled) return;
-      if (sessionError) setError(sessionError.message);
-      setSession(data.session);
-      setLoading(false);
-    });
+    void client.auth
+      .getSession()
+      .then(({ data, error: sessionError }) => {
+        if (cancelled) return;
+        if (sessionError) setError(sessionError.message);
+        setSession(data.session);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to restore session.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     const { data } = client.auth.onAuthStateChange((_event, nextSession) => {
       if (!cancelled) setSession(nextSession);
     });
@@ -175,7 +189,13 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!client) return;
     return onVayraAuthCallback((rawUrl) => {
-      const callback = new URL(normalizeVayraAuthUrl(rawUrl));
+      let callback: URL;
+      try {
+        callback = new URL(normalizeVayraAuthUrl(rawUrl));
+      } catch {
+        setError("The sign-in link was malformed.");
+        return;
+      }
       const callbackError = callback.searchParams.get("error_description") ?? callback.searchParams.get("error");
       if (callbackError) {
         setError(callbackError);
@@ -187,11 +207,18 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
         return;
       }
       setLoading(true);
-      void client.auth.exchangeCodeForSession(code).then(({ data, error: exchangeError }) => {
-        if (exchangeError) setError(exchangeError.message);
-        else setSession(data.session);
-        setLoading(false);
-      });
+      void client.auth
+        .exchangeCodeForSession(code)
+        .then(({ data, error: exchangeError }) => {
+          if (exchangeError) setError(exchangeError.message);
+          else setSession(data.session);
+        })
+        .catch((err) => {
+          setError(err instanceof Error ? err.message : "Failed to complete sign-in.");
+        })
+        .finally(() => {
+          setLoading(false);
+        });
     });
   }, [client]);
 
@@ -199,7 +226,12 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
   // packaged app still receives the equivalent code through vayra://.
   useEffect(() => {
     if (!client || isTauriRuntime) return;
-    const url = new URL(normalizeVayraAuthUrl(window.location.href));
+    let url: URL;
+    try {
+      url = new URL(normalizeVayraAuthUrl(window.location.href));
+    } catch {
+      return;
+    }
     if (!isVayraWebAuthCallback(url, window.location.origin)) return;
     const errDesc = url.searchParams.get("error_description") ?? url.searchParams.get("error");
     const code = url.searchParams.get("code");
@@ -216,13 +248,27 @@ export function VayraAccountProvider({ children }: { children: ReactNode }) {
       strip();
       return;
     }
+    let cancelled = false;
     setLoading(true);
-    void client.auth.exchangeCodeForSession(code as string).then(({ data, error: exchangeError }) => {
-      if (exchangeError) setError(exchangeError.message);
-      else setSession(data.session);
-      setLoading(false);
-      strip();
-    });
+    void client.auth
+      .exchangeCodeForSession(code as string)
+      .then(({ data, error: exchangeError }) => {
+        if (cancelled) return;
+        if (exchangeError) setError(exchangeError.message);
+        else setSession(data.session);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Failed to complete sign-in.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+        strip();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [client]);
 
   const sendMagicLink = useCallback(

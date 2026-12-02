@@ -215,7 +215,7 @@ pub async fn fetch_trailer(
     }
 
     std::fs::create_dir_all(&dir).map_err(|e| format!("cache dir: {}", e))?;
-    let url = format!("https://www.youtube.com/watch?v={}", video_id);
+    let url = format!("https://www.youtube.com/watch?v={}", safe_id);
 
     let meta_output = run_yt_dlp(
         &app,

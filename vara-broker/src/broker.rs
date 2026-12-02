@@ -14,12 +14,21 @@ use tokio::sync::{mpsc, Mutex};
 
 use crate::protocol::{BrokerMsg, PlaybackCommand, PlaybackState, Role, RoomId, RoomMember};
 
+/// Bounded outbound channel capacity per connected client.
+pub const OUTBOUND_CHANNEL_CAPACITY: usize = 256;
+
 /// Monotonic wall-clock-ish counter for deterministic join ordering in tests
 /// and stable oldest-member re-election independent of system clock skew.
 static JOIN_SEQ: AtomicU64 = AtomicU64::new(1);
 
 fn next_join_seq() -> u64 {
     JOIN_SEQ.fetch_add(1, Ordering::SeqCst)
+}
+
+fn try_send_msg(tx: &mpsc::Sender<BrokerMsg>, msg: BrokerMsg) {
+    // Non-blocking send under the state mutex: drop on full/closed rather than
+    // stalling the entire broker on one slow consumer.
+    let _ = tx.try_send(msg);
 }
 
 /// A connected client: its outbound channel + which room/identity it holds.
@@ -30,7 +39,7 @@ pub struct Client {
     /// Broker-assigned join order; lowest = oldest (host re-election key).
     pub join_seq: u64,
     pub joined_at_ms: f64,
-    pub tx: mpsc::UnboundedSender<BrokerMsg>,
+    pub tx: mpsc::Sender<BrokerMsg>,
 }
 
 pub struct Room {
@@ -87,7 +96,7 @@ impl Shared {
     pub async fn register(
         &self,
         client_id: String,
-        tx: mpsc::UnboundedSender<BrokerMsg>,
+        tx: mpsc::Sender<BrokerMsg>,
     ) -> u64 {
         let seq = next_join_seq();
         let mut st = self.state.lock().await;
@@ -109,22 +118,38 @@ impl Shared {
 
     /// Re-key a connection from its placeholder id to the real clientId sent in
     /// JOIN. Preserves the outbound channel and join order. Idempotent if the
-    /// key already matches.
-    pub async fn rekey_client(&self, from: &str, to: &str) {
+    /// key already matches. Rejects hijacking an already-active `client_id` slot.
+    pub async fn rekey_client(&self, from: &str, to: &str) -> bool {
         if from == to {
-            return;
+            return true;
         }
         let mut st = self.state.lock().await;
+        if to.is_empty() || st.clients.contains_key(to) {
+            self.send_error(&st, from, "client_id_in_use", "clientId is already active");
+            return false;
+        }
         if let Some(mut client) = st.clients.remove(from) {
             client.client_id = to.to_string();
             st.clients.insert(to.to_string(), client);
+            return true;
         }
+        false
     }
 
-    /// A JOIN: attach client to a room, elect host atomically if first, reply
-    /// welcome, and broadcast member-joined to existing peers.
+    /// A JOIN: leave any previous room first, attach client to the target room,
+    /// elect host atomically if first, reply welcome, and broadcast member-joined
+    /// to existing peers.
     pub async fn handle_join(&self, client_id: &str, room_id: &str, name: String) {
         let mut st = self.state.lock().await;
+
+        let Some(prev_room) = st.clients.get(client_id).map(|c| c.room.clone()) else {
+            return;
+        };
+        if let Some(prev) = prev_room {
+            if prev != room_id {
+                self.remove_from_room(&mut st, client_id, &prev);
+            }
+        }
 
         // Update the client's identity/room.
         let (join_seq, joined_at_ms) = {
@@ -142,7 +167,8 @@ impl Shared {
             .rooms
             .entry(room_id.to_string())
             .or_insert_with(|| Room::new(room_id.to_string()));
-        if !room.members.iter().any(|m| m == client_id) {
+        let newly_added = !room.members.iter().any(|m| m == client_id);
+        if newly_added {
             room.members.push(client_id.to_string());
         }
         let is_host = if room.host.is_none() {
@@ -170,26 +196,31 @@ impl Shared {
 
         // Send welcome to the joiner.
         if let Some(c) = st.clients.get(client_id) {
-            let _ = c.tx.send(welcome);
+            try_send_msg(&c.tx, welcome);
         }
 
-        // Broadcast member-joined to everyone else in the room.
-        let joined_member = RoomMember {
-            client_id: client_id.to_string(),
-            name,
-            is_host,
-            joined_at_ms,
-        };
+        // Broadcast member-joined to everyone else in the room when newly added.
         let _ = join_seq; // ordering already reflected in members list
-        for mid in &member_ids {
-            if mid == client_id {
-                continue;
-            }
-            if let Some(c) = st.clients.get(mid) {
-                let _ = c.tx.send(BrokerMsg::MemberJoined {
-                    room: room_id.to_string(),
-                    member: joined_member.clone(),
-                });
+        if newly_added {
+            let joined_member = RoomMember {
+                client_id: client_id.to_string(),
+                name,
+                is_host,
+                joined_at_ms,
+            };
+            for mid in &member_ids {
+                if mid == client_id {
+                    continue;
+                }
+                if let Some(c) = st.clients.get(mid) {
+                    try_send_msg(
+                        &c.tx,
+                        BrokerMsg::MemberJoined {
+                            room: room_id.to_string(),
+                            member: joined_member.clone(),
+                        },
+                    );
+                }
             }
         }
         drop(st);
@@ -203,6 +234,10 @@ impl Shared {
             self.send_error(&st, client_id, "no_room", "room does not exist");
             return;
         };
+        if !room.members.iter().any(|m| m == client_id) {
+            self.send_error(&st, client_id, "not_in_room", "client is not a member of the room");
+            return;
+        }
         if room.host.as_deref() != Some(client_id) {
             self.send_error(&st, client_id, "not_host", "host-only command");
             return;
@@ -217,22 +252,33 @@ impl Shared {
                 continue; // fan-out excludes the author
             }
             if let Some(c) = st.clients.get(mid) {
-                let _ = c.tx.send(BrokerMsg::Cmd {
-                    room: room_id.to_string(),
-                    cmd: cmd.clone(),
-                });
+                try_send_msg(
+                    &c.tx,
+                    BrokerMsg::Cmd {
+                        room: room_id.to_string(),
+                        cmd: cmd.clone(),
+                    },
+                );
             }
         }
     }
 
-    /// A state heartbeat/snapshot: stamp rev, retain as snapshot, fan out to
-    /// all EXCEPT the author (state.updatedBy).
+    /// Host-only state heartbeat/snapshot: require membership + host role, stamp rev,
+    /// retain as snapshot, fan out to all EXCEPT the author (state.updatedBy).
     pub async fn handle_state(&self, client_id: &str, room_id: &str, mut state: PlaybackState) {
         let mut st = self.state.lock().await;
         let Some(room) = st.rooms.get_mut(room_id) else {
             self.send_error(&st, client_id, "no_room", "room does not exist");
             return;
         };
+        if !room.members.iter().any(|m| m == client_id) {
+            self.send_error(&st, client_id, "not_in_room", "client is not a member of the room");
+            return;
+        }
+        if room.host.as_deref() != Some(client_id) {
+            self.send_error(&st, client_id, "not_host", "host-only state update");
+            return;
+        }
         let rev = room.bump_rev();
         state.rev = rev;
         room.snapshot = Some(state.clone());
@@ -244,11 +290,14 @@ impl Shared {
                 continue;
             }
             if let Some(c) = st.clients.get(mid) {
-                let _ = c.tx.send(BrokerMsg::State {
-                    room: room_id.to_string(),
-                    state: state.clone(),
-                    rev,
-                });
+                try_send_msg(
+                    &c.tx,
+                    BrokerMsg::State {
+                        room: room_id.to_string(),
+                        state: state.clone(),
+                        rev,
+                    },
+                );
             }
         }
     }
@@ -258,17 +307,18 @@ impl Shared {
     pub async fn handle_leave(&self, client_id: &str) {
         let mut st = self.state.lock().await;
 
-        let room_id = match st.clients.get(client_id).and_then(|c| c.room.clone()) {
-            Some(r) => r,
-            None => {
-                // Not in a room; just drop the client record.
-                st.clients.remove(client_id);
-                drop(st);
-                self.activity.notify_waiters();
-                return;
-            }
-        };
+        if let Some(room_id) = st.clients.get(client_id).and_then(|c| c.room.clone()) {
+            self.remove_from_room(&mut st, client_id, &room_id);
+        }
 
+        st.clients.remove(client_id);
+        drop(st);
+        self.activity.notify_waiters();
+    }
+
+    // --- helpers ---------------------------------------------------------
+
+    fn remove_from_room(&self, st: &mut State, client_id: &str, room_id: &str) {
         // Snapshot join_seqs before mutably borrowing the room, so host
         // re-election can't overlap an immutable + mutable borrow of `st`.
         let seq_of: HashMap<String, u64> = st
@@ -277,11 +327,13 @@ impl Shared {
             .map(|c| (c.client_id.clone(), c.join_seq))
             .collect();
 
-        let (left_member, new_host, remaining) = {
-            let Some(room) = st.rooms.get_mut(&room_id) else {
-                st.clients.remove(client_id);
-                drop(st);
-                self.activity.notify_waiters();
+        let (new_host, remaining) = {
+            let Some(room) = st.rooms.get_mut(room_id) else {
+                if let Some(c) = st.clients.get_mut(client_id) {
+                    if c.room.as_deref() == Some(room_id) {
+                        c.room = None;
+                    }
+                }
                 return;
             };
             room.members.retain(|m| m != client_id);
@@ -303,28 +355,33 @@ impl Shared {
                 }
             }
             let remaining = room.members.clone();
-            (client_id.to_string(), new_host, remaining)
+            (new_host, remaining)
         };
 
-        // Build the leaving member payload from the (still present) client rec.
-        let leaving_payload = st.clients.get(&left_member).map(|c| RoomMember {
+        let leaving_payload = st.clients.get(client_id).map(|c| RoomMember {
             client_id: c.client_id.clone(),
             name: c.name.clone(),
             is_host: false,
             joined_at_ms: c.joined_at_ms,
         });
 
-        // Now remove the client record.
-        st.clients.remove(client_id);
+        if let Some(c) = st.clients.get_mut(client_id) {
+            if c.room.as_deref() == Some(room_id) {
+                c.room = None;
+            }
+        }
 
         // Broadcast member-left to remaining members.
         if let Some(member) = leaving_payload {
             for mid in &remaining {
                 if let Some(c) = st.clients.get(mid) {
-                    let _ = c.tx.send(BrokerMsg::MemberLeft {
-                        room: room_id.clone(),
-                        member: member.clone(),
-                    });
+                    try_send_msg(
+                        &c.tx,
+                        BrokerMsg::MemberLeft {
+                            room: room_id.to_string(),
+                            member: member.clone(),
+                        },
+                    );
                 }
             }
         }
@@ -333,24 +390,22 @@ impl Shared {
         if let Some(ref host_id) = new_host {
             for mid in &remaining {
                 if let Some(c) = st.clients.get(mid) {
-                    let _ = c.tx.send(BrokerMsg::HostChanged {
-                        room: room_id.clone(),
-                        host_client_id: host_id.clone(),
-                    });
+                    try_send_msg(
+                        &c.tx,
+                        BrokerMsg::HostChanged {
+                            room: room_id.to_string(),
+                            host_client_id: host_id.clone(),
+                        },
+                    );
                 }
             }
         }
 
         // Drop room + snapshot when the last client leaves.
         if remaining.is_empty() {
-            st.rooms.remove(&room_id);
+            st.rooms.remove(room_id);
         }
-
-        drop(st);
-        self.activity.notify_waiters();
     }
-
-    // --- helpers ---------------------------------------------------------
 
     fn members_of(
         &self,
@@ -371,10 +426,13 @@ impl Shared {
 
     fn send_error(&self, st: &State, client_id: &str, code: &str, message: &str) {
         if let Some(c) = st.clients.get(client_id) {
-            let _ = c.tx.send(BrokerMsg::Error {
-                code: code.to_string(),
-                message: message.to_string(),
-            });
+            try_send_msg(
+                &c.tx,
+                BrokerMsg::Error {
+                    code: code.to_string(),
+                    message: message.to_string(),
+                },
+            );
         }
     }
 }
@@ -382,5 +440,173 @@ impl Shared {
 impl Default for Shared {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::PlaybackState;
+
+    fn sample_state(updated_by: &str, pos: f64) -> PlaybackState {
+        PlaybackState {
+            rev: 0,
+            playing: true,
+            position_sec: pos,
+            rate: 1.0,
+            buffering: false,
+            ended: false,
+            anchor_at_ms: 100.0,
+            updated_by: updated_by.to_string(),
+            host_client_id: updated_by.to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn handle_state_requires_room_membership_and_host_role() {
+        let shared = Shared::new();
+        let (tx_host, mut rx_host) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+        let (tx_guest, mut rx_guest) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+        let (tx_outsider, mut rx_outsider) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+
+        shared.register("host".into(), tx_host).await;
+        shared.register("guest".into(), tx_guest).await;
+        shared.register("outsider".into(), tx_outsider).await;
+
+        shared.handle_join("host", "room1", "Host".into()).await;
+        shared.handle_join("guest", "room1", "Guest".into()).await;
+        let _ = rx_host.try_recv(); // Welcome
+        let _ = rx_host.try_recv(); // MemberJoined
+        let _ = rx_guest.try_recv(); // Welcome
+
+        // Outsider (not a member) is rejected.
+        shared
+            .handle_state("outsider", "room1", sample_state("outsider", 10.0))
+            .await;
+        match rx_outsider.try_recv().unwrap() {
+            BrokerMsg::Error { code, .. } => assert_eq!(code, "not_in_room"),
+            other => panic!("expected not_in_room error, got {other:?}"),
+        }
+
+        // Guest (member, not host) is rejected.
+        shared
+            .handle_state("guest", "room1", sample_state("guest", 20.0))
+            .await;
+        match rx_guest.try_recv().unwrap() {
+            BrokerMsg::Error { code, .. } => assert_eq!(code, "not_host"),
+            other => panic!("expected not_host error, got {other:?}"),
+        }
+
+        // Host succeeds, advances rev, and fans out to guest.
+        shared
+            .handle_state("host", "room1", sample_state("host", 30.0))
+            .await;
+        match rx_guest.try_recv().unwrap() {
+            BrokerMsg::State { rev, state, .. } => {
+                assert_eq!(rev, 1);
+                assert_eq!(state.position_sec, 30.0);
+            }
+            other => panic!("expected State broadcast, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn rekey_client_rejects_hijacking_active_client_id() {
+        let shared = Shared::new();
+        let (tx_real, mut rx_real) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+        let (tx_attacker, mut rx_attacker) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+
+        shared.register("c1".into(), tx_real).await;
+        shared.handle_join("c1", "room1", "Alice".into()).await;
+        let _ = rx_real.try_recv(); // Welcome
+
+        shared.register("conn-temp".into(), tx_attacker).await;
+        assert!(!shared.rekey_client("conn-temp", "c1").await);
+
+        match rx_attacker.try_recv().unwrap() {
+            BrokerMsg::Error { code, .. } => assert_eq!(code, "client_id_in_use"),
+            other => panic!("expected client_id_in_use error, got {other:?}"),
+        }
+
+        // Real client c1 still owns its slot and channel.
+        let st = shared.state.lock().await;
+        assert!(st.clients.contains_key("c1"));
+        assert!(st.clients.contains_key("conn-temp"));
+        assert_eq!(st.clients["c1"].name, "Alice");
+    }
+
+    #[tokio::test]
+    async fn handle_join_leaves_previous_room_before_joining_new_room() {
+        let shared = Shared::new();
+        let (tx1, mut rx1) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+        let (tx2, mut rx2) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+
+        shared.register("c1".into(), tx1).await;
+        shared.register("c2".into(), tx2).await;
+
+        shared.handle_join("c1", "room-a", "Alice".into()).await;
+        shared.handle_join("c2", "room-a", "Bob".into()).await;
+        let _ = rx1.try_recv(); // Welcome
+        let _ = rx1.try_recv(); // MemberJoined
+        let _ = rx2.try_recv(); // Welcome
+
+        // c1 (host of room-a) joins room-b without sending explicit Leave.
+        shared.handle_join("c1", "room-b", "Alice".into()).await;
+
+        // c2 must receive MemberLeft and HostChanged in room-a.
+        match rx2.try_recv().unwrap() {
+            BrokerMsg::MemberLeft { room, member } => {
+                assert_eq!(room, "room-a");
+                assert_eq!(member.client_id, "c1");
+            }
+            other => panic!("expected MemberLeft, got {other:?}"),
+        }
+        match rx2.try_recv().unwrap() {
+            BrokerMsg::HostChanged {
+                room,
+                host_client_id,
+            } => {
+                assert_eq!(room, "room-a");
+                assert_eq!(host_client_id, "c2");
+            }
+            other => panic!("expected HostChanged, got {other:?}"),
+        }
+
+        let st = shared.state.lock().await;
+        let room_a = &st.rooms["room-a"];
+        assert_eq!(room_a.members, vec!["c2"]);
+        assert_eq!(room_a.host.as_deref(), Some("c2"));
+        let room_b = &st.rooms["room-b"];
+        assert_eq!(room_b.members, vec!["c1"]);
+        assert_eq!(room_b.host.as_deref(), Some("c1"));
+    }
+
+    #[tokio::test]
+    async fn slow_client_bounded_channel_drops_without_blocking_others() {
+        let shared = Shared::new();
+        let (tx_host, _rx_host) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+        let (tx_slow, _rx_slow) = mpsc::channel(1);
+        let (tx_fast, mut rx_fast) = mpsc::channel(OUTBOUND_CHANNEL_CAPACITY);
+
+        shared.register("host".into(), tx_host).await;
+        shared.register("slow".into(), tx_slow).await;
+        shared.register("fast".into(), tx_fast).await;
+
+        shared.handle_join("host", "r", "Host".into()).await;
+        shared.handle_join("slow", "r", "Slow".into()).await;
+        shared.handle_join("fast", "r", "Fast".into()).await;
+        while rx_fast.try_recv().is_ok() {}
+
+        // Flood more states than slow's capacity=1; fan-out must never block.
+        for i in 1..=10 {
+            shared
+                .handle_state("host", "r", sample_state("host", i as f64))
+                .await;
+        }
+        let mut received = 0;
+        while rx_fast.try_recv().is_ok() {
+            received += 1;
+        }
+        assert_eq!(received, 10);
     }
 }

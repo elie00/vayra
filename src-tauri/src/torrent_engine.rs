@@ -73,7 +73,15 @@ impl Restored {
 }
 
 pub(crate) fn claim_torrent(hash: &str) {
-    engine().lock().unwrap().restored.claim(hash);
+    lock_engine().restored.claim(hash);
+}
+
+fn lock_engine() -> std::sync::MutexGuard<'static, EngineState> {
+    engine().lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn lock_saved_files() -> std::sync::MutexGuard<'static, HashMap<String, HashSet<usize>>> {
+    saved_files().lock().unwrap_or_else(|e| e.into_inner())
 }
 
 fn engine() -> &'static Mutex<EngineState> {
@@ -115,12 +123,12 @@ fn hash_key(info_hash: &str) -> String {
 }
 
 fn remember_saved(info_hash: &str, idxs: &[usize]) {
-    let mut map = saved_files().lock().unwrap();
+    let mut map = lock_saved_files();
     map.entry(hash_key(info_hash)).or_default().extend(idxs.iter().copied());
 }
 
 fn forget_saved(info_hash: &str, idxs: &[usize]) {
-    let mut map = saved_files().lock().unwrap();
+    let mut map = lock_saved_files();
     let key = hash_key(info_hash);
     let Some(set) = map.get_mut(&key) else { return };
     for idx in idxs {
@@ -134,9 +142,7 @@ fn forget_saved(info_hash: &str, idxs: &[usize]) {
 /// What the torrent should be downloading: whatever a save is holding, plus the file
 /// being streamed right now.
 fn wanted_files(info_hash: &str, stream_idx: Option<usize>) -> HashSet<usize> {
-    let mut wanted = saved_files()
-        .lock()
-        .unwrap()
+    let mut wanted = lock_saved_files()
         .get(&hash_key(info_hash))
         .cloned()
         .unwrap_or_default();
@@ -169,11 +175,11 @@ fn spawn_cache_sweeper(app: AppHandle) -> tokio::task::JoinHandle<()> {
 }
 
 fn current_session() -> Option<Arc<Session>> {
-    engine().lock().unwrap().session.clone()
+    lock_engine().session.clone()
 }
 
 fn current_dir() -> Option<PathBuf> {
-    engine().lock().unwrap().dir.clone()
+    lock_engine().dir.clone()
 }
 
 /// The files of a torrent that are complete on disk, as the cache index records them.
@@ -246,11 +252,11 @@ pub fn cached_file_for_stream_url(url: &str) -> Option<PathBuf> {
 }
 
 fn current_side_dht() -> Option<Dht> {
-    engine().lock().unwrap().side_dht.clone()
+    lock_engine().side_dht.clone()
 }
 
 fn current_port() -> Option<u16> {
-    engine().lock().unwrap().port
+    lock_engine().port
 }
 
 #[derive(Serialize)]
@@ -275,6 +281,7 @@ pub struct AddResult {
     info_hash: String,
     files: Vec<EngineFile>,
     stream_base: String,
+    started_file_idx: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -393,36 +400,50 @@ async fn start(app: AppHandle) -> Result<(), String> {
 }
 
 
-async fn init_unlocked(app: AppHandle) -> Result<(), String> {
+async fn init_unlocked(app: AppHandle) -> Result<() , String> {
     std::env::set_var("DHT_QUERIES_PER_SECOND", "100");
     let cfg = read_config(&app);
     let dir = engine_dir(&app, &cfg)?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    cache_sweep::run(&dir, cfg.retention_hours.unwrap_or(24), cfg.max_gb.unwrap_or(0));
-    for hash in persistence::drop_torrents_without_metadata(&dir) {
-        eprintln!("[torrent-engine] not restoring {}: its .torrent file is gone", hash.get(..8).unwrap_or(&hash));
-    }
-    cache_index::update(&dir, Vec::new());
-    let (session, dht_tier) = match new_session(&dir, true, true, true).await {
-        Ok(s) => (s, 1u8),
-        Err(e1) => {
-            eprintln!("[torrent-engine] tier1 (inbound + warm dht) unavailable ({e1}); trying no-inbound + warm dht");
-            match new_session(&dir, false, true, true).await {
-                Ok(s) => (s, 2u8),
-                Err(e2) => {
-                    eprintln!("[torrent-engine] tier2 unavailable ({e2}); trying cold ephemeral dht");
-                    match new_session(&dir, false, true, false).await {
-                        Ok(s) => (s, 3u8),
-                        Err(e3) => {
-                            eprintln!("[torrent-engine] tier3 (cold dht) unavailable ({e3}); starting without dht");
-                            (new_session(&dir, false, false, false).await?, 4u8)
+    let prep_dir = dir.clone();
+    let retention = cfg.retention_hours.unwrap_or(24);
+    let max_gb = cfg.max_gb.unwrap_or(0);
+    tokio::task::spawn_blocking(move || -> Result<(), String> {
+        std::fs::create_dir_all(&prep_dir).map_err(|e| e.to_string())?;
+        cache_sweep::run(&prep_dir, retention, max_gb);
+        for hash in persistence::drop_torrents_without_metadata(&prep_dir) {
+            eprintln!(
+                "[torrent-engine] not restoring {}: its .torrent file is gone",
+                hash.get(..8).unwrap_or(&hash)
+            );
+        }
+        cache_index::update(&prep_dir, Vec::new());
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("engine prep join: {e}"))??;
+    let session_fut = async {
+        match new_session(&dir, true, true, true).await {
+            Ok(s) => Ok((s, 1u8)),
+            Err(e1) => {
+                eprintln!("[torrent-engine] tier1 (inbound + warm dht) unavailable ({e1}); trying no-inbound + warm dht");
+                match new_session(&dir, false, true, true).await {
+                    Ok(s) => Ok((s, 2u8)),
+                    Err(e2) => {
+                        eprintln!("[torrent-engine] tier2 unavailable ({e2}); trying cold ephemeral dht");
+                        match new_session(&dir, false, true, false).await {
+                            Ok(s) => Ok((s, 3u8)),
+                            Err(e3) => {
+                                eprintln!("[torrent-engine] tier3 (cold dht) unavailable ({e3}); starting without dht");
+                                new_session(&dir, false, false, false).await.map(|s| (s, 4u8))
+                            }
                         }
                     }
                 }
             }
         }
     };
-    let side_dht = dht_boot::build().await;
+    let (session_res, side_dht) = tokio::join!(session_fut, dht_boot::build());
+    let (session, dht_tier) = session_res?;
     let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0)))
         .await
         .map_err(|e| e.to_string())?;
@@ -436,7 +457,7 @@ async fn init_unlocked(app: AppHandle) -> Result<(), String> {
     let sweeper = spawn_cache_sweeper(app.clone());
     let peer_log = peer_log::spawn(session.clone());
     let nat_pmp = session.announce_port().map(nat_pmp::spawn);
-    let mut st = engine().lock().unwrap();
+    let mut st = lock_engine();
     if let Some(old) = st.server.take() {
         old.abort();
     }
@@ -478,7 +499,7 @@ pub fn ensure_started_on_setup(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         if let Err(e) = start(app).await {
             eprintln!("[torrent-engine] init failed: {e}");
-            let mut st = engine().lock().unwrap();
+            let mut st = lock_engine();
             st.ready = false;
             st.last_error = Some(e);
         }
@@ -486,7 +507,8 @@ pub fn ensure_started_on_setup(app: &AppHandle) {
 }
 
 pub fn stop() {
-    let mut st = engine().lock().unwrap();
+    prefetch::cancel_all();
+    let mut st = lock_engine();
     if let Some(server) = st.server.take() {
         server.abort();
     }
@@ -499,6 +521,11 @@ pub fn stop() {
     if let Some(nat_pmp) = st.nat_pmp.take() {
         nat_pmp.abort();
     }
+    if let Some(lan_server) = st.lan_server.take() {
+        lan_server.abort();
+    }
+    st.lan_port = None;
+    st.lan_error = None;
     st.session = None;
     st.dir = None;
     st.side_dht = None;
@@ -511,7 +538,7 @@ pub fn stop() {
 #[tauri::command]
 pub fn torrent_engine_status() -> EngineStatusDto {
     let (port, ready, last_error, dht_tier) = {
-        let st = engine().lock().unwrap();
+        let st = lock_engine();
         (st.port, st.ready, st.last_error.clone(), st.dht_tier)
     };
     let active_torrents = current_session()
@@ -560,7 +587,7 @@ const INIT_TIMEOUT: Duration = Duration::from_secs(25);
 /// Short budget for the concurrent side-DHT peer lookup (B7). Was a serial 3s
 /// tax before add; now the lookup races the metadata fetch instead of blocking
 /// it, and librqbit's own tracker+DHT discovery proceeds in parallel.
-const DHT_SEED_BUDGET: Duration = Duration::from_millis(1500);
+const DHT_SEED_BUDGET: Duration = Duration::from_millis(1200);
 
 /// Incoming peer connections use the first free port of the range the router
 /// forwards; librqbit 9 binds one exact port where 8 took a range.
@@ -575,7 +602,7 @@ fn free_listen_port() -> u16 {
 
 fn peer_opts() -> PeerConnectionOptions {
     PeerConnectionOptions {
-        connect_timeout: Some(Duration::from_secs(7)),
+        connect_timeout: Some(Duration::from_secs(4)),
         // A connected peer may be temporarily choked or serving other clients.
         // Keep the short TCP connect budget, but allow idle established peers
         // time to contribute instead of repeatedly reconnecting after 10s.
@@ -617,18 +644,71 @@ async fn acquire_handle(
     only_files: Option<Vec<usize>>,
     trackers: Vec<String>,
 ) -> Result<Arc<librqbit::ManagedTorrent>, String> {
-    let dht = current_side_dht();
-    let seed = match &dht {
-        Some(d) => dht_boot::seed_peers(d, magnet, 40, DHT_SEED_BUDGET).await,
-        None => Vec::new(),
+    let mut trackers = trackers;
+    let mut cached_torrent_bytes = None;
+    // Fast path: only short-circuit if the existing handle is initialized, healthy
+    // (not Initializing / Error), has metadata, AND already carries all requested trackers.
+    if let Some(id) = dht_boot::info_hash_from_magnet(magnet) {
+        if let Some(existing) = session.get(TorrentIdOrHash::Hash(id)) {
+            let st = existing.stats();
+            let is_error = matches!(st.state, librqbit::TorrentStatsState::Error) || st.error.is_some();
+            let is_initializing = matches!(st.state, librqbit::TorrentStatsState::Initializing { .. });
+            let has_new_tracker = trackers.iter().any(|raw| {
+                url::Url::parse(raw)
+                    .ok()
+                    .is_some_and(|u| !existing.shared().trackers.contains(&u))
+            });
+            if !is_error && !has_new_tracker {
+                if is_initializing {
+                    let init_ok = timeout(INIT_TIMEOUT, existing.wait_until_initialized())
+                        .await
+                        .ok()
+                        .and_then(|r| r.ok())
+                        .is_some();
+                    let st_after = existing.stats();
+                    let healthy_after = init_ok
+                        && existing.with_metadata(|_| ()).is_ok()
+                        && !matches!(st_after.state, librqbit::TorrentStatsState::Error)
+                        && st_after.error.is_none();
+                    if healthy_after {
+                        return Ok(existing);
+                    }
+                } else if existing.with_metadata(|_| ()).is_ok() {
+                    return Ok(existing);
+                }
+            }
+            if !is_error {
+                cached_torrent_bytes = existing.with_metadata(|m| m.torrent_bytes.to_vec()).ok();
+            }
+            for u in &existing.shared().trackers {
+                let s = u.to_string();
+                if !trackers.contains(&s) {
+                    trackers.push(s);
+                }
+            }
+            let _ = session.delete(TorrentIdOrHash::Hash(id), false).await;
+        }
+    }
+
+    let seed = if cached_torrent_bytes.is_some() {
+        Vec::new()
+    } else {
+        match current_side_dht() {
+            Some(d) => dht_boot::seed_peers(&d, magnet, 40, DHT_SEED_BUDGET).await,
+            None => Vec::new(),
+        }
     };
 
-    let attempt = |seed: Vec<SocketAddr>, meta_timeout: Duration| {
+    let attempt = |seed: Vec<SocketAddr>, meta_timeout: Duration, bytes: Option<Vec<u8>>| {
         let opts = add_opts(paused, only_files.clone(), trackers.clone(), seed);
         async move {
+            let src = match bytes {
+                Some(b) => AddTorrent::from_bytes(b),
+                None => AddTorrent::from_url(magnet),
+            };
             let added = timeout(
                 meta_timeout,
-                session.add_torrent(AddTorrent::from_url(magnet), Some(opts)),
+                session.add_torrent(src, Some(opts)),
             )
             .await
             .map_err(|_| "metadata timed out".to_string())?
@@ -642,11 +722,11 @@ async fn acquire_handle(
 
     let started = std::time::Instant::now();
     let first_peers = seed.len();
-    let handle = match attempt(seed, first_metadata_wait(first_peers)).await {
+    let handle = match attempt(seed, first_metadata_wait(first_peers), cached_torrent_bytes).await {
         Ok(h) => h,
         Err(e) if e == "metadata timed out" => {
-            let fresh = match &dht {
-                Some(d) => dht_boot::seed_peers(d, magnet, 40, DHT_SEED_BUDGET).await,
+            let fresh = match current_side_dht() {
+                Some(d) => dht_boot::seed_peers(&d, magnet, 40, DHT_SEED_BUDGET).await,
                 None => Vec::new(),
             };
             if !metadata_retry_worth(first_peers, fresh.len()) {
@@ -654,7 +734,7 @@ async fn acquire_handle(
                 return Err("metadata timed out after retry: no peers found".to_string());
             }
             eprintln!("[torrent-engine] metadata timed out, retrying with {} fresh peers", fresh.len());
-            attempt(fresh, META_TIMEOUT_RETRY)
+            attempt(fresh, META_TIMEOUT_RETRY, None)
                 .await
                 .map_err(|e| format!("metadata timed out after retry: {e}"))?
         }
@@ -678,6 +758,7 @@ pub async fn torrent_engine_add(
     magnet: String,
     trackers: Vec<String>,
     file_idx: Option<usize>,
+    start_immediately: Option<bool>,
 ) -> Result<AddResult, String> {
     let session = ensure_session(&app).await?;
     let handle = acquire_handle(
@@ -707,13 +788,36 @@ pub async fn torrent_engine_add(
                 .collect::<Vec<_>>()
         })
         .map_err(|e| format!("{e:#}"))?;
-    let narrow_idx = file_idx
-        .filter(|&i| i < files.len())
-        .or_else(|| files.iter().max_by_key(|f| f.length).map(|f| f.idx));
-    let only = wanted_files(&info_hash, narrow_idx);
-    if !only.is_empty() {
-        if let Err(e) = session.update_only_files(&handle, &only).await {
-            eprintln!("[torrent-engine] initial file narrowing failed: {e:#}");
+    let auto_start_idx = if start_immediately == Some(true) {
+        file_idx
+            .filter(|&i| i < files.len())
+            .or((files.len() == 1).then_some(0))
+    } else {
+        None
+    };
+    let mut started_file_idx = None;
+    if let Some(idx) = auto_start_idx {
+        let only = wanted_files(&info_hash, Some(idx));
+        match select_files(&session, &handle, &only).await {
+            Ok(()) => {
+                started_file_idx = Some(idx);
+                if let Some(file) = files.get(idx) {
+                    prefetch::start(handle.clone(), idx, prefetch::play_start_ranges(file.length));
+                }
+            }
+            Err(e) => {
+                eprintln!("[torrent-engine] atomic start selection failed: {e}");
+            }
+        }
+    } else {
+        let narrow_idx = file_idx
+            .filter(|&i| i < files.len())
+            .or_else(|| files.iter().max_by_key(|f| f.length).map(|f| f.idx));
+        let only = wanted_files(&info_hash, narrow_idx);
+        if !only.is_empty() {
+            if let Err(e) = session.update_only_files(&handle, &only).await {
+                eprintln!("[torrent-engine] initial file narrowing failed: {e:#}");
+            }
         }
     }
     let port = current_port().ok_or_else(|| "engine port unavailable".to_string())?;
@@ -721,6 +825,7 @@ pub async fn torrent_engine_add(
         info_hash,
         files,
         stream_base: format!("http://127.0.0.1:{port}/stream"),
+        started_file_idx,
     })
 }
 
@@ -769,16 +874,20 @@ pub(crate) async fn ensure_added(
         })
         .map_err(|e| format!("{e:#}"))?;
     if let Some(idx) = file_idx.filter(|&i| i < files.len()) {
-        let only: HashSet<usize> = HashSet::from([idx]);
-        let _ = session.update_only_files(&handle, &only).await;
-        let _ = session.unpause(&handle).await;
+        let only = wanted_files(&info_hash, Some(idx));
+        let _ = select_files(&session, &handle, &only).await;
     }
     Ok((info_hash, files))
 }
 
+fn lan_token() -> &'static str {
+    static TOKEN: OnceLock<String> = OnceLock::new();
+    TOKEN.get_or_init(|| uuid::Uuid::new_v4().simple().to_string())
+}
+
 #[tauri::command]
 pub fn torrent_engine_lan_status() -> (bool, Option<u16>, Option<String>) {
-    let st = engine().lock().unwrap();
+    let st = lock_engine();
     (st.lan_server.is_some(), st.lan_port, st.lan_error.clone())
 }
 
@@ -790,17 +899,23 @@ pub async fn torrent_engine_lan_start(app: AppHandle) -> Result<u16, String> {
         Ok(l) => l,
         Err(e) => {
             let msg = format!("port {LAN_SERVER_PORT} unavailable: {e}");
-            engine().lock().unwrap().lan_error = Some(msg.clone());
+            lock_engine().lan_error = Some(msg.clone());
             return Err(msg);
         }
     };
-    let router = stream_route::router(session);
+    let token: Arc<str> = Arc::from(lan_token());
+    let router = stream_route::lan_router(session, token);
     let server = tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, router).await {
+        if let Err(e) = axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        {
             eprintln!("[torrent-engine] lan server error: {e}");
         }
     });
-    let mut st = engine().lock().unwrap();
+    let mut st = lock_engine();
     st.lan_server = Some(server);
     st.lan_port = Some(LAN_SERVER_PORT);
     st.lan_error = None;
@@ -809,7 +924,7 @@ pub async fn torrent_engine_lan_start(app: AppHandle) -> Result<u16, String> {
 
 #[tauri::command]
 pub fn torrent_engine_lan_stop() {
-    let mut st = engine().lock().unwrap();
+    let mut st = lock_engine();
     if let Some(h) = st.lan_server.take() {
         h.abort();
     }
@@ -820,7 +935,16 @@ pub fn torrent_engine_lan_stop() {
 /// still pulling from it.
 #[tauri::command]
 pub async fn torrent_engine_select(info_hash: String, file_idx: usize) -> Result<(), String> {
-    apply_selection(&info_hash, wanted_files(&info_hash, Some(file_idx))).await
+    apply_selection(&info_hash, wanted_files(&info_hash, Some(file_idx))).await?;
+    // Immediately warm header + tail index while the player is still starting.
+    if let (Some(session), Ok(id)) = (current_session(), TorrentIdOrHash::parse(&info_hash)) {
+        if let Some(handle) = session.get(id) {
+            if let Ok(Some(len)) = handle.with_metadata(|m| m.file_infos.get(file_idx).map(|f| f.len)) {
+                prefetch::start(handle, file_idx, prefetch::play_start_ranges(len));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Select several files at once. Streaming narrows a torrent down to the single file
@@ -893,6 +1017,7 @@ async fn preload(session: Arc<Session>, handle: Arc<librqbit::ManagedTorrent>, f
         eprintln!("[torrent-engine] could not preload {short}: {e}");
     }
     if PRELOADING.lock().unwrap_or_else(|e| e.into_inner()).remove(&hash) {
+        prefetch::cancel(&hash);
         if let Err(e) = session.pause(&handle).await {
             eprintln!("[torrent-engine] could not pause preloaded {short}: {e:#}");
         }
@@ -980,6 +1105,7 @@ pub async fn torrent_engine_stats(
 
 #[tauri::command]
 pub async fn torrent_engine_remove(info_hash: String, delete_files: bool) -> Result<(), String> {
+    prefetch::cancel(&info_hash);
     let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
     let id = TorrentIdOrHash::parse(&info_hash).map_err(|e| e.to_string())?;
     // librqbit forgets the torrent's metadata with it: note its finished files first.
@@ -1030,7 +1156,7 @@ pub async fn torrent_engine_prefetch(
 #[tauri::command]
 pub async fn torrent_engine_forget_unused(app: AppHandle, keep: Vec<String>) -> Result<Vec<String>, String> {
     ensure_session(&app).await?;
-    let unused = engine().lock().unwrap().restored.unused(&keep);
+    let unused = lock_engine().restored.unused(&keep);
     for hash in &unused {
         if let Err(e) = torrent_engine_remove(hash.clone(), false).await {
             eprintln!("[torrent-engine] could not stop {}: {e}", &hash[..8.min(hash.len())]);
@@ -1127,7 +1253,7 @@ pub async fn torrent_engine_hard_reset(app: AppHandle) -> Result<EngineStatusDto
     if let Ok(dir) = engine_dir(&app, &cfg) {
         let _ = std::fs::remove_dir_all(&dir);
     }
-    engine().lock().unwrap().last_error = None;
+    lock_engine().last_error = None;
     init_unlocked(app).await?;
     Ok(torrent_engine_status())
 }
@@ -1419,6 +1545,95 @@ mod tests {
         let _ = session.delete(TorrentIdOrHash::Hash(handle.info_hash()), false).await;
         let _ = std::fs::remove_dir_all(&dir);
         assert!(resumed);
+    }
+
+    #[tokio::test]
+    async fn acquire_handle_adds_new_trackers_for_existing_torrent() {
+        let dir = std::env::temp_dir().join(format!("vayra-trackers-{}", std::process::id()));
+        let content = dir.join("pack");
+        std::fs::create_dir_all(&content).unwrap();
+        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
+        let options = librqbit::CreateTorrentOptions {
+            name: None,
+            trackers: Vec::new(),
+            piece_length: Some(16 * 1024),
+        };
+        let torrent = librqbit::create_torrent(&content, options, &librqbit::spawn_utils::BlockingSpawner::new(1))
+            .await
+            .unwrap()
+            .as_bytes()
+            .unwrap();
+        let session = new_session(&dir, false, false, false).await.unwrap();
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(torrent),
+                Some(add_opts(true, Some(vec![0]), vec!["http://127.0.0.1:9/tr1".into()], Vec::new())),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        timeout(Duration::from_secs(10), handle.wait_until_initialized()).await.unwrap().unwrap();
+        let magnet = build_magnet(&handle.info_hash().as_string());
+
+        let updated = acquire_handle(
+            &session,
+            &magnet,
+            true,
+            Some(vec![0]),
+            vec!["http://127.0.0.1:9/tr2".into()],
+        )
+        .await
+        .unwrap();
+
+        let has_tr1 = updated.shared().trackers.contains(&url::Url::parse("http://127.0.0.1:9/tr1").unwrap());
+        let has_tr2 = updated.shared().trackers.contains(&url::Url::parse("http://127.0.0.1:9/tr2").unwrap());
+        let _ = session.delete(TorrentIdOrHash::Hash(updated.info_hash()), false).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(has_tr1);
+        assert!(has_tr2);
+    }
+
+    #[tokio::test]
+    async fn ensure_added_preserves_saved_files_in_pack() {
+        let dir = std::env::temp_dir().join(format!("vayra-ensure-{}", std::process::id()));
+        let content = dir.join("pack");
+        std::fs::create_dir_all(&content).unwrap();
+        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
+        std::fs::write(content.join("e02.mkv"), vec![2u8; 64 * 1024]).unwrap();
+        let options = librqbit::CreateTorrentOptions {
+            name: None,
+            trackers: Vec::new(),
+            piece_length: Some(16 * 1024),
+        };
+        let torrent = librqbit::create_torrent(&content, options, &librqbit::spawn_utils::BlockingSpawner::new(1))
+            .await
+            .unwrap()
+            .as_bytes()
+            .unwrap();
+        let session = new_session(&dir, false, false, false).await.unwrap();
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(torrent),
+                Some(add_opts(true, Some(vec![0, 1]), Vec::new(), Vec::new())),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        timeout(Duration::from_secs(10), handle.wait_until_initialized()).await.unwrap().unwrap();
+        let hash = handle.info_hash().as_string();
+        remember_saved(&hash, &[0]);
+
+        let only = wanted_files(&hash, Some(1));
+        select_files(&session, &handle, &only).await.unwrap();
+        let selected = handle.only_files().unwrap_or_default();
+
+        forget_saved(&hash, &[0]);
+        let _ = session.delete(TorrentIdOrHash::Hash(handle.info_hash()), false).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(selected.contains(&0));
+        assert!(selected.contains(&1));
     }
 
     /// Real swarm download with the production peer options, on a throwaway session.

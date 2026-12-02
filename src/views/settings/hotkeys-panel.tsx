@@ -40,9 +40,11 @@ export function HotkeysPanel() {
 
   useEffect(() => {
     if (!capturing) return;
+    document.documentElement.setAttribute("data-hotkey-capturing", "true");
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       if (e.key === "Escape") {
         setCapturing(null);
         setConflict(null);
@@ -58,7 +60,10 @@ export function HotkeysPanel() {
       setCapturing(null);
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      document.documentElement.removeAttribute("data-hotkey-capturing");
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, [capturing, overrides, setBinding]);
 
   const overrideCount = Object.keys(overrides).length;
@@ -206,6 +211,7 @@ function SeekStepPicker({
             <button
               key={seconds}
               type="button"
+              aria-label={`${label} ${seconds}s`}
               aria-pressed={selected}
               onClick={() => onChange(seconds)}
               className={`h-7 min-w-0 rounded-[6px] px-1 font-mono text-[11.5px] font-bold tabular-nums transition-colors ${
@@ -265,9 +271,10 @@ function HotkeyRow({
   onReset: () => void;
 }) {
   const t = useT();
+  const shown = formatBindingForDisplay(binding);
   const rowRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isCapturing) rowRef.current?.scrollIntoView({ block: "nearest" });
+    if (isCapturing) rowRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [isCapturing]);
   return (
     <div
@@ -293,7 +300,7 @@ function HotkeyRow({
         <span className="text-[12.5px] text-ink-subtle">{t(def.description)}</span>
       </div>
       {isCapturing ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" data-local-back="">
           <span className="rounded-md border border-accent/60 bg-accent/12 px-3 py-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-accent">
             <Keyboard size={12} strokeWidth={2.4} className="me-1.5 inline-block" />
             {t("Press a key…")}
@@ -310,6 +317,7 @@ function HotkeyRow({
             <button
               onClick={onReset}
               title={t("Reset to default")}
+              aria-label={`${t("Reset to default")} (${t(def.label)})`}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
             >
               <X size={14} strokeWidth={2.2} />
@@ -317,9 +325,10 @@ function HotkeyRow({
           )}
           <button
             onClick={onStartCapture}
+            aria-label={`${t(def.label)} (${shown})`}
             className="flex h-8 min-w-[88px] items-center justify-center rounded-lg border border-edge bg-elevated px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-ink hover:bg-raised"
           >
-            {formatBindingForDisplay(binding)}
+            {shown}
           </button>
         </div>
       )}

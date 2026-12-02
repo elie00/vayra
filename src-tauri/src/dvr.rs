@@ -1,10 +1,10 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::collections::{HashMap, HashSet};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 use uuid::Uuid;
@@ -52,12 +52,14 @@ struct ActiveRecording {
 
 pub struct DvrState {
     inner: Arc<Mutex<HashMap<String, ActiveRecording>>>,
+    allowed_dirs: Arc<std::sync::Mutex<HashSet<PathBuf>>>,
 }
 
 impl DvrState {
     pub fn new() -> Self {
         Self {
             inner: Arc::new(Mutex::new(HashMap::new())),
+            allowed_dirs: Arc::new(std::sync::Mutex::new(HashSet::new())),
         }
     }
 }
@@ -119,10 +121,18 @@ pub async fn dvr_start(
     if !out_dir.exists() {
         std::fs::create_dir_all(&out_dir).map_err(|e| format!("create dir: {}", e))?;
     }
+    if let Ok(canon_dir) = out_dir.canonicalize() {
+        state
+            .allowed_dirs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(canon_dir);
+    }
     let base = sanitize_filename(&args.filename);
     let output_path = out_dir.join(format!("{}.ts", base));
 
     let mut cmd = Command::new(&mpv_bin);
+    cmd.kill_on_drop(true);
     cmd.arg("--no-terminal")
         .arg("--quiet")
         .arg("--idle=no")
@@ -319,11 +329,74 @@ pub async fn dvr_default_dir(app: AppHandle) -> Result<String, String> {
     Ok(dir.to_string_lossy().to_string())
 }
 
+fn default_dvr_candidates(app: &AppHandle) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    for base in [
+        app.path().video_dir().ok(),
+        app.path().download_dir().ok(),
+        app.path().app_data_dir().ok(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Ok(canon) = base.join("Harbor DVR").canonicalize() {
+            dirs.push(canon);
+        }
+    }
+    dirs
+}
+
+fn validate_reveal_target(path: &str, allowed_roots: &[PathBuf]) -> Result<PathBuf, String> {
+    if path.is_empty() || path.contains('\0') {
+        return Err("invalid path".to_string());
+    }
+    let raw = Path::new(path);
+    if !raw.is_absolute() {
+        return Err("path must be absolute".to_string());
+    }
+    if raw.components().any(|c| c == Component::ParentDir) {
+        return Err("parent directory traversal is not allowed".to_string());
+    }
+    let canon = raw
+        .canonicalize()
+        .map_err(|e| format!("invalid DVR path: {}", e))?;
+    let target_dir = if canon.is_dir() {
+        canon.clone()
+    } else {
+        let ext = canon
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase());
+        if ext.as_deref() != Some("ts") {
+            return Err("DVR reveal only allows .ts recordings or DVR directories".to_string());
+        }
+        canon
+            .parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| "DVR path has no parent directory".to_string())?
+    };
+    if !allowed_roots
+        .iter()
+        .any(|root| target_dir.starts_with(root))
+    {
+        return Err("path is outside allowed DVR directories".to_string());
+    }
+    Ok(target_dir)
+}
+
 #[tauri::command]
-pub async fn dvr_reveal(_app: AppHandle, path: String) -> Result<(), String> {
-    let p = Path::new(&path);
-    let parent = p.parent().unwrap_or(p);
-    let target = parent.to_string_lossy().to_string();
+pub async fn dvr_reveal(
+    app: AppHandle,
+    state: State<'_, DvrState>,
+    path: String,
+) -> Result<(), String> {
+    let mut roots = default_dvr_candidates(&app);
+    {
+        let extra = state.allowed_dirs.lock().unwrap_or_else(|e| e.into_inner());
+        roots.extend(extra.iter().cloned());
+    }
+    let target_dir = validate_reveal_target(&path, &roots)?;
+    let target = target_dir.to_string_lossy().to_string();
     #[cfg(windows)]
     {
         let _ = std::process::Command::new("explorer").arg(&target).spawn();
@@ -337,4 +410,66 @@ pub async fn dvr_reveal(_app: AppHandle, path: String) -> Result<(), String> {
         let _ = std::process::Command::new("xdg-open").arg(&target).spawn();
     }
     Ok(())
+}
+
+pub(crate) fn shutdown(app: &AppHandle) {
+    let Some(state) = app.try_state::<DvrState>() else {
+        return;
+    };
+    let mut drained = Vec::new();
+    for _ in 0..20 {
+        if let Ok(mut g) = state.inner.try_lock() {
+            drained.extend(g.drain());
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for (_, mut rec) in drained {
+        let _ = rec.child.start_kill();
+        let _ = rec.child.try_wait();
+    }
+}
+
+#[cfg(test)]
+mod reveal_tests {
+    use super::validate_reveal_target;
+
+    #[test]
+    fn reveal_validates_dvr_directory_and_ts_extension() {
+        let base = std::env::temp_dir().join("vayra-dvr-reveal-test");
+        let _ = std::fs::remove_dir_all(&base);
+        let dvr_dir = base.join("Harbor DVR");
+        let outside = base.join("Outside");
+        std::fs::create_dir_all(&dvr_dir).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+
+        let rec = dvr_dir.join("channel.ts");
+        let bad_ext = dvr_dir.join("notes.txt");
+        let outside_ts = outside.join("other.ts");
+        std::fs::write(&rec, b"ts").unwrap();
+        std::fs::write(&bad_ext, b"txt").unwrap();
+        std::fs::write(&outside_ts, b"ts").unwrap();
+
+        let roots = vec![dvr_dir.canonicalize().unwrap()];
+        assert_eq!(
+            validate_reveal_target(&rec.to_string_lossy(), &roots).unwrap(),
+            roots[0]
+        );
+        assert_eq!(
+            validate_reveal_target(&dvr_dir.to_string_lossy(), &roots).unwrap(),
+            roots[0]
+        );
+        assert!(validate_reveal_target(&bad_ext.to_string_lossy(), &roots).is_err());
+        assert!(validate_reveal_target(&outside_ts.to_string_lossy(), &roots).is_err());
+        assert!(validate_reveal_target("relative.ts", &roots).is_err());
+
+        #[cfg(unix)]
+        {
+            let link = dvr_dir.join("escape.ts");
+            std::os::unix::fs::symlink(&outside_ts, &link).unwrap();
+            assert!(validate_reveal_target(&link.to_string_lossy(), &roots).is_err());
+        }
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

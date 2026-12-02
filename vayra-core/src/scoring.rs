@@ -1,7 +1,5 @@
 //! Stream scoring. Mirror of `src/lib/streams/scoring.ts`.
 
-#![allow(dead_code)]
-
 use crate::types::*;
 use once_cell::sync::Lazy;
 use regex::Regex;
@@ -106,7 +104,11 @@ fn split_date_time(s: &str) -> Option<(&str, &str)> {
 
 fn parse_ymd(s: &str) -> Result<(i32, u32, u32), ()> {
     let bytes = s.as_bytes();
-    if bytes.len() < 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+    if bytes.len() < 10
+        || !bytes[..10].is_ascii()
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+    {
         return Err(());
     }
     let y: i32 = s[..4].parse().map_err(|_| ())?;
@@ -181,6 +183,12 @@ fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
     era as i64 * 146_097 + doe - 719_468
 }
 
+#[cfg(target_arch = "wasm32")]
+fn current_time_ms() -> f64 {
+    js_sys::Date::now()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn current_time_ms() -> f64 {
     use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now()
@@ -257,16 +265,6 @@ fn percentile_u32(sorted: &[u32], q: f64) -> Option<u32> {
     let n = sorted.len();
     let idx = ((n as f64 - 1.0) * q).floor() as usize;
     sorted.get(idx).copied()
-}
-
-fn resolution_label(r: Resolution) -> &'static str {
-    match r {
-        Resolution::UHD => "4K",
-        Resolution::P1080 => "1080p",
-        Resolution::P720 => "720p",
-        Resolution::P480 => "480p",
-        Resolution::SD => "SD",
-    }
 }
 
 fn hdr_label(h: HdrFormat) -> &'static str {
@@ -1268,6 +1266,8 @@ pub fn rank_and_pick(
                 .then(ra.cmp(&rb))
                 .then(b.score.total_cmp(&a.score))
         });
+    } else {
+        cached_first.sort_by(|a, b| b.score.total_cmp(&a.score));
     }
     cached_first.sort_by(|a, b| {
         let ac = if is_cached_scored(a, active_debrids) { 1 } else { 0 };
@@ -1648,6 +1648,8 @@ mod tests {
     fn rank_and_pick_preserves_addon_order_when_no_cached() {
         let mut p1 = base_parsed();
         p1.resolution = Resolution::P1080;
+        p1.stream.addon_priority = Some(0);
+        p1.stream.addon_return_idx = Some(0);
         let s1 = ScoredStream {
             parsed: p1,
             score: 30.0,
@@ -1656,6 +1658,8 @@ mod tests {
         };
         let mut p2 = base_parsed();
         p2.resolution = Resolution::UHD;
+        p2.stream.addon_priority = Some(0);
+        p2.stream.addon_return_idx = Some(1);
         let s2 = ScoredStream {
             parsed: p2,
             score: 40.0,
@@ -1663,7 +1667,7 @@ mod tests {
             tier: Tier::Uhd,
         };
         let active = vec!["rd".to_string()];
-        let picker = rank_and_pick(vec![s1, s2], &active, false);
+        let picker = rank_and_pick(vec![s1, s2], &active, true);
         let primary = picker.primary.as_ref().unwrap();
         assert_eq!(primary.tier, Tier::P1080);
     }
@@ -1866,5 +1870,54 @@ mod tests {
         let primary = picker.primary.as_ref().unwrap();
         assert_eq!(primary.score, 92.0);
         assert_eq!(primary.parsed.stream.addon_priority, Some(0));
+    }
+
+    #[test]
+    fn rank_and_pick_sorts_all_and_by_tier_by_score_when_not_respecting_addon_order() {
+        let make = |name: &str, score: f64, tier: Tier, cached: bool| {
+            let mut p = base_parsed();
+            p.stream.name = Some(name.to_string());
+            if cached {
+                p.cached.insert("rd".to_string(), true);
+            }
+            ScoredStream {
+                parsed: p,
+                score,
+                reasons: vec![],
+                tier,
+            }
+        };
+        let streams = vec![
+            make("uncached-low", 10.0, Tier::P1080, false),
+            make("cached-low", 20.0, Tier::P1080, true),
+            make("uncached-high", 95.0, Tier::P1080, false),
+            make("cached-high", 80.0, Tier::P1080, true),
+        ];
+        let active = vec!["rd".to_string()];
+        let picker = rank_and_pick(streams, &active, false);
+        let names: Vec<&str> = picker
+            .all
+            .iter()
+            .map(|s| s.parsed.stream.name.as_deref().unwrap())
+            .collect();
+        assert_eq!(
+            names,
+            vec!["cached-high", "cached-low", "uncached-high", "uncached-low"]
+        );
+        assert_eq!(
+            picker.by_tier.get("1080p").and_then(|s| s.parsed.stream.name.as_deref()),
+            Some("cached-high")
+        );
+        assert_eq!(
+            picker.primary.as_ref().and_then(|s| s.parsed.stream.name.as_deref()),
+            Some("cached-high")
+        );
+    }
+
+    #[test]
+    fn parse_ymd_rejects_non_ascii_without_panicking() {
+        assert_eq!(parse_ymd("2024-01-0é"), Err(()));
+        assert!(parse_iso_date_to_ms("2024-01-0é").is_none());
+        assert_eq!(parse_ymd("2024-01-02"), Ok((2024, 1, 2)));
     }
 }

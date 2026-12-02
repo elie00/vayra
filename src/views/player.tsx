@@ -19,6 +19,7 @@ import { readLocalLibrary } from "@/lib/local-library";
 import { useSkipSegments, useAdSegments } from "@/lib/skip-intro";
 import { withinAdWindow } from "@/lib/ad-report/window";
 import { isLocalUrl } from "@/lib/player/local-url";
+import { copyText } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
 import { useFullscreen } from "./player/hooks/use-fullscreen";
@@ -87,6 +88,7 @@ import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
 import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
+import { SyncDrawer } from "@/components/player/sync-drawer";
 import { VaraStatusPill } from "@/components/player/vara-status-pill";
 
 let hdrFallbackNoticeShown = false;
@@ -142,10 +144,16 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   } = useTogether();
   const { user: vayraUser } = useVayraAccount();
   const {
+    repo: remoteVaraRepo,
     activeRoom: remoteVaraRoom,
     transport: remoteVeyaTransport,
+    refresh: refreshRemoteVara,
     leaveActiveRoom: leaveRemoteVara,
   } = useVara();
+  const [syncDrawerOpen, setSyncDrawerOpen] = useState(false);
+  useEffect(() => {
+    if (!remoteVaraRoom) setSyncDrawerOpen(false);
+  }, [remoteVaraRoom]);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoMountRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<PlayerBridge | null>(null);
@@ -356,6 +364,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     videoMountRef,
     toggleFullscreen,
     castActiveRef: cast.castActiveRef,
+    controlsVisible: (chromeVisible || drawMode) && !pipMode,
     season,
     episode,
   });
@@ -1071,15 +1080,54 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
         }}
       />
       {!hdrStageActive && <PlayerOverlayLayers {...overlayProps} />}
-      {remoteVaraRoom && chromeVisible && !pipMode ? (
+      {remoteVaraRoom && (chromeVisible || syncDrawerOpen) && !pipMode ? (
         <div className="pointer-events-none absolute left-1/2 top-4 z-[130] -translate-x-1/2">
           <VaraStatusPill
             syncActive={remoteVeyaActive}
             isHost={remoteVaraRoom.hostId === vayraUser?.id}
             memberCount={remoteVaraRoom.members.length}
-            onLeaveRoom={() => void leaveRemoteVara()}
+            drawerOpen={syncDrawerOpen}
+            onToggleDrawer={() => setSyncDrawerOpen((open) => !open)}
           />
         </div>
+      ) : null}
+      {remoteVaraRoom && syncDrawerOpen && !pipMode ? (
+        <SyncDrawer
+          room={remoteVaraRoom}
+          currentUserId={vayraUser?.id ?? null}
+          syncActive={remoteVeyaActive}
+          onClose={() => setSyncDrawerOpen(false)}
+          onCopyInviteLink={async () => {
+            if (!remoteVaraRepo) return false;
+            try {
+              const link = await remoteVaraRepo.createLink(remoteVaraRoom.id);
+              return await copyText(link.url);
+            } catch {
+              return false;
+            }
+          }}
+          onClaimHost={async () => {
+            if (!remoteVaraRepo) return;
+            await remoteVaraRepo.claimHost(remoteVaraRoom.id);
+            await refreshRemoteVara();
+          }}
+          onTransferHost={async (targetUserId) => {
+            if (!remoteVaraRepo) return;
+            await remoteVaraRepo.transferHost(remoteVaraRoom.id, targetUserId);
+            await refreshRemoteVara();
+          }}
+          onForceResync={() => {
+            if (remoteVeyaTransport) {
+              remoteVeyaTransport.leave(remoteVaraRoom.id);
+              remoteVeyaTransport.join(remoteVaraRoom.id);
+            }
+            void refreshRemoteVara();
+          }}
+          onLeaveRoom={() => {
+            setSyncDrawerOpen(false);
+            void leaveRemoteVara();
+          }}
+        />
       ) : null}
       {sourceError && (
         <SourceErrorCard

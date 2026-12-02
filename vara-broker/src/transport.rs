@@ -11,7 +11,8 @@ use std::path::PathBuf;
 #[cfg(not(windows))]
 pub fn socket_path() -> PathBuf {
     let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .or_else(|| std::env::var_os("TMPDIR"))
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var_os("TMPDIR").filter(|v| !v.is_empty()))
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
     dir.join("vayra-vara.sock")
@@ -30,3 +31,20 @@ pub fn unlink_socket(path: &std::path::Path) {
 
 #[cfg(windows)]
 pub fn unlink_socket(_path: &std::path::Path) {}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn socket_path_ends_with_expected_filename_and_uses_runtime_or_tmp() {
+        let p = socket_path();
+        assert_eq!(p.file_name().and_then(|s| s.to_str()), Some("vayra-vara.sock"));
+        let expected_dir = std::env::var_os("XDG_RUNTIME_DIR")
+            .filter(|v| !v.is_empty())
+            .or_else(|| std::env::var_os("TMPDIR").filter(|v| !v.is_empty()))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("/tmp"));
+        assert_eq!(p.parent(), Some(expected_dir.as_path()));
+    }
+}

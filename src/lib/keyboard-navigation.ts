@@ -312,6 +312,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (document.documentElement.hasAttribute("data-hotkey-capturing")) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
 
       const target = e.target instanceof HTMLElement ? e.target : null;

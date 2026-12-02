@@ -1,3 +1,5 @@
+import type { PlayerStatus } from "@/lib/player/bridge";
+
 /** Seconds of data flowing before a torrent's pace is judged. */
 export const SLOW_TORRENT_GRACE_MS = 20_000;
 /**
@@ -33,4 +35,33 @@ export function torrentTooSlow(p: {
   const needPerSec = p.fileBytes / seconds;
   const gotPerSec = p.bytesSinceFlow / (p.flowingMs / 1000);
   return gotPerSec < needPerSec * MIN_SHARE_OF_NEED;
+}
+
+/**
+ * Whether playback has meaningfully started or is already advancing, so the
+ * "slow source" banner must not appear even if `durationSec` is still 0 or
+ * `playback-restart` was missed.
+ */
+export function hasMeaningfulLoadProgress(p: {
+  rendered?: boolean;
+  status: PlayerStatus;
+  durationSec: number;
+  hasProgress: boolean;
+}): boolean {
+  return p.rendered === true || (p.hasProgress && (p.durationSec > 0 || p.status === "playing"));
+}
+
+/**
+ * Whether `torrentTooSlow` failover must be suppressed because playback is
+ * already rendering or audio/clock is actively advancing.
+ */
+export function shouldSuppressTorrentFailover(p: {
+  rendered?: boolean;
+  status: PlayerStatus;
+  buffering: boolean;
+  positionSec: number;
+}): boolean {
+  if (p.rendered === true) return true;
+  if (p.positionSec > 0.5 && p.status !== "error" && p.status !== "ended") return true;
+  return p.positionSec > 0.25 && p.status === "playing" && !p.buffering;
 }

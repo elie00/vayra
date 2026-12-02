@@ -3,6 +3,7 @@ import type {
   RealtimeChannelSendResponse,
   SupabaseClient,
 } from "@supabase/supabase-js";
+import { subscribeCiraInvalidations } from "@/lib/cira/realtime-channel";
 import type { VaraRemoteRoom, VaraRepository } from "@/lib/vara/types";
 import { VaraError } from "@/lib/vara/errors";
 import type { SyncTransport, Unsubscribe } from "./transport";
@@ -148,7 +149,7 @@ export class WebSocketTransport implements SyncTransport {
   private roomId: RoomId | null = null;
   private descriptor: VaraRemoteRoom | null = null;
   private channel: RealtimeChannel | null = null;
-  private invalidationChannel: RealtimeChannel | null = null;
+  private invalidationUnsubscribe: (() => void) | null = null;
   private lastPublishedState: PlaybackState | null = null;
   private revSeq = 0;
   private reconnectAttempt = 0;
@@ -236,9 +237,9 @@ export class WebSocketTransport implements SyncTransport {
     this.clearReconnect();
     this.stopLeaseTimer();
     this.removeRoomChannel();
-    if (this.invalidationChannel) {
-      void this.client.removeChannel(this.invalidationChannel);
-      this.invalidationChannel = null;
+    if (this.invalidationUnsubscribe) {
+      this.invalidationUnsubscribe();
+      this.invalidationUnsubscribe = null;
     }
     this.roomId = null;
     this.descriptor = null;
@@ -254,6 +255,9 @@ export class WebSocketTransport implements SyncTransport {
     if (!roomId || this.closed || generation !== this.generation) return;
     try {
       const descriptor = await this.repository.getRoom(roomId);
+      if (this.closed || generation !== this.generation || this.roomId !== roomId) return;
+      // Ensure the active JWT is bound to the Realtime socket before joining a private channel.
+      await this.client.realtime?.setAuth?.();
       if (this.closed || generation !== this.generation || this.roomId !== roomId) return;
       this.descriptor = descriptor;
       this.removeRoomChannel();
@@ -414,14 +418,14 @@ export class WebSocketTransport implements SyncTransport {
   }
 
   private ensureInvalidationChannel(): void {
-    if (this.invalidationChannel || this.closed) return;
-    const channel = this.client
-      .channel(`cira:${this.userId}`, { config: { private: true } })
-      .on("broadcast", { event: "changed" }, () => {
+    if (this.invalidationUnsubscribe || this.closed) return;
+    this.invalidationUnsubscribe = subscribeCiraInvalidations(
+      this.client,
+      this.userId,
+      () => {
         void this.refreshDescriptor();
-      })
-      .subscribe();
-    this.invalidationChannel = channel;
+      },
+    );
   }
 
   private async refreshDescriptor(): Promise<void> {
@@ -439,11 +443,20 @@ export class WebSocketTransport implements SyncTransport {
       } else if (this.channel) {
         this.emitMembersFromPresence(this.channel);
       }
-    } catch {
-      if (generation !== this.generation) return;
-      this.removeRoomChannel();
-      this.descriptor = null;
-      this.membersEmitter.emit([]);
+    } catch (error) {
+      if (
+        generation !== this.generation ||
+        this.intentionalLeave ||
+        this.closed ||
+        roomId !== this.roomId
+      ) {
+        return;
+      }
+      if (error instanceof VaraError && PERMANENT_ROOM_ERROR_CODES.has(error.code)) {
+        this.teardownUnavailable();
+      } else {
+        this.scheduleReconnect();
+      }
     }
   }
 

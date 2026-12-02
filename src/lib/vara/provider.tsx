@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { subscribeCiraInvalidations } from "@/lib/cira/realtime-channel";
 import { useTogether } from "@/lib/together/provider";
 import type { SyncTransport } from "@/lib/together/sync/transport";
 import { WebSocketTransport } from "@/lib/together/sync/websocket-transport";
@@ -139,16 +140,7 @@ export function VaraProvider({ children }: { children: ReactNode }) {
   // per-user topic for room admissions, removals and invitations.
   useEffect(() => {
     if (!client || !userId) return;
-    let channel: RealtimeChannel | null = client
-      .channel(`cira:${userId}`, { config: { private: true } })
-      .on("broadcast", { event: "changed" }, () => void refresh())
-      .subscribe();
-    return () => {
-      if (!channel) return;
-      const current = channel;
-      channel = null;
-      void client.removeChannel(current);
-    };
+    return subscribeCiraInvalidations(client, userId, () => void refresh());
   }, [client, userId, refresh]);
 
   const activateRoom = useCallback((room: VaraRemoteRoom) => {

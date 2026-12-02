@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,7 +11,12 @@ use tauri::State;
 use tokio::io::AsyncWriteExt;
 
 pub struct DownloadState {
-    tasks: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    tasks: Arc<Mutex<HashMap<String, DownloadTask>>>,
+}
+
+struct DownloadTask {
+    cancel: Arc<AtomicBool>,
+    folder: PathBuf,
 }
 
 impl DownloadState {
@@ -81,10 +87,13 @@ pub async fn download_start(
     on_event: Channel<DownloadEvent>,
 ) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
-    state.tasks.lock().unwrap().insert(id.clone(), cancel.clone());
+    state.tasks.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), DownloadTask {
+        cancel: cancel.clone(),
+        folder: Path::new(&dest).parent().unwrap_or(Path::new("")).to_owned(),
+    });
 
     let outcome = run_download(&url, &dest, &headers.unwrap_or_default(), &cancel, &on_event, max_bytes).await;
-    state.tasks.lock().unwrap().remove(&id);
+    state.tasks.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
 
     match outcome {
         Ok(()) => Ok(()),
@@ -106,12 +115,98 @@ pub async fn download_start(
 /// The frontend cannot do this itself: the fs plugin is scoped to the app's own
 /// picture folder, so a `remove` on the user's download directory is refused, and
 /// the file outlived the entry that was supposed to own it.
+fn resolve_existing_prefix(path: &Path) -> Result<PathBuf, String> {
+    let mut cur = path.to_path_buf();
+    let mut tail = Vec::new();
+    loop {
+        match cur.canonicalize() {
+            Ok(mut canonical) => {
+                for seg in tail.into_iter().rev() {
+                    canonical.push(seg);
+                }
+                return Ok(canonical);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let Some(name) = cur.file_name().map(|n| n.to_os_string()) else {
+                    return Err("destination has no existing ancestor".to_string());
+                };
+                tail.push(name);
+                if !cur.pop() {
+                    return Err("destination has no existing ancestor".to_string());
+                }
+            }
+            Err(e) => return Err(format!("invalid destination: {}", e)),
+        }
+    }
+}
+
+fn verify_dest_inside_root(dest: &Path, root: &Path) -> Result<(), String> {
+    if dest.as_os_str().is_empty() || root.as_os_str().is_empty() {
+        return Err("download path and root are required".to_string());
+    }
+    if dest.to_string_lossy().contains('\0') || root.to_string_lossy().contains('\0') {
+        return Err("invalid path".to_string());
+    }
+    if !dest.is_absolute() || !root.is_absolute() {
+        return Err("download path and root must be absolute".to_string());
+    }
+    if dest.components().any(|c| c == Component::ParentDir)
+        || root.components().any(|c| c == Component::ParentDir)
+    {
+        return Err("parent directory traversal is not allowed".to_string());
+    }
+    let Some(parent) = dest.parent() else {
+        return Err("destination must have a parent folder".to_string());
+    };
+    let Some(file_name) = dest.file_name() else {
+        return Err("destination must have a file name".to_string());
+    };
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|e| format!("invalid download root: {}", e))?;
+    let resolved_parent = resolve_existing_prefix(parent)?;
+    let resolved_dest = resolved_parent.join(file_name);
+    if !resolved_parent.starts_with(&canonical_root) || resolved_dest == canonical_root {
+        return Err("destination is outside download root".to_string());
+    }
+    Ok(())
+}
+
 #[tauri::command]
-pub async fn download_remove_file(dest: String) -> Result<(), String> {
+pub async fn download_remove_file(
+    state: State<'_, DownloadState>,
+    dest: String,
+    download_root: Option<String>,
+) -> Result<bool, String> {
+    let Some(root) = download_root.filter(|s| !s.trim().is_empty()) else {
+        return Err("download_root is required".to_string());
+    };
+    let dest_check = dest.clone();
+    let root_check = root.clone();
+    tokio::task::spawn_blocking(move || {
+        verify_dest_inside_root(Path::new(&dest_check), Path::new(&root_check))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+
+    remove_download_files(&dest).await?;
+    let tasks = state.tasks.clone();
+    let cleanup = tokio::task::spawn_blocking(move || {
+        // Registering a writer and removing its empty folder must not race.
+        let tasks = tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let active_folders = tasks.values().map(|task| task.folder.as_path());
+        remove_empty_download_folder(Path::new(&dest), Path::new(&root), active_folders)
+    }).await;
+    // The video is already gone. Retrying file deletion after a folder error
+    // could remove a different file that has since taken its place.
+    Ok(matches!(cleanup, Ok(Ok(()))))
+}
+
+async fn remove_download_files(dest: &str) -> Result<(), String> {
     let part = format!("{}.part", dest);
     let identity = format!("{}.part.vayra-resume.json", dest);
     let mut failure: Option<String> = None;
-    for path in [dest.as_str(), part.as_str(), identity.as_str()] {
+    for path in [dest, part.as_str(), identity.as_str()] {
         match tokio::fs::remove_file(path).await {
             Ok(()) => {}
             // Only one of the two is expected to be there at any point.
@@ -122,6 +217,38 @@ pub async fn download_remove_file(dest: String) -> Result<(), String> {
     match failure {
         Some(e) => Err(e),
         None => Ok(()),
+    }
+}
+
+fn remove_empty_download_folder<'a>(
+    dest: &Path,
+    root: &Path,
+    mut active: impl Iterator<Item = &'a Path>,
+) -> std::io::Result<()> {
+    use std::io::ErrorKind;
+    let Some(folder) = dest.parent() else { return Ok(()) };
+    let Ok(relative) = folder.strip_prefix(root) else { return Ok(()) };
+    if !root.is_absolute() || relative.as_os_str().is_empty()
+        || folder.components().any(|c| c == Component::ParentDir)
+    {
+        return Ok(());
+    }
+    // Skip redirected subfolders. The download root itself may be a mounted
+    // volume or a symlink selected by the user.
+    let mut checked_remove = || -> std::io::Result<()> {
+        let canonical_root = root.canonicalize()?;
+        let canonical_folder = folder.canonicalize()?;
+        if canonical_folder != canonical_root.join(relative)
+            || active.any(|p| p == folder || p.canonicalize().is_ok_and(|path| path == canonical_folder))
+        {
+            return Ok(());
+        }
+        // rmdir checks emptiness atomically and never removes other files.
+        std::fs::remove_dir(folder)
+    };
+    match checked_remove() {
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::DirectoryNotEmpty) => Ok(()),
+        result => result,
     }
 }
 
@@ -183,8 +310,8 @@ pub async fn download_available_space(path: String) -> Result<u64, String> {
 
 #[tauri::command]
 pub fn download_cancel(state: State<'_, DownloadState>, id: String) {
-    if let Some(flag) = state.tasks.lock().unwrap().get(&id) {
-        flag.store(true, Ordering::Relaxed);
+    if let Some(task) = state.tasks.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+        task.cancel.store(true, Ordering::Relaxed);
     }
 }
 
@@ -460,6 +587,77 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn last_download_removes_only_its_empty_subfolder() {
+        let root = fixture_dir("empty-show-folder");
+        let folder = root.join("Show");
+        std::fs::create_dir(&folder).unwrap();
+        let first = folder.join("episode-1.mp4");
+        let last = folder.join("episode-2.mp4");
+        for file in [&first, &last] { std::fs::write(file, b"video").unwrap(); }
+        std::fs::write(folder.join("episode-2.mp4.part"), b"partial").unwrap();
+        std::fs::write(folder.join("episode-2.mp4.part.vayra-resume.json"), b"{}").unwrap();
+        for file in [&first, &last] {
+            remove_download_files(file.to_str().unwrap()).await.unwrap();
+            remove_empty_download_folder(file, &root, std::iter::empty()).unwrap();
+            assert_eq!(folder.exists(), file == &first);
+        }
+        remove_empty_download_folder(&last, &root, std::iter::empty()).unwrap();
+        remove_empty_download_folder(&root.join("film.mp4"), &root, std::iter::empty()).unwrap();
+        assert!(root.is_dir());
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn folder_cleanup_preserves_other_contents_external_folders_and_active_writers() {
+        let root = fixture_dir("protected-folders");
+        let folder = root.join("Show");
+        let outside = fixture_dir("elsewhere");
+        std::fs::create_dir(&folder).unwrap();
+        let video = folder.join("film.mp4");
+        let keep = folder.join(".notes");
+        std::fs::write(&keep, b"keep").unwrap();
+        remove_empty_download_folder(&video, &root, std::iter::empty()).unwrap();
+        assert_eq!(std::fs::read(&keep).unwrap(), b"keep");
+        std::fs::remove_file(keep).unwrap();
+        remove_empty_download_folder(&video, &root, std::iter::once(folder.as_path())).unwrap();
+        assert!(folder.is_dir());
+        remove_empty_download_folder(&outside.join("video.mp4"), &root, std::iter::empty()).unwrap();
+        assert!(outside.is_dir());
+        #[cfg(unix)]
+        {
+            let alias = root.join("Shortcut");
+            std::os::unix::fs::symlink(&outside, &alias).unwrap();
+            remove_empty_download_folder(&alias.join("film.mp4"), &root, std::iter::empty()).unwrap();
+            assert!(alias.is_symlink() && outside.is_dir());
+            std::fs::remove_file(alias).unwrap();
+        }
+        for dir in [&folder, &root, &outside] { std::fs::remove_dir(dir).unwrap(); }
+    }
+
+    #[tokio::test]
+    async fn concurrent_episode_deletions_remove_the_season_but_keep_its_parent() {
+        let root = fixture_dir("batch-season");
+        let show = root.join("Show");
+        let season = show.join("Season 1");
+        std::fs::create_dir_all(&season).unwrap();
+        let first = season.join("1.mp4");
+        let last = season.join("2.mp4");
+        let remove = |video: PathBuf| {
+            let root = &root;
+            async move {
+                remove_download_files(video.to_str().unwrap()).await.unwrap();
+                remove_empty_download_folder(&video, root, std::iter::empty()).unwrap();
+            }
+        };
+        for file in [&first, &last] { std::fs::write(file, b"video").unwrap(); }
+        tokio::join!(remove(first), remove(last));
+        assert!(!season.exists());
+        assert!(show.is_dir());
+        std::fs::remove_dir(show).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[tokio::test]
     async fn destination_check_distinguishes_missing_files_from_check_failures() {
         let dir = fixture_dir("destination");
         let path = dir.join("video.mkv");
@@ -578,5 +776,31 @@ mod tests {
         assert!(!download_file_valid(format!("{}.part", name), 10).await);
         tokio::fs::remove_file(&path).await.unwrap();
         assert!(!download_file_valid(name, 10).await);
+    }
+
+    #[test]
+    fn delete_guard_allows_only_canonical_descendants_of_download_root() {
+        let root = fixture_dir("remove-guard-root");
+        let outside = fixture_dir("remove-guard-outside");
+        let show = root.join("Show");
+        std::fs::create_dir_all(&show).unwrap();
+
+        assert!(verify_dest_inside_root(&root.join("film.mkv"), &root).is_ok());
+        assert!(verify_dest_inside_root(&show.join("ep1.mkv"), &root).is_ok());
+        assert!(verify_dest_inside_root(&root, &root).is_err());
+        assert!(verify_dest_inside_root(&outside.join("secret.txt"), &root).is_err());
+        assert!(verify_dest_inside_root(&root.join("../outside.txt"), &root).is_err());
+        assert!(verify_dest_inside_root(Path::new("relative.mkv"), &root).is_err());
+
+        #[cfg(unix)]
+        {
+            let link = root.join("escape");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            assert!(verify_dest_inside_root(&link.join("secret.txt"), &root).is_err());
+            std::fs::remove_file(&link).unwrap();
+        }
+
+        std::fs::remove_dir_all(&root).unwrap();
+        std::fs::remove_dir_all(&outside).unwrap();
     }
 }

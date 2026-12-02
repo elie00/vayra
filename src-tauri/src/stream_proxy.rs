@@ -335,6 +335,80 @@ async fn handle_stream(
     forward_upstream(&state, &session, &session.url, &headers).await
 }
 
+const MAX_M3U8_BYTES: usize = 8 * 1024 * 1024;
+
+fn decode_percent_segment(seg: &str) -> String {
+    let bytes = seg.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn build_playlist_upstream_url(
+    base: &str,
+    rest: &str,
+    query: Option<&str>,
+) -> Result<String, &'static str> {
+    if rest.is_empty()
+        || rest.starts_with('/')
+        || rest.contains('\\')
+        || rest.contains('\0')
+        || rest.contains("://")
+    {
+        return Err("invalid playlist path");
+    }
+    for raw_seg in rest.split('/') {
+        let decoded = decode_percent_segment(raw_seg);
+        if raw_seg == "."
+            || raw_seg == ".."
+            || decoded == "."
+            || decoded == ".."
+            || decoded.contains('/')
+            || decoded.contains('\\')
+            || decoded.contains('\0')
+        {
+            return Err("playlist path traversal blocked");
+        }
+    }
+    let base_parsed = url::Url::parse(base).map_err(|_| "invalid base url")?;
+    if !matches!(base_parsed.scheme(), "http" | "https") {
+        return Err("unsupported base scheme");
+    }
+    let qs = query.map(|q| format!("?{}", q)).unwrap_or_default();
+    let candidate = format!("{}/{}{}", base.trim_end_matches('/'), rest, qs);
+    let upstream_parsed = url::Url::parse(&candidate).map_err(|_| "invalid upstream url")?;
+    if upstream_parsed.scheme() != base_parsed.scheme()
+        || upstream_parsed.host_str() != base_parsed.host_str()
+        || upstream_parsed.port_or_known_default() != base_parsed.port_or_known_default()
+    {
+        return Err("playlist path escaped origin");
+    }
+    let base_path = base_parsed.path().trim_end_matches('/');
+    let expected_prefix = if base_path.is_empty() {
+        "/".to_string()
+    } else {
+        format!("{}/", base_path)
+    };
+    if !upstream_parsed.path().starts_with(&expected_prefix) {
+        return Err("playlist path escaped base path");
+    }
+    Ok(upstream_parsed.into())
+}
+
 async fn handle_playlist(
     State(state): State<ProxyState>,
     Path((id, rest)): Path<(String, String)>,
@@ -355,8 +429,10 @@ async fn handle_playlist(
         Some(b) => b,
         None => return (StatusCode::NOT_FOUND, "not a playlist session").into_response(),
     };
-    let qs = uri.query().map(|q| format!("?{}", q)).unwrap_or_default();
-    let upstream_url = format!("{}/{}{}", base, rest, qs);
+    let upstream_url = match build_playlist_upstream_url(base, &rest, uri.query()) {
+        Ok(u) => u,
+        Err(msg) => return (StatusCode::BAD_REQUEST, msg).into_response(),
+    };
     forward_upstream(&state, &session, &upstream_url, &headers).await
 }
 
@@ -498,6 +574,7 @@ async fn forward_upstream(
     let is_m3u8 = body_ct.contains("mpegurl") || upstream_url.split('?').next().unwrap_or("").to_lowercase().ends_with(".m3u8");
 
     if is_m3u8 {
+        use futures_util::StreamExt;
         response_headers.insert(
             HeaderName::from_static("cache-control"),
             HeaderValue::from_static("no-cache"),
@@ -506,19 +583,31 @@ async fn forward_upstream(
             HeaderName::from_static("content-type"),
             HeaderValue::from_static("application/x-mpegURL"),
         );
-        let original = match upstream.bytes().await {
-            Ok(b) => b,
-            Err(e) => {
-                return (StatusCode::BAD_GATEWAY, format!("body read: {}", e)).into_response();
+        if let Some(len) = upstream.content_length() {
+            if len > MAX_M3U8_BYTES as u64 {
+                return (StatusCode::BAD_GATEWAY, "playlist too large").into_response();
             }
-        };
+        }
+        let mut original = Vec::new();
+        let mut stream = upstream.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = match chunk {
+                Ok(c) => c,
+                Err(e) => {
+                    return (StatusCode::BAD_GATEWAY, format!("body read: {}", e)).into_response();
+                }
+            };
+            if original.len().saturating_add(chunk.len()) > MAX_M3U8_BYTES {
+                return (StatusCode::BAD_GATEWAY, "playlist too large").into_response();
+            }
+            original.extend_from_slice(&chunk);
+        }
         let rewritten = inject_hls_codecs(std::str::from_utf8(&original).unwrap_or(""));
         let bytes = rewritten.into_bytes();
         response_headers.remove("content-length");
-        response_headers.insert(
-            HeaderName::from_static("content-length"),
-            HeaderValue::from_str(&bytes.len().to_string()).unwrap(),
-        );
+        if let Ok(len_val) = HeaderValue::from_str(&bytes.len().to_string()) {
+            response_headers.insert(HeaderName::from_static("content-length"), len_val);
+        }
         let mut resp = Response::builder().status(status);
         if let Some(h) = resp.headers_mut() {
             h.extend(response_headers);
@@ -618,5 +707,25 @@ mod tests {
     async fn hls_remove_unknown_returns_false() {
         let hls = HlsState::new();
         assert!(!hls.remove("nope").await);
+    }
+
+    #[test]
+    fn playlist_url_blocks_traversal_and_preserves_origin() {
+        let base = "https://cdn.example.com:8443/live/stream";
+        assert_eq!(
+            build_playlist_upstream_url(base, "chunk01.ts", Some("token=abc")).unwrap(),
+            "https://cdn.example.com:8443/live/stream/chunk01.ts?token=abc"
+        );
+        assert_eq!(
+            build_playlist_upstream_url(base, "v1/seg.ts", None).unwrap(),
+            "https://cdn.example.com:8443/live/stream/v1/seg.ts"
+        );
+        assert!(build_playlist_upstream_url(base, "../secret", None).is_err());
+        assert!(build_playlist_upstream_url(base, "a/../secret", None).is_err());
+        assert!(build_playlist_upstream_url(base, "%2e%2e/secret", None).is_err());
+        assert!(build_playlist_upstream_url(base, "%2E%2e/secret", None).is_err());
+        assert!(build_playlist_upstream_url(base, "..\\secret", None).is_err());
+        assert!(build_playlist_upstream_url(base, "/etc/passwd", None).is_err());
+        assert!(build_playlist_upstream_url(base, "https://evil.com/a.ts", None).is_err());
     }
 }

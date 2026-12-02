@@ -3,6 +3,7 @@ import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { VaraRemoteRoom, VaraRepository } from "@/lib/vara/types";
 import type { PlaybackCommand, PlaybackState, RoomMember } from "./types";
 import { VaraError } from "@/lib/vara/errors";
+import { subscribeCiraInvalidations } from "@/lib/cira/realtime-channel";
 import { WebSocketTransport } from "./websocket-transport";
 
 const USER_A = "00000000-0000-4000-8000-0000000000a1";
@@ -115,6 +116,68 @@ describe("WebSocketTransport", () => {
       payload: { clientId: "client-a" },
     });
     h.transport.close();
+  });
+
+  it("calls realtime.setAuth() before subscribing to private channels", async () => {
+    const order: string[] = [];
+    const h = makeHarness();
+    const setAuth = vi.fn(async () => {
+      order.push("setAuth");
+    });
+    (h.client as unknown as { realtime: { setAuth: () => Promise<void> } }).realtime = { setAuth };
+    const origChannel = h.client.channel as ReturnType<typeof vi.fn>;
+    origChannel.mockImplementation((topic: string, options: unknown) => {
+      const ch = new FakeChannel();
+      const origSubscribe = ch.subscribe.bind(ch);
+      ch.subscribe = (cb?: (status: string) => void) => {
+        order.push(`subscribe:${topic}`);
+        return origSubscribe(cb);
+      };
+      h.channels.push({ topic, options, channel: ch });
+      return ch as unknown as RealtimeChannel;
+    });
+
+    h.transport.join(ROOM_ID);
+    await flush();
+
+    expect(setAuth).toHaveBeenCalledTimes(2);
+    expect(order).toEqual([
+      "setAuth",
+      "setAuth",
+      `subscribe:cira:${USER_A}`,
+      `subscribe:${ROOM.topic}`,
+    ]);
+    h.transport.close();
+  });
+
+  it("shares the private cira invalidation channel across subscribers without premature teardown", async () => {
+    const h = makeHarness();
+    const setAuth = vi.fn().mockResolvedValue(undefined);
+    (h.client as unknown as { realtime: { setAuth: () => Promise<void> } }).realtime = { setAuth };
+    const peerListener = vi.fn();
+    const releasePeer = subscribeCiraInvalidations(h.client, USER_A, peerListener);
+
+    h.transport.join(ROOM_ID);
+    await flush();
+
+    const ciraChannels = h.channels.filter((entry) => entry.topic === `cira:${USER_A}`);
+    expect(ciraChannels).toHaveLength(1);
+    expect(setAuth).toHaveBeenCalledTimes(2); // once for shared cira channel, once for room channel
+
+    ciraChannels[0]!.channel.emit("broadcast", "changed", {});
+    expect(peerListener).toHaveBeenCalledTimes(1);
+
+    // Closing the transport leaves the peer subscriber's shared channel intact.
+    h.transport.close();
+    expect(h.client.removeChannel).not.toHaveBeenCalledWith(ciraChannels[0]!.channel);
+
+    ciraChannels[0]!.channel.emit("broadcast", "changed", {});
+    expect(peerListener).toHaveBeenCalledTimes(2);
+
+    // Removing the final subscriber tears down the shared channel once.
+    releasePeer();
+    releasePeer();
+    expect(h.client.removeChannel).toHaveBeenCalledWith(ciraChannels[0]!.channel);
   });
 
   it("builds the roster from active presence but trusts CIRA display names", async () => {
@@ -334,5 +397,48 @@ describe("WebSocketTransport", () => {
     expect(h.client.removeChannel).toHaveBeenCalled();
     h.transport.close();
     expect(h.repository.leaveRoom).not.toHaveBeenCalled();
+  });
+
+  it("schedules reconnect on transient error during refreshDescriptor instead of disconnecting", async () => {
+    const h = makeHarness();
+    vi.mocked(h.repository.getRoom)
+      .mockResolvedValueOnce(ROOM)
+      .mockRejectedValueOnce(new VaraError("NETWORK"))
+      .mockResolvedValue(ROOM);
+    const rosters: RoomMember[][] = [];
+    h.transport.onMembers((members) => rosters.push(members));
+
+    h.transport.join(ROOM_ID);
+    await flush();
+    const invalidation = h.channels.find((entry) => entry.topic === `cira:${USER_A}`)!.channel;
+    invalidation.emit("broadcast", "changed", {});
+    await flush();
+
+    // Must not clear roster permanently; must schedule reconnect backoff.
+    expect(rosters).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await flush();
+    expect(h.repository.getRoom).toHaveBeenCalledTimes(3);
+    h.transport.close();
+  });
+
+  it("tears down on permanent room error during refreshDescriptor", async () => {
+    const h = makeHarness();
+    vi.mocked(h.repository.getRoom)
+      .mockResolvedValueOnce(ROOM)
+      .mockRejectedValueOnce(new VaraError("VARA_ROOM_UNAVAILABLE"));
+    const rosters: RoomMember[][] = [];
+    h.transport.onMembers((members) => rosters.push(members));
+
+    h.transport.join(ROOM_ID);
+    await flush();
+    const invalidation = h.channels.find((entry) => entry.topic === `cira:${USER_A}`)!.channel;
+    invalidation.emit("broadcast", "changed", {});
+    await flush();
+
+    expect(rosters.at(-1)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.repository.getRoom).toHaveBeenCalledTimes(2);
+    h.transport.close();
   });
 });

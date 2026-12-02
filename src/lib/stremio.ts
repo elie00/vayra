@@ -1,10 +1,42 @@
 import { safeFetch as fetch } from "@/lib/safe-fetch";
+import { registerEvictable } from "@/lib/maintenance";
 import { readResumeEntry } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 
 const API = "https://api.strem.io/api";
 
 const CW_FINISHED_RATIO = 0.9;
+const LIBRARY_CACHE_TTL_MS = 15_000;
+
+type LibraryCacheEntry = { items: LibraryItem[]; expiresAt: number };
+const libraryCache = new Map<string, LibraryCacheEntry>();
+const libraryInflight = new Map<string, Promise<LibraryItem[]>>();
+const libraryGeneration = new Map<string, number>();
+let globalLibraryGeneration = 0;
+
+export function invalidateStremioLibraryCache(authKey?: string): void {
+  if (authKey) {
+    libraryGeneration.set(authKey, (libraryGeneration.get(authKey) ?? 0) + 1);
+    libraryCache.delete(authKey);
+    libraryInflight.delete(authKey);
+  } else {
+    globalLibraryGeneration += 1;
+    libraryGeneration.clear();
+    libraryCache.clear();
+    libraryInflight.clear();
+  }
+}
+
+registerEvictable("stremio-library", (aggressive) => {
+  if (aggressive) {
+    invalidateStremioLibraryCache();
+    return;
+  }
+  const now = Date.now();
+  for (const [k, v] of libraryCache) {
+    if (now >= v.expiresAt) libraryCache.delete(k);
+  }
+});
 
 export type User = {
   _id: string;
@@ -127,21 +159,56 @@ export function getUser(authKey: string) {
 }
 
 export function logout(authKey: string) {
+  invalidateStremioLibraryCache(authKey);
   return call<unknown>("logout", { authKey });
 }
 
-export async function library(authKey: string): Promise<LibraryItem[]> {
-  const ids = await call<Array<[string, string]>>("datastoreMeta", {
-    authKey,
-    collection: "libraryItem",
+export async function library(authKey: string, opts?: { force?: boolean }): Promise<LibraryItem[]> {
+  const force = !!opts?.force;
+  if (force) {
+    // Bump generation and drop any stale inflight handle so forced fetches
+    // bypass prior inflight requests and stale completions cannot overwrite cache.
+    libraryGeneration.set(authKey, (libraryGeneration.get(authKey) ?? 0) + 1);
+    libraryInflight.delete(authKey);
+  } else {
+    const cached = libraryCache.get(authKey);
+    if (cached && Date.now() < cached.expiresAt) return cached.items;
+    const existing = libraryInflight.get(authKey);
+    if (existing) return existing;
+  }
+
+  const startGlobal = globalLibraryGeneration;
+  const startKeyGen = libraryGeneration.get(authKey) ?? 0;
+  const isCurrentGeneration = () =>
+    startGlobal === globalLibraryGeneration &&
+    startKeyGen === (libraryGeneration.get(authKey) ?? 0);
+
+  const pending = (async () => {
+    const ids = await call<Array<[string, string]>>("datastoreMeta", {
+      authKey,
+      collection: "libraryItem",
+    });
+    if (!ids?.length) {
+      if (isCurrentGeneration()) {
+        libraryCache.set(authKey, { items: [], expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
+      }
+      return [];
+    }
+    const items = await call<LibraryItem[]>("datastoreGet", {
+      authKey,
+      collection: "libraryItem",
+      ids: ids.map(([id]) => id),
+      all: true,
+    });
+    if (isCurrentGeneration()) {
+      libraryCache.set(authKey, { items, expiresAt: Date.now() + LIBRARY_CACHE_TTL_MS });
+    }
+    return items;
+  })().finally(() => {
+    if (libraryInflight.get(authKey) === pending) libraryInflight.delete(authKey);
   });
-  if (!ids?.length) return [];
-  return call<LibraryItem[]>("datastoreGet", {
-    authKey,
-    collection: "libraryItem",
-    ids: ids.map(([id]) => id),
-    all: true,
-  });
+  libraryInflight.set(authKey, pending);
+  return pending;
 }
 
 export async function libraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
@@ -166,6 +233,7 @@ export async function libraryPut(
   for (let attempt = 0; ; attempt++) {
     try {
       await call<unknown>("datastorePut", { authKey, collection: "libraryItem", changes: [item] });
+      invalidateStremioLibraryCache(authKey);
       return;
     } catch (e) {
       if (!(e instanceof StremioUnreachable) || attempt >= PUT_RETRY_MS.length) throw e;

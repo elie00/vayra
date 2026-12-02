@@ -30,6 +30,7 @@ const de: Record<string, string> = {
   "nav.playlists": "Playlists",
   "nav.calendar": "Kalender",
   "nav.library": "Meine Bibliothek",
+  "nav.salons": "Räume",
   "nav.downloads": "Downloads",
   "nav.addons": "Add-ons",
   "nav.settings": "Einstellungen",
