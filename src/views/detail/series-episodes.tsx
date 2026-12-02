@@ -12,6 +12,7 @@ import { getEpisodeProgress, resumeDefaultSeason } from "@/lib/episode-progress"
 import { scrollToDataEp } from "@/lib/episode-scroll";
 import { tmdbSeasonEpisodes, type Episode, type Season } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
+import { recallSeriesSeason, rememberSeriesSeason } from "@/lib/season-memory";
 import { useView } from "@/lib/view";
 import { useTrakt } from "@/lib/trakt/provider";
 import { useSimkl } from "@/lib/simkl/provider";
@@ -82,10 +83,15 @@ export function SeriesEpisodes({
     e.preventDefault();
     setWatchedMenu({ x: e.clientX, y: e.clientY, season, episode, watched });
   };
-  const userPickedRef = useRef(false);
+  const remembered = recallSeriesSeason(meta.id);
+  const initialRemembered =
+    resumeSeason == null && remembered != null && seasons.some((s) => s.seasonNumber === remembered)
+      ? remembered
+      : null;
+  const userPickedRef = useRef(initialRemembered != null);
   const scrolledRef = useRef(false);
   const [active, setActive] = useState<number>(() =>
-    resumeDefaultSeason(meta.id, seasons, stremioWatched, resumeSeason),
+    initialRemembered ?? resumeDefaultSeason(meta.id, seasons, stremioWatched, resumeSeason),
   );
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,9 +116,21 @@ export function SeriesEpisodes({
   const traktKey = imdbId ?? meta.id;
 
   useEffect(() => {
-    userPickedRef.current = false;
+    const remembered = recallSeriesSeason(meta.id);
+    const hasRemembered =
+      resumeSeason == null && remembered != null && seasons.some((s) => s.seasonNumber === remembered);
+    userPickedRef.current = hasRemembered;
     scrolledRef.current = false;
-  }, [meta.id]);
+    if (hasRemembered && remembered != null) {
+      setActive(remembered);
+    }
+  }, [meta.id, resumeSeason, seasons]);
+
+  useEffect(() => {
+    if (userPickedRef.current && seasons.some((s) => s.seasonNumber === active)) {
+      rememberSeriesSeason(meta.id, active);
+    }
+  }, [meta.id, active, seasons]);
 
   useEffect(() => {
     if (userPickedRef.current) return;

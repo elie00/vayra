@@ -196,6 +196,8 @@ type ViewValue = {
   openAddonDetail: (id: string) => void;
   /** Downloads above the current page, which Back then returns to. */
   openDownloads: () => void;
+  /** Salons opened above the current page (e.g. from a movie/series detail), preserving Back. */
+  openSalons: () => void;
   canGoBack: boolean;
   goBack: () => void;
   canGoForward: boolean;
@@ -744,6 +746,14 @@ export function ViewProvider({ children }: { children: ReactNode }) {
     setNavStack(downloadsOver);
   }, [setNavStack]);
 
+  const openSalons = useCallback(() => {
+    setNavStack((cur) => {
+      const t = cur[cur.length - 1];
+      if (t.kind === "salons") return cur;
+      return pushFrame(cur, { kind: "salons" });
+    });
+  }, [setNavStack]);
+
   const openStats = useCallback(() => {
     setNavStack((cur) => {
       const t = cur[cur.length - 1];
@@ -942,6 +952,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       addonDetailId,
       openAddonDetail,
       openDownloads,
+      openSalons,
       canGoBack,
       goBack: pop,
       canGoForward,
@@ -957,7 +968,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       setChromeHidden,
       setNavStack,
     }),
-    [view, setView, openSettings, sectionReq, top, topPath, service, openService, meta, metaLiveContext, metaEpisodeHint, metaSeasonEntryId, openMeta, promoteMetaToRoot, personId, openPerson, collectionId, openCollection, episodeDetail, openEpisodeDetail, matchDetailGame, openMatchDetail, openStats, openQueue, filter, openFilter, grid, openGrid, openCollections, stackKinds, awardType, openAward, openAnimeAward, homeResetTick, picker, openPicker, player, openPlayer, replacePlayerSrc, pendingLiveSrc, confirmLeavePartyForLive, cancelLeavePartyForLive, addonDetailId, openAddonDetail, openDownloads, canGoBack, pop, canGoForward, goForward, exitPlayback, exitPickerToDetail, exitPlayer, rememberScroll, recallScroll, rememberRowScroll, recallRowScroll, chromeHidden, setNavStack],
+    [view, setView, openSettings, sectionReq, top, topPath, service, openService, meta, metaLiveContext, metaEpisodeHint, metaSeasonEntryId, openMeta, promoteMetaToRoot, personId, openPerson, collectionId, openCollection, episodeDetail, openEpisodeDetail, matchDetailGame, openMatchDetail, openStats, openQueue, filter, openFilter, grid, openGrid, openCollections, stackKinds, awardType, openAward, openAnimeAward, homeResetTick, picker, openPicker, player, openPlayer, replacePlayerSrc, pendingLiveSrc, confirmLeavePartyForLive, cancelLeavePartyForLive, addonDetailId, openAddonDetail, openDownloads, openSalons, canGoBack, pop, canGoForward, goForward, exitPlayback, exitPickerToDetail, exitPlayer, rememberScroll, recallScroll, rememberRowScroll, recallRowScroll, chromeHidden, setNavStack],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

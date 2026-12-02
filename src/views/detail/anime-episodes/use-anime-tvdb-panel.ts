@@ -13,6 +13,7 @@ import {
 import { tmdbLanguageIso } from "@/lib/providers/tmdb/tmdb-client";
 import { fetchTvdbOrderBySeriesId, seasonDateRange, type TvdbOrder } from "@/lib/providers/tvdb-order";
 import type { PickerItem } from "../series-episodes/season-arc-picker";
+import { recallAnimeSeasonKey, rememberAnimeSeasonKey } from "@/lib/season-memory";
 
 export type AnimeTvdbPanel = {
   items: PickerItem[];
@@ -43,19 +44,27 @@ export function useAnimeTvdbPanel(
   const [ordering, setOrdering] = useState<TvdbOrder | null>(null);
   const [orderTypes, setOrderTypes] = useState<TvdbSeasonTypeOption[]>([]);
   const [activeType, setActiveType] = useState<TvdbOrderType>("aired");
-  const [sel, setSel] = useState<string | null>(null);
-  const [touched, setTouched] = useState(false);
+  const memKey = kitsuId != null ? `kitsu:${kitsuId}` : imdbId;
+  const [sel, setSel] = useState<string | null>(() => (memKey ? recallAnimeSeasonKey(memKey) : null));
+  const [touched, setTouched] = useState<boolean>(() =>
+    memKey ? recallAnimeSeasonKey(memKey) != null : false,
+  );
   const [resolved, setResolved] = useState<"pending" | "has" | "none">("pending");
 
   useEffect(() => {
-    setSel(null);
-    setTouched(false);
-  }, [kitsuId, imdbId]);
+    const remembered = memKey ? recallAnimeSeasonKey(memKey) : null;
+    setSel(remembered);
+    setTouched(remembered != null);
+  }, [kitsuId, imdbId, memKey]);
 
-  const onSelect = useCallback((key: string) => {
-    setSel(key);
-    setTouched(true);
-  }, []);
+  const onSelect = useCallback(
+    (key: string) => {
+      setSel(key);
+      setTouched(true);
+      if (memKey) rememberAnimeSeasonKey(memKey, key);
+    },
+    [memKey],
+  );
 
   useEffect(() => {
     if (!enabled) {

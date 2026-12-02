@@ -9,7 +9,7 @@ export function FloatingBack({
   offsetLeft?: number;
   offsetTop?: number;
 }) {
-  const { canGoBack, goBack, exitPlayback, topKind, chromeHidden } = useView();
+  const { canGoBack, goBack, exitPlayback, topKind, chromeHidden, meta } = useView();
   const t = useT();
   if (!canGoBack || chromeHidden) return null;
   const deep =
@@ -21,20 +21,26 @@ export function FloatingBack({
     topKind === "anime-award" ||
     topKind === "service" ||
     topKind === "addon-detail" ||
-    topKind === "queue";
+    topKind === "queue" ||
+    topKind === "salons" ||
+    topKind === "downloads";
   if (!deep) return null;
   void exitPlayback;
   const onClick = goBack;
+  const label =
+    (topKind === "salons" || topKind === "downloads") && meta
+      ? t("Back to {title}", { title: meta.name })
+      : t("common.back");
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={t("common.back")}
+      aria-label={label}
       style={{ position: "fixed", top: offsetTop, insetInlineStart: offsetLeft, zIndex: 70 }}
-      className="vayra-chrome-pill h-9 gap-2 ps-3 pe-4 text-[13px] font-medium"
+      className="vayra-chrome-pill h-9 max-w-[20rem] gap-2 ps-3 pe-4 text-[13px] font-medium"
     >
-      <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon" />
-      {t("common.back")}
+      <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon shrink-0" />
+      <span className="truncate">{label}</span>
     </button>
   );
 }

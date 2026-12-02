@@ -39,6 +39,7 @@ import { TvdbOrderPanel } from "./series-episodes/tvdb-order-panel";
 import { parseKitsuId } from "@/lib/providers/kitsu";
 import { providerForModel } from "@/lib/ai-models";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
+import { recallAnimeEntryId, rememberAnimeEntryId } from "@/lib/season-memory";
 
 const WINDOW_STEP = 60;
 const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
@@ -105,13 +106,14 @@ export function AnimeEpisodes({
   );
   const routing = useAnimeWatchedRouting(meta, franchise);
   const { openMeta, openPicker } = useView();
-  const [activeEntryId, setActiveEntryId] = useState(currentId);
+  const [activeEntryId, setActiveEntryId] = useState(() => recallAnimeEntryId(meta.id) ?? currentId);
   useEffect(() => {
-    setActiveEntryId(currentId);
+    setActiveEntryId(recallAnimeEntryId(meta.id) ?? currentId);
   }, [currentId, meta.id]);
   const activeIsAnchor = activeEntryId === currentId;
   const onSelectEntry = useCallback(
     (entryId: string) => {
+      rememberAnimeEntryId(meta.id, entryId);
       if (entryId === currentId) {
         setActiveEntryId(currentId);
         return;
@@ -124,7 +126,7 @@ export function AnimeEpisodes({
       if (inPool) setActiveEntryId(entryId);
       else openMeta(entry.meta, { exact: true });
     },
-    [currentId, franchise, franchiseEpisodes, openMeta],
+    [currentId, franchise, franchiseEpisodes, meta.id, openMeta],
   );
   const entryEpisodes = useMemo(
     () => (activeIsAnchor ? episodes : franchiseEpisodes.filter((ep) => ep.sourceMetaId === activeEntryId)),

@@ -20,8 +20,11 @@ export function BackChrome() {
       </button>
     );
   }
-  // Downloads opened from a title's picker name the title Back returns to.
-  const label = topKind === "downloads" && meta ? t("Back to {title}", { title: meta.name }) : t("common.back");
+  // Downloads / Salons opened from a title page name the title Back returns to.
+  const label =
+    (topKind === "downloads" || topKind === "salons") && meta
+      ? t("Back to {title}", { title: meta.name })
+      : t("common.back");
   return (
     <button
       type="button"

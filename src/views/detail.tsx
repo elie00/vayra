@@ -237,7 +237,7 @@ export function DetailView({
   );
   const scrollRef = useRef<HTMLElement>(null);
 
-  const { setNavStack, setView, openPicker, openPlayer, openFilter, promoteMetaToRoot, goBack, canGoBack } = useView();
+  const { setNavStack, openPicker, openPlayer, openFilter, openSalons, promoteMetaToRoot, goBack, canGoBack } = useView();
   const { snapshot: roomSnapshot, claimHost } = useTogether();
   const { isConnected: traktConnected } = useTrakt();
   const inWatchlist = useInWatchlist(meta.id, [detail?.imdbId]);
@@ -1374,7 +1374,7 @@ export function DetailView({
                 {actionStage < 2 && canUseCollections && (
                   <button
                     type="button"
-                    onClick={() => setView("salons")}
+                    onClick={openSalons}
                     className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-edge-soft/80 bg-surface/82 px-4 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated active:scale-[0.98]"
                   >
                     <RadioTower size={15} strokeWidth={2} aria-hidden />
