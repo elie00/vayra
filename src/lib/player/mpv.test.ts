@@ -2,9 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlayerSnapshot } from "./bridge";
 import { RESUME_CHECK_MS, RESUME_RECOVERY_MS } from "./resume-recovery";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn(), feedback: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  listen: vi.fn(),
+  feedback: vi.fn(),
+  onResized: vi.fn(),
+  onMoved: vi.fn(),
+}));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: mocks.listen }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({
+    onResized: mocks.onResized,
+    onMoved: mocks.onMoved,
+  }),
+}));
 vi.mock("@/lib/app-feedback", () => ({ emitAppFeedback: mocks.feedback }));
 vi.mock("@/lib/i18n", () => ({ t: (text: string) => text }));
 import { createMpvBridge } from "./mpv";
@@ -15,6 +27,8 @@ beforeEach(() => {
   vi.stubGlobal("window", { dispatchEvent: vi.fn() });
   mocks.invoke.mockReset().mockResolvedValue(undefined);
   mocks.feedback.mockReset();
+  mocks.onResized.mockReset().mockResolvedValue(() => {});
+  mocks.onMoved.mockReset().mockResolvedValue(() => {});
   mocks.listen.mockImplementation(async (name, listener) => {
     if (name === "mpv://event") event = (payload) => listener({ payload });
     return () => {};
@@ -219,5 +233,157 @@ describe("mpv resume integration", () => {
       "mpv_sub_add",
       expect.objectContaining({ url: "/tmp/ep1.srt" }),
     );
+  });
+
+  it("keeps loading external subtitles across pause and seek on the same load", async () => {
+    const { bridge } = await loaded();
+    let resolveSub!: (path: string) => void;
+    mocks.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "sub_download") {
+        return new Promise<string>((r) => { resolveSub = r; });
+      }
+      return undefined;
+    });
+
+    await bridge.load({
+      url: "https://example.invalid/ep1.mkv",
+      subtitles: [{ url: "https://subs.example.invalid/ep1.srt", lang: "fr" }],
+    });
+
+    // Pause and seek while sub_download is in flight must not cancel subtitle attachment.
+    bridge.pause();
+    bridge.seek(120);
+    resolveSub("/tmp/ep1.srt");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.invoke).toHaveBeenCalledWith("mpv_sub_add", {
+      url: "/tmp/ep1.srt",
+      lang: "fr",
+      title: null,
+      select: false,
+    });
+  });
+
+  it("drops in-flight external subtitles on destroy", async () => {
+    let resolveSub!: (path: string) => void;
+    const { bridge } = await loaded();
+    mocks.invoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "sub_download") {
+        return new Promise<string>((r) => { resolveSub = r; });
+      }
+      return undefined;
+    });
+
+    await bridge.load({
+      url: "https://example.invalid/ep1.mkv",
+      subtitles: [{ url: "https://subs.example.invalid/ep1.srt", lang: "fr" }],
+    });
+    bridge.destroy();
+    resolveSub("/tmp/ep1.srt");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mocks.invoke).not.toHaveBeenCalledWith(
+      "mpv_sub_add",
+      expect.objectContaining({ url: "/tmp/ep1.srt" }),
+    );
+  });
+
+  it("clears geomKickHandler timeouts and unregisters late window listeners when destroyed", async () => {
+    const listeners = new Map<string, EventListener>();
+    vi.stubGlobal("window", {
+      dispatchEvent: vi.fn((ev: Event) => { listeners.get(ev.type)?.(ev); }),
+      setInterval: globalThis.setInterval.bind(globalThis),
+      clearInterval: globalThis.clearInterval.bind(globalThis),
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      addEventListener: vi.fn((name: string, fn: EventListener) => {
+        listeners.set(name, fn);
+      }),
+      removeEventListener: vi.fn(),
+    });
+
+    const unlistenResize = vi.fn();
+    let resolveOnResized!: (u: () => void) => void;
+    mocks.onResized.mockImplementation(
+      () => new Promise<() => void>((r) => { resolveOnResized = r; }),
+    );
+    mocks.onMoved.mockImplementation(async () => vi.fn());
+
+    let rectCount = 0;
+    const bridge = createMpvBridge({
+      anime4k: false,
+      hdrToSdr: true,
+      embed: true,
+      getEmbedRect: () => ({
+        cssLeft: 0,
+        cssTop: 0,
+        cssWidth: 100 + rectCount++,
+        cssHeight: 100,
+        cssViewW: 100,
+        cssViewH: 100,
+      }),
+    });
+
+    const loadPromise = bridge.load({ url: "https://example.invalid/embed.mkv" });
+    await vi.advanceTimersByTimeAsync(0);
+    // Trigger geomKickHandler (schedules 60..1800ms timeouts) before onResized resolves.
+    listeners.get("vayra:mpv-refresh-geom")?.(new Event("vayra:mpv-refresh-geom"));
+    const geomBeforeDestroy = mocks.invoke.mock.calls.filter(([c]) => c === "mpv_set_geometry").length;
+    bridge.destroy();
+    resolveOnResized(unlistenResize);
+    await loadPromise;
+    await vi.advanceTimersByTimeAsync(2000);
+
+    const geomAfterDestroy = mocks.invoke.mock.calls.filter(([c]) => c === "mpv_set_geometry").length;
+    expect(geomAfterDestroy).toBe(geomBeforeDestroy);
+    expect(unlistenResize).toHaveBeenCalledOnce();
+    expect(mocks.onMoved).not.toHaveBeenCalled();
+  });
+
+  it("marks rendered true when playback clock advances without playback-restart", async () => {
+    const bridge = createMpvBridge();
+    let snapshot!: PlayerSnapshot;
+    bridge.subscribe((value) => { snapshot = value; });
+
+    await bridge.load({ url: "https://example.invalid/torrent.mkv" });
+    expect(snapshot.rendered).toBe(false);
+
+    event({ event: "file-loaded" });
+    property("time-pos", 0.05);
+    expect(snapshot.rendered).toBe(false);
+
+    // Pause for cache must keep rendered false even if clock ticked slightly.
+    property("paused-for-cache", true);
+    property("time-pos", 0.4);
+    expect(snapshot.rendered).toBe(false);
+
+    // Once unbuffered and playing past 0.25s, rendered becomes true even without playback-restart.
+    property("paused-for-cache", false);
+    expect(snapshot.rendered).toBe(true);
+  });
+
+  it("waits for clock advancement past startAtSec before marking rendered without playback-restart", async () => {
+    const bridge = createMpvBridge();
+    let snapshot!: PlayerSnapshot;
+    bridge.subscribe((value) => { snapshot = value; });
+
+    await bridge.load({ url: "https://example.invalid/resume.mkv", startAtSec: 1800 });
+    event({ event: "file-loaded" });
+    property("time-pos", 1800);
+    expect(snapshot.rendered).toBe(false);
+
+    property("time-pos", 1800.4);
+    expect(snapshot.rendered).toBe(true);
+  });
+
+  it("does not trigger resumeRecovery on initial buffering during load", async () => {
+    const bridge = createMpvBridge();
+    await bridge.load({ url: "https://example.invalid/torrent.mkv" });
+    property("paused-for-cache", true);
+    await bridge.play();
+    mocks.invoke.mockClear();
+
+    await vi.advanceTimersByTimeAsync(RESUME_CHECK_MS + 1000);
+    expect(reloadCalls()).toHaveLength(0);
   });
 });

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
+import { setPlaybackClock } from "@/lib/player/playback-clock";
 import type { PlayerSrc } from "@/lib/view";
 
 vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key }));
@@ -14,7 +15,10 @@ vi.mock("./stream-loading-bar", () => ({ StreamLoadingBar: () => null }));
 
 import { CinematicPlayerLoader } from "./cinematic-player-loader";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  setPlaybackClock(0, 0);
+  vi.unstubAllGlobals();
+});
 
 const snap = { status: "loading", errorCode: null, buffering: false } as unknown as PlayerSnapshot;
 const torrent = {
@@ -67,4 +71,60 @@ it("points to the next source once a torrent has loaded for 20 seconds", () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("drops the loader and suppresses lagging when clock advances while playing even if rendered is false", () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const onShowingChange = vi.fn();
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const playingNoRestart = {
+      status: "playing",
+      errorCode: null,
+      buffering: false,
+      durationSec: 0,
+      rendered: false,
+    } as unknown as PlayerSnapshot;
+
+    setPlaybackClock(1.2, 0);
+    act(() =>
+      root.render(
+        <CinematicPlayerLoader
+          src={torrent}
+          snap={playingNoRestart}
+          onCancel={vi.fn()}
+          onNextSource={vi.fn()}
+          onShowingChange={onShowingChange}
+        />,
+      ),
+    );
+    expect(onShowingChange).toHaveBeenLastCalledWith(false);
+    act(() => vi.advanceTimersByTime(25_000));
+    expect(host.textContent).not.toContain("This source is taking a while.");
+    act(() => root.unmount());
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the loader visible when rendered is false and status is still loading", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const onShowingChange = vi.fn();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  setPlaybackClock(0, 0);
+  act(() =>
+    root.render(
+      <CinematicPlayerLoader
+        src={torrent}
+        snap={{ status: "loading", errorCode: null, buffering: false, rendered: false } as unknown as PlayerSnapshot}
+        onCancel={vi.fn()}
+        onShowingChange={onShowingChange}
+      />,
+    ),
+  );
+  expect(onShowingChange).toHaveBeenLastCalledWith(true);
+  act(() => root.unmount());
 });

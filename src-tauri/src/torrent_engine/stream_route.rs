@@ -1,10 +1,12 @@
 use std::io::SeekFrom;
+use std::net::SocketAddr;
 use std::path::Path as FsPath;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Json, Path, RawQuery, State};
+use axum::extract::{ConnectInfo, Json, Path, RawQuery, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
@@ -21,6 +23,88 @@ pub fn router(session: Arc<Session>) -> Router {
         .route("/{hash}/create", post(h_create))
         .route("/{hash}/{file_id}", get(h_remote_stream).head(h_remote_stream))
         .with_state(session)
+}
+
+/// Router exposed on `0.0.0.0:11470` when LAN sharing is enabled.
+/// Requires a shared auth token for mutating / torrent-adding routes (`POST /{hash}/create`,
+/// `/{hash}/{file_id}`) and for all non-loopback stream requests.
+pub fn lan_router(session: Arc<Session>, auth_token: Arc<str>) -> Router {
+    router(session).layer(middleware::from_fn_with_state(auth_token, lan_auth_middleware))
+}
+
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn extract_lan_token<'a>(query: Option<&'a str>, headers: &'a HeaderMap) -> Option<&'a str> {
+    if let Some(auth) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
+        let trimmed = auth.trim();
+        if let Some((scheme, tok)) = trimmed.split_once(' ') {
+            if scheme.eq_ignore_ascii_case("bearer") {
+                return Some(tok.trim());
+            }
+        }
+    }
+    if let Some(tok) = headers.get("x-vayra-token").and_then(|v| v.to_str().ok()) {
+        return Some(tok.trim());
+    }
+    query.and_then(|q| {
+        q.split('&').find_map(|pair| {
+            let (k, v) = pair.split_once('=')?;
+            (k == "token" && !v.is_empty()).then_some(v)
+        })
+    })
+}
+
+fn is_lan_request_authorized(
+    is_loopback: bool,
+    path: &str,
+    query: Option<&str>,
+    headers: &HeaderMap,
+    expected_token: &str,
+) -> bool {
+    if path == "/health" || path == "/settings" {
+        return true;
+    }
+    let has_valid_token = !expected_token.is_empty()
+        && extract_lan_token(query, headers)
+            .is_some_and(|provided| ct_eq(provided.as_bytes(), expected_token.as_bytes()));
+    if path.starts_with("/stream/") {
+        return is_loopback || has_valid_token;
+    }
+    // Mutating / torrent-adding endpoints (`POST /{hash}/create`, `/{hash}/{file_id}`)
+    // always require the shared LAN token, even via loopback (blocks DNS rebinding).
+    has_valid_token
+}
+
+async fn lan_auth_middleware(
+    State(token): State<Arc<str>>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let is_loopback = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .is_some_and(|ci| ci.0.ip().is_loopback());
+    let path = req.uri().path();
+    let query = req.uri().query();
+    if is_lan_request_authorized(is_loopback, path, query, req.headers(), &token) {
+        next.run(req).await
+    } else {
+        (
+            StatusCode::UNAUTHORIZED,
+            [(header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            "Unauthorized: missing or invalid LAN engine token",
+        )
+            .into_response()
+    }
 }
 
 async fn health() -> &'static str {
@@ -180,39 +264,55 @@ async fn stream_file(
         .filter(|_| range_allowed)
         .and_then(|v| v.to_str().ok())
         .and_then(parse_range);
-    let (status, start, end) = match parsed {
-        Some((s, e_opt)) => {
-            let e = e_opt.map(|x| x + 1).unwrap_or(len);
-            if e > len || e <= s {
-                return (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, format!("bytes */{len}")), (header::ETAG, etag)], "range not satisfiable").into_response();
-            }
-            (StatusCode::PARTIAL_CONTENT, s, e)
+    let (status, start, end) = match resolve_byte_range(parsed, len) {
+        Ok(Some((s, e))) => (StatusCode::PARTIAL_CONTENT, s, e),
+        Ok(None) => (StatusCode::OK, 0u64, len),
+        Err(()) => {
+            return (
+                StatusCode::RANGE_NOT_SATISFIABLE,
+                [(header::CONTENT_RANGE, format!("bytes */{len}")), (header::ETAG, etag)],
+                "range not satisfiable",
+            )
+                .into_response();
         }
-        None => (StatusCode::OK, 0u64, len),
     };
     if start > 0 && stream.seek(SeekFrom::Start(start)).await.is_err() {
         return (StatusCode::INTERNAL_SERVER_ERROR, "seek failed").into_response();
     }
     let to_take = end - start;
     let mut out = HeaderMap::new();
-    out.insert(header::ETAG, HeaderValue::from_str(&etag).unwrap());
+    if let Ok(v) = HeaderValue::from_str(&etag) {
+        out.insert(header::ETAG, v);
+    }
     out.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     out.insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
-    out.insert(
-        header::CONTENT_LENGTH,
-        HeaderValue::from_str(&to_take.to_string()).unwrap(),
-    );
+    if let Ok(v) = HeaderValue::from_str(&to_take.to_string()) {
+        out.insert(header::CONTENT_LENGTH, v);
+    }
     if status == StatusCode::PARTIAL_CONTENT {
-        out.insert(
-            header::CONTENT_RANGE,
-            HeaderValue::from_str(&format!("bytes {}-{}/{}", start, end - 1, len)).unwrap(),
-        );
+        if let Ok(v) = HeaderValue::from_str(&format!("bytes {}-{}/{}", start, end - 1, len)) {
+            out.insert(header::CONTENT_RANGE, v);
+        }
     }
     let body = Body::from_stream(tokio_util::io::ReaderStream::with_capacity(
         stream.take(to_take),
         262_144,
     ));
     (status, out, body).into_response()
+}
+
+fn resolve_byte_range(parsed: Option<(u64, Option<u64>)>, len: u64) -> Result<Option<(u64, u64)>, ()> {
+    match parsed {
+        Some((s, e_opt)) => {
+            let e = e_opt.map(|x| x.saturating_add(1)).unwrap_or(len);
+            if e > len || e <= s {
+                Err(())
+            } else {
+                Ok(Some((s, e)))
+            }
+        }
+        None => Ok(None),
+    }
 }
 
 fn parse_range(raw: &str) -> Option<(u64, Option<u64>)> {
@@ -247,5 +347,54 @@ fn ct_for(path: &FsPath) -> &'static str {
         "srt" => "application/x-subrip",
         "vtt" => "text/vtt",
         _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saturating_range_prevents_u64_max_overflow() {
+        let parsed = parse_range(&format!("bytes=0-{}", u64::MAX));
+        assert_eq!(parsed, Some((0, Some(u64::MAX))));
+        assert_eq!(resolve_byte_range(parsed, 1024), Err(()));
+        assert_eq!(resolve_byte_range(parse_range("bytes=0-9"), 1024), Ok(Some((0, 10))));
+        assert_eq!(resolve_byte_range(parse_range("bytes=500-"), 1024), Ok(Some((500, 1024))));
+    }
+
+    #[test]
+    fn lan_auth_blocks_unauthenticated_create_and_remote_requests() {
+        let token = "secret-lan-token";
+        let empty = HeaderMap::new();
+
+        // Health & settings remain accessible.
+        assert!(is_lan_request_authorized(false, "/health", None, &empty, token));
+        assert!(is_lan_request_authorized(false, "/settings", None, &empty, token));
+
+        // POST /{hash}/create is rejected even from loopback without token.
+        assert!(!is_lan_request_authorized(true, "/abcdef/create", None, &empty, token));
+        assert!(!is_lan_request_authorized(false, "/abcdef/create", None, &empty, token));
+
+        // /{hash}/{file_id} is rejected without token.
+        assert!(!is_lan_request_authorized(false, "/abcdef/0", None, &empty, token));
+        assert!(!is_lan_request_authorized(true, "/abcdef/0", None, &empty, token));
+
+        // /stream/{hash}/{file_id} allows loopback without token, rejects LAN without token.
+        assert!(is_lan_request_authorized(true, "/stream/abcdef/0", None, &empty, token));
+        assert!(!is_lan_request_authorized(false, "/stream/abcdef/0", None, &empty, token));
+
+        // Valid token via query, Bearer header, or x-vayra-token unlocks all routes.
+        assert!(is_lan_request_authorized(false, "/abcdef/create", Some("token=secret-lan-token"), &empty, token));
+        assert!(!is_lan_request_authorized(false, "/abcdef/create", Some("token=wrong"), &empty, token));
+
+        let mut bearer = HeaderMap::new();
+        bearer.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer secret-lan-token"));
+        assert!(is_lan_request_authorized(false, "/abcdef/create", None, &bearer, token));
+        assert!(is_lan_request_authorized(false, "/stream/abcdef/0", None, &bearer, token));
+
+        let mut custom = HeaderMap::new();
+        custom.insert("x-vayra-token", HeaderValue::from_static("secret-lan-token"));
+        assert!(is_lan_request_authorized(false, "/abcdef/0", None, &custom, token));
     }
 }

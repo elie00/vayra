@@ -19,6 +19,7 @@ import { readLocalLibrary } from "@/lib/local-library";
 import { useSkipSegments, useAdSegments } from "@/lib/skip-intro";
 import { withinAdWindow } from "@/lib/ad-report/window";
 import { isLocalUrl } from "@/lib/player/local-url";
+import { copyText } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
 import { useFullscreen } from "./player/hooks/use-fullscreen";
@@ -1100,29 +1101,20 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
             if (!remoteVaraRepo) return false;
             try {
               const link = await remoteVaraRepo.createLink(remoteVaraRoom.id);
-              await navigator.clipboard.writeText(link.url);
-              return true;
+              return await copyText(link.url);
             } catch {
               return false;
             }
           }}
           onClaimHost={async () => {
             if (!remoteVaraRepo) return;
-            try {
-              await remoteVaraRepo.claimHost(remoteVaraRoom.id);
-              await refreshRemoteVara();
-            } catch {
-              /* host lease may still be active; room state stays unchanged */
-            }
+            await remoteVaraRepo.claimHost(remoteVaraRoom.id);
+            await refreshRemoteVara();
           }}
           onTransferHost={async (targetUserId) => {
             if (!remoteVaraRepo) return;
-            try {
-              await remoteVaraRepo.transferHost(remoteVaraRoom.id, targetUserId);
-              await refreshRemoteVara();
-            } catch {
-              /* transfer may fail if target left; room state stays unchanged */
-            }
+            await remoteVaraRepo.transferHost(remoteVaraRoom.id, targetUserId);
+            await refreshRemoteVara();
           }}
           onForceResync={() => {
             if (remoteVeyaTransport) {

@@ -117,19 +117,47 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let unlistenLog: UnlistenFn | null = null;
   let pendingTracks: Record<string, unknown[]> = {};
   let geomTimer: number | null = null;
+  const geomKickTimeouts = new Set<number>();
   let geomKickHandler: ((e?: Event) => void) | null = null;
   let geomForceHandler: (() => void) | null = null;
   let geomResizeObserver: ResizeObserver | null = null;
   let geomTauriUnlisten: Array<() => void> = [];
   let mpvStarted = false;
+  let destroyed = false;
   let suppressEndFileUntil = 0;
   let svpFilterFailed = false;
   let currentSource: PlayerSource | null = null;
   let viewerPaused = false;
   let playbackGeneration = 0;
+  let loadGeneration = 0;
   let resumeReloadPending = false;
   let restoreAfterResume: (() => Promise<void>) | null = null;
+  let firstTimePosAfterLoad: number | null = null;
+  let lastTimePosAfterLoad: number | null = null;
   const urlByExternalFilename = new Map<string, string>();
+
+  const clearGeomKickTimeouts = () => {
+    for (const id of geomKickTimeouts) {
+      window.clearTimeout(id);
+    }
+    geomKickTimeouts.clear();
+  };
+
+  const maybeMarkRenderedFromProgress = () => {
+    if (snap.rendered) return;
+    if (snap.status !== "playing" || snap.buffering || viewerPaused || resumeRecovery.isActive()) {
+      return;
+    }
+    if (lastTimePosAfterLoad == null || !Number.isFinite(lastTimePosAfterLoad)) return;
+    const hasStartOffset =
+      typeof currentSource?.startAtSec === "number" && currentSource.startAtSec > 0;
+    const advancedFromFirst =
+      firstTimePosAfterLoad != null && lastTimePosAfterLoad > firstTimePosAfterLoad + 0.25;
+    const advancedFromZero = !hasStartOffset && lastTimePosAfterLoad > 0.25;
+    if (advancedFromFirst || advancedFromZero) {
+      snap.rendered = true;
+    }
+  };
 
   const handleSvpFilterFailure = () => {
     if (svpFilterFailed) return;
@@ -232,6 +260,11 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       if (name === "time-pos" && typeof data === "number") {
         // A reload can report zero before seeking. Keep the user's bookmark.
         if (!resumeRecovery.isActive() || data >= snap.positionSec) snap.positionSec = data;
+        if (Number.isFinite(data)) {
+          if (firstTimePosAfterLoad == null) firstTimePosAfterLoad = data;
+          lastTimePosAfterLoad = data;
+          maybeMarkRenderedFromProgress();
+        }
         resumeRecovery.observe(data);
       }
       if (name === "duration" && typeof data === "number") snap.durationSec = data;
@@ -240,12 +273,14 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         // a user pause over the transient unpause of an in-flight loadfile.
         viewerPaused = data || (viewerPaused && resumeReloadPending);
         snap.status = viewerPaused ? "paused" : "playing";
+        maybeMarkRenderedFromProgress();
       }
       // mpv pauses itself when the buffer runs dry (`cache-pause`). Left unsaid,
       // that reads as a pause the viewer asked for: the play button then sends a
       // pause, and the one thing it was pressed to do is the one thing it does not.
       if (name === "paused-for-cache" && typeof data === "boolean") {
         snap.buffering = data;
+        maybeMarkRenderedFromProgress();
       }
       if (name === "eof-reached" && data === true && !viewerPaused) {
         const reallyFinished = snap.durationSec > 0 && snap.positionSec >= snap.durationSec - 1;
@@ -352,6 +387,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       snap.status = viewerPaused ? "paused" : "playing";
       snap.errorCode = null;
       snap.errorMessage = null;
+      maybeMarkRenderedFromProgress();
       const restore = restoreAfterResume;
       restoreAfterResume = null;
       if (viewerPaused) {
@@ -403,6 +439,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       host = null;
     },
     async load(src: PlayerSource) {
+      if (destroyed) return;
       localResumeUrl = null;
       stopWakeMonitor ??= watchPlaybackWake(() => {
         if (!viewerPaused && currentSource && !currentSource.isLive && mpvStarted && (snap.status === "playing" || snap.buffering)) {
@@ -411,10 +448,14 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       });
       snap.resumeRecovery = null;
       playbackGeneration++;
+      loadGeneration++;
+      const ownLoadGeneration = loadGeneration;
       resumeReloadPending = false;
       resumeRecovery.cancel();
       restoreAfterResume = null;
       viewerPaused = false;
+      firstTimePosAfterLoad = null;
+      lastTimePosAfterLoad = null;
       currentSource = { ...src, headers: src.headers ? { ...src.headers } : undefined };
       svpFilterFailed = false;
       snap.status = "loading";
@@ -433,24 +474,37 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       urlByExternalFilename.clear();
       emit();
       if (!unlistenEvent) {
-        unlistenEvent = await listen<MpvEvent>("mpv://event", (ev) => handleEvent(ev.payload));
+        const unlisten = await listen<MpvEvent>("mpv://event", (ev) => handleEvent(ev.payload));
+        if (destroyed) {
+          unlisten();
+          return;
+        }
+        unlistenEvent = unlisten;
       }
       if (!unlistenLog) {
-        unlistenLog = await listen<string>("mpv://log", () => {});
+        const unlisten = await listen<string>("mpv://log", () => {});
+        if (destroyed) {
+          unlisten();
+          return;
+        }
+        unlistenLog = unlisten;
       }
+      if (destroyed || ownLoadGeneration !== loadGeneration) return;
       try {
         const opts = mpvOptions ?? { anime4k: false, hdrToSdr: true };
         if (mpvStarted) {
           try {
             suppressEndFileUntil = Date.now() + 1500;
             await invoke("mpv_command", { cmd: ["stop"] });
+            if (destroyed || ownLoadGeneration !== loadGeneration) return;
             await applyHeaderProps(src.headers);
+            if (destroyed || ownLoadGeneration !== loadGeneration) return;
             const startAt =
               typeof src.startAtSec === "number" && src.startAtSec > 0 ? src.startAtSec : 0;
             const cmd: Array<string | number> = ["loadfile", src.url, "replace", 0, `start=${startAt}`];
             await invoke("mpv_command", { cmd });
+            if (destroyed || ownLoadGeneration !== loadGeneration) return;
             window.dispatchEvent(new Event("vayra:mpv-refresh-geom"));
-            const gen = playbackGeneration;
             const subs = src.subtitles ?? [];
             if (subs.length > 0) {
               void Promise.allSettled(
@@ -463,7 +517,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
                       /* fall back to remote URL */
                     }
                   }
-                  if (gen !== playbackGeneration || !mpvStarted) return;
+                  if (destroyed || ownLoadGeneration !== loadGeneration || !mpvStarted) return;
                   await invoke("mpv_sub_add", {
                     url,
                     lang: s.lang ?? null,
@@ -495,16 +549,22 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             extraOptions: opts.extraOptions || undefined,
           },
         });
+        if (destroyed) {
+          invoke("mpv_stop").catch(() => {});
+          return;
+        }
         mpvStarted = true;
         if (opts.embed) {
           await invoke("mpv_set_property", { name: "sub-visibility", value: false }).catch(() => {});
+          if (destroyed) return;
         }
         if (opts.embed && opts.getEmbedRect && geomTimer == null) {
           let lastRect: MpvRect | null = null;
           const tick = async () => {
+            if (destroyed || !mpvStarted) return;
             try {
               const r = await opts.getEmbedRect!();
-              if (!r) return;
+              if (!r || destroyed || !mpvStarted) return;
               if (
                 lastRect &&
                 lastRect.cssLeft === r.cssLeft &&
@@ -525,12 +585,17 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             void tick();
           }, 250);
           geomKickHandler = () => {
+            if (destroyed || !mpvStarted) return;
+            clearGeomKickTimeouts();
             void tick();
-            window.setTimeout(() => void tick(), 60);
-            window.setTimeout(() => void tick(), 200);
-            window.setTimeout(() => void tick(), 500);
-            window.setTimeout(() => void tick(), 1000);
-            window.setTimeout(() => void tick(), 1800);
+            for (const delay of [60, 200, 500, 1000, 1800]) {
+              const id = window.setTimeout(() => {
+                geomKickTimeouts.delete(id);
+                if (destroyed || !mpvStarted) return;
+                void tick();
+              }, delay);
+              geomKickTimeouts.add(id);
+            }
           };
           geomForceHandler = () => {
             lastRect = null;
@@ -549,15 +614,26 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           }
           try {
             const { getCurrentWindow } = await import("@tauri-apps/api/window");
+            if (destroyed) return;
             const win = getCurrentWindow();
             const unResized = await win.onResized(() => geomKickHandler?.());
+            if (destroyed) {
+              try { unResized(); } catch { /* noop */ }
+              return;
+            }
             const unMoved = await win.onMoved(() => geomKickHandler?.());
+            if (destroyed) {
+              try { unResized(); } catch { /* noop */ }
+              try { unMoved(); } catch { /* noop */ }
+              return;
+            }
             geomTauriUnlisten.push(unResized, unMoved);
           } catch {
             /* noop */
           }
         }
       } catch (e) {
+        if (destroyed) return;
         snap.status = "error";
         snap.errorCode = "source";
         snap.errorMessage = e instanceof Error ? e.message : String(e);
@@ -565,7 +641,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       }
     },
     async play() {
-      const resuming = viewerPaused || snap.status === "paused" || snap.status === "error" || snap.status === "ended" || snap.buffering;
+      const resuming =
+        viewerPaused ||
+        snap.status === "paused" ||
+        snap.status === "error" ||
+        snap.status === "ended" ||
+        (snap.buffering && snap.status !== "loading");
       viewerPaused = false;
       const ownGeneration = playbackGeneration;
       if (resuming && currentSource?.resolveLocalResume && !currentSource.isLive) {
@@ -606,6 +687,10 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       playbackGeneration++;
       resumeRecovery.cancel();
       restoreAfterResume = null;
+      if (!snap.rendered) {
+        firstTimePosAfterLoad = null;
+        lastTimePosAfterLoad = null;
+      }
       snap.subText = "";
       snap.subStartSec = 0;
       emit();
@@ -671,6 +756,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       invoke("mpv_set_property", { name: "glsl-shaders", value: shaders.filter(Boolean).join(sep) }).catch(() => {});
     },
     async addSubtitle(url, lang, title, select): Promise<boolean> {
+      const gen = loadGeneration;
       let mpvUrl = url;
       if (/^https?:/i.test(url)) {
         try {
@@ -679,6 +765,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           console.warn("[mpv] sub_download failed, falling back to URL", e);
         }
       }
+      if (destroyed || gen !== loadGeneration) return false;
       urlByExternalFilename.set(mpvUrl, url);
       try {
         await invoke("mpv_sub_add", {
@@ -757,14 +844,19 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       };
     },
     destroy() {
+      destroyed = true;
       nowPlaying?.clear();
       stopWakeMonitor?.();
       stopWakeMonitor = undefined;
       playbackGeneration++;
+      loadGeneration++;
       resumeReloadPending = false;
       resumeRecovery.cancel();
       restoreAfterResume = null;
       currentSource = null;
+      firstTimePosAfterLoad = null;
+      lastTimePosAfterLoad = null;
+      clearGeomKickTimeouts();
       if (geomTimer != null) {
         window.clearInterval(geomTimer);
         geomTimer = null;

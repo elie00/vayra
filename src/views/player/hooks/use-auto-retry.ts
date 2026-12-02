@@ -13,7 +13,11 @@ import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { BLACK_SCREEN_GRACE_MS, MAX_AUTORETRY_ATTEMPTS, ROOM_STALL_MS, SLOW_LOAD_MS, STUCK_AUTORETRY_MS } from "../player-utils";
 import { GENUINE_FAILURE_WINDOW_MS, type EngineStats } from "@/lib/torrent/engine-stats";
 import { parseRuntimeMinutes } from "@/views/play-picker/picker-utils";
-import { torrentTooSlow } from "../slow-torrent";
+import {
+  hasMeaningfulLoadProgress,
+  shouldSuppressTorrentFailover,
+  torrentTooSlow,
+} from "../slow-torrent";
 
 type OpenPicker = (
   meta: Meta,
@@ -84,11 +88,34 @@ export function useAutoRetry(params: {
   useEffect(() => {
     setSlowLoad(false);
     if (isLocal) return;
-    const hasMeaningful = snap.durationSec > 0 && hasProgress;
-    if (hasMeaningful) return;
-    const t = window.setTimeout(() => setSlowLoad(true), SLOW_LOAD_MS);
+    if (
+      hasMeaningfulLoadProgress({
+        rendered: snap.rendered,
+        status: snap.status,
+        durationSec: snap.durationSec,
+        hasProgress,
+      })
+    ) {
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const cur = snapRef.current;
+      const progressingNow =
+        getPlaybackPosition() > 0.5 || getPlaybackBuffered() > 0.5;
+      if (
+        hasMeaningfulLoadProgress({
+          rendered: cur.rendered,
+          status: cur.status,
+          durationSec: cur.durationSec,
+          hasProgress: progressingNow,
+        })
+      ) {
+        return;
+      }
+      setSlowLoad(true);
+    }, SLOW_LOAD_MS);
     return () => window.clearTimeout(t);
-  }, [src.url, snap.durationSec, hasProgress, isLocal]);
+  }, [src.url, snap.durationSec, snap.status, snap.rendered, hasProgress, isLocal]);
 
   const autoRetriedRef = useRef(false);
   const transcodedTriedRef = useRef(false);
@@ -437,7 +464,18 @@ export function useAutoRetry(params: {
     if (!isP2pEngine || snap.status === "ended") return;
     const id = window.setInterval(() => {
       const st = engineStatsRef.current;
-      if (!st || snapRef.current.rendered || slowSwitchTriedRef.current) return;
+      if (
+        !st ||
+        shouldSuppressTorrentFailover({
+          rendered: snapRef.current.rendered,
+          status: snapRef.current.status,
+          buffering: snapRef.current.buffering,
+          positionSec: getPlaybackPosition(),
+        }) ||
+        slowSwitchTriedRef.current
+      ) {
+        return;
+      }
       if (snapRef.current.status === "paused") return;
       const now = Date.now();
       let start = (slowStartRef.current ??= { bytes: st.downloaded, at: now });

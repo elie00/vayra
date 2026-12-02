@@ -47,7 +47,17 @@ pub async fn seed_peers(dht: &Dht, magnet: &str, max: usize, budget: Duration) -
     let Some(id) = info_hash_from_magnet(magnet) else {
         return Vec::new();
     };
-    let mut stream = dht.get_peers(id, None);
+    let stream = dht.get_peers(id, None);
+    collect_seed_peers(stream, max, budget).await
+}
+
+async fn collect_seed_peers<S>(mut stream: S, max: usize, budget: Duration) -> Vec<SocketAddr>
+where
+    S: futures_util::Stream<Item = SocketAddr> + Unpin,
+{
+    if max == 0 {
+        return Vec::new();
+    }
     let mut out: Vec<SocketAddr> = Vec::new();
     let started = Instant::now();
     let hard_deadline = started + budget;
@@ -62,7 +72,7 @@ pub async fn seed_peers(dht: &Dht, magnet: &str, max: usize, budget: Duration) -
             Ok(Some(addr)) => {
                 if !out.contains(&addr) {
                     out.push(addr);
-                    if out.len() >= EARLY_PEER_TARGET && Instant::now() >= early_deadline {
+                    if out.len() >= EARLY_PEER_TARGET || Instant::now() >= early_deadline {
                         break;
                     }
                 }
@@ -71,4 +81,40 @@ pub async fn seed_peers(dht: &Dht, magnet: &str, max: usize, budget: Duration) -
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::{IpAddr, Ipv4Addr};
+
+    fn addr(port: u16) -> SocketAddr {
+        SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, (port % 250) as u8 + 1)), port)
+    }
+
+    #[tokio::test]
+    async fn breaks_early_immediately_when_early_peer_target_is_reached() {
+        let stream = futures_util::stream::iter((0..EARLY_PEER_TARGET).map(|i| addr(6000 + i as u16)))
+            .chain(futures_util::stream::pending());
+        let started = Instant::now();
+        let peers = collect_seed_peers(stream, 40, Duration::from_secs(5)).await;
+        let elapsed = started.elapsed();
+        assert_eq!(peers.len(), EARLY_PEER_TARGET);
+        assert!(
+            elapsed < Duration::from_millis(EARLY_BURST_MS),
+            "expected early break well before {EARLY_BURST_MS}ms, took {elapsed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn breaks_at_early_deadline_when_some_but_fewer_than_target_peers_arrive() {
+        let stream = futures_util::stream::iter([addr(7001), addr(7001), addr(7002)])
+            .chain(futures_util::stream::pending());
+        let started = Instant::now();
+        let peers = collect_seed_peers(stream, 40, Duration::from_secs(5)).await;
+        let elapsed = started.elapsed();
+        assert_eq!(peers, vec![addr(7001), addr(7002)]);
+        assert!(elapsed >= Duration::from_millis(EARLY_BURST_MS.saturating_sub(50)));
+        assert!(elapsed < Duration::from_secs(2));
+    }
 }
