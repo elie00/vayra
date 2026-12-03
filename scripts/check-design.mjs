@@ -174,6 +174,13 @@ check(
   /./,
   "do not create a divergent .claude/skills copy",
 );
+check(
+  "native search cancel button suppressed globally",
+  /input\[type="search"\]::-webkit-search-cancel-button[\s\S]*?appearance:\s*none/.test(indexCss),
+  "src/index.css",
+  /focus-visible/,
+  "hide native WebKit search cancel button globally to prevent duplicate clear buttons",
+);
 checks.push("AGENTS.md links resolve to existing files");
 if (fs.existsSync(path.join(projectRoot, "AGENTS.md"))) {
   const agentsMd = read("AGENTS.md");
@@ -190,6 +197,7 @@ const debt = {
   autoFocus: [],
   transitionAll: [],
   undersizedMobileButton: [],
+  narrowDiacriticRegex: [],
 };
 
 for (const absolute of sourceFiles(sourceRoot)) {
@@ -198,6 +206,11 @@ for (const absolute of sourceFiles(sourceRoot)) {
 
   for (const match of text.matchAll(/(?:transition-all|transition\s*:\s*all\b)/g)) {
     debt.transitionAll.push(`${relative}:${text.slice(0, match.index).split("\n").length}`);
+  }
+  if (!relative.endsWith(".test.ts") && !relative.endsWith(".test.tsx")) {
+    for (const match of text.matchAll(/\[\\u0300-\\u036f\]/g)) {
+      debt.narrowDiacriticRegex.push(`${relative}:${text.slice(0, match.index).split("\n").length}`);
+    }
   }
 
   if (!absolute.endsWith(".tsx")) continue;
@@ -212,7 +225,7 @@ for (const absolute of sourceFiles(sourceRoot)) {
         debt.nonSemanticClick.push(`${relative}:${line}`);
       }
       if (names.has("autoFocus")) debt.autoFocus.push(`${relative}:${line}`);
-      if (tag === "button" && absolute.startsWith(mobileRoot)) {
+      if ((tag === "button" || tag === "input") && absolute.startsWith(mobileRoot)) {
         const clsAttr = attributes.find((a) => a.name.getText(source) === "className");
         const clsText = clsAttr?.initializer?.getText(source) ?? "";
         if (/\bh-[5678]\b/.test(clsText) && !/\b(?:min-h-1[12]|h-1[12])\b/.test(clsText)) {
@@ -230,6 +243,7 @@ const debtBudgets = {
   autoFocus: 30,
   transitionAll: 0,
   undersizedMobileButton: 1,
+  narrowDiacriticRegex: 4,
 };
 
 for (const [key, budget] of Object.entries(debtBudgets)) {

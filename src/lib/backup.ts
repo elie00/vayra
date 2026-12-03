@@ -4,9 +4,13 @@ import { isBackupActivityKey, isBackupSettingsKey, mergeBackupSettings, portable
 
 declare const __APP_VERSION__: string;
 
-const FORMAT = "vayra-backup";
-const LEGACY_FORMAT = "harbor-backup";
-const VERSION = 2;
+export const BACKUP_FORMAT = "vayra-backup";
+export const LEGACY_BACKUP_FORMAT = "harbor-backup";
+export const BACKUP_MAX_VERSION = 2;
+
+const FORMAT = BACKUP_FORMAT;
+const LEGACY_FORMAT = LEGACY_BACKUP_FORMAT;
+const VERSION = BACKUP_MAX_VERSION;
 
 export type Backup = {
   format: string;
@@ -64,14 +68,15 @@ export function parseBackup(text: string): ParsedBackup {
   if (b.format !== FORMAT && b.format !== LEGACY_FORMAT) {
     return { ok: false, error: "This is not a VAYRA backup file." };
   }
-  if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) {
-    return { ok: false, error: "This backup has no data in it." };
-  }
   if (typeof b.version === "number" && b.version > VERSION) {
     return { ok: false, error: "This backup needs a newer version of VAYRA." };
   }
-  const data: Record<string, string> = {};
+  if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) {
+    return { ok: false, error: "This backup has no data in it." };
+  }
+  const data: Record<string, string> = Object.create(null);
   for (const [k, v] of Object.entries(b.data)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     if (typeof v !== "string") continue;
     const portable = sanitizeBackupEntry(k, v, true);
     if (portable !== undefined) data[k] = portable;

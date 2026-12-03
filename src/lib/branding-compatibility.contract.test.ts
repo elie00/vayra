@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { BACKUP_FORMAT, LEGACY_BACKUP_FORMAT, parseBackup } from "./backup";
 import { sanitizeBackupEntry } from "./backup-safety";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -77,5 +78,30 @@ describe("VAYRA branding and backward-compatibility contracts", () => {
     expect(
       sanitizeBackupEntry("harbor.auth", JSON.stringify({ authKey: "top-secret" }), true),
     ).toBeUndefined();
+    expect(
+      sanitizeBackupEntry("__proto__", JSON.stringify({ admin: true }), true),
+    ).toBeUndefined();
+    expect(
+      sanitizeBackupEntry("https://user:SECRET@evil.invalid/leak", JSON.stringify({ x: 1 }), true),
+    ).toBeUndefined();
+
+    // Future-version check must take precedence over missing data, and prototype keys never pollute
+    const futureNoData = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 99 }));
+    expect(futureNoData).toEqual({ ok: false, error: "This backup needs a newer version of VAYRA." });
+
+    const protoLegacy = parseBackup(
+      JSON.stringify({
+        format: LEGACY_BACKUP_FORMAT,
+        version: 2,
+        data: {
+          "__proto__": '{"polluted":true}',
+          "harbor.settings": '{"uiLanguage":"fr"}',
+        },
+      }),
+    );
+    expect(protoLegacy.ok).toBe(true);
+    if (protoLegacy.ok) {
+      expect(Object.prototype.hasOwnProperty.call(protoLegacy.backup.data, "__proto__")).toBe(false);
+    }
   });
 });
