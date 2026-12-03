@@ -19,7 +19,8 @@ import type { PlayInvite } from "@/lib/together/protocol";
 import { buildPlayInvite } from "@/lib/together/build-invite";
 import { type PickerIntent, type PlayEpisode, type PlayerSrc } from "@/lib/view";
 import { openInAppBrowser, openUrl } from "@/lib/window";
-import { enqueueDownload } from "@/lib/download/downloads-store";
+import { enqueueDownload, type DownloadFallbackCandidate } from "@/lib/download/downloads-store";
+import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { runSeasonDownload, type SeasonDownloadProgress } from "@/lib/download/season-download";
 import { t } from "@/lib/i18n";
 import { formatStreamQuality, humanError, isDebridFailure } from "./picker-utils";
@@ -48,6 +49,7 @@ export function usePickHandler({
   autoActive,
   autoAttemptIdx,
   autoCandidatesLength,
+  autoCandidates = [],
   autoFiredRef,
   setAutoAttemptIdx,
   setAutoExhausted,
@@ -78,6 +80,7 @@ export function usePickHandler({
   autoActive: boolean;
   autoAttemptIdx: number;
   autoCandidatesLength: number;
+  autoCandidates?: ScoredStream[];
   autoFiredRef: React.MutableRefObject<boolean>;
   setAutoAttemptIdx: Dispatch<SetStateAction<number>>;
   setAutoExhausted: Dispatch<SetStateAction<boolean>>;
@@ -213,15 +216,56 @@ export function usePickHandler({
         return;
       }
       if (intent === "download") {
-        const label =
-          [stream.resolution, stream.source].filter(Boolean).join(" ") ||
-          stream.parsedTitle ||
-          stream.title ||
-          stream.name ||
-          stream.addonName ||
+        const streamLabelOf = (s: ScoredStream): string | null =>
+          [s.resolution, s.source].filter(Boolean).join(" ") ||
+          s.parsedTitle ||
+          s.title ||
+          s.name ||
+          s.addonName ||
           null;
+        const label = streamLabelOf(stream);
+        const fallbacks: DownloadFallbackCandidate[] = [];
+        if (isLocalEngineUrl(r.data.url) && autoCandidates.length > 0) {
+          const seenKeys = new Set<string>([r.data.url]);
+          if (stream.infoHash) seenKeys.add(stream.infoHash.toLowerCase());
+          if (stream.url) seenKeys.add(stream.url);
+          for (const candidate of autoCandidates) {
+            if (candidate === stream) continue;
+            const key = candidate.infoHash?.toLowerCase() ?? candidate.url ?? "";
+            if (key && seenKeys.has(key)) continue;
+            if (key) seenKeys.add(key);
+            const candidateLabel = streamLabelOf(candidate);
+            fallbacks.push({
+              label: candidateLabel,
+              resolve: async () => {
+                const res = await resolveStream(
+                  candidate,
+                  debrids,
+                  new AbortController().signal,
+                  true,
+                  false,
+                  hint,
+                );
+                if (!res.ok) return null;
+                return {
+                  url: res.data.url,
+                  headers: res.data.headers ?? null,
+                  streamLabel: candidateLabel,
+                };
+              },
+            });
+            if (fallbacks.length >= 3) break;
+          }
+        }
         try {
-          await enqueueDownload({ meta, episode, streamLabel: label, url: r.data.url, headers: r.data.headers });
+          await enqueueDownload({
+            meta,
+            episode,
+            streamLabel: label,
+            url: r.data.url,
+            headers: r.data.headers,
+            fallbacks: fallbacks.length > 0 ? fallbacks : undefined,
+          });
         } catch (err) {
           setResolving(null);
           setResolveError(err instanceof Error && err.message ? err.message : t("Could not start the download."));

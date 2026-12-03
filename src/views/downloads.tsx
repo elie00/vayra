@@ -7,7 +7,7 @@ import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { getUiLanguage, t, useT } from "@/lib/i18n";
 import { DownloadDirBar } from "./downloads/download-dir-bar";
-import { downloadRecoveryHint, downloadStatusLabel } from "@/lib/download/presentation";
+import { downloadRecoveryHint } from "@/lib/download/presentation";
 import { validatedDownloadSource } from "@/lib/download/offline-playback";
 import {
   cancelDownload,
@@ -377,40 +377,6 @@ function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadG
   );
 }
 
-function statusBadgeClasses(status: DownloadItem["status"]): { pill: string; dot: string } {
-  switch (status) {
-    case "downloading":
-      return {
-        pill: "border-ink/25 bg-ink/10 text-ink",
-        dot: "bg-ink animate-pulse motion-reduce:animate-none",
-      };
-    case "done":
-      return {
-        pill: "border-success/30 bg-success/10 text-ink",
-        dot: "bg-success",
-      };
-    case "interrupted":
-      return {
-        pill: "border-info/30 bg-info/10 text-info",
-        dot: "bg-info",
-      };
-    case "error":
-    case "removal-error":
-      return {
-        pill: "border-danger/35 bg-danger/10 text-danger",
-        dot: "bg-danger",
-      };
-    case "paused":
-    case "queued":
-    case "removing":
-    case "canceled":
-      return {
-        pill: "border-edge-soft/80 bg-elevated/75 text-ink-muted",
-        dot: "bg-ink-subtle",
-      };
-  }
-}
-
 function DownloadRow({ d, compact = false, onRemove, selection }: {
   d: DownloadItem;
   compact?: boolean;
@@ -438,7 +404,6 @@ function DownloadRow({ d, compact = false, onRemove, selection }: {
     setLocalError(!source);
     if (source) openPlayer(source);
   };
-  const badge = statusBadgeClasses(d.status);
   return (
     <li
       className={`group flex items-center gap-4 rounded-2xl border p-3.5 transition-[background-color,border-color] duration-150 ${
@@ -463,12 +428,6 @@ function DownloadRow({ d, compact = false, onRemove, selection }: {
         <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        {d.status !== "downloading" && d.status !== "done" && (
-          <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-tight ${badge.pill}`}>
-            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
-            {downloadStatusLabel(d.status, t)}
-          </span>
-        )}
         {localError && <p role="alert" className="text-[12px] text-danger">{t("This file is missing or incomplete. Download it again from the title page.")}</p>}
         {(d.status === "error" || d.status === "interrupted") && <p className="max-w-[65ch] text-[12px] text-ink-muted">{downloadRecoveryHint(d.error, t)}</p>}
         {d.status === "removal-error" && <p role="alert" className="max-w-[65ch] text-[12px] text-danger">{t("The file could not be fully deleted. It remains in Downloads. Check folder permissions, then try again.")}</p>}

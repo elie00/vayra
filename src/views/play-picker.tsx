@@ -465,6 +465,7 @@ export function PlayPicker({
     autoActive,
     autoAttemptIdx,
     autoCandidatesLength: autoCandidates.length,
+    autoCandidates,
     autoFiredRef,
     setAutoAttemptIdx,
     setAutoExhausted,
