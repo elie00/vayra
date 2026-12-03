@@ -497,6 +497,7 @@ pub async fn mpv_start(
         let _ = mpv.set_property("force-window", "no");
     }
 
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[derive(Copy, Clone, PartialEq, Eq)]
     enum RenderInstallState {
         Pending,
