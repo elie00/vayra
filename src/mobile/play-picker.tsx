@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Download, Loader2, Play, RefreshCw } from "lucide-react";
+import { Captions, Download, Headphones, Loader2, Play, RefreshCw } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import { getUiLanguage, useT } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
 import { BackdropLayer } from "@/views/play-picker/backdrop-layer";
+import { DownloadPresetsStrip } from "@/views/play-picker/download-presets-strip";
+import { extractTrackSummary } from "@/views/play-picker/stream-presentation";
 import { haptic } from "./haptics";
 import { QUALITY_ORDER, sourceFacts, sourceFeatures, sourceQuality, type SourceQuality } from "./source-summary";
 
@@ -66,6 +69,7 @@ export function MobilePlayPicker({
 }) {
   const t = useT();
   const locale = getUiLanguage();
+  const { settings } = useSettings();
   const [quality, setQuality] = useState<SourceQuality | "all">("all");
   const title = episode ? episode.name || t("Episode {n}", { n: episode.episode }) : meta.name;
   const eyebrow = episode
@@ -126,6 +130,10 @@ export function MobilePlayPicker({
 
             {searching && <Searching />}
 
+            {isDownload && streams.length >= 2 && (
+              <DownloadPresetsStrip streams={streams} onPick={onPlay} />
+            )}
+
             {best && (
               <section className="flex flex-col gap-3 rounded-2xl bg-elevated p-4 ring-1 ring-edge-soft/50">
                 <p className="type-caption font-semibold uppercase tracking-[0.18em] text-ink-subtle">{t("Best source")}</p>
@@ -134,6 +142,7 @@ export function MobilePlayPicker({
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 type-title-3 font-semibold text-ink">{headline(best, t, locale).join(" · ")}</p>
                     <p className="truncate type-footnote text-ink-muted">{sourceFacts(best, t, locale).join(" · ")}</p>
+                    <MobileTrackRow stream={best} preferredLangs={settings.preferredLanguages} />
                   </div>
                 </div>
                 <button
@@ -243,12 +252,34 @@ function SourceRow({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate type-callout font-semibold text-ink">{headline(stream, t, locale).join(" · ")}</span>
         <span className="truncate type-footnote text-ink-subtle">{sourceFacts(stream, t, locale).join(" · ")}</span>
+        <MobileTrackRow stream={stream} />
         {failure && <span className="type-caption text-danger">{t("Didn't play: {reason}", { reason: failure })}</span>}
       </span>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-ink/20 text-ink">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/20 text-ink">
         {resolving ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} fill="currentColor" className="ms-0.5" />}
       </span>
     </button>
+  );
+}
+
+function MobileTrackRow({ stream, preferredLangs }: { stream: ScoredStream; preferredLangs?: string[] }) {
+  const tracks = extractTrackSummary(stream, preferredLangs);
+  if (!tracks.audioDisplay && !tracks.subtitleDisplay) return null;
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-2 type-caption text-ink-muted">
+      {tracks.audioDisplay && (
+        <span className="inline-flex items-center gap-1">
+          <Headphones size={11} strokeWidth={2.2} aria-hidden />
+          {tracks.audioDisplay}
+        </span>
+      )}
+      {tracks.subtitleDisplay && (
+        <span className="inline-flex items-center gap-1 text-ink-subtle">
+          <Captions size={11} strokeWidth={2.2} aria-hidden />
+          {tracks.subtitleDisplay}
+        </span>
+      )}
+    </span>
   );
 }
 

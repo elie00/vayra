@@ -5,7 +5,7 @@ import { detectHdr } from "./parser-hdr";
 import { mapCodec } from "./parser-codec";
 import { detectSource } from "./parser-source";
 import { parseAudio } from "./parser-audio";
-import { parseLanguages } from "./parser-language";
+import { parseAudioTag, parseLanguages, parseSubtitleLanguages } from "./parser-language";
 import { parseCacheFlags } from "./parser-cache-flags";
 import { extractFilenameLine } from "./parser-filename";
 import {
@@ -39,6 +39,8 @@ export function parseStream(stream: Stream): ParsedStream {
   const source = detectSource(text);
   const audio = parseAudio(text, ptt);
   const audioLanguages = parseLanguages(text);
+  const subtitleLanguages = parseSubtitleLanguages(text, stream.subtitles);
+  const audioTag = parseAudioTag(text);
   const size = parseSize(text, stream.behaviorHints?.videoSize);
   const seeders = parseSeeders(text);
   const cached = parseCacheFlags(text, stream.behaviorHints?.bingeGroup, stream.addonName, stream.url);
@@ -72,6 +74,8 @@ export function parseStream(stream: Stream): ParsedStream {
     source,
     audio,
     audioLanguages,
+    subtitleLanguages,
+    audioTag,
     size,
     seeders,
     cached,

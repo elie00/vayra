@@ -36,8 +36,12 @@ const LANG_TOKENS: Record<string, string> = {
   FRA: "French",
   FRENCH: "French",
   FRE: "French",
+  TRUEFRENCH: "French",
   VFF: "French",
   VFQ: "French",
+  VF2: "French",
+  VFI: "French",
+  VF: "French",
   VOSTFR: "French",
   TUR: "Turkish",
   TURKISH: "Turkish",
@@ -79,7 +83,7 @@ const LANG_TOKENS: Record<string, string> = {
 };
 
 const LANG_RX =
-  /\b(ENG(?:LISH)?|ITA(?:LIAN)?|RUS(?:SIAN)?|HIN(?:DI)?|ESP|SPA(?:NISH)?|LAT(?:INO|AM)?|CASTELLANO|KOR(?:EAN)?|JPN|JAPANESE|JAP|CHN|CHI(?:NESE)?|ZHO|MAN(?:DARIN)?|CANTONESE|POR(?:TUGUESE)?|PTBR|DUBLADO|GER(?:MAN)?|DEU|FRA|FRENCH|FRE|VFF|VFQ|VOSTFR|TUR(?:KISH)?|ARA(?:BIC)?|TAM(?:IL)?|TEL(?:UGU)?|CES|CZECH|CZE|DAN(?:ISH)?|FIN(?:NISH)?|HEB(?:REW)?|HUN(?:GARIAN)?|NLD|DUTCH|DUT|NOR(?:WEGIAN)?|POL(?:ISH)?|RON|ROM|ROMANIAN|SWE(?:DISH)?|THA|THAI|UKR(?:AINIAN)?|VIE(?:TNAMESE)?|MULTI|DUAL)\b/gi;
+  /\b(ENG(?:LISH)?|ITA(?:LIAN)?|RUS(?:SIAN)?|HIN(?:DI)?|ESP|SPA(?:NISH)?|LAT(?:INO|AM)?|CASTELLANO|KOR(?:EAN)?|JPN|JAPANESE|JAP|CHN|CHI(?:NESE)?|ZHO|MAN(?:DARIN)?|CANTONESE|POR(?:TUGUESE)?|PTBR|DUBLADO|GER(?:MAN)?|DEU|FRA|FRENCH|FRE|TRUEFRENCH|VFF|VFQ|VF2|VFI|VF|VOSTFR|TUR(?:KISH)?|ARA(?:BIC)?|TAM(?:IL)?|TEL(?:UGU)?|CES|CZECH|CZE|DAN(?:ISH)?|FIN(?:NISH)?|HEB(?:REW)?|HUN(?:GARIAN)?|NLD|DUTCH|DUT|NOR(?:WEGIAN)?|POL(?:ISH)?|RON|ROM|ROMANIAN|SWE(?:DISH)?|THA|THAI|UKR(?:AINIAN)?|VIE(?:TNAMESE)?|MULTI|DUAL)\b/gi;
 
 const FLAG_TO_LANGUAGE: Record<string, string> = {
   US: "English", GB: "English", CA: "English", AU: "English", NZ: "English", IE: "English",
@@ -200,4 +204,63 @@ export function parseLanguages(text: string): string[] {
   if (concrete.length > 1) return ["Multi", ...concrete];
   if (concrete.length === 1) return concrete;
   return hasMulti ? ["Multi"] : [];
+}
+
+const SUB_TAG_RX = /\b(VOSTFR|SUBFRENCH|STFR|FRSUB|ENGSUB|SUBENG|MULTISUB)\b/gi;
+const DUB_FRENCH_RX = /\b(TRUEFRENCH|VFF|VFQ|VF2|VFI|VF|FRENCH|FRA|FRE|MULTI|DUAL)\b/i;
+
+function mapSubtitleLangCode(code?: string): string | null {
+  if (!code) return null;
+  const base = code.trim().split(/[-_]/)[0].toUpperCase();
+  if (!base) return null;
+  return LANG_TOKENS[base] ?? ISO_PAIR_TO_LANGUAGE[base] ?? null;
+}
+
+export function parseSubtitleLanguages(
+  text: string,
+  streamSubtitles?: Array<{ lang?: string }>,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (lang: string | null) => {
+    if (!lang || seen.has(lang)) return;
+    seen.add(lang);
+    out.push(lang);
+  };
+
+  SUB_TAG_RX.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = SUB_TAG_RX.exec(text)) != null) {
+    const token = m[0].toUpperCase();
+    if (token === "VOSTFR" || token === "SUBFRENCH" || token === "STFR" || token === "FRSUB") {
+      add("French");
+    } else if (token === "ENGSUB" || token === "SUBENG") {
+      add("English");
+    } else if (token === "MULTISUB") {
+      add("Multi");
+    }
+  }
+
+  for (const sub of streamSubtitles ?? []) {
+    add(mapSubtitleLangCode(sub.lang));
+  }
+
+  return out;
+}
+
+export function parseAudioTag(text: string): string | null {
+  if (/\bTRUEFRENCH\b/i.test(text)) return "TrueFrench";
+  if (/\bVFF\b/i.test(text)) return "VFF";
+  if (/\bVFQ\b/i.test(text)) return "VFQ";
+  if (/\bVF2\b/i.test(text)) return "VF2";
+  if (/\bVFI\b/i.test(text)) return "VFI";
+  if (/\b(VOSTFR|SUBFRENCH|STFR|FRSUB)\b/i.test(text) && !DUB_FRENCH_RX.test(text)) return "VOSTFR";
+  if (/\bMULTI\b/i.test(text)) return "MULTI";
+  if (/\bDUAL\b/i.test(text)) return "DUAL";
+  if (/\b(FRENCH|VF)\b/i.test(text)) return "VF";
+  return null;
+}
+
+export function isSubOnlyFrench(text: string): boolean {
+  return /\b(VOSTFR|SUBFRENCH|STFR|FRSUB)\b/i.test(text) && !DUB_FRENCH_RX.test(text);
 }

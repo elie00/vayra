@@ -2,7 +2,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use futures_util::Stream;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -586,9 +586,160 @@ pub fn cast_ffmpeg_present() -> bool {
     ffmpeg_present()
 }
 
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbedTrack {
+    pub index: u32,
+    pub codec: String,
+    pub language: Option<String>,
+    pub title: Option<String>,
+    pub channels: Option<u32>,
+    pub forced: bool,
+    pub default_track: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbedMediaTracks {
+    pub audio: Vec<ProbedTrack>,
+    pub subtitles: Vec<ProbedTrack>,
+}
+
+#[derive(Deserialize)]
+struct FfprobeJsonRoot {
+    #[serde(default)]
+    streams: Vec<FfprobeJsonStream>,
+}
+
+#[derive(Deserialize)]
+struct FfprobeJsonStream {
+    #[serde(default)]
+    index: u32,
+    #[serde(default)]
+    codec_type: String,
+    #[serde(default)]
+    codec_name: String,
+    channels: Option<u32>,
+    #[serde(default)]
+    tags: HashMap<String, String>,
+    #[serde(default)]
+    disposition: FfprobeDisposition,
+}
+
+#[derive(Deserialize, Default)]
+struct FfprobeDisposition {
+    #[serde(default)]
+    default: i32,
+    #[serde(default)]
+    forced: i32,
+}
+
+fn tag_ci(tags: &HashMap<String, String>, key: &str) -> Option<String> {
+    tags.iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(key))
+        .map(|(_, v)| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+pub fn parse_ffprobe_tracks_json(raw: &str) -> Result<ProbedMediaTracks, String> {
+    let parsed: FfprobeJsonRoot =
+        serde_json::from_str(raw).map_err(|e| format!("ffprobe json error: {e}"))?;
+    let mut out = ProbedMediaTracks::default();
+    for s in parsed.streams {
+        let track = ProbedTrack {
+            index: s.index,
+            codec: s.codec_name.trim().to_lowercase(),
+            language: tag_ci(&s.tags, "language"),
+            title: tag_ci(&s.tags, "title"),
+            channels: s.channels,
+            forced: s.disposition.forced != 0,
+            default_track: s.disposition.default != 0,
+        };
+        match s.codec_type.trim().to_ascii_lowercase().as_str() {
+            "audio" => out.audio.push(track),
+            "subtitle" => out.subtitles.push(track),
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn probe_media_tracks(
+    url: String,
+    headers: Option<HashMap<String, String>>,
+) -> Result<ProbedMediaTracks, String> {
+    let lower = url.trim().to_ascii_lowercase();
+    if !lower.starts_with("http://") && !lower.starts_with("https://") {
+        return Err("unsupported stream URL scheme".to_string());
+    }
+    let headers = headers.unwrap_or_default();
+    validate_headers(&headers)?;
+    let ffprobe = locate_ffprobe().ok_or_else(|| "ffprobe not found".to_string())?;
+
+    let mut cmd = tokio::process::Command::new(&ffprobe);
+    cmd.kill_on_drop(true);
+    cmd.arg("-v").arg("error");
+    let mut has_ua = false;
+    if let Some((_, ua)) = headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("user-agent")) {
+        cmd.arg("-user_agent").arg(ua);
+        has_ua = true;
+    }
+    if !has_ua {
+        cmd.arg("-user_agent").arg(default_ua());
+    }
+    let mut header_blob = String::new();
+    for (k, v) in &headers {
+        if k.eq_ignore_ascii_case("user-agent") {
+            continue;
+        }
+        header_blob.push_str(&format!("{}: {}\r\n", k, v));
+    }
+    if !header_blob.is_empty() {
+        cmd.arg("-headers").arg(header_blob);
+    }
+    cmd.arg("-analyzeduration")
+        .arg("6M")
+        .arg("-probesize")
+        .arg("6M")
+        .arg("-print_format")
+        .arg("json")
+        .arg("-show_entries")
+        .arg("stream=index,codec_type,codec_name,channels:stream_tags=language,title:stream_disposition=default,forced")
+        .arg("--")
+        .arg(url.trim());
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+
+    let output = tokio::time::timeout(std::time::Duration::from_secs(8), cmd.output())
+        .await
+        .map_err(|_| "ffprobe timed out".to_string())?
+        .map_err(|e| format!("ffprobe spawn: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let msg = stderr.trim();
+        return Err(if msg.is_empty() {
+            "ffprobe failed".to_string()
+        } else {
+            msg.chars().take(240).collect()
+        });
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    parse_ffprobe_tracks_json(&stdout)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{handle_transcode, lists_subtitles_filter, validate_headers, TranscodeProfile};
+    use super::{
+        handle_transcode, lists_subtitles_filter, parse_ffprobe_tracks_json, validate_headers,
+        TranscodeProfile,
+    };
     use axum::http::StatusCode;
     use std::collections::HashMap;
 
@@ -622,5 +773,47 @@ mod tests {
         bad.insert("Referer".to_string(), "https://x\r\nEvil: 1".to_string());
         let resp = handle_transcode("https://example.com/v.mp4", &bad, &TranscodeProfile::default(), None).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[test]
+    fn parses_ffprobe_audio_and_subtitle_tracks_json() {
+        let json = r#"{
+          "streams": [
+            { "index": 0, "codec_type": "video", "codec_name": "hevc" },
+            {
+              "index": 1,
+              "codec_type": "audio",
+              "codec_name": "eac3",
+              "channels": 6,
+              "tags": { "language": "fre", "title": "VFF 5.1" },
+              "disposition": { "default": 1, "forced": 0 }
+            },
+            {
+              "index": 2,
+              "codec_type": "audio",
+              "codec_name": "truehd",
+              "channels": 8,
+              "tags": { "LANGUAGE": "eng", "Title": "Atmos" },
+              "disposition": { "default": 0, "forced": 0 }
+            },
+            {
+              "index": 3,
+              "codec_type": "subtitle",
+              "codec_name": "subrip",
+              "tags": { "language": "fre", "title": "Forcés" },
+              "disposition": { "default": 1, "forced": 1 }
+            }
+          ]
+        }"#;
+        let parsed = parse_ffprobe_tracks_json(json).unwrap();
+        assert_eq!(parsed.audio.len(), 2);
+        assert_eq!(parsed.audio[0].language.as_deref(), Some("fre"));
+        assert_eq!(parsed.audio[0].title.as_deref(), Some("VFF 5.1"));
+        assert_eq!(parsed.audio[0].channels, Some(6));
+        assert!(parsed.audio[0].default_track);
+        assert_eq!(parsed.audio[1].language.as_deref(), Some("eng"));
+        assert_eq!(parsed.subtitles.len(), 1);
+        assert_eq!(parsed.subtitles[0].codec, "subrip");
+        assert!(parsed.subtitles[0].forced);
     }
 }

@@ -1,4 +1,9 @@
 import type { ScoredStream } from "@/lib/streams/types";
+import {
+  isSubOnlyFrench,
+  parseAudioTag,
+  parseSubtitleLanguages,
+} from "@/lib/streams/parser/parser-language";
 import { anyStreamCached, formatSize } from "./picker-utils";
 
 export type AddonErrorItem = {
@@ -561,4 +566,125 @@ export function extractReleaseMeta(stream: ScoredStream): ReleaseMeta {
     seederHealth: computeSeederHealth(seeders),
     isCached: anyStreamCached(stream),
   };
+}
+
+export type TrackSummary = {
+  audioCodes: string[];
+  subtitleCodes: string[];
+  audioTag: string | null;
+  audioDisplay: string | null;
+  subtitleDisplay: string | null;
+  hasFrench: boolean;
+  matchesPreferred: boolean;
+};
+
+export function extractTrackSummary(
+  stream: ScoredStream,
+  preferredLanguages: string[] = [],
+): TrackSummary {
+  const rawText = [stream.name, stream.title, stream.description].filter(Boolean).join(" ");
+  const subOnlyFr = isSubOnlyFrench(rawText);
+  const audioTag = stream.audioTag !== undefined ? stream.audioTag : parseAudioTag(rawText);
+  const subtitleLangs =
+    stream.subtitleLanguages ?? parseSubtitleLanguages(rawText, stream.subtitles);
+
+  const formattedAudio = formatStreamLanguages(stream, preferredLanguages, 3);
+  const audioCodes = subOnlyFr
+    ? formattedAudio.all.filter((c) => c !== "FR")
+    : formattedAudio.all;
+
+  const subtitleCodes: string[] = [];
+  const seenSubs = new Set<string>();
+  for (const lang of subtitleLangs) {
+    const code =
+      lang.toLowerCase() === "multi" ? "MULTI" : normalizeLanguageToIso(lang);
+    if (!code || seenSubs.has(code)) continue;
+    seenSubs.add(code);
+    subtitleCodes.push(code);
+  }
+
+  let audioDisplay: string | null = null;
+  const primaryAudio = audioCodes.slice(0, 3);
+  const audioSuffix = audioCodes.length > 3 ? ` +${audioCodes.length - 3}` : "";
+  if (primaryAudio.length > 0) {
+    const list = `${primaryAudio.join(" · ")}${audioSuffix}`;
+    audioDisplay = audioTag && audioTag !== "VF" ? `${list} (${audioTag})` : list;
+  } else if (subOnlyFr) {
+    audioDisplay = "VO (VOSTFR)";
+  } else if (audioTag) {
+    audioDisplay = audioTag;
+  }
+
+  const subtitleDisplay =
+    subtitleCodes.length > 0
+      ? subtitleCodes.slice(0, 3).join(" · ") +
+        (subtitleCodes.length > 3 ? ` +${subtitleCodes.length - 3}` : "")
+      : null;
+
+  const hasFrench =
+    audioCodes.includes("FR") ||
+    seenSubs.has("FR") ||
+    seenSubs.has("MULTI") ||
+    subOnlyFr ||
+    /\b(FRENCH|VFF|VFQ|TRUEFRENCH|VF2|VFI)\b/i.test(rawText);
+
+  const matchesPreferred =
+    formattedAudio.matchesPreferred ||
+    preferredLanguages.some((pref) => {
+      const code = normalizeLanguageToIso(pref);
+      return code != null && seenSubs.has(code);
+    });
+
+  return {
+    audioCodes,
+    subtitleCodes,
+    audioTag,
+    audioDisplay,
+    subtitleDisplay,
+    hasFrench,
+    matchesPreferred,
+  };
+}
+
+export type DownloadPresetKind = "quality" | "balanced" | "light";
+
+export type DownloadPresetEntry = {
+  kind: DownloadPresetKind;
+  stream: ScoredStream;
+};
+
+export function pickDownloadPresets(streams: ScoredStream[]): DownloadPresetEntry[] {
+  if (streams.length === 0) return [];
+  const used = new Set<ScoredStream>();
+  const out: DownloadPresetEntry[] = [];
+
+  const best4k = streams.find((s) => s.resolution === "4K") ?? streams[0];
+  used.add(best4k);
+  out.push({ kind: "quality", stream: best4k });
+
+  const GiB = 1024 ** 3;
+  const MiB = 1024 ** 2;
+  const balancedPool = streams.filter((s) => !used.has(s) && s.resolution === "1080p");
+  const balanced =
+    balancedPool.find(
+      (s) => s.size != null && s.size >= 1.5 * GiB && s.size <= 8 * GiB,
+    ) ??
+    balancedPool[0] ??
+    streams.find((s) => !used.has(s) && s.resolution !== "4K");
+  if (balanced) {
+    used.add(balanced);
+    out.push({ kind: "balanced", stream: balanced });
+  }
+
+  const sizedPool = streams
+    .filter((s) => !used.has(s) && s.size != null && s.size >= 200 * MiB)
+    .slice()
+    .sort((a, b) => (a.size ?? Infinity) - (b.size ?? Infinity));
+  const light = sizedPool[0] ?? streams.find((s) => !used.has(s));
+  if (light) {
+    used.add(light);
+    out.push({ kind: "light", stream: light });
+  }
+
+  return out;
 }

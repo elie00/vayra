@@ -725,6 +725,19 @@ const misc: Record<string, string> = {
   "Reconnecting at your paused position…": "Reconnexion à l’endroit de votre pause…",
   "Playback could not resume. Press Play to retry or choose another source.": "La lecture n’a pas pu reprendre. Appuyez sur Lecture pour réessayer ou choisissez une autre source.",
   "Could not restore the selected playback tracks.": "Impossible de restaurer les pistes sélectionnées. Vérifiez l’audio et les sous-titres.",
+  "Analyzing audio & subtitle tracks…": "Analyse des pistes audio et sous-titres…",
+  "Choose a source": "Choisir une source",
+  "Could not inspect tracks before playback.": "Impossible d’inspecter les pistes avant la lecture.",
+  "Current source": "Source actuelle",
+  "Direct": "Direct",
+  "Exact tracks load on Debrid cache or playback start.": "Les pistes exactes s’affichent avec un cache Débrideur ou au lancement.",
+  "Filters & addons": "Filtres et addons",
+  "Inspect tracks": "Inspecter les pistes",
+  "Light": "Léger",
+  "None detected": "Aucune détectée",
+  "None embedded (OpenSubtitles available)": "Aucun intégré (OpenSubtitles disponible)",
+  "Quick download presets": "Préréglages de téléchargement rapide",
+  "Track inspector": "Inspecteur de pistes",
 };
 
 export default misc;

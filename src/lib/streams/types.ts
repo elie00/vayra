@@ -108,6 +108,8 @@ export type ParsedStream = Stream & {
   source: Source;
   audio: AudioInfo;
   audioLanguages: string[];
+  subtitleLanguages?: string[];
+  audioTag?: string | null;
   size: number | null;
   seeders: number | null;
   cached: Partial<Record<DebridSlug, boolean>>;

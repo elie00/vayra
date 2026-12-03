@@ -1,5 +1,6 @@
 import type { LocalEntry } from "@/lib/local-library";
-import type { PlayerSrc } from "@/lib/view";
+import { formatPlayerTitleInfo } from "@/lib/player/episode-display";
+import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 
 export function episodeLabel(e: LocalEntry): string | null {
   if (e.type === "show" && e.season != null && e.episode != null) {
@@ -10,6 +11,9 @@ export function episodeLabel(e: LocalEntry): string | null {
 
 export function localPlayerSrc(entry: LocalEntry): PlayerSrc {
   const epLabel = episodeLabel(entry);
+  const ep: PlayEpisode | undefined = epLabel
+    ? { season: entry.season as number, episode: entry.episode as number, imdbId: entry.imdbId ?? undefined }
+    : undefined;
   return {
     localLibraryEntryId: entry.id,
     meta: {
@@ -20,12 +24,9 @@ export function localPlayerSrc(entry: LocalEntry): PlayerSrc {
       releaseInfo: entry.year ? String(entry.year) : undefined,
     },
     imdbId: entry.imdbId ?? undefined,
-    episode: epLabel
-      ? { season: entry.season as number, episode: entry.episode as number, imdbId: entry.imdbId ?? undefined }
-      : undefined,
+    episode: ep,
     url: entry.path,
-    title: entry.title,
-    subtitle: epLabel ?? (entry.year ? String(entry.year) : entry.filename),
+    ...formatPlayerTitleInfo(entry.title, entry.year ? String(entry.year) : entry.filename, ep),
     notWebReady: true,
   };
 }

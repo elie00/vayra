@@ -997,6 +997,7 @@ pub fn run() {
             torrent_engine::torrent_engine_lan_start,
             torrent_engine::torrent_engine_lan_stop,
             transcode::cast_ffmpeg_present,
+            transcode::probe_media_tracks,
             streams::streams_run_pipeline,
             streams::streams_parse,
             streams::streams_core_version,

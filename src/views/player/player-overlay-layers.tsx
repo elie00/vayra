@@ -1,13 +1,13 @@
-import { type ComponentProps, type RefObject } from "react";
+import { lazy, Suspense, type ComponentProps, type RefObject } from "react";
 import { useT } from "@/lib/i18n";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
-import { StreamSwitcher } from "@/components/player/stream-switcher";
 import { StreamCheckPill } from "@/components/player/stream-check-pill";
 import { AdReportButton } from "@/components/player/ad-report-button";
 import { P2pStatusChip } from "@/components/player/p2p-status-chip";
 import type { VolumeHudPosition, VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { ParentalCategory } from "@/lib/providers/harbor-imdb";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
+import { formatPlayerTitleInfo } from "@/lib/player/episode-display";
 import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { CastLayer } from "./cast-layer";
 import { DragClickStage } from "./drag-click-stage";
@@ -24,12 +24,16 @@ import type { ToastInfo } from "@/views/addons/addons-types";
 import type { usePlayerCast } from "./hooks/use-player-cast";
 import type { useTextSync } from "./hooks/use-text-sync";
 
+const StreamSwitcher = lazy(() =>
+  import("@/components/player/stream-switcher").then((m) => ({ default: m.StreamSwitcher })),
+);
+
 type Room = ComponentProps<typeof RoomLayer>;
 type Shell = ComponentProps<typeof ShellLayer>;
 type Tools = ComponentProps<typeof ToolsLayer>;
 type Panels = ComponentProps<typeof PanelsLayer>;
 type Live = ComponentProps<typeof LiveLayer>;
-type Switcher = ComponentProps<typeof StreamSwitcher>;
+type Switcher = ComponentProps<typeof import("@/components/player/stream-switcher").StreamSwitcher>;
 type Pill = ComponentProps<typeof StreamCheckPill>;
 type Loader = ComponentProps<typeof LoaderLayer>;
 
@@ -131,6 +135,7 @@ export type PlayerOverlayLayersProps = {
   sleep: Shell["sleep"];
   adjacentPrev: PlayEpisode | null;
   adjacentNext: PlayEpisode | null;
+  currentEpisode?: PlayEpisode | null;
   canChangeEpisode: boolean;
   inRoom: boolean;
   participants: Room["participants"];
@@ -191,6 +196,15 @@ export type PlayerOverlayLayersProps = {
 
 export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
   const t = useT();
+  const resolvedEpisode = p.src.episode
+    ? {
+        ...p.src.episode,
+        name: p.src.episode.name || p.currentEpisode?.name,
+        imdbSeason: p.src.episode.imdbSeason ?? p.currentEpisode?.imdbSeason,
+        imdbEpisode: p.src.episode.imdbEpisode ?? p.currentEpisode?.imdbEpisode,
+      }
+    : undefined;
+  const titleInfo = formatPlayerTitleInfo(p.src.title, p.src.subtitle, resolvedEpisode);
   return (
     <>
       {p.snap.resumeRecovery && !p.pipMode && <div className="absolute inset-x-4 top-24 z-[200] mx-auto flex w-fit max-w-lg flex-wrap items-center justify-center gap-3 rounded-2xl bg-black/90 px-5 py-4 text-[14px] text-white shadow-xl" onPointerDown={(e) => e.stopPropagation()}>
@@ -335,14 +349,14 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
           onScreenshot={p.onScreenshot}
           onPickAnother={p.pickAnotherOrGuide}
           canPickAnother={p.canPickAnother}
-          title={p.src.title}
-          subtitle={p.src.subtitle}
-          resolution={p.src.streamRef?.resolution}
-          quality={p.src.streamRef?.quality}
+          title={titleInfo.title}
+          subtitle={titleInfo.subtitle}
+          resolution={null}
+          quality={null}
           hoverTitle={p.src.meta.name}
           hoverSub={
-            p.src.episode
-              ? `S${p.src.episode.imdbSeason ?? p.src.episode.season} · E${String(p.src.episode.imdbEpisode ?? p.src.episode.episode).padStart(2, "0")}`
+            resolvedEpisode
+              ? `S${resolvedEpisode.imdbSeason ?? resolvedEpisode.season} · E${String(resolvedEpisode.imdbEpisode ?? resolvedEpisode.episode).padStart(2, "0")}`
               : undefined
           }
           hasPrevEp={p.canChangeEpisode && !!p.adjacentPrev}
@@ -432,21 +446,25 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
         srcUrl={p.src.url}
         channelName={p.src.meta.name ?? p.src.title}
       />
-      <StreamSwitcher
-        open={p.switcherOpen}
-        onClose={() => p.setSwitcherOpen(() => false)}
-        onPick={p.onSwitchStream}
-        resolvingKey={p.swapResolvingKey}
-        currentUrl={p.liveUrl}
-        currentInfoHash={p.currentInfoHash ?? null}
-        currentFileIdx={p.currentFileIdx ?? null}
-        currentRef={p.currentRef ?? null}
-        debridSlugs={p.debridSlugs}
-        meta={p.src.meta}
-        episode={p.src.episode}
-        imdbId={p.resolvedImdbId}
-        hostSource={p.guestHostSource}
-      />
+      {p.switcherOpen && (
+        <Suspense fallback={null}>
+          <StreamSwitcher
+            open={p.switcherOpen}
+            onClose={() => p.setSwitcherOpen(() => false)}
+            onPick={p.onSwitchStream}
+            resolvingKey={p.swapResolvingKey}
+            currentUrl={p.liveUrl}
+            currentInfoHash={p.currentInfoHash ?? null}
+            currentFileIdx={p.currentFileIdx ?? null}
+            currentRef={p.currentRef ?? null}
+            debridSlugs={p.debridSlugs}
+            meta={p.src.meta}
+            episode={p.src.episode}
+            imdbId={p.resolvedImdbId}
+            hostSource={p.guestHostSource}
+          />
+        </Suspense>
+      )}
 
       <PanelsLayer
         isSeriesPlayback={p.isSeriesPlayback}

@@ -16,6 +16,28 @@ it("validates the file size natively before preparing local playback", async () 
   expect(await validatedDownloadSource(item)).toMatchObject({ url: item.path, resume: true, notWebReady: true });
   expect(mocks.invoke).toHaveBeenCalledWith("download_file_valid", { path: item.path, expectedBytes: 1000 });
 });
+it("formats downloaded series episodes with season, episode number, and episode title", async () => {
+  const showItem: DownloadItem = {
+    ...item,
+    metaId: "kitsu:43818",
+    title: "Black Clover Season 2",
+    subtitle: "S2 · E05 · L'Aube d'or",
+    season: 1,
+    episode: 56,
+  };
+  const src = await validatedDownloadSource(showItem);
+  expect(src).toMatchObject({
+    title: "S2 · E05 · L'Aube d'or",
+    subtitle: undefined,
+    episode: {
+      season: 1,
+      episode: 56,
+      imdbSeason: 2,
+      imdbEpisode: 5,
+      name: "L'Aube d'or",
+    },
+  });
+});
 it("refuses partial and mismatched downloads without touching the engine", async () => {
   for (const d of [{ ...item, path: item.path + ".part" }, { ...item, receivedBytes: 500 }, { ...item, status: "downloading" as const }]) {
     expect(await validatedDownloadSource(d)).toBeNull();

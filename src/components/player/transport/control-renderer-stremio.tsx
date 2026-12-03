@@ -13,7 +13,6 @@ import {
   SkipForward,
   Tv,
 } from "lucide-react";
-import { realQualityLabel } from "@/lib/player/resolution-label";
 import { getCustomIcon, type PlayerControlId } from "@/lib/player-chrome";
 import { useT } from "@/lib/i18n";
 import {
@@ -27,15 +26,6 @@ import { TimeStart } from "./time-display";
 import { StremioBtn } from "./stremio-btn";
 import { StremioVolume } from "./stremio-volume";
 import { renderCustomIconControlStremio } from "./custom-icon-renderer";
-
-function qualityInfoOn(): boolean {
-  try {
-    return (JSON.parse(localStorage.getItem("harbor.settings") ?? "{}") as { showQualityInfo?: boolean })
-      .showQualityInfo === true;
-  } catch {
-    return false;
-  }
-}
 
 export type StremioRenderCtx = SharedControlContext & {
   showRemaining: boolean;
@@ -70,8 +60,6 @@ export function RenderedStremioControl({
       );
     case "title-info": {
       if (!ctx.title) return null;
-      const showQuality = qualityInfoOn() && !!ctx.quality;
-      const res = realQualityLabel(ctx.snap.videoWidth, ctx.snap.videoHeight) ?? ctx.resolution;
       if (ctx.titleClickable && ctx.onTitleClick) {
         return (
           <button
@@ -85,15 +73,7 @@ export function RenderedStremioControl({
                 {ctx.subtitle && (
                   <span className="shrink-0 text-[13px] font-normal text-white/55">{ctx.subtitle}</span>
                 )}
-                {!showQuality && res && (
-                  <span className="shrink-0 rounded-md bg-white/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-white/80">
-                    {res}
-                  </span>
-                )}
               </span>
-              {showQuality && (
-                <span className="truncate text-[12px] font-normal tabular-nums text-white/55">{ctx.quality}</span>
-              )}
             </span>
             <Info size={13} strokeWidth={2.1} className="shrink-0 opacity-40 transition-opacity group-hover:opacity-90" />
           </button>
@@ -102,22 +82,8 @@ export function RenderedStremioControl({
       return (
         <div className="pointer-events-none min-w-0 truncate text-white/90">
           <h1 className="truncate text-[19px] font-medium leading-tight">{ctx.title}</h1>
-          {showQuality ? (
-            <>
-              {ctx.subtitle && <p className="truncate text-[13px] text-white/55">{ctx.subtitle}</p>}
-              <p className="truncate text-[12px] tabular-nums text-white/50">{ctx.quality}</p>
-            </>
-          ) : (
-            (ctx.subtitle || res) && (
-              <p className="flex items-center gap-1.5 text-[13px] text-white/55">
-                {ctx.subtitle && <span className="truncate">{ctx.subtitle}</span>}
-                {res && (
-                  <span className="shrink-0 rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white/80">
-                    {res}
-                  </span>
-                )}
-              </p>
-            )
+          {ctx.subtitle && (
+            <p className="truncate text-[13px] text-white/55">{ctx.subtitle}</p>
           )}
         </div>
       );
