@@ -1,6 +1,6 @@
 import { useSettings } from "@/lib/settings";
 import { startResize, type ResizeDir } from "@/lib/window";
-import { hasDesktopFeatures } from "@/lib/platform";
+import { hasDesktopFeatures, isMacDesktop } from "@/lib/platform";
 
 // Manual window resize edges are a desktop-only, borderless-window affordance.
 const IS_TAURI = hasDesktopFeatures();
@@ -18,7 +18,7 @@ const EDGES: Array<{ dir: ResizeDir; cls: string }> = [
 
 export function WindowResizeEdges() {
   const { settings } = useSettings();
-  if (!IS_TAURI || settings.useNativeTitleBar) return null;
+  if (!IS_TAURI || settings.useNativeTitleBar || isMacDesktop()) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[115]">
       {EDGES.map((e) => (

@@ -26,7 +26,7 @@ import {
   windowControlShortcut,
   windowZoomLabel,
 } from "@/lib/window";
-import { desktopUx, hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
+import { desktopUx, hasNativeDesktopUx, isMacDesktop, isMobileTauri } from "@/lib/platform";
 import { toggleNavDrawer } from "@/lib/nav-drawer";
 
 const TogetherPopover = lazy(() => import("@/components/together-modal").then((m) => ({ default: m.TogetherPopover })));
@@ -104,7 +104,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
           {...dragProps}
           className={
             sidebarHidden
-              ? "flex h-full min-w-0 items-center justify-start gap-3"
+              ? `flex h-full min-w-0 items-center justify-start gap-3 ${isMacDesktop() && !fullscreen ? "ps-[76px]" : ""}`
               : `flex h-full min-w-0 items-center justify-start ${sidebarOffset}`
           }
         >
@@ -154,7 +154,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
           <RecordingPill />
           <DownloadsButton />
           {!onLiveRoot && <TogetherButton />}
-          {IS_TAURI && !settings.useNativeTitleBar && (
+          {IS_TAURI && !settings.useNativeTitleBar && !isMacDesktop() && (
             <div
               data-tauri-drag-region="false"
               className="ms-1 inline-flex items-center gap-0.5 rounded-full border border-edge-soft/75 bg-surface/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"

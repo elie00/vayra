@@ -1,13 +1,13 @@
 import { Copy, Minus, Square, X } from "lucide-react";
-import { hasDesktopFeatures } from "@/lib/platform";
+import { hasDesktopFeatures, isMacDesktop } from "@/lib/platform";
 import { close, minimize, toggleMaximize, useMaximized } from "@/lib/window";
 
 const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export function WindowControlButtons({ t }: { t: (key: string) => string }) {
   const maxed = useMaximized();
-  // A phone has no window to minimise, zoom or close: these sat on its status bar.
-  if (!IS_TAURI || !hasDesktopFeatures()) return null;
+  // A phone has no window to minimise, zoom or close, and macOS uses native traffic lights.
+  if (!IS_TAURI || !hasDesktopFeatures() || isMacDesktop()) return null;
   return (
     <div className="pointer-events-auto flex items-center gap-1">
       <button

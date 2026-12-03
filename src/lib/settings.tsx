@@ -7,7 +7,7 @@ import { effectiveTmdbLanguage, setTmdbLanguage } from "@/lib/providers/tmdb/tmd
 import { setPosterBaseUrl } from "@/lib/providers/rpdb";
 import { setMdblistBatchKey } from "@/lib/providers/mdblist-batch";
 import { setUiLanguage } from "@/lib/i18n";
-import { hasDesktopFeatures } from "@/lib/platform";
+import { hasDesktopFeatures, isMacDesktop } from "@/lib/platform";
 import { STORAGE_KEY } from "./settings/defaults";
 import { persistSettings, readSettingsFile } from "./settings/file-store";
 import { hydrateSecretVault } from "./settings/secret-vault";
@@ -306,7 +306,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings.stremioDeeplinkInstall]);
 
   useEffect(() => {
-    if (!("__TAURI_INTERNALS__" in window)) return;
+    if (!("__TAURI_INTERNALS__" in window) || isMacDesktop()) return;
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
       getCurrentWindow()
         .setDecorations(settings.useNativeTitleBar)

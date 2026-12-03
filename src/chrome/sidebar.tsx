@@ -19,7 +19,8 @@ import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useParental } from "@/lib/parental";
 import { useView, type View } from "@/lib/view";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
-import { desktopUx, hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
+import { desktopUx, hasNativeDesktopUx, isMacDesktop, isMobileTauri } from "@/lib/platform";
+import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { isExploreView, isLibraryView, MAC_EXPLORE_VIEWS, MAC_PRIMARY_VIEWS, sanitizeMacPins } from "./mac-navigation";
 import { setNavDrawer, useNavDrawer } from "@/lib/nav-drawer";
 
@@ -33,6 +34,7 @@ export function Sidebar() {
   // On mobile Tauri the rail becomes a slide-over drawer so it never reserves
   // horizontal space; on desktop it stays the in-flow collapsible rail.
   const mobile = isMobileTauri();
+  const fullscreen = useWindowFullscreen();
   const drawerOpen = useNavDrawer();
   const navigate = (v: View) => {
     setView(v);
@@ -73,6 +75,7 @@ export function Sidebar() {
               }`
         }
       >
+        {!mobile && isMacDesktop() && !fullscreen && <div data-tauri-drag-region className="h-9 shrink-0" />}
         <div
           data-tauri-drag-region
           className={`flex h-16 shrink-0 items-center justify-center px-3 pt-1 text-ink ${

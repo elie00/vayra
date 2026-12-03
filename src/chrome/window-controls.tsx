@@ -9,17 +9,17 @@ import {
 } from "@/lib/window";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import { hasDesktopFeatures } from "@/lib/platform";
+import { hasDesktopFeatures, isMacDesktop } from "@/lib/platform";
 
-// Custom window controls (minimize/maximize/close) only exist on desktop Tauri;
-// Android has no custom titlebar.
+// Custom window controls (minimize/maximize/close) only exist on non-macOS
+// desktop Tauri; macOS uses native traffic-light controls and Android has none.
 const IS_TAURI = hasDesktopFeatures();
 
 export function WindowControls() {
   const { settings } = useSettings();
   const maxed = useMaximized();
   const t = useT();
-  if (!IS_TAURI || settings.useNativeTitleBar) return null;
+  if (!IS_TAURI || settings.useNativeTitleBar || isMacDesktop()) return null;
   return (
     <div
       data-tauri-drag-region="false"
