@@ -882,6 +882,11 @@ function Shell() {
     stackKinds.includes("collections"),
   );
   const detailTop = topKind === "meta";
+  const detailBehindPicker =
+    pickerTop &&
+    !isMobileTauri() &&
+    stackKinds.length >= 2 &&
+    stackKinds[stackKinds.length - 2] === "meta";
   const filterTop = topKind === "filter";
   const gridTop = topKind === "grid";
   const awardTop = topKind === "award";
@@ -1155,7 +1160,11 @@ function Shell() {
           </div>
         )}
         {detailAlive && meta && (
-          <div className={layer(detailTop)}>
+          <div
+            className={layer(detailTop || detailBehindPicker)}
+            aria-hidden={detailBehindPicker ? "true" : undefined}
+            inert={detailBehindPicker || undefined}
+          >
             <Suspense fallback={null}>
               {kid ? (
                 <KidsDetailView key={`kid-meta-${meta.id}`} meta={meta} episodeHint={metaEpisodeHint ?? undefined} />

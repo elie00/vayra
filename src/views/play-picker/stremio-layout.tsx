@@ -1,17 +1,19 @@
-import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { addonLogoSrc, resolveAddonLogo } from "@/components/addon-logo";
 import type { Addon } from "@/lib/addons";
+import type { DebridStore } from "@/lib/debrid/types";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { matchesCustomFilter, type CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { ScoredStream } from "@/lib/streams/types";
 import { AddonErrorBanner } from "./addon-error-banner";
-import { BestChoiceCard } from "./best-choice-card";
+import { CinemaSourceRow } from "./cinema-source-row";
+import { DownloadPresetsStrip } from "./download-presets-strip";
 import { ExternalLinksStrip } from "./external-links-strip";
 import { FacetMenuRow } from "./facet-menu-row";
 import { FilterBuilder } from "./filter-builder";
 import { addonInstanceKey, buildAddonOptions } from "./picker-utils";
+import { matchesQuickFilter, QuickFilterBar, type QuickFilterKey } from "./quick-filter-bar";
 import { FACET_DIMS, facetOptions, matchesFacets, type FacetState } from "./stream-facets";
 import {
   classifyStreams,
@@ -19,11 +21,12 @@ import {
   pickBestPlayable,
   type QualityBucketKey,
 } from "./stream-presentation";
-import { StremioRow } from "./stremio-row";
 
 export function StremioLayout({
   streams,
   addons,
+  debrids = [],
+  episodeHint,
   pipelineDone,
   loadingAddonCount,
   failedStreams,
@@ -31,10 +34,12 @@ export function StremioLayout({
   matchFor,
   onPlay,
   download = false,
-  isAnime = false,
+  isAnime: _isAnime = false,
 }: {
   streams: ScoredStream[];
   addons: Addon[] | null;
+  debrids?: DebridStore[];
+  episodeHint?: { season?: number | null; episode?: number | null; absolute?: number | null };
   pipelineDone: boolean;
   loadingAddonCount: number;
   failedStreams: Map<ScoredStream, string>;
@@ -44,9 +49,11 @@ export function StremioLayout({
   download?: boolean;
   isAnime?: boolean;
 }) {
+  void _isAnime;
   const t = useT();
   const [filter, setFilter] = useState<string>("all");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<QuickFilterKey>("all");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [facet, setFacet] = useState<FacetState>({});
   const { settings, update } = useSettings();
   const customFilters = settings.customStreamFilters;
@@ -63,6 +70,7 @@ export function StremioLayout({
     }
     return m;
   }, [addons]);
+  void addonLogoMap;
   const addonRank = useMemo(() => {
     const m = new Map<string, number>();
     (addons ?? []).forEach((a, i) => {
@@ -98,7 +106,9 @@ export function StremioLayout({
     if (activeFilterId && !customFilters.some((f) => f.id === activeFilterId)) setActiveFilterId(null);
   }, [customFilters, activeFilterId]);
   const visibleStreams = useMemo(() => {
-    const filtered = customFiltered.filter((s) => matchesFacets(s, facet));
+    const filtered = customFiltered.filter(
+      (s) => matchesFacets(s, facet) && matchesQuickFilter(s, quickFilter),
+    );
     if (filter !== "all") return filtered;
     if (preserveOrder) return filtered;
     const downloadRx = /[⏳⌛⬇⏬🔽📥]|\bdownload(ing)?\b|\bqueued?\b|\bnot[\s_-]?cached\b/iu;
@@ -121,17 +131,17 @@ export function StremioLayout({
       if (ai !== bi) return bi - ai;
       return 0;
     });
-  }, [customFiltered, facet, filter, addonRank, preserveOrder]);
+  }, [customFiltered, facet, quickFilter, filter, addonRank, preserveOrder]);
   const classified = useMemo(() => classifyStreams(visibleStreams), [visibleStreams]);
   const { best, rest } = useMemo(
     () => pickBestPlayable(classified.playable),
     [classified.playable],
   );
   const qualityGroups = useMemo(() => groupPlayableByQuality(rest), [rest]);
-  const filterLabel = filter === "all"
-    ? t("All")
-    : addonOptions.find((o) => o.id === filter)?.name ?? t("All");
-  const filterLogo = filter === "all" ? null : addonLogoMap.get(filter) ?? null;
+  const advancedActiveCount =
+    (filter !== "all" ? 1 : 0) +
+    (activeFilterId !== null ? 1 : 0) +
+    Object.values(facet).filter((v) => v && v !== "all").length;
   const nothingVisible =
     classified.playable.length === 0 &&
     classified.errors.length === 0 &&
@@ -139,123 +149,112 @@ export function StremioLayout({
     streams.length > 0;
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative">
-        <button
-          type="button"
-          aria-expanded={filterOpen}
-          onClick={() => setFilterOpen((v) => !v)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl bg-elevated/60 px-4 py-3 text-start text-[15px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-elevated"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <CircleLogo
-              addonId={filter === "all" ? null : filter}
-              addonName={filterLabel}
-              logo={filterLogo}
-            />
-            <span className="truncate">{filterLabel}</span>
-          </div>
-          <ChevronDown
-            size={18}
-            strokeWidth={2.2}
-            className={`shrink-0 text-ink-muted transition-transform duration-200 ${
-              filterOpen ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-        {filterOpen && (
-          <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-2xl bg-elevated p-1.5 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
-            <button
-              type="button"
-              onClick={() => {
-                setFilter("all");
-                setFilterOpen(false);
-              }}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14px] transition-colors hover:bg-raised ${
-                filter === "all" ? "text-ink font-semibold" : "text-ink-muted"
-              }`}
-            >
-              <CircleLogo addonId={null} addonName="All" logo={null} />
-              <span className="flex-1 truncate">{t("All sources")}</span>
-              <span className="text-[12px] tabular-nums text-ink-subtle">{streams.length}</span>
-            </button>
-            {addonOptions.map((opt) => (
+      <QuickFilterBar
+        streams={streams}
+        quickFilter={quickFilter}
+        onQuickFilter={setQuickFilter}
+        advancedOpen={advancedOpen}
+        onToggleAdvanced={() => setAdvancedOpen((v) => !v)}
+        advancedActiveCount={advancedActiveCount}
+      />
+
+      {advancedOpen && (
+        <div className="flex flex-col gap-2.5 rounded-xl border border-edge-soft/60 bg-elevated/45 p-3">
+          {addonOptions.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
-                key={opt.id}
-                onClick={() => {
-                  setFilter(opt.id);
-                  setFilterOpen(false);
-                }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14px] transition-colors hover:bg-raised ${
-                  filter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+                onClick={() => setFilter("all")}
+                className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  filter === "all"
+                    ? "bg-ink text-canvas"
+                    : "bg-canvas/60 text-ink-muted ring-1 ring-edge-soft/60 hover:text-ink"
                 }`}
               >
-                <CircleLogo
-                  addonId={opt.id}
-                  addonName={opt.name}
-                  logo={addonLogoMap.get(opt.id) ?? null}
-                />
-                <span className="flex-1 truncate">{opt.name}</span>
-                <span className="text-[12px] tabular-nums text-ink-subtle">{opt.count}</span>
+                {t("All addons")} ({streams.length})
               </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <FacetMenuRow
-        facets={facetData}
-        onFacet={(key, v) => setFacet((prev) => ({ ...prev, [key]: v }))}
-        filters={customFilters}
-        activeFilterId={activeFilterId}
-        onSelectFilter={setActiveFilterId}
-        onNewFilter={() => {
-          setEditingFilter(null);
-          setBuilderOpen(true);
-        }}
-        onEditFilter={(f) => {
-          setEditingFilter(f);
-          setBuilderOpen(true);
-        }}
-      />
+              {addonOptions.map((opt) => (
+                <button
+                  type="button"
+                  key={opt.id}
+                  onClick={() => setFilter(filter === opt.id ? "all" : opt.id)}
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                    filter === opt.id
+                      ? "bg-ink text-canvas"
+                      : "bg-canvas/60 text-ink-muted ring-1 ring-edge-soft/60 hover:text-ink"
+                  }`}
+                >
+                  {opt.name} ({opt.count})
+                </button>
+              ))}
+            </div>
+          )}
+          <FacetMenuRow
+            facets={facetData}
+            onFacet={(key, v) => setFacet((prev) => ({ ...prev, [key]: v }))}
+            filters={customFilters}
+            activeFilterId={activeFilterId}
+            onSelectFilter={setActiveFilterId}
+            onNewFilter={() => {
+              setEditingFilter(null);
+              setBuilderOpen(true);
+            }}
+            onEditFilter={(f) => {
+              setEditingFilter(f);
+              setBuilderOpen(true);
+            }}
+          />
+        </div>
+      )}
+
       <AddonErrorBanner errors={classified.errors} />
+
+      {download && quickFilter === "all" && classified.playable.length >= 2 && (
+        <DownloadPresetsStrip streams={classified.playable} onPick={onPlay} />
+      )}
+
       {best && (
-        <BestChoiceCard
-          stream={best}
-          failure={failedStreams.get(best) ?? null}
-          match={matchFor ? matchFor(best) : null}
-          onPlay={() => onPlay(best)}
-          download={download}
-          isAnime={isAnime}
-        />
+        <section aria-label={t("Best choice")}>
+          <CinemaSourceRow
+            stream={best}
+            mode={download ? "download" : "play"}
+            featured
+            failure={failedStreams.get(best) ?? null}
+            match={matchFor ? matchFor(best) : null}
+            debrids={debrids}
+            episodeHint={episodeHint}
+            onPick={() => onPlay(best)}
+          />
+        </section>
       )}
       {qualityGroups.length > 0 && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3.5">
           {qualityGroups.map((group) => (
             <section
               key={group.key}
               aria-label={qualitySectionLabel(group.key, t)}
               className="flex flex-col gap-1.5"
             >
-              <header className="flex items-center gap-2 px-1 pt-0.5">
-                <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
+              <header className="flex items-center gap-2 px-0.5 pt-0.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                   {qualitySectionLabel(group.key, t)}
                 </h3>
-                <span className="rounded-full bg-elevated/80 px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums text-ink-subtle ring-1 ring-edge-soft/50">
+                <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
                   {group.streams.length}
                 </span>
                 <span aria-hidden className="h-px flex-1 bg-edge-soft/35" />
               </header>
               <div className="flex flex-col gap-1.5">
                 {group.streams.map((s, i) => (
-                  <StremioRow
+                  <CinemaSourceRow
                     key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
                     stream={s}
+                    mode={download ? "download" : "play"}
                     failure={failedStreams.get(s) ?? null}
-                    addonLogo={addonLogoMap.get(s.addonUrl ?? "") ?? addonLogoMap.get(s.addonId) ?? null}
                     match={matchFor ? matchFor(s) : null}
-                    onPlay={() => onPlay(s)}
-                    download={download}
-                    isAnime={isAnime}
+                    debrids={debrids}
+                    episodeHint={episodeHint}
+                    onPick={() => onPlay(s)}
                   />
                 ))}
               </div>
@@ -394,52 +393,4 @@ function qualitySectionLabel(key: QualityBucketKey, t: (k: string) => string): s
 function isInstantText(s: ScoredStream): boolean {
   const haystack = `${s.name ?? ""} ${s.title ?? ""} ${s.description ?? ""}`.toLowerCase();
   return /\binstant\b/.test(haystack) || haystack.includes("⚡");
-}
-
-function CircleLogo({
-  addonId,
-  addonName,
-  logo,
-}: {
-  addonId: string | null;
-  addonName: string;
-  logo: string | null;
-}) {
-  const [remoteFailed, setRemoteFailed] = useState(false);
-  if (addonId === null) {
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated ring-1 ring-edge-soft">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="2" className="text-ink-muted" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="2" className="text-ink-muted" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="2" className="text-ink-muted" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="2" className="text-ink-muted" />
-        </svg>
-      </div>
-    );
-  }
-  const bundled = addonLogoSrc(addonId, addonName);
-  const src = !remoteFailed && logo ? logo : bundled;
-  if (!src) {
-    const initial = (addonName || "?").trim().charAt(0).toUpperCase();
-    return (
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-[13px] font-bold text-ink-muted ring-1 ring-edge-soft">
-        {initial}
-      </div>
-    );
-  }
-  return (
-    <div className="flex h-9 w-9 shrink-0 overflow-hidden rounded-full bg-canvas ring-1 ring-edge-soft">
-      <img
-        src={src}
-        alt={addonName}
-        title={addonName}
-        referrerPolicy="no-referrer"
-        className="h-full w-full object-cover"
-        onError={() => {
-          if (!remoteFailed && bundled) setRemoteFailed(true);
-        }}
-      />
-    </div>
-  );
 }

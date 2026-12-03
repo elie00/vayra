@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Loader2 } from "lucide-react";
+import { ArrowUp, Download, Loader2, RefreshCw, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { resolveAddonLogo } from "@/components/addon-logo";
 import { torrentEngineStatus } from "@/lib/torrent/local-engine";
@@ -34,7 +34,6 @@ import {
   orderByAddonNative,
   streamMatchesLangs,
 } from "./play-picker/picker-utils";
-import { PickerHeader } from "./play-picker/picker-header";
 import { PrimaryCard } from "./play-picker/primary-card";
 import { SourceDiagnostic } from "./play-picker/source-diagnostic";
 import { CachedTip } from "./play-picker/cached-tip";
@@ -50,7 +49,7 @@ import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeByIds, findLocalMovie } from "@/lib/local-library";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
-import { hasNativeDesktopUx, isMobileTauri, isWeb } from "@/lib/platform";
+import { hasNativeDesktopUx, isMacDesktop, isMobileTauri, isWeb } from "@/lib/platform";
 import { useDownloads } from "@/lib/download/downloads-store";
 import { completedDownloadFor, validatedDownloadSource } from "@/lib/download/offline-playback";
 import { LocalStreamCard } from "./play-picker/local-stream-card";
@@ -107,7 +106,8 @@ export function PlayPicker({
   const t = useT();
   const isSeasonDownload = intent === "download-season";
   const isDownload = intent === "download" || isSeasonDownload;
-  const { openPlayer, openSettings, exitPickerToDetail, openDownloads } = useView();
+  const { openPlayer, openSettings, exitPickerToDetail, openDownloads, stackKinds } = useView();
+  const detailBehind = stackKinds.length >= 2 && stackKinds[stackKinds.length - 2] === "meta";
   const backToDetail = () => {
     exitPickerToDetail(meta);
   };
@@ -362,7 +362,7 @@ export function PlayPicker({
   });
 
   const autoFiredRef = useRef(false);
-  const mainRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
   const [autoAttemptIdx, setAutoAttemptIdx] = useState(0);
   const [autoExhausted, setAutoExhausted] = useState(false);
   const [autoCancelled, setAutoCancelled] = useState(false);
@@ -883,174 +883,278 @@ export function PlayPicker({
     );
   }
 
+  const drawerTitle = episode
+    ? episode.name || t("Episode {n}", { n: episode.episode })
+    : metaForDisplay.name;
+  const drawerEyebrow = episode
+    ? `${metaForDisplay.name} · S${String(episode.imdbSeason ?? episode.season).padStart(2, "0")}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
+    : [metaForDisplay.releaseInfo, ...(metaForDisplay.genres?.slice(0, 2) ?? [])].filter(Boolean).join(" · ");
+
   return (
-    <main ref={mainRef} className="absolute inset-0 z-50 overflow-y-auto bg-canvas">
-      <BackdropLayer src={backdropSrc} />
-
-      <div aria-hidden data-tauri-drag-region={fs ? "false" : "true"} className="absolute inset-x-0 top-0 z-10 h-20" />
-
-      <div className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col gap-9 px-8 pb-28 pt-20 sm:px-12 sm:pt-24">
-        <PickerHeader meta={metaForDisplay} episode={episode} onBack={backToDetail} onRefresh={refresh} refreshing={loading} />
-
-        {!isDownload && localMatch && (
-          <LocalStreamCard entry={localMatch} onPlay={() => openPlayerGated(localPlayerSrc(localMatch))} />
-        )}
-        {!isDownload && completedDownload && <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-5 text-ink"><div><h2 className="text-[17px] font-semibold">{t("Available offline")}</h2><p className="mt-1 text-[13px] text-ink-muted">{t("Your downloaded copy is checked before playback.")}</p></div><button type="button" className="mac-primary-button" onClick={() => { void validatedDownloadSource(completedDownload, meta, episode).then((src) => { if (src) { setAutoCancelled(true); openPlayerGated(src); } else setResolveError(t("This file is missing or incomplete. Download it again from the title page.")); }); }}>{t("Watch offline")}</button></section>}
-
-        {hostSourceForMedia && <HostSourceBanner source={hostSourceForMedia} />}
-
-        {isDownload && !isSeasonDownload && (
-          <div className="vayra-surface px-5 py-3.5 text-[13.5px] text-ink-muted">
-            {t("Choose a source to save offline. You can track progress on the Downloads page.")}
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {!detailBehind && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-canvas">
+          <BackdropLayer src={backdropSrc} />
+          <div className="absolute inset-x-12 bottom-12 z-10 hidden max-w-[40%] flex-col gap-2 lg:flex">
+            {drawerEyebrow && (
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
+                {drawerEyebrow}
+              </p>
+            )}
+            <h2 className="font-display text-4xl font-semibold leading-tight tracking-[-0.02em] text-ink/90 drop-shadow">
+              {metaForDisplay.name}
+            </h2>
           </div>
-        )}
+        </div>
+      )}
 
-        {isSeasonDownload && (
-          <div className="vayra-surface px-5 py-3.5 text-[13.5px] text-ink-muted">
-            {t("Only multi-episode torrents are listed: every episode of this season is pulled from the one source you pick.")}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={t("Close")}
+        onClick={backToDetail}
+        className="absolute inset-0 cursor-default bg-black/58 backdrop-blur-[3px] transition-opacity animate-in fade-in duration-200"
+      />
+
+      <div
+        aria-hidden
+        data-tauri-drag-region={fs ? "false" : "true"}
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-14"
+      />
+
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={isDownload ? t("Download") : t("Choose a source")}
+        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col border-s border-edge/60 bg-canvas/92 shadow-[-24px_0_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-200"
+      >
+        <header
+          className={`flex shrink-0 items-start justify-between gap-3 border-b border-edge-soft/60 px-5 pb-3.5 ${
+            !fs && !isMacDesktop() ? "pt-12" : "pt-5"
+          }`}
+        >
+          <div className="min-w-0 flex-1">
+            {drawerEyebrow && (
+              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                {drawerEyebrow}
+              </p>
+            )}
+            <div className="mt-0.5 flex items-center gap-2">
+              <h1 className="truncate font-display text-[20px] font-semibold leading-tight tracking-[-0.02em] text-ink" dir="auto">
+                {drawerTitle}
+              </h1>
+              {isDownload && (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted ring-1 ring-edge-soft">
+                  <Download size={10} strokeWidth={2.2} />
+                  {t("Download")}
+                </span>
+              )}
+            </div>
           </div>
-        )}
-
-        {isSeasonDownload && addonsSettled && allCount > 0 && displayStreams.length === 0 && (
-          <div className="rounded-2xl border border-info/30 bg-info/10 px-5 py-4 text-[13.5px] text-info">
-            {t("No season pack found for this season. Download episodes one by one instead.")}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={loading}
+              title={t("Refresh sources")}
+              aria-label={t("Refresh sources")}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <RefreshCw size={14} strokeWidth={2.1} className={loading ? "animate-spin" : ""} />
+            </button>
+            <button
+              type="button"
+              onClick={backToDetail}
+              title={t("Close")}
+              aria-label={t("Close")}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink"
+            >
+              <X size={15} strokeWidth={2.2} />
+            </button>
           </div>
-        )}
+        </header>
 
-        {stubBanner && (
-          <div className="rounded-2xl border border-info/30 bg-info/10 px-5 py-4 text-[13.5px] text-info">
-            {stubBanner}
-          </div>
-        )}
+        <div
+          ref={mainRef}
+          className="min-h-0 flex-1 overflow-y-auto px-5 py-4 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/15 hover:[&::-webkit-scrollbar-thumb]:bg-ink/30"
+        >
+          <div className="flex flex-col gap-5 pb-4">
+            {!isDownload && localMatch && (
+              <LocalStreamCard entry={localMatch} onPlay={() => openPlayerGated(localPlayerSrc(localMatch))} />
+            )}
+            {!isDownload && completedDownload && <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-4 text-ink"><div><h2 className="text-[15px] font-semibold">{t("Available offline")}</h2><p className="mt-1 text-[12.5px] text-ink-muted">{t("Your downloaded copy is checked before playback.")}</p></div><button type="button" className="mac-primary-button" onClick={() => { void validatedDownloadSource(completedDownload, meta, episode).then((src) => { if (src) { setAutoCancelled(true); openPlayerGated(src); } else setResolveError(t("This file is missing or incomplete. Download it again from the title page.")); }); }}>{t("Watch offline")}</button></section>}
 
-        {!pipelineDone && !maxWaitElapsed && (!filteredPicker || filteredPicker.all.length === 0) && (
-          <CinematicLoader meta={metaForDisplay} />
-        )}
+            {hostSourceForMedia && <HostSourceBanner source={hostSourceForMedia} compact />}
 
-        {/* 30s cutoff reached with nothing yet, but slow addons are still incoming:
-            drop the blocking loader for a subtle "still searching" tail. */}
-        {maxWaitElapsed && stillDiscovering && (!filteredPicker || filteredPicker.all.length === 0) && (
-          <div className="flex items-center justify-center gap-2.5 rounded-2xl bg-elevated/40 px-5 py-4 text-[13px] text-ink-muted ring-1 ring-edge-soft">
-            <span className="relative inline-block h-3 w-3">
-              <span className="absolute inset-0 rounded-full border-[1.5px] border-edge" />
-              <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-ink" />
-            </span>
-            {t("Still searching slower sources…")}
-          </div>
-        )}
-
-        {emptyLadder}
-
-        {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}
-
-        {(settings.pickerLayout === "stremio" || isDownload) && filteredPicker && filteredPicker.all.length > 0 ? (
-          <Suspense fallback={null}>
-            <StremioLayout
-              streams={displayStreams}
-              addons={addons}
-              pipelineDone={pipelineDone}
-              loadingAddonCount={Math.max(0, (addons?.length ?? 0) - addonCount)}
-              failedStreams={failedStreams}
-              preserveOrder={addonOrderMode || !!hostMatch}
-              matchFor={hostMatch ? matchFor : undefined}
-              onPlay={playManually}
-              download={isDownload}
-              isAnime={isAnimeMetaId}
-            />
-          </Suspense>
-        ) : (
-          <>
-            {!loading && result && (
-              <SourceDiagnostic result={result} debrids={debrids} />
+            {isDownload && !isSeasonDownload && (
+              <div className="vayra-surface px-4 py-3 text-[12.5px] text-ink-muted">
+                {t("Choose a source to save offline. You can track progress on the Downloads page.")}
+              </div>
             )}
 
-            {!loading && currentPick && (
-              <PrimaryCard
-                meta={metaForDisplay}
-                episode={episode}
-                stream={currentPick}
-                debrids={debrids}
-                addonLogo={lookupLogo(currentPick.addonId)}
-                onPlay={() => playManually(currentPick)}
-                onCache={() => onCache(currentPick)}
-                resolving={resolving?.stream === currentPick}
-                queued={
-                  currentPick.infoHash != null && queuedHash === currentPick.infoHash
-                }
-                inSession={inSession}
-                isPreviouslyPlayed={previousMatch === currentPick}
-                match={matchFor(currentPick)}
-              />
+            {isSeasonDownload && (
+              <div className="vayra-surface px-4 py-3 text-[12.5px] text-ink-muted">
+                {t("Only multi-episode torrents are listed: every episode of this season is pulled from the one source you pick.")}
+              </div>
             )}
 
-            {!loading && populatedTiers.length > 1 && filteredPicker && (
-              <TierStrip
-                tiers={populatedTiers}
-                selected={selectedTier}
-                onSelect={setSelectedTier}
-                byTier={filteredPicker.byTier}
-                debrids={debrids}
-                langFilterSlot={
-                  <div className="ml-auto flex items-center gap-2">
-                    {uncachedHiddenCount > 0 && (
-                      <CachedFilterPill
-                        on={cachedOnly}
-                        hiddenCount={uncachedHiddenCount}
-                        onToggle={() => setCachedOnly((v) => !v)}
-                      />
-                    )}
-                    {preferredLangs.length > 0 && langHiddenCount > 0 && (
-                      <LanguageFilterPill
-                        languages={preferredLangs}
-                        on={langFilter}
-                        hiddenCount={langHiddenCount}
-                        onToggle={() => setLangFilter((v) => !v)}
-                        isAnime={isAnimeRequest}
-                      />
-                    )}
-                  </div>
-                }
-              />
+            {isSeasonDownload && addonsSettled && allCount > 0 && displayStreams.length === 0 && (
+              <div className="rounded-2xl border border-info/30 bg-info/10 px-4 py-3.5 text-[12.5px] text-info">
+                {t("No season pack found for this season. Download episodes one by one instead.")}
+              </div>
             )}
 
-            {!loading && allCount > 0 && filteredPicker && (
+            {stubBanner && (
+              <div className="rounded-2xl border border-info/30 bg-info/10 px-4 py-3.5 text-[12.5px] text-info">
+                {stubBanner}
+              </div>
+            )}
+
+            {!pipelineDone && !maxWaitElapsed && (!filteredPicker || filteredPicker.all.length === 0) && (
+              <CinematicLoader meta={metaForDisplay} />
+            )}
+
+            {/* 30s cutoff reached with nothing yet, but slow addons are still incoming:
+                drop the blocking loader for a subtle "still searching" tail. */}
+            {maxWaitElapsed && stillDiscovering && (!filteredPicker || filteredPicker.all.length === 0) && (
+              <div className="flex items-center justify-center gap-2.5 rounded-2xl bg-elevated/40 px-4 py-3.5 text-[12.5px] text-ink-muted ring-1 ring-edge-soft">
+                <span className="relative inline-block h-3 w-3">
+                  <span className="absolute inset-0 rounded-full border-[1.5px] border-edge" />
+                  <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-ink" />
+                </span>
+                {t("Still searching slower sources…")}
+              </div>
+            )}
+
+            {emptyLadder}
+
+            {debrids.length > 0 && filteredPicker && filteredPicker.all.length > 0 && <CachedTip />}
+
+            {(settings.pickerLayout === "stremio" || isDownload) && filteredPicker && filteredPicker.all.length > 0 ? (
               <Suspense fallback={null}>
-                <SourceDrawer
-                  open={drawerOpen}
-                  onToggle={() => setDrawerOpen((o) => !o)}
-                  count={allCount}
-                  addonCount={addonCount}
-                  usedAddons={usedAddons}
+                <StremioLayout
                   streams={displayStreams}
+                  addons={addons}
                   debrids={debrids}
-                  getAddonLogo={lookupLogo}
+                  episodeHint={episode ? { season: episode.season, episode: episode.episode } : undefined}
+                  pipelineDone={pipelineDone}
+                  loadingAddonCount={Math.max(0, (addons?.length ?? 0) - addonCount)}
+                  failedStreams={failedStreams}
+                  preserveOrder={addonOrderMode || !!hostMatch}
                   matchFor={hostMatch ? matchFor : undefined}
                   onPlay={playManually}
-                  resolvingId={resolving?.stream.infoHash ?? null}
-                  showName={meta.name}
-                  episode={episode}
+                  download={isDownload}
+                  isAnime={isAnimeMetaId}
                 />
               </Suspense>
+            ) : (
+              <>
+                {!loading && result && (
+                  <SourceDiagnostic result={result} debrids={debrids} />
+                )}
+
+                {!loading && currentPick && (
+                  <PrimaryCard
+                    meta={metaForDisplay}
+                    episode={episode}
+                    stream={currentPick}
+                    debrids={debrids}
+                    addonLogo={lookupLogo(currentPick.addonId)}
+                    onPlay={() => playManually(currentPick)}
+                    onCache={() => onCache(currentPick)}
+                    resolving={resolving?.stream === currentPick}
+                    queued={
+                      currentPick.infoHash != null && queuedHash === currentPick.infoHash
+                    }
+                    inSession={inSession}
+                    isPreviouslyPlayed={previousMatch === currentPick}
+                    match={matchFor(currentPick)}
+                  />
+                )}
+
+                {!loading && populatedTiers.length > 1 && filteredPicker && (
+                  <TierStrip
+                    tiers={populatedTiers}
+                    selected={selectedTier}
+                    onSelect={setSelectedTier}
+                    byTier={filteredPicker.byTier}
+                    debrids={debrids}
+                    langFilterSlot={
+                      <div className="ml-auto flex items-center gap-2">
+                        {uncachedHiddenCount > 0 && (
+                          <CachedFilterPill
+                            on={cachedOnly}
+                            hiddenCount={uncachedHiddenCount}
+                            onToggle={() => setCachedOnly((v) => !v)}
+                          />
+                        )}
+                        {preferredLangs.length > 0 && langHiddenCount > 0 && (
+                          <LanguageFilterPill
+                            languages={preferredLangs}
+                            on={langFilter}
+                            hiddenCount={langHiddenCount}
+                            onToggle={() => setLangFilter((v) => !v)}
+                            isAnime={isAnimeRequest}
+                          />
+                        )}
+                      </div>
+                    }
+                  />
+                )}
+
+                {!loading && allCount > 0 && filteredPicker && (
+                  <Suspense fallback={null}>
+                    <SourceDrawer
+                      open={drawerOpen}
+                      onToggle={() => setDrawerOpen((o) => !o)}
+                      count={allCount}
+                      addonCount={addonCount}
+                      usedAddons={usedAddons}
+                      streams={displayStreams}
+                      debrids={debrids}
+                      getAddonLogo={lookupLogo}
+                      matchFor={hostMatch ? matchFor : undefined}
+                      onPlay={playManually}
+                      resolvingId={resolving?.stream.infoHash ?? null}
+                      showName={meta.name}
+                      episode={episode}
+                    />
+                  </Suspense>
+                )}
+              </>
             )}
-          </>
+
+            {resolveError && engineWarming && (
+              <div className="flex items-center gap-3 rounded-2xl border border-edge-soft/60 bg-elevated/40 px-4 py-3.5 text-[13px] text-ink-muted">
+                <Loader2 size={16} className="shrink-0 animate-spin text-ink-subtle" />
+                <span>{resolveError}</span>
+              </div>
+            )}
+            {resolveError && !engineWarming && (
+              <div className="rounded-2xl border border-danger/30 bg-danger/15 px-4 py-3.5 text-[13px] text-ink">
+                {resolveError}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {(settings.pickerLayout === "stremio" || isDownload) && filteredPicker && filteredPicker.all.length > 0 && (
+          <PickerScrollTop scrollRef={mainRef} />
         )}
 
-        {resolveError && engineWarming && (
-          <div className="flex items-center gap-3 rounded-2xl border border-edge-soft/60 bg-elevated/40 px-5 py-4 text-[13.5px] text-ink-muted">
-            <Loader2 size={16} className="shrink-0 animate-spin text-ink-subtle" />
-            <span>{resolveError}</span>
-          </div>
-        )}
-        {resolveError && !engineWarming && (
-          <div className="rounded-2xl border border-danger/30 bg-danger/15 px-5 py-4 text-[13.5px] text-ink">
-            {resolveError}
-          </div>
-        )}
-      </div>
-      {(settings.pickerLayout === "stremio" || isDownload) && filteredPicker && filteredPicker.all.length > 0 && (
-        <PickerScrollTop scrollRef={mainRef} />
-      )}
-    </main>
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-edge-soft/60 px-5 py-2.5 text-[11.5px] text-ink-subtle">
+          <span className="font-medium tabular-nums">
+            {loading ? t("Looking for sources…") : t("{n} sources", { n: allCount })}
+          </span>
+          <span className="flex items-center gap-1.5">
+            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10px] font-semibold tracking-normal text-ink-muted">
+              Esc
+            </kbd>
+            {t("to close")}
+          </span>
+        </footer>
+      </aside>
+    </div>
   );
 }
 
@@ -1071,7 +1175,7 @@ function PickerScrollTop({ scrollRef }: { scrollRef: React.RefObject<HTMLElement
       type="button"
       onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label={t("Scroll to top")}
-      className="vayra-chrome-pill animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 end-7 z-[60] h-11 gap-2 px-4.5 text-ink"
+      className="vayra-chrome-pill animate-in fade-in slide-in-from-bottom-3 fixed bottom-14 end-5 z-[60] h-10 gap-2 px-4 text-ink"
     >
       <ArrowUp size={16} strokeWidth={2.2} />
       <span className="text-[13px] font-semibold">{t("Top")}</span>
