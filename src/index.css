@@ -665,6 +665,11 @@ summary:focus-visible,
   outline-offset: 2px;
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .dir-icon {
   display: inline-flex;
 }

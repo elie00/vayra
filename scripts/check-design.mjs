@@ -40,6 +40,7 @@ const searchHotkey = read("src/components/search/search-hotkey.tsx");
 const windowControls = read("src/chrome/window-controls.tsx");
 const windowResizeEdges = read("src/chrome/window-resize-edges.tsx");
 const windowContract = read("src/lib/window.ts");
+const mobileRoot = path.join(projectRoot, "src/mobile");
 
 check(
   "browser zoom remains available",
@@ -125,11 +126,78 @@ check(
   /WindowResizeEdges/,
   "invisible pointer-only resize edges must not appear as unnamed controls",
 );
+check(
+  "mineral monochrome core palette tokens",
+  [
+    "--color-canvas: #0a0b0d",
+    "--color-surface: #111214",
+    "--color-elevated: #18191c",
+    "--color-raised: #242529",
+    "--color-ink: #f4f2ed",
+    "--color-ink-muted: #a8aaad",
+    "--color-ink-subtle: #8d9096",
+    "rgb(75 77 80",
+  ].every((token) => indexCss.includes(token)),
+  "src/index.css",
+  /@theme/,
+  "core Mineral Monochrome palette tokens must stay defined in src/index.css",
+);
+check(
+  "mobile typography M3 utilities present",
+  [
+    "type-micro",
+    "type-caption",
+    "type-footnote",
+    "type-callout",
+    "type-body",
+    "type-title-3",
+    "type-title-2",
+    "type-title-1",
+    "type-display",
+  ].every((u) => new RegExp(`@utility\\s+${u}\\b`).test(indexCss)),
+  "src/index.css",
+  /@utility\s+type-/,
+  "all 9 Material 3 typography utilities (type-*) must stay defined in src/index.css",
+);
+check(
+  "brand source icon assets exist",
+  fs.existsSync(path.join(projectRoot, "src/assets/brand/vayra/vayra-icon-source.svg")) &&
+    fs.existsSync(path.join(projectRoot, "src/assets/brand/vayra/vayra-icon-source-1024.png")),
+  "package.json",
+  /vayra/,
+  "canonical VAYRA brand icon sources must exist in src/assets/brand/vayra/",
+);
+check(
+  "no duplicate claude skills directory",
+  !fs.existsSync(path.join(projectRoot, ".claude/skills")),
+  ".claude/settings.json",
+  /./,
+  "do not create a divergent .claude/skills copy",
+);
+check(
+  "native search cancel button suppressed globally",
+  /input\[type="search"\]::-webkit-search-cancel-button[\s\S]*?appearance:\s*none/.test(indexCss),
+  "src/index.css",
+  /focus-visible/,
+  "hide native WebKit search cancel button globally to prevent duplicate clear buttons",
+);
+checks.push("AGENTS.md links resolve to existing files");
+if (fs.existsSync(path.join(projectRoot, "AGENTS.md"))) {
+  const agentsMd = read("AGENTS.md");
+  for (const [, target] of agentsMd.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)/g)) {
+    if (/^https?:\/\//i.test(target)) continue;
+    if (!fs.existsSync(path.join(projectRoot, target))) {
+      failures.push(`AGENTS.md:1 - broken local markdown link: ${target}`);
+    }
+  }
+}
 
 const debt = {
   nonSemanticClick: [],
   autoFocus: [],
   transitionAll: [],
+  undersizedMobileButton: [],
+  narrowDiacriticRegex: [],
 };
 
 for (const absolute of sourceFiles(sourceRoot)) {
@@ -138,6 +206,11 @@ for (const absolute of sourceFiles(sourceRoot)) {
 
   for (const match of text.matchAll(/(?:transition-all|transition\s*:\s*all\b)/g)) {
     debt.transitionAll.push(`${relative}:${text.slice(0, match.index).split("\n").length}`);
+  }
+  if (!relative.endsWith(".test.ts") && !relative.endsWith(".test.tsx")) {
+    for (const match of text.matchAll(/\[\\u0300-\\u036f\]/g)) {
+      debt.narrowDiacriticRegex.push(`${relative}:${text.slice(0, match.index).split("\n").length}`);
+    }
   }
 
   if (!absolute.endsWith(".tsx")) continue;
@@ -152,6 +225,13 @@ for (const absolute of sourceFiles(sourceRoot)) {
         debt.nonSemanticClick.push(`${relative}:${line}`);
       }
       if (names.has("autoFocus")) debt.autoFocus.push(`${relative}:${line}`);
+      if ((tag === "button" || tag === "input") && absolute.startsWith(mobileRoot)) {
+        const clsAttr = attributes.find((a) => a.name.getText(source) === "className");
+        const clsText = clsAttr?.initializer?.getText(source) ?? "";
+        if (/\bh-[5678]\b/.test(clsText) && !/\b(?:min-h-1[12]|h-1[12])\b/.test(clsText)) {
+          debt.undersizedMobileButton.push(`${relative}:${line}`);
+        }
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -162,6 +242,8 @@ const debtBudgets = {
   nonSemanticClick: 25,
   autoFocus: 30,
   transitionAll: 0,
+  undersizedMobileButton: 1,
+  narrowDiacriticRegex: 4,
 };
 
 for (const [key, budget] of Object.entries(debtBudgets)) {
