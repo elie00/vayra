@@ -1,7 +1,6 @@
-import { type ComponentProps, type RefObject } from "react";
+import { lazy, Suspense, type ComponentProps, type RefObject } from "react";
 import { useT } from "@/lib/i18n";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
-import { StreamSwitcher } from "@/components/player/stream-switcher";
 import { StreamCheckPill } from "@/components/player/stream-check-pill";
 import { AdReportButton } from "@/components/player/ad-report-button";
 import { P2pStatusChip } from "@/components/player/p2p-status-chip";
@@ -24,12 +23,16 @@ import type { ToastInfo } from "@/views/addons/addons-types";
 import type { usePlayerCast } from "./hooks/use-player-cast";
 import type { useTextSync } from "./hooks/use-text-sync";
 
+const StreamSwitcher = lazy(() =>
+  import("@/components/player/stream-switcher").then((m) => ({ default: m.StreamSwitcher })),
+);
+
 type Room = ComponentProps<typeof RoomLayer>;
 type Shell = ComponentProps<typeof ShellLayer>;
 type Tools = ComponentProps<typeof ToolsLayer>;
 type Panels = ComponentProps<typeof PanelsLayer>;
 type Live = ComponentProps<typeof LiveLayer>;
-type Switcher = ComponentProps<typeof StreamSwitcher>;
+type Switcher = ComponentProps<typeof import("@/components/player/stream-switcher").StreamSwitcher>;
 type Pill = ComponentProps<typeof StreamCheckPill>;
 type Loader = ComponentProps<typeof LoaderLayer>;
 
@@ -432,21 +435,25 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
         srcUrl={p.src.url}
         channelName={p.src.meta.name ?? p.src.title}
       />
-      <StreamSwitcher
-        open={p.switcherOpen}
-        onClose={() => p.setSwitcherOpen(() => false)}
-        onPick={p.onSwitchStream}
-        resolvingKey={p.swapResolvingKey}
-        currentUrl={p.liveUrl}
-        currentInfoHash={p.currentInfoHash ?? null}
-        currentFileIdx={p.currentFileIdx ?? null}
-        currentRef={p.currentRef ?? null}
-        debridSlugs={p.debridSlugs}
-        meta={p.src.meta}
-        episode={p.src.episode}
-        imdbId={p.resolvedImdbId}
-        hostSource={p.guestHostSource}
-      />
+      {p.switcherOpen && (
+        <Suspense fallback={null}>
+          <StreamSwitcher
+            open={p.switcherOpen}
+            onClose={() => p.setSwitcherOpen(() => false)}
+            onPick={p.onSwitchStream}
+            resolvingKey={p.swapResolvingKey}
+            currentUrl={p.liveUrl}
+            currentInfoHash={p.currentInfoHash ?? null}
+            currentFileIdx={p.currentFileIdx ?? null}
+            currentRef={p.currentRef ?? null}
+            debridSlugs={p.debridSlugs}
+            meta={p.src.meta}
+            episode={p.src.episode}
+            imdbId={p.resolvedImdbId}
+            hostSource={p.guestHostSource}
+          />
+        </Suspense>
+      )}
 
       <PanelsLayer
         isSeriesPlayback={p.isSeriesPlayback}

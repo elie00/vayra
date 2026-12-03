@@ -6,6 +6,7 @@ import { Tooltip } from "./transport/tooltip";
 import { fetchInstalledAddons } from "@/lib/addon-store";
 import { userAddons, type Addon } from "@/lib/addons";
 import { useAuth } from "@/lib/auth";
+import { useDebridClients } from "@/lib/debrid/registry";
 import { peekPickerCache, subscribePickerCache } from "@/lib/picker-cache";
 import { useSettings } from "@/lib/settings";
 import type { ScoredStream } from "@/lib/streams/types";
@@ -22,7 +23,9 @@ import { sourceGroup } from "@/views/play-picker/quality-filter";
 import { KidsStreamSwitcher } from "./stream-switcher/kids-switcher";
 import { abbreviateLanguages, normalizeLangCode, streamMatchesLangs } from "./stream-switcher/lang-utils";
 import { QUALITY_BADGE, QUALITY_LABEL, QUALITY_ORDER, qualityKey, type QualityKey } from "./stream-switcher/quality";
-import { isCurrentStream, streamKey, SwitcherRow } from "./stream-switcher/switcher-row";
+import { CinemaSourceRow } from "@/views/play-picker/cinema-source-row";
+import { matchesQuickFilter, QuickFilterBar, type QuickFilterKey } from "@/views/play-picker/quick-filter-bar";
+import { isCurrentStream, streamKey } from "./stream-switcher/switcher-row";
 import { useSwitcherRefresh } from "./stream-switcher/use-switcher-refresh";
 
 function isHiddenAddon(addonId: string, addonName?: string): boolean {
@@ -64,6 +67,7 @@ export function StreamSwitcher({
   const kid = useActiveKid();
   const { authKey } = useAuth();
   const { settings } = useSettings();
+  const debrids = useDebridClients();
   const baseLangs = useMemo(() => settings.preferredLanguages ?? [], [settings.preferredLanguages]);
   const isAnimeRequest =
     typeof meta.id === "string" && (meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:"));
@@ -159,6 +163,8 @@ export function StreamSwitcher({
   );
   const [cachedOnly, setCachedOnly] = useState(false);
   const baseList = cachedOnly && debridSlugs.length > 0 && cachedStreams.length > 0 ? cachedStreams : allStreams;
+  const [quickFilter, setQuickFilter] = useState<QuickFilterKey>("all");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [addonFilter, setAddonFilter] = useState<string>("all");
   const [addonMenuOpen, setAddonMenuOpen] = useState(false);
   const [qualityFilter, setQualityFilter] = useState<QualityKey>("all");
@@ -236,6 +242,10 @@ export function StreamSwitcher({
     [addonFilteredList, preferredLangs],
   );
   const filteredList = filterToPreferred && preferredLangs.length > 0 ? matchedStreams : addonFilteredList;
+  const quickFilteredList = useMemo(
+    () => (quickFilter === "all" ? filteredList : filteredList.filter((s) => matchesQuickFilter(s, quickFilter))),
+    [filteredList, quickFilter],
+  );
   const matchCurrent = useMemo(() => {
     const norm = (v?: string | null) => (v ?? "").trim().toLowerCase();
     return (s: ScoredStream): boolean => {
@@ -256,20 +266,36 @@ export function StreamSwitcher({
     [allStreams, matchCurrent],
   );
   const list = useMemo(() => {
-    if (!currentStream) return filteredList;
+    if (!currentStream) return quickFilteredList;
     const curKey = streamKey(currentStream);
-    return [currentStream, ...filteredList.filter((s) => streamKey(s) !== curKey)];
-  }, [filteredList, currentStream]);
+    return [currentStream, ...quickFilteredList.filter((s) => streamKey(s) !== curKey)];
+  }, [quickFilteredList, currentStream]);
   const [showCount, setShowCount] = useState(80);
   useEffect(() => {
     setShowCount(80);
-  }, [addonFilter, qualityFilter, sourceFilter, filterToPreferred, cachedOnly, list.length]);
+  }, [addonFilter, qualityFilter, sourceFilter, filterToPreferred, cachedOnly, quickFilter, list.length]);
   const hiddenCount = addonFilteredList.length - matchedStreams.length;
   const uncachedHidden = allStreams.length - cachedStreams.length;
   const activeAddonName =
     addonFilter === "all" ? t("All addons") : addonOptions.find((o) => o.id === addonFilter)?.name ?? addonFilter;
-  void cache?.meta.name;
-  void cache?.episode;
+  const advancedActiveCount =
+    (addonFilter !== "all" ? 1 : 0) +
+    (qualityFilter !== "all" ? 1 : 0) +
+    (sourceFilter !== "all" ? 1 : 0) +
+    (cachedOnly ? 1 : 0) +
+    (filterToPreferred ? 1 : 0) +
+    (showFiltered ? 1 : 0);
+  const hasAdvancedControls =
+    rejectedStreams.length > 0 ||
+    (debridSlugs.length > 0 && uncachedHidden > 0) ||
+    addonOptions.length > 1 ||
+    qualityOptions.length > 1 ||
+    sourceOptions.length > 1 ||
+    (preferredLangs.length > 0 && hiddenCount > 0);
+  const drawerEyebrow = episode
+    ? `${meta.name} · S${String(episode.imdbSeason ?? episode.season).padStart(2, "0")}E${String(episode.imdbEpisode ?? episode.episode).padStart(2, "0")}`
+    : t("Switch stream");
+  const drawerTitle = episode ? episode.name || meta.name : meta.name;
 
   if (!open) return null;
 
@@ -288,127 +314,154 @@ export function StreamSwitcher({
   }
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-[60] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="pointer-events-auto absolute inset-0 z-[60] flex justify-end">
       <button
         type="button"
         aria-label={t("Close")}
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 cursor-default"
+        className="absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px] animate-in fade-in duration-150"
       />
-      <div
+      <aside
         role="dialog"
         aria-modal="true"
         aria-label={t("Switch stream")}
-        className="relative z-10 flex h-full max-h-[82vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[8px] border border-edge bg-elevated shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] animate-in fade-in slide-in-from-bottom-2 duration-150 backdrop-blur-xl"
+        className="relative z-10 m-3 flex h-[calc(100%-1.5rem)] w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col overflow-hidden rounded-2xl border border-edge/60 bg-canvas/90 shadow-[-24px_0_64px_rgba(0,0,0,0.75)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-150"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <Tooltip label={t("Refresh sources")} side="bottom">
-              <button
-                onClick={() => refresh()}
-                disabled={refreshing}
-                className="flex h-9 w-9 items-center justify-center rounded-md bg-raised text-ink-muted transition-colors hover:bg-elevated hover:text-ink disabled:cursor-default disabled:opacity-70"
-                aria-label={t("Refresh sources")}
-              >
-                <RefreshCw size={15} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
-              </button>
-            </Tooltip>
-            <span className="text-[13px] font-semibold tracking-[0.01em] text-ink-muted whitespace-nowrap">
-              {refreshing
-                ? t("Refreshing…")
-                : cache
-                  ? t("{n} sources", { n: list.length })
-                  : t("No sources")}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {rejectedStreams.length > 0 && (
-              <Tooltip label={t("Show sources hidden by the trust filter")} side="bottom">
+        <header className="flex shrink-0 flex-col gap-3 border-b border-edge-soft/60 px-5 pb-3.5 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                {drawerEyebrow}
+              </p>
+              <div className="mt-0.5 flex items-center gap-2">
+                <h2 className="truncate font-display text-[18px] font-semibold leading-tight tracking-[-0.02em] text-ink" dir="auto">
+                  {drawerTitle}
+                </h2>
+                <span className="shrink-0 rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ink-muted ring-1 ring-edge-soft">
+                  {refreshing ? t("Refreshing…") : cache ? t("{n} sources", { n: list.length }) : t("No sources")}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Tooltip label={t("Refresh sources")} side="bottom">
                 <button
-                  onClick={() => setShowFiltered((v) => !v)}
-                  className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
-                    showFiltered
-                      ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-                      : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
-                  }`}
-                  aria-pressed={showFiltered}
+                  type="button"
+                  onClick={() => refresh()}
+                  disabled={refreshing}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink disabled:cursor-default disabled:opacity-70"
+                  aria-label={t("Refresh sources")}
                 >
-                  <Filter size={11} strokeWidth={2.2} />
-                  {showFiltered ? t("Flagged shown") : t("Flagged ({n})", { n: rejectedStreams.length })}
+                  <RefreshCw size={14} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
                 </button>
               </Tooltip>
-            )}
-            {debridSlugs.length > 0 && uncachedHidden > 0 && (
               <button
-                onClick={() => setCachedOnly((v) => !v)}
-                className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
-                  cachedOnly
-                    ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-                    : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
-                }`}
-                aria-pressed={cachedOnly}
+                type="button"
+                onClick={onClose}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink"
+                aria-label={t("Close")}
               >
-                <Zap size={11} fill={cachedOnly ? "currentColor" : "none"} strokeWidth={2.2} />
-                {cachedOnly ? t("Cached only ({n})", { n: uncachedHidden }) : t("Cached only")}
+                <X size={15} strokeWidth={2.2} />
               </button>
-            )}
-            {addonOptions.length > 1 && (
-              <AddonFilterMenu
-                addonFilter={addonFilter}
-                setAddonFilter={setAddonFilter}
-                open={addonMenuOpen}
-                setOpen={setAddonMenuOpen}
-                addonOptions={addonOptions}
-                addonLogos={addonLogos}
-                totalCount={allStreams.length}
-                activeAddonName={activeAddonName}
-              />
-            )}
-            {qualityOptions.length > 1 && (
-              <QualityFilterMenu
-                qualityFilter={qualityFilter}
-                setQualityFilter={setQualityFilter}
-                open={qualityMenuOpen}
-                setOpen={setQualityMenuOpen}
-                qualityOptions={qualityOptions}
-                totalCount={allStreams.length}
-              />
-            )}
-            {sourceOptions.length > 1 && (
-              <SourceFilterMenu
-                sourceFilter={sourceFilter}
-                setSourceFilter={setSourceFilter}
-                open={sourceMenuOpen}
-                setOpen={setSourceMenuOpen}
-                sourceOptions={sourceOptions}
-                totalCount={allStreams.length}
-              />
-            )}
-            {preferredLangs.length > 0 && hiddenCount > 0 && (
-              <button
-                onClick={() => setFilterToPreferred((v) => !v)}
-                className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
-                  filterToPreferred
-                    ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-                    : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
-                }`}
-                aria-pressed={filterToPreferred}
-              >
-                <Languages size={13} strokeWidth={2.2} />
-                {filterToPreferred
-                  ? t("{langs} only · {n} hidden", { langs: abbreviateLanguages(preferredLangs), n: hiddenCount })
-                  : t("{langs} only", { langs: abbreviateLanguages(preferredLangs) })}
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-md bg-raised text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
-              aria-label={t("Close")}
-            >
-              <X size={16} strokeWidth={2.2} />
-            </button>
+            </div>
           </div>
+
+          {allStreams.length > 0 && (
+            <QuickFilterBar
+              streams={allStreams}
+              quickFilter={quickFilter}
+              onQuickFilter={setQuickFilter}
+              advancedOpen={advancedOpen}
+              onToggleAdvanced={hasAdvancedControls ? () => setAdvancedOpen((v) => !v) : undefined}
+              advancedActiveCount={advancedActiveCount}
+            />
+          )}
+
+          {advancedOpen && hasAdvancedControls && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge-soft/70 bg-elevated/45 p-2.5">
+              {rejectedStreams.length > 0 && (
+                <Tooltip label={t("Show sources hidden by the trust filter")} side="bottom">
+                  <button
+                    type="button"
+                    onClick={() => setShowFiltered((v) => !v)}
+                    className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
+                      showFiltered
+                        ? "bg-ink text-canvas"
+                        : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                    }`}
+                    aria-pressed={showFiltered}
+                  >
+                    <Filter size={11} strokeWidth={2.2} />
+                    {showFiltered ? t("Flagged shown") : t("Flagged ({n})", { n: rejectedStreams.length })}
+                  </button>
+                </Tooltip>
+              )}
+              {debridSlugs.length > 0 && uncachedHidden > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCachedOnly((v) => !v)}
+                  className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
+                    cachedOnly
+                      ? "bg-ink text-canvas"
+                      : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                  }`}
+                  aria-pressed={cachedOnly}
+                >
+                  <Zap size={11} fill={cachedOnly ? "currentColor" : "none"} strokeWidth={2.2} />
+                  {cachedOnly ? t("Cached only ({n})", { n: uncachedHidden }) : t("Cached only")}
+                </button>
+              )}
+              {addonOptions.length > 1 && (
+                <AddonFilterMenu
+                  addonFilter={addonFilter}
+                  setAddonFilter={setAddonFilter}
+                  open={addonMenuOpen}
+                  setOpen={setAddonMenuOpen}
+                  addonOptions={addonOptions}
+                  addonLogos={addonLogos}
+                  totalCount={allStreams.length}
+                  activeAddonName={activeAddonName}
+                />
+              )}
+              {qualityOptions.length > 1 && (
+                <QualityFilterMenu
+                  qualityFilter={qualityFilter}
+                  setQualityFilter={setQualityFilter}
+                  open={qualityMenuOpen}
+                  setOpen={setQualityMenuOpen}
+                  qualityOptions={qualityOptions}
+                  totalCount={allStreams.length}
+                />
+              )}
+              {sourceOptions.length > 1 && (
+                <SourceFilterMenu
+                  sourceFilter={sourceFilter}
+                  setSourceFilter={setSourceFilter}
+                  open={sourceMenuOpen}
+                  setOpen={setSourceMenuOpen}
+                  sourceOptions={sourceOptions}
+                  totalCount={allStreams.length}
+                />
+              )}
+              {preferredLangs.length > 0 && hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFilterToPreferred((v) => !v)}
+                  className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
+                    filterToPreferred
+                      ? "bg-ink text-canvas"
+                      : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                  }`}
+                  aria-pressed={filterToPreferred}
+                >
+                  <Languages size={13} strokeWidth={2.2} />
+                  {filterToPreferred
+                    ? t("{langs} only · {n} hidden", { langs: abbreviateLanguages(preferredLangs), n: hiddenCount })
+                    : t("{langs} only", { langs: abbreviateLanguages(preferredLangs) })}
+                </button>
+              )}
+            </div>
+          )}
         </header>
 
         {hostSource && <HostSourceBanner source={hostSource} compact />}
@@ -419,6 +472,7 @@ export function StreamSwitcher({
               {refreshing ? t("Looking for sources…") : t("No sources loaded for this title yet.")}
             </p>
             <button
+              type="button"
               onClick={() => refresh()}
               disabled={refreshing}
               className="flex h-10 items-center gap-2 rounded-md bg-raised px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-elevated disabled:opacity-70"
@@ -428,48 +482,54 @@ export function StreamSwitcher({
             </button>
           </div>
         ) : (
-          <ul className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:w-5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-none [&::-webkit-scrollbar-thumb]:border-4 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-ink/25 [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-ink/40">
-            {list.slice(0, showCount).map((s, i) => (
-              <SwitcherRow
-                key={`${s.addonId}-${s.infoHash ?? s.url ?? i}`}
-                stream={s}
-                addonLogo={addonLogos.get(s.addonId) ?? null}
-                onPick={() => onPick(s)}
-                resolving={resolvingKey === streamKey(s)}
-                divider={i > 0}
-                isCurrent={matchCurrent(s)}
-                match={matchBadge(matchScores?.get(s))}
-              />
-            ))}
-            {list.length > showCount && (
-              <li className="border-t border-edge-soft/60 px-4 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/15 hover:[&::-webkit-scrollbar-thumb]:bg-ink/30">
+            <div className="flex flex-col gap-2">
+              {list.slice(0, showCount).map((s, i) => {
+                const isCur = matchCurrent(s);
+                return (
+                  <CinemaSourceRow
+                    key={`${s.addonId}-${s.infoHash ?? s.url ?? i}`}
+                    stream={s}
+                    mode="switch"
+                    isCurrent={isCur}
+                    resolving={resolvingKey === streamKey(s)}
+                    match={matchBadge(matchScores?.get(s))}
+                    debrids={debrids}
+                    episodeHint={episode ? { season: episode.season, episode: episode.episode } : undefined}
+                    currentUrlOverride={isCur ? currentUrl : undefined}
+                    onPick={() => onPick(s)}
+                  />
+                );
+              })}
+              {list.length > showCount && (
                 <button
+                  type="button"
                   onClick={() => setShowCount((n) => n + 80)}
-                  className="flex w-full items-center justify-center gap-2 rounded-md bg-raised px-4 py-2.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-raised px-4 py-2.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
                 >
                   {t("Load more")}
                   <span className="text-[11px] tabular-nums text-ink-subtle">
                     {t("{n} hidden", { n: list.length - showCount })}
                   </span>
                 </button>
-              </li>
-            )}
-          </ul>
+              )}
+            </div>
+          </div>
         )}
 
-        <footer className="flex items-center justify-between gap-4 border-t border-edge-soft px-6 py-2.5">
-          <span className="flex items-center gap-2 text-[12px] text-ink-subtle">
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-edge-soft/60 px-5 py-2.5 text-[11.5px] text-ink-subtle">
+          <span className="flex items-center gap-2">
             <MousePointerClick size={13} strokeWidth={2.2} />
             {t("Click any source to swap in place")}
           </span>
-          <span className="flex items-center gap-1.5 text-[12px] text-ink-subtle">
+          <span className="flex items-center gap-1.5">
             <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-ink-muted">
               Esc
             </kbd>
             {t("to close")}
           </span>
         </footer>
-      </div>
+      </aside>
     </div>
   );
 }
