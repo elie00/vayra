@@ -75,6 +75,13 @@ if (eagerlyLinkedLottie) {
   throw new Error(`Lottie must stay lazy but is linked by index.html: ${basename(eagerlyLinkedLottie)}`);
 }
 
+const agentDriverLeaks = assetNames
+  .filter((name) => name.endsWith(".js"))
+  .filter((name) => readFileSync(join(ASSETS, name), "utf8").includes("[agent] driver waiting on"));
+if (agentDriverLeaks.length > 0) {
+  throw new Error(`Agent driver leaked into production bundle: ${agentDriverLeaks.join(", ")}`);
+}
+
 let failed = false;
 for (const check of checks) {
   const actual = check.bytes / KIB;
