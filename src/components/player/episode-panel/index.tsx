@@ -13,6 +13,7 @@ import type { ScoredStream } from "@/lib/streams/types";
 import { useView, type PlayEpisode } from "@/lib/view";
 import { playLocalAware } from "@/lib/local-library/playback";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
+import { formatPlayerTitleInfo } from "@/lib/player/episode-display";
 import { useT } from "@/lib/i18n";
 import { EpisodeRow } from "./episode-row";
 import { SeasonPicker } from "./season-picker";
@@ -141,7 +142,7 @@ export function EpisodePanel({
         meta,
         episode: ep,
         url: playUrl,
-        title: stream.parsedTitle ?? stream.title ?? stream.name ?? meta.name,
+        ...formatPlayerTitleInfo(meta.name, undefined, ep),
         notWebReady: r.data.notWebReady ?? (!stream.url && !!stream.infoHash),
         subtitles: r.data.subtitles ?? [],
         headers: r.data.headers,

@@ -21,6 +21,7 @@ import { type PickerIntent, type PlayEpisode, type PlayerSrc } from "@/lib/view"
 import { openInAppBrowser, openUrl } from "@/lib/window";
 import { enqueueDownload, type DownloadFallbackCandidate } from "@/lib/download/downloads-store";
 import { isLocalEngineUrl } from "@/lib/stremio-server";
+import { formatPlayerTitleInfo } from "@/lib/player/episode-display";
 import { runSeasonDownload, type SeasonDownloadProgress } from "@/lib/download/season-download";
 import { t } from "@/lib/i18n";
 import { formatStreamQuality, humanError, isDebridFailure } from "./picker-utils";
@@ -287,10 +288,7 @@ export function usePickHandler({
         imdbIdVerified: imdbIdVerified === true,
         episode,
         url: playUrl,
-        title: episode ? episode.name || `Episode ${episode.episode}` : meta.name,
-        subtitle: episode
-          ? `${meta.name} · S${episode.imdbSeason ?? episode.season} · E${episode.imdbEpisode ?? episode.episode}`
-          : meta.releaseInfo,
+        ...formatPlayerTitleInfo(meta.name, meta.releaseInfo, episode),
         notWebReady: r.data.notWebReady,
         subtitles: r.data.subtitles,
         headers: r.data.headers,

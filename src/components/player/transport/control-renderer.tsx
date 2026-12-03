@@ -3,7 +3,6 @@ import { Camera, ChevronLeft, Info, ListVideo, Maximize, Minimize, Pause, Pictur
 import type { ReactNode } from "react";
 import { getCustomIcon, type ControlVariant, type PlayerControlId } from "@/lib/player-chrome";
 import { renderCustomIconControl } from "./custom-icon-renderer";
-import { realQualityLabel } from "@/lib/player/resolution-label";
 import {
   formatTransferEta,
   formatTransferRate,
@@ -66,7 +65,6 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
       const swap = !!ctx.titleSeriesFirst && !!ctx.subtitle;
       const primary = swap ? ctx.subtitle : ctx.title;
       const secondary = swap ? ctx.title : ctx.subtitle;
-      const qual = realQualityLabel(ctx.snap.videoWidth, ctx.snap.videoHeight);
       const sourceStatus = playbackSourceStatus(ctx.snap, ctx.download);
       const transferRate = sourceStatus?.bytesPerSecond != null
         ? formatTransferRate(sourceStatus.bytesPerSecond)
@@ -83,11 +81,6 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
             >
               {primary}
             </h1>
-            {qual && (
-              <span className="shrink-0 rounded-full border border-white/16 bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur-md">
-                {qual}
-              </span>
-            )}
           </div>
           {secondary && (
             <p

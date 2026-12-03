@@ -4,7 +4,7 @@ import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import type { Meta } from "@/lib/cinemeta";
 import type { Settings } from "@/lib/settings";
 import type { DebridStore } from "@/lib/debrid/types";
-import { fetchAdjacentEpisodes } from "@/lib/series-episodes";
+import { fetchAdjacentEpisodes, isAnimeId } from "@/lib/series-episodes";
 
 type OpenPicker = (
   meta: Meta,
@@ -26,20 +26,30 @@ export function useEpisodeNavigation(params: {
 }) {
   const { src, settings, inRoom, isHost, openPicker } = params;
 
-  const [adjacent, setAdjacent] = useState<{ prev: PlayEpisode | null; next: PlayEpisode | null }>({
+  const [adjacent, setAdjacent] = useState<{
+    prev: PlayEpisode | null;
+    next: PlayEpisode | null;
+    current: PlayEpisode | null;
+  }>({
     prev: null,
     next: null,
+    current: null,
   });
 
   useEffect(() => {
-    if (src.meta.type !== "series" || !src.episode) {
-      setAdjacent({ prev: null, next: null });
+    if ((src.meta.type !== "series" && !isAnimeId(src.meta.id)) || !src.episode) {
+      setAdjacent({ prev: null, next: null, current: null });
       return;
     }
     let cancelled = false;
     const cur = { season: src.episode.season, episode: src.episode.episode };
-    fetchAdjacentEpisodes(src.meta, cur, { tmdbKey: settings.tmdbKey }).then((r) => {
-      if (!cancelled) setAdjacent(r);
+    fetchAdjacentEpisodes(src.meta, cur, {
+      tmdbKey: settings.tmdbKey,
+      kitsuStreamId: src.episode.kitsuStreamId,
+    }).then((r) => {
+      if (!cancelled) {
+        setAdjacent({ prev: r.prev, next: r.next, current: r.current ?? null });
+      }
     });
     return () => {
       cancelled = true;

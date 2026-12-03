@@ -999,6 +999,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     sleep,
     adjacentPrev: adjacent.prev,
     adjacentNext: adjacent.next,
+    currentEpisode: adjacent.current ?? null,
     canChangeEpisode,
     inRoom,
     participants: roomSnapshot.participants,

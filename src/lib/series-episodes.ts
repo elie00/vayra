@@ -136,7 +136,7 @@ async function getNonStandardEpisodes(meta: Meta): Promise<PlayEpisode[] | null>
   return getAddonEpisodes(meta.id);
 }
 
-type Adjacent = { prev: PlayEpisode | null; next: PlayEpisode | null };
+type Adjacent = { prev: PlayEpisode | null; next: PlayEpisode | null; current?: PlayEpisode | null };
 
 const TT_CACHE_MAX = 800;
 const SEASON_CACHE_MAX = 400;
@@ -369,10 +369,11 @@ export function nextUnwatchedAfter(
 
 function computeAdjacent(eps: PlayEpisode[], current: { season: number; episode: number }): Adjacent {
   const idx = eps.findIndex((v) => v.season === current.season && v.episode === current.episode);
-  if (idx === -1) return { prev: null, next: null };
+  if (idx === -1) return { prev: null, next: null, current: null };
   return {
     prev: idx > 0 ? eps[idx - 1] : null,
     next: idx < eps.length - 1 ? eps[idx + 1] : null,
+    current: eps[idx],
   };
 }
 
@@ -416,5 +417,5 @@ async function tmdbAdjacent(
     const after = await tmdbSeason(key, tvId, current.season + 1);
     if (after.length > 0) next = after[0];
   }
-  return { prev, next };
+  return { prev, next, current: idx >= 0 ? cur[idx] : null };
 }

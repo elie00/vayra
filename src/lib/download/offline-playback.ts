@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Meta } from "@/lib/cinemeta";
+import { formatPlayerTitleInfo, parseEpisodeSubtitleMeta } from "@/lib/player/episode-display";
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 import type { DownloadItem } from "./downloads-store";
 
@@ -13,9 +14,41 @@ export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, e
   if (expectedBytes !== item.receivedBytes) return null;
   const valid = await invoke<boolean>("download_file_valid", { path: item.path, expectedBytes }).catch(() => false);
   if (!valid) return null;
+  const parsedSub = parseEpisodeSubtitleMeta(item.subtitle);
+  const baseEpisode: PlayEpisode | undefined =
+    episode ??
+    (item.season != null && item.episode != null
+      ? { season: item.season, episode: item.episode }
+      : undefined);
+  const resolvedEpisode: PlayEpisode | undefined = baseEpisode
+    ? {
+        ...baseEpisode,
+        name: baseEpisode.name || parsedSub?.name,
+        imdbSeason:
+          baseEpisode.imdbSeason ??
+          (parsedSub?.season != null && parsedSub.season !== baseEpisode.season
+            ? parsedSub.season
+            : undefined),
+        imdbEpisode:
+          baseEpisode.imdbEpisode ??
+          (parsedSub?.episode != null && parsedSub.episode !== baseEpisode.episode
+            ? parsedSub.episode
+            : undefined),
+      }
+    : undefined;
+  const resolvedMeta =
+    meta ?? {
+      id: item.metaId,
+      name: item.title,
+      type: resolvedEpisode == null ? "movie" : "series",
+      poster: item.poster ?? undefined,
+    };
   return {
-    meta: meta ?? { id: item.metaId, name: item.title, type: item.season == null ? "movie" : "series", poster: item.poster ?? undefined },
-    episode: episode ?? (item.season != null && item.episode != null ? { season: item.season, episode: item.episode } : undefined),
-    url: item.path, title: item.title, notWebReady: true, resume: true,
+    meta: resolvedMeta,
+    episode: resolvedEpisode,
+    url: item.path,
+    ...formatPlayerTitleInfo(item.title, item.subtitle ?? undefined, resolvedEpisode),
+    notWebReady: true,
+    resume: true,
   };
 }
