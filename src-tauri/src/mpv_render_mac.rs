@@ -15,7 +15,7 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{msg_send, AnyThread, ClassType, MainThreadOnly, Message};
 use objc2_app_kit::{
-    NSOpenGLPixelFormat, NSOpenGLView, NSView, NSWindow, NSWindowOrderingMode,
+    NSOpenGLPixelFormat, NSOpenGLView, NSView, NSWindow, NSWindowOrderingMode, NSWindowStyleMask,
 };
 use objc2_foundation::{MainThreadMarker, NSNumber, NSString};
 
@@ -279,6 +279,9 @@ pub fn install_window_rounding(ns_window_ptr: i64) -> Result<(), String> {
         use objc2::class;
         let raw_window: *mut AnyObject = ns_window_ptr as *mut AnyObject;
         let ns_window: &NSWindow = &*(raw_window as *const NSWindow);
+        if ns_window.styleMask().contains(NSWindowStyleMask::Titled) {
+            return Ok(());
+        }
         let _: () = msg_send![ns_window, setOpaque: false];
         let _: () = msg_send![ns_window, setHasShadow: true];
         let clear: *mut AnyObject = msg_send![class!(NSColor), clearColor];
@@ -296,6 +299,9 @@ pub fn install_window_rounding(ns_window_ptr: i64) -> Result<(), String> {
 }
 
 pub fn set_window_corner_radius(window: &NSWindow, fullscreen: bool) {
+    if window.styleMask().contains(NSWindowStyleMask::Titled) {
+        return;
+    }
     if let Some(layer) = window.contentView().and_then(|view| view.layer()) {
         let radius: f64 = if fullscreen { 0.0 } else { 14.0 };
         unsafe {
