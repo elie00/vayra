@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 function LogoLayer({
   url,
@@ -12,18 +12,28 @@ function LogoLayer({
   onFailed: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
-  const done = () => {
+  const imgRef = useRef<HTMLImageElement>(null);
+  const firedRef = useRef(false);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+
+  const done = useCallback(() => {
+    if (firedRef.current) return;
+    firedRef.current = true;
     setLoaded(true);
-    onReady();
-  };
+    onReadyRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) done();
+  }, [done, url]);
+
   return (
     <img
+      ref={imgRef}
       src={url}
       alt={title}
       decoding="async"
-      ref={(el) => {
-        if (el?.complete && el.naturalWidth > 0) done();
-      }}
       onLoad={done}
       onError={onFailed}
       className={`absolute bottom-0 start-0 max-h-[112px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_8px_28px_rgba(0,0,0,0.55)] transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
@@ -50,6 +60,7 @@ export function TitlePlate({ title, logo }: { title: string; logo?: string; load
   const settle = (id: number) =>
     setLayers((prev) => {
       const idx = prev.findIndex((l) => l.id === id);
+      if (idx < 0 || (idx === 0 && prev[idx].ready)) return prev;
       const sliced = idx > 0 ? prev.slice(idx) : prev;
       return sliced.map((l) => (l.id === id ? { ...l, ready: true } : l));
     });
