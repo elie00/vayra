@@ -80,7 +80,7 @@ export function AdvancedPanel() {
 
       <Section
         title={t("Backup & restore")}
-        subtitle={t("Export your VAYRA setup to a single file. Sign-ins and private LUMA activity stay out unless you explicitly include LUMA.")}
+        subtitle={t("Export your VAYRA setup to a single file. Sign-ins and private Up Next activity stay out unless you explicitly include Up Next.")}
       >
         <SettingsRecoverRow />
         <BackupRow />

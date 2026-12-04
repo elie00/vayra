@@ -27,6 +27,7 @@ const TV_GENRE_FOR_MOVIE: Record<string, number> = {
 };
 import { useParental } from "@/lib/parental";
 import { useT } from "@/lib/i18n";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
 import { surpriseMe } from "@/lib/surprise-me";
@@ -62,7 +63,7 @@ type FilterTab = "all" | "movies" | "shows" | StreamingService;
 const MAX_PAGES = 25;
 
 export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOpenGuide: () => void }) {
-  const { recent, removeRecent, clearRecent, setQuery } = useSearch();
+  const { recent, removeRecent, clearRecent, restoreRecent, setQuery } = useSearch();
   const { setView, openMeta } = useView();
   const { hiddenTabs } = useParental();
   const { settings } = useSettings();
@@ -355,7 +356,21 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
             </h3>
             <button
               type="button"
-              onClick={clearRecent}
+              onClick={() => {
+                const snapshot = [...recent];
+                clearRecent();
+                if (snapshot.length > 0) {
+                  emitAppFeedback({
+                    kind: "info",
+                    text: t("Search history cleared"),
+                    durationMs: 5000,
+                    action: {
+                      label: t("Undo"),
+                      onAction: () => restoreRecent(snapshot),
+                    },
+                  });
+                }
+              }}
               className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:text-ink"
             >
               {t("Clear history")}
@@ -377,7 +392,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
                     removeRecent(q);
                   }}
                   aria-label={t("Remove {name}", { name: q })}
-                  className="ms-0.5 flex h-6 w-6 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-canvas/70 hover:text-ink"
+                  className="ms-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-canvas/70 hover:text-ink"
                 >
                   <X size={12} strokeWidth={2.2} />
                 </button>

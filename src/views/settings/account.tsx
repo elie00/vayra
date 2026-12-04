@@ -570,7 +570,7 @@ export function AccountStub() {
                   ) : cira.autoProvisionError ? (
                     <div className="flex items-center gap-2">
                       <span className="text-[12px] text-ink-subtle">
-                        {t("Your CIRA profile could not be prepared automatically.")}
+                        {t("Your Circle profile could not be prepared automatically.")}
                       </span>
                       <button
                         type="button"

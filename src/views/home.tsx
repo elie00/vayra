@@ -28,7 +28,8 @@ import { useSettings, type StreamingService } from "@/lib/settings";
 import { trackEvent } from "@/lib/discover";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
-import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { dismissCw, isCwDismissed, restoreDismissedCw, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { repairLibraryNames } from "@/lib/stremio-repair";
@@ -621,11 +622,26 @@ export function Home({ active = true }: { active?: boolean }) {
 
   const onDismissCw = useCallback(
     (item: LibraryItem) => {
-      if (item.manualWatched) dismissManualWatched(item._id);
-      else if (item.local) clearLocalCw(item._id);
-      else dismissCw(item, authKey);
+      if (item.manualWatched) {
+        dismissManualWatched(item._id);
+        return;
+      }
+      if (item.local) {
+        clearLocalCw(item._id);
+        return;
+      }
+      dismissCw(item, authKey);
+      emitAppFeedback({
+        kind: "info",
+        text: t("Removed from Continue Watching"),
+        durationMs: 5000,
+        action: {
+          label: t("Undo"),
+          onAction: () => restoreDismissedCw(item, authKey),
+        },
+      });
     },
-    [authKey],
+    [authKey, t],
   );
 
   const { items: favItems } = useMediaFavorites();

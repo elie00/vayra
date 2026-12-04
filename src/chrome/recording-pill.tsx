@@ -1,5 +1,6 @@
 import { CircleStop, FolderOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { useDvr } from "@/lib/dvr/provider";
 import { useT } from "@/lib/i18n";
 import type { DvrSession } from "@/lib/dvr/types";
@@ -10,6 +11,7 @@ export function RecordingPill() {
   const active = sessions.filter((s) => s.state === "recording");
   const recent = sessions.filter((s) => s.state === "done" || s.state === "error");
   const [open, setOpen] = useState(false);
+  const [confirmStopId, setConfirmStopId] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export function RecordingPill() {
           </div>
           <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-3 py-3">
             {active.map((s) => (
-              <SessionRow key={s.id} session={s} onStop={() => stop(s.id)} onReveal={() => reveal(s.outputPath)} />
+              <SessionRow key={s.id} session={s} onStop={() => setConfirmStopId(s.id)} onReveal={() => reveal(s.outputPath)} />
             ))}
             {recent.map((s) => (
               <SessionRow
@@ -94,6 +96,21 @@ export function RecordingPill() {
             ))}
           </div>
         </div>
+      )}
+      {confirmStopId && (
+        <ConfirmationDialog
+          danger
+          title={t("Stop recording?")}
+          confirmLabel={t("Stop")}
+          cancelLabel={t("Cancel")}
+          onCancel={() => setConfirmStopId(null)}
+          onConfirm={() => {
+            stop(confirmStopId);
+            setConfirmStopId(null);
+          }}
+        >
+          <p>{t("The active recording will stop immediately and finalize the file on disk.")}</p>
+        </ConfirmationDialog>
       )}
     </div>
   );
@@ -123,7 +140,7 @@ function SessionRow({
       <div className="flex items-center gap-2">
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${
-            isError ? "bg-info" : isActive ? "bg-danger animate-pulse" : "bg-emerald-400"
+            isError ? "bg-danger" : isActive ? "bg-danger animate-pulse" : "bg-emerald-400"
           }`}
         />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -143,7 +160,7 @@ function SessionRow({
         </div>
       )}
       {session.error && (
-        <p className="text-[11.5px] text-info">{session.error}</p>
+        <p className="text-[11.5px] text-danger">{session.error}</p>
       )}
       <div className="flex items-center gap-2">
         <button

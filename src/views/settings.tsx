@@ -71,7 +71,7 @@ const SECTION_META: Record<SectionId, { label: string; sub: string }> = {
     sub: "Your VAYRA identity, profiles, and optional connections to services such as Stremio.",
   },
   cira: {
-    label: "CIRA",
+    label: "Circle",
     sub: "Your close circle on VAYRA. Friends, invitations, presence — all opt-in, nothing public.",
   },
   library: {
@@ -101,8 +101,8 @@ const SECTION_META: Record<SectionId, { label: string; sub: string }> = {
   relay: {
     label: "VAYRA Relay",
     sub: IS_WEB
-      ? "VARA rooms are routed through VAYRA's hosted relay."
-      : "A Cloudflare Worker on your own account that hosts your VARA rooms.",
+      ? "Watch rooms are routed through VAYRA's hosted relay."
+      : "A Cloudflare Worker on your own account that hosts your watch rooms.",
   },
   streaming: {
     label: "Streaming sources",

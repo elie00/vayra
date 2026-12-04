@@ -42,6 +42,7 @@ import { manualWatchedState, manualWatchedVersion, subscribeManualWatched } from
 import { useTogether } from "@/lib/together/provider";
 import { useTrakt } from "@/lib/trakt/provider";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { findLocalSeriesEpisodes, useInLocalLibrary } from "@/lib/local-library";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { playLocalAware } from "@/lib/local-library/playback";
@@ -961,6 +962,22 @@ export function DetailView({
     prefetchSegments(playMeta, targetEp);
   }, [loading, isSeries, isAnime, lastPlay, animeEpisodes, cinemetaFull?.videos, playMeta]);
 
+  const handleToggleWatchlist = useCallback(() => {
+    const wasInWatchlist = inWatchlist;
+    toggleWatchlist({
+      id: meta.id,
+      type: meta.type,
+      name: title || meta.name,
+      poster: meta.poster ?? detail?.poster,
+      imdbId: detail?.imdbId,
+    });
+    emitAppFeedback({
+      kind: "success",
+      text: t(wasInWatchlist ? "Removed from watchlist" : "Added to watchlist"),
+      durationMs: 2200,
+    });
+  }, [detail?.imdbId, detail?.poster, inWatchlist, meta.id, meta.name, meta.poster, meta.type, t, title]);
+
   const smartPlay = useCallback(async (forcePicker = false) => {
     if (inSession) claimHost(true);
     const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: !forcePicker && settings.instantPlay };
@@ -1191,18 +1208,12 @@ export function DetailView({
         void smartPlay(false);
       } else if (e.key === "w" || e.key === "W") {
         e.preventDefault();
-        toggleWatchlist({
-          id: meta.id,
-          type: meta.type,
-          name: title || meta.name,
-          poster: meta.poster ?? detail?.poster,
-          imdbId: detail?.imdbId,
-        });
+        handleToggleWatchlist();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canGoBack, detail?.imdbId, detail?.poster, goBack, layoutEdit, meta.id, meta.name, meta.poster, meta.type, smartPlay, title, trailerOpen]);
+  }, [canGoBack, goBack, handleToggleWatchlist, layoutEdit, smartPlay, trailerOpen]);
 
   if (isMobileTauri()) {
     return (
@@ -1228,15 +1239,7 @@ export function DetailView({
           franchise={franchise}
           animeCanonicalId={animeCanonicalId}
           inWatchlist={inWatchlist}
-          onToggleWatchlist={() =>
-            toggleWatchlist({
-              id: meta.id,
-              type: meta.type,
-              name: title || meta.name,
-              poster: meta.poster ?? detail?.poster,
-              imdbId: detail?.imdbId,
-            })
-          }
+          onToggleWatchlist={handleToggleWatchlist}
           onPlay={() => void smartPlay(false)}
           playLabel={smartPlayLabel}
           trailerCandidate={trailerCandidate}
@@ -1347,15 +1350,7 @@ export function DetailView({
                 {actionStage < 2 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      toggleWatchlist({
-                        id: meta.id,
-                        type: meta.type,
-                        name: title || meta.name,
-                        poster: meta.poster ?? detail?.poster,
-                        imdbId: detail?.imdbId,
-                      })
-                    }
+                    onClick={handleToggleWatchlist}
                     title={traktConnected ? t("Synced to Trakt") : t("Saved locally. Connect Trakt in Settings to sync.")}
                     className={`inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-4.5 text-[13.5px] font-medium backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] ${
                       inWatchlist
@@ -1426,15 +1421,7 @@ export function DetailView({
                     showSync={actionStage >= 2}
                     listItem={listSeed}
                     inWatchlist={inWatchlist}
-                    onToggleWatchlist={() =>
-                      toggleWatchlist({
-                        id: meta.id,
-                        type: meta.type,
-                        name: title || meta.name,
-                        poster: meta.poster ?? detail?.poster,
-                        imdbId: detail?.imdbId,
-                      })
-                    }
+                    onToggleWatchlist={handleToggleWatchlist}
                     simkl={{
                       harborId: isAnime ? (animeCanonicalId ?? meta.id) : meta.id,
                       type: meta.type === "movie" ? "movie" : "series",

@@ -440,8 +440,14 @@ describe("SalonsView", () => {
     expect(el.textContent).toContain("Network error. Check your connection and try again.");
 
     const removeBtn = el.querySelector<HTMLButtonElement>('button[aria-label="Remove friend"]')!;
-    await act(async () => {
+    act(() => {
       removeBtn.click();
+    });
+    const confirmRemoveBtn = [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (b) => b.textContent?.trim() === "Remove",
+    )!;
+    await act(async () => {
+      confirmRemoveBtn.click();
       await Promise.resolve();
     });
     expect(el.textContent).toContain("Something went wrong. Try again.");

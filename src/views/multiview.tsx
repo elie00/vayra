@@ -118,8 +118,8 @@ export function MultiviewView({
         )}
         <button
           onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? t("Exit LUMA") : t("Enter LUMA · immersive grid")}
-          aria-label={collapsed ? t("Exit LUMA") : t("Enter LUMA")}
+          title={collapsed ? t("Exit Multiview") : t("Enter Multiview · immersive grid")}
+          aria-label={collapsed ? t("Exit Multiview") : t("Enter Multiview")}
           className="ms-auto flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
         >
           {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}

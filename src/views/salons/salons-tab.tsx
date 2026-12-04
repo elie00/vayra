@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Check, Copy, Crown, Link2, LogIn, LogOut, Plus, RadioTower, Trash2, UserPlus, Users } from "lucide-react";
 import { CatAvatar } from "@/components/icons/cat-avatar";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { avatarUrl } from "@/lib/avatars/url";
 import { useCira } from "@/lib/cira/provider";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { copyText } from "@/lib/clipboard";
-import { confirmDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 import { VaraError } from "@/lib/vara/errors";
 import { useVara } from "@/lib/vara/provider";
@@ -51,6 +51,13 @@ export function SalonsTab() {
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [invitePickerOpen, setInvitePickerOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const friends = relationships.filter(
     (r) => r.status === "accepted" && Boolean(r.profile.userId),
@@ -182,11 +189,15 @@ export function SalonsTab() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    void confirmDialog(t("Close this room for everyone?")).then((ok) => {
-                      if (ok) void run(() => closeActiveRoom());
-                    });
-                  }}
+                  onClick={() =>
+                    setPendingConfirm({
+                      title: t("Close this room for everyone?"),
+                      body: t("All participants will be disconnected and the invitation link will expire."),
+                      confirmLabel: t("Close room"),
+                      danger: true,
+                      onConfirm: () => run(() => closeActiveRoom()),
+                    })
+                  }
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/30 px-3 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger/10"
                 >
                   <Trash2 size={14} aria-hidden />
@@ -226,10 +237,17 @@ export function SalonsTab() {
                       type="button"
                       disabled={busy}
                       onClick={() =>
-                        void run(async () => {
-                          await repo.transferHost(activeRoom.id, m.userId);
-                          await refresh();
-                        }, t("Host transferred"))
+                        setPendingConfirm({
+                          title: t("Transfer host to {name}?", { name: m.displayName }),
+                          body: t("They will take control of playback for everyone in the room."),
+                          confirmLabel: t("Make host"),
+                          danger: false,
+                          onConfirm: () =>
+                            run(async () => {
+                              await repo.transferHost(activeRoom.id, m.userId);
+                              await refresh();
+                            }, t("Host transferred")),
+                        })
                       }
                       className="ms-1 text-[11px] font-medium text-ink-subtle transition-colors hover:text-ink"
                     >
@@ -427,6 +445,22 @@ export function SalonsTab() {
             ))}
           </div>
         </section>
+      )}
+      {pendingConfirm && (
+        <ConfirmationDialog
+          danger={pendingConfirm.danger}
+          title={pendingConfirm.title}
+          confirmLabel={pendingConfirm.confirmLabel}
+          cancelLabel={t("Cancel")}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            const job = pendingConfirm.onConfirm;
+            setPendingConfirm(null);
+            void job();
+          }}
+        >
+          <p>{pendingConfirm.body}</p>
+        </ConfirmationDialog>
       )}
     </div>
   );

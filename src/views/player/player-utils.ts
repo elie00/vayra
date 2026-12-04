@@ -19,7 +19,7 @@ export const SLOW_LOAD_MS = 50_000;
 export const STUCK_AUTORETRY_MS = 18_000;
 export const BLACK_SCREEN_GRACE_MS = 6_000;
 export const MAX_AUTORETRY_ATTEMPTS = 5;
-export const CHROME_HIDE_MS_PLAYING = 1800;
+export const CHROME_HIDE_MS_PLAYING = 2800;
 export const CHROME_HIDE_MS_PAUSED = 4500;
 export const CHROME_HIDE_MS_RESUME = 1000;
 

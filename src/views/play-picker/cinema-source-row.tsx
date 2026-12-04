@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowDownToLine,
   ArrowLeftRight,
   AudioLines,
@@ -256,17 +257,29 @@ export function CinemaSourceRow({
             )}
             <HostMatchChip match={match} />
             <EditionChip stream={stream} />
+            {isRoughSource(stream) && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-danger/35 bg-danger/12 px-2 py-0.5 text-[10.5px] font-semibold text-danger">
+                <AlertTriangle size={10} strokeWidth={2.3} aria-hidden />
+                {t("Unverified source")}
+              </span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center text-[11px] font-medium tabular-nums">
             {meta.isCached ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 font-semibold text-success ring-1 ring-success/25">
+              <span
+                title={meta.seeders != null ? t("{n} seeders", { n: meta.seeders }) : undefined}
+                className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 font-semibold text-success ring-1 ring-success/25"
+              >
                 <Zap size={10} fill="currentColor" strokeWidth={0} aria-hidden />
                 {t("Instant")}
                 {meta.seeders != null ? ` · ${meta.seeders}` : ""}
               </span>
             ) : meta.seeders != null ? (
-              <span className="inline-flex items-center gap-1.5 text-ink-muted">
+              <span
+                title={t("{n} seeders", { n: meta.seeders })}
+                className="inline-flex items-center gap-1.5 text-ink-muted"
+              >
                 <span className={`h-1.5 w-1.5 rounded-full ${seederDotClass(meta)}`} aria-hidden />
                 <span>{meta.seeders}</span>
               </span>
@@ -350,16 +363,19 @@ export function CinemaSourceRow({
     );
   }
 
+  const rough = isRoughSource(stream);
   const surfaceClass =
     failure != null
       ? "border-danger/45 bg-danger/5"
-      : isCurrent
-        ? "border-ink/45 bg-elevated/90 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.65)]"
-        : "border-edge-soft/55 bg-elevated/30 hover:border-edge-soft hover:bg-elevated/60";
+      : rough
+        ? "border-danger/35 bg-danger/[0.03] hover:border-danger/50 hover:bg-danger/[0.06]"
+        : isCurrent
+          ? "border-ink/45 bg-elevated/90 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.65)]"
+          : "border-edge-soft/55 bg-elevated/30 hover:border-edge-soft hover:bg-elevated/60";
 
   return (
     <div className={`group rounded-xl border transition-colors ${surfaceClass}`}>
-      {(isCurrent || match || stream.edition) && (
+      {(isCurrent || match || stream.edition || rough) && (
         <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
           {isCurrent && (
             <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-success">
@@ -369,6 +385,12 @@ export function CinemaSourceRow({
           )}
           <HostMatchChip match={match} />
           <EditionChip stream={stream} />
+          {rough && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-danger/35 bg-danger/10 px-2 py-0.5 text-[10px] font-semibold text-danger">
+              <AlertTriangle size={10} strokeWidth={2.3} aria-hidden />
+              {t("Unverified source")}
+            </span>
+          )}
         </div>
       )}
 
@@ -396,7 +418,10 @@ export function CinemaSourceRow({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
+            <div
+              title={meta.seeders != null ? t("{n} seeders", { n: meta.seeders }) : undefined}
+              className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums"
+            >
               <span className={`h-1.5 w-1.5 rounded-full ${seederDotClass(meta)}`} aria-hidden />
               {meta.isCached ? (
                 <span className="text-success">

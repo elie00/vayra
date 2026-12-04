@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Check, Copy, Link2, ShieldOff, UserMinus, UserPlus, X } from "lucide-react";
 import { CatAvatar } from "@/components/icons/cat-avatar";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { avatarUrl } from "@/lib/avatars/url";
 import { CiraError, type CiraRelationship } from "@/lib/cira";
 import { useCira } from "@/lib/cira/provider";
 import { copyText } from "@/lib/clipboard";
-import { confirmDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 
 function PresenceLabel({ presence }: { presence: CiraRelationship["presence"] }) {
@@ -43,6 +43,12 @@ export function FriendsTab() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const incoming = relationships.filter(
     (r) => r.status === "pending" && r.direction === "incoming",
@@ -283,16 +289,17 @@ export function FriendsTab() {
                     disabled={busy}
                     aria-label={t("Remove friend")}
                     onClick={() => {
-                      void confirmDialog(
-                        t("Remove {name} from your Circle?", { name: r.profile.displayName }),
-                      ).then((ok) => {
-                        if (ok && r.profile.userId) {
-                          const targetId = r.profile.userId;
-                          void runAction(async () => {
+                      if (!r.profile.userId) return;
+                      const targetId = r.profile.userId;
+                      setPendingConfirm({
+                        title: t("Remove {name} from your Circle?", { name: r.profile.displayName }),
+                        body: t("You will no longer see each other's presence or private invitations."),
+                        confirmLabel: t("Remove"),
+                        onConfirm: () =>
+                          runAction(async () => {
                             await repo.removeFriend(targetId);
                             await refresh();
-                          });
-                        }
+                          }),
                       });
                     }}
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
@@ -304,18 +311,17 @@ export function FriendsTab() {
                     disabled={busy}
                     aria-label={t("Block user")}
                     onClick={() => {
-                      void confirmDialog(
-                        t("Block {name}? They won't be able to contact you again.", {
-                          name: r.profile.displayName,
-                        }),
-                      ).then((ok) => {
-                        if (ok && r.profile.userId) {
-                          const targetId = r.profile.userId;
-                          void runAction(async () => {
+                      if (!r.profile.userId) return;
+                      const targetId = r.profile.userId;
+                      setPendingConfirm({
+                        title: t("Block {name}?", { name: r.profile.displayName }),
+                        body: t("They won't be able to contact you again."),
+                        confirmLabel: t("Block"),
+                        onConfirm: () =>
+                          runAction(async () => {
                             await repo.blockUser(targetId);
                             await refresh();
-                          });
-                        }
+                          }),
                       });
                     }}
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-45"
@@ -327,6 +333,22 @@ export function FriendsTab() {
             </div>
           ))}
         </div>
+      )}
+      {pendingConfirm && (
+        <ConfirmationDialog
+          danger
+          title={pendingConfirm.title}
+          confirmLabel={pendingConfirm.confirmLabel}
+          cancelLabel={t("Cancel")}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            const job = pendingConfirm.onConfirm;
+            setPendingConfirm(null);
+            void job();
+          }}
+        >
+          <p>{pendingConfirm.body}</p>
+        </ConfirmationDialog>
       )}
     </div>
   );

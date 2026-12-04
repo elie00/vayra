@@ -186,7 +186,7 @@ export function QueuePanel({ onPlay }: { onPlay: (meta: Meta, episode?: PlayEpis
       <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/40">{t("Personal continuity")}</p>
-          <h2 id="luma-panel-title" className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-white">LUMA</h2>
+          <h2 id="luma-panel-title" className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-white">{t("Up Next")}</h2>
           <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-white/50">{t("Your private queue and playback continuity, stored only on this device.")}</p>
         </div>
         <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium ${snapshot.persistence === "volatile" || snapshot.persistence === "future-schema" ? "border-white/20 bg-white/10 text-white" : "border-white/10 bg-white/[0.04] text-white/55"}`}>

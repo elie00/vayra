@@ -23,6 +23,7 @@ export function useChromeVisibility(params: {
   }, [chromeVisible]);
 
   const hideTimer = useRef<number | null>(null);
+  const leaveTimer = useRef<number | null>(null);
   const resizeTimer = useRef<number | null>(null);
   const resizingUiRef = useRef(false);
   const anyMenuOpenRef = useRef(false);
@@ -31,6 +32,10 @@ export function useChromeVisibility(params: {
   const wakeChrome = useCallback(() => {
     setChromeVisible(true);
     setChromeHidden(pipMode);
+    if (leaveTimer.current) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
     if (resizingUiRef.current || anyMenuOpenRef.current || getSeekHovering()) return;
     let wait = playing && !drawMode ? CHROME_HIDE_MS_PLAYING : CHROME_HIDE_MS_PAUSED;
@@ -45,6 +50,10 @@ export function useChromeVisibility(params: {
   }, [playing, drawMode, pipMode, setChromeHidden]);
 
   const hideChrome = useCallback(() => {
+    if (leaveTimer.current) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
     setChromeVisible(false);
     setChromeHidden(true);
@@ -126,12 +135,20 @@ export function useChromeVisibility(params: {
       if (e.relatedTarget) return;
       if (!playing || drawMode) return;
       if (anyMenuOpenRef.current || getSeekHovering()) return;
-      if (hideTimer.current) window.clearTimeout(hideTimer.current);
-      setChromeVisible(false);
-      setChromeHidden(true);
+      if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = window.setTimeout(() => {
+        leaveTimer.current = null;
+        if (!playing || drawMode || anyMenuOpenRef.current || getSeekHovering()) return;
+        if (hideTimer.current) window.clearTimeout(hideTimer.current);
+        setChromeVisible(false);
+        setChromeHidden(true);
+      }, 450);
     };
     document.addEventListener("mouseout", onLeave);
-    return () => document.removeEventListener("mouseout", onLeave);
+    return () => {
+      document.removeEventListener("mouseout", onLeave);
+      if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
+    };
   }, [playing, drawMode, setChromeHidden]);
 
   useEffect(() => {

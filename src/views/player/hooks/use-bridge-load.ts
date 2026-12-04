@@ -115,6 +115,7 @@ export function useBridgeLoad(params: {
       const finishedNearEnd =
         resolved.finished || (durationMs > 0 && startMs / durationMs >= RESTART_THRESHOLD);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
+      const autoResumeSec = startSec > 15 ? Math.max(0, startSec - 4) : startSec;
       const eligibleForPrompt =
         isFirstLoad &&
         !isAutoRetry &&
@@ -128,10 +129,10 @@ export function useBridgeLoad(params: {
         engineFile?.infoHash &&
         engineFile.fileIdx != null &&
         !guestInRoom &&
-        startSec > 5 &&
-        Math.abs(startSec - localStartSec) > 20
+        autoResumeSec > 5 &&
+        Math.abs(autoResumeSec - localStartSec) > 20
       ) {
-        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, startSec, minutes * 60);
+        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, autoResumeSec, minutes * 60);
       }
       try {
         await bridge.load({
@@ -149,8 +150,8 @@ export function useBridgeLoad(params: {
             ? undefined
             : eligibleForPrompt
               ? undefined
-              : startSec > 5
-                ? startSec
+              : autoResumeSec > 5
+                ? autoResumeSec
                 : isFirstLoad
                   ? undefined
                   : 0,

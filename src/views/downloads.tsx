@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Download as DownloadIcon, FolderOpen, HardDrive, Pause, Play, Trash2, X } from "lucide-react";
 import { Poster, usePosterChain } from "@/components/poster";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { DeleteDownloadDialog } from "@/components/delete-download-dialog";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
@@ -86,7 +87,15 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
   const t = useT();
   const items = useDownloads();
   const [pendingRemoval, setPendingRemoval] = useState<DownloadItem[] | null>(null);
+  const [pendingCancel, setPendingCancel] = useState<DownloadItem | null>(null);
   const removeOne = (item: DownloadItem) => setPendingRemoval([item]);
+  const requestCancel = (item: DownloadItem) => {
+    if (item.ratio > 0.05) {
+      setPendingCancel(item);
+      return;
+    }
+    cancelDownload(item.id);
+  };
   const headingRef = useRef<HTMLHeadingElement>(null);
   const activeFilterRef = useRef<HTMLButtonElement>(null);
   const focusedRef = useRef<HTMLElement | null>(null);
@@ -224,10 +233,10 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
           {groups.map((g) =>
             g.kind === "movie" ? (
               <ul key={g.item.id} className="contents">
-                <DownloadRow d={g.item} onRemove={removeOne} />
+                <DownloadRow d={g.item} onRemove={removeOne} onRequestCancel={requestCancel} />
               </ul>
             ) : (
-              <ShowGroup key={g.metaId} group={g} onRemove={removeOne} onRemoveMany={setPendingRemoval} />
+              <ShowGroup key={g.metaId} group={g} onRemove={removeOne} onRemoveMany={setPendingRemoval} onRequestCancel={requestCancel} />
             ),
           )}
         </div>
@@ -245,6 +254,22 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
       >
         {body}
         {pendingRemoval && <DeleteDownloadDialog items={pendingRemoval} returnFocusRef={headingRef} onClose={() => setPendingRemoval(null)} />}
+        {pendingCancel && (
+          <ConfirmationDialog
+            danger
+            title={t("Cancel this download?")}
+            confirmLabel={t("Cancel download")}
+            cancelLabel={t("Keep downloading")}
+            returnFocusRef={headingRef}
+            onCancel={() => setPendingCancel(null)}
+            onConfirm={() => {
+              cancelDownload(pendingCancel.id);
+              setPendingCancel(null);
+            }}
+          >
+            <p>{t("Progress on {title} will be discarded.", { title: pendingCancel.title })}</p>
+          </ConfirmationDialog>
+        )}
       </section>
     );
   }
@@ -259,6 +284,22 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
         {body}
       </div>
       {pendingRemoval && <DeleteDownloadDialog items={pendingRemoval} returnFocusRef={headingRef} onClose={() => setPendingRemoval(null)} />}
+      {pendingCancel && (
+        <ConfirmationDialog
+          danger
+          title={t("Cancel this download?")}
+          confirmLabel={t("Cancel download")}
+          cancelLabel={t("Keep downloading")}
+          returnFocusRef={headingRef}
+          onCancel={() => setPendingCancel(null)}
+          onConfirm={() => {
+            cancelDownload(pendingCancel.id);
+            setPendingCancel(null);
+          }}
+        >
+          <p>{t("Progress on {title} will be discarded.", { title: pendingCancel.title })}</p>
+        </ConfirmationDialog>
+      )}
     </main>
   );
 }
@@ -284,7 +325,7 @@ function EmptyState() {
   );
 }
 
-function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadGroup, { kind: "show" }>; onRemove: (item: DownloadItem) => void; onRemoveMany: (items: DownloadItem[]) => void }) {
+function ShowGroup({ group, onRemove, onRemoveMany, onRequestCancel }: { group: Extract<DownloadGroup, { kind: "show" }>; onRemove: (item: DownloadItem) => void; onRemoveMany: (items: DownloadItem[]) => void; onRequestCancel: (item: DownloadItem) => void }) {
   const t = useT();
   const { settings } = useSettings();
   const { canGoBack, goBack, meta, openMeta } = useView();
@@ -369,6 +410,7 @@ function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadG
             d={d}
             compact
             onRemove={onRemove}
+            onRequestCancel={onRequestCancel}
             selection={selected == null ? undefined : { checked: selected.has(d.id), disabled: d.status === "removing", onToggle: () => toggle(d.id) }}
           />
         ))}
@@ -377,10 +419,11 @@ function ShowGroup({ group, onRemove, onRemoveMany }: { group: Extract<DownloadG
   );
 }
 
-function DownloadRow({ d, compact = false, onRemove, selection }: {
+function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection }: {
   d: DownloadItem;
   compact?: boolean;
   onRemove: (item: DownloadItem) => void;
+  onRequestCancel: (item: DownloadItem) => void;
   /** Shown while the show's episodes are being picked for deleting together. */
   selection?: { checked: boolean; disabled: boolean; onToggle: () => void };
 }) {
@@ -485,7 +528,7 @@ function DownloadRow({ d, compact = false, onRemove, selection }: {
             <RowBtn prominent label={t("Pause download")} onClick={() => pauseDownload(d.id)}>
               <Pause size={15} strokeWidth={2.2} fill="currentColor" />
             </RowBtn>
-            <RowBtn label={t("Cancel download")} onClick={() => cancelDownload(d.id)}>
+            <RowBtn label={t("Cancel download")} onClick={() => onRequestCancel(d)}>
               <X size={15} strokeWidth={2.2} />
             </RowBtn>
           </>
