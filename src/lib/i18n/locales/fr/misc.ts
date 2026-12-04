@@ -737,6 +737,7 @@ const misc: Record<string, string> = {
   "None detected": "Aucune détectée",
   "None embedded (OpenSubtitles available)": "Aucun intégré (OpenSubtitles disponible)",
   "Quick download presets": "Préréglages de téléchargement rapide",
+  "Show {n} more sources": "Voir {n} autres sources",
   "Track inspector": "Inspecteur de pistes",
 };
 
