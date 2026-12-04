@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   canGoBack: false,
   goBack: vi.fn(),
   meta: null as { id: string; name: string } | null,
+  selfAvatar: null as string | null,
   activateRoom: vi.fn().mockResolvedValue(undefined),
   leaveActiveRoom: vi.fn().mockResolvedValue(undefined),
   closeActiveRoom: vi.fn().mockResolvedValue(undefined),
@@ -132,6 +133,10 @@ vi.mock("@/lib/cira/provider", () => ({
   }),
 }));
 
+vi.mock("@/lib/together/use-self-identity", () => ({
+  useSelfIdentity: () => ({ avatar: mocks.selfAvatar, color: null }),
+}));
+
 vi.mock("@/lib/vara/provider", () => ({
   useVara: () => ({
     status: "ready",
@@ -169,6 +174,7 @@ afterEach(() => {
   host?.remove();
   host = null;
   mocks.ciraStatus = "ready";
+  mocks.selfAvatar = null;
   mocks.ciraMe = {
     userId: "u-1",
     handle: "alice_01",
@@ -459,5 +465,26 @@ describe("SalonsView", () => {
       mocks.canGoBack = false;
       mocks.meta = null;
     }
+  });
+
+  it("uses the settings profile avatar for the current user inside an active room even when avatarKey is null", () => {
+    mocks.selfAvatar = "/avatars/gandalf.webp";
+    mocks.activeRoom = {
+      id: "room-1",
+      code: "GAND42",
+      ownerId: "u-1",
+      hostId: "u-1",
+      maxMembers: 4,
+      state: "idle",
+      members: [
+        { userId: "u-1", handle: "alice_01", displayName: "Alice", avatarKey: null, isHost: true, joinedAt: "2026-12-04T12:00:00Z" },
+        { userId: "u-2", handle: "bob_02", displayName: "Bob", avatarKey: null, isHost: false, joinedAt: "2026-12-04T12:00:00Z" },
+      ],
+    };
+
+    const el = mount();
+    const imgs = [...el.querySelectorAll<HTMLImageElement>("img")].map((img) => img.getAttribute("src"));
+    expect(imgs).toContain("/avatars/gandalf.webp");
+    expect(el.querySelectorAll("svg")).not.toHaveLength(0);
   });
 });

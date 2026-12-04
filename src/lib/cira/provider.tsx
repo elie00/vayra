@@ -8,9 +8,10 @@ import {
   useState,
 } from "react";
 import { useProfiles } from "@/lib/profiles";
+import { useSettings } from "@/lib/settings";
 import { useVayraAccount, getVayraSupabaseClient } from "@/lib/vayra-account";
 import { useVara } from "@/lib/vara/provider";
-import { provisionCiraProfile } from "./auto-profile";
+import { provisionCiraProfile, sanitizeCiraAvatarKey } from "./auto-profile";
 import {
   CIRA_PRESENCE_EXPIRY_REFRESH_MS,
   hasExpiringCiraPresence,
@@ -83,6 +84,7 @@ export function useCira(): CiraValue {
 
 export function CiraProvider({ children }: { children: React.ReactNode }) {
   const { user } = useVayraAccount();
+  const { settings } = useSettings();
   const { activeProfile } = useProfiles();
   const { activeRoom, refresh: refreshVara } = useVara();
   const inVara = activeRoom !== null;
@@ -105,6 +107,8 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
   const autoProvisionedUserRef = useRef<string | null>(null);
   const activeProfileRef = useRef(activeProfile);
   activeProfileRef.current = activeProfile;
+  const localAvatarRef = useRef<string | null>(activeProfile?.avatar ?? settings.harborAvatar ?? null);
+  localAvatarRef.current = activeProfile?.avatar ?? settings.harborAvatar ?? null;
   const userEmailRef = useRef<string | null>(user?.email ?? null);
   userEmailRef.current = user?.email ?? null;
   const refreshVaraRef = useRef(refreshVara);
@@ -163,6 +167,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
     const load = async () => {
       let profile = await repo.getMe();
       let newlyProvisioned = false;
+      let syncedAvatar = false;
       const uid = userIdRef.current;
       if (!profile && uid && autoProvisionedUserRef.current !== uid) {
         autoProvisionedUserRef.current = uid;
@@ -175,7 +180,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
             localProfileName: activeProfileRef.current?.name,
             email: userEmailRef.current,
             userId: uid,
-            avatar: activeProfileRef.current?.avatar,
+            avatar: localAvatarRef.current,
           });
           newlyProvisioned = true;
         } catch (err) {
@@ -186,6 +191,20 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
           }
         } finally {
           if (repoRef.current === repo) setAutoProvisioning(false);
+        }
+      } else if (profile) {
+        const syncedKey = sanitizeCiraAvatarKey(localAvatarRef.current);
+        if (syncedKey && profile.avatarKey !== syncedKey) {
+          try {
+            profile = await repo.saveProfile({
+              handle: profile.handle,
+              displayName: profile.displayName,
+              avatarKey: syncedKey,
+            });
+            syncedAvatar = true;
+          } catch {
+            // Non-fatal: local avatar fallback still renders immediately for the current user.
+          }
         }
       }
       if (repoRef.current !== repo) return;
@@ -208,7 +227,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
         setGroups(nextGroups);
         setGroupInvitations(nextGroupInvitations);
         setInbox(nextInbox);
-        if (newlyProvisioned) {
+        if (newlyProvisioned || syncedAvatar) {
           void refreshVaraRef.current();
         }
       } else {

@@ -66,9 +66,10 @@ describe("deriveHandleCandidates", () => {
 });
 
 describe("sanitizeCiraAvatarKey", () => {
-  it("keeps valid preset avatar keys and rejects data URIs / URLs", () => {
+  it("keeps valid preset avatar keys, extracts catalog /avatars/<id>.webp keys, and rejects data URIs / URLs", () => {
     expect(sanitizeCiraAvatarKey("preset_01")).toBe("preset_01");
     expect(sanitizeCiraAvatarKey("avatar-fox.svg")).toBe("avatar-fox.svg");
+    expect(sanitizeCiraAvatarKey("/avatars/gandalf.webp")).toBe("gandalf");
     expect(sanitizeCiraAvatarKey("data:image/png;base64,abc")).toBeNull();
     expect(sanitizeCiraAvatarKey("https://example.com/a.png")).toBeNull();
     expect(sanitizeCiraAvatarKey("/local/path.png")).toBeNull();

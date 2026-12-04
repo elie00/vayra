@@ -14,6 +14,7 @@ import { useCira } from "@/lib/cira/provider";
 import { copyText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n";
 import { isMobileDevice } from "@/lib/platform";
+import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { useView } from "@/lib/view";
@@ -113,16 +114,18 @@ function SmallButton({
 function UnifiedIdentityCard() {
   const t = useT();
   const { me } = useCira();
+  const { avatar: selfAvatar } = useSelfIdentity();
   const { setActive } = useSettingsActiveContext();
   const { setView } = useView();
   if (!me) return null;
+  const avatarSrc = selfAvatar ?? (me.avatarKey ? avatarUrl(me.avatarKey) : null);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge-soft bg-canvas/40 px-4 py-3.5">
       <div className="flex min-w-0 items-center gap-3">
         <span className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-elevated ring-1 ring-edge-soft">
-          {me.avatarKey ? (
-            <img src={avatarUrl(me.avatarKey)} alt="" className="h-full w-full object-cover" />
+          {avatarSrc ? (
+            <img src={avatarSrc} alt="" className="h-full w-full object-cover" />
           ) : (
             <CatAvatar className="h-full w-full" />
           )}

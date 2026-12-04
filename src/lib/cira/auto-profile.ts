@@ -118,14 +118,19 @@ export function deriveHandleCandidates(
   return [first, second, third];
 }
 
+const AVATAR_CATALOG_PATH_RX = /^\/avatars\/([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\.webp$/;
+
 /**
  * Returns `avatar` only when it satisfies `cira_profiles_avatar_key_format`
- * (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`). Local `data:` URIs and URLs map to `null`.
+ * (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`). Extracts the ID from `/avatars/<id>.webp`
+ * catalog paths; local `data:` URIs and other URLs map to `null`.
  */
 export function sanitizeCiraAvatarKey(avatar: string | null | undefined): string | null {
   if (typeof avatar !== "string") return null;
   const trimmed = avatar.trim();
-  return AVATAR_KEY_RX.test(trimmed) ? trimmed : null;
+  const catalogMatch = trimmed.match(AVATAR_CATALOG_PATH_RX);
+  const candidate = catalogMatch ? catalogMatch[1] : trimmed;
+  return AVATAR_KEY_RX.test(candidate) ? candidate : null;
 }
 
 export type AutoProvisionInput = {

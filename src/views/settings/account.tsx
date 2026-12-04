@@ -102,7 +102,7 @@ export function AccountStub() {
       await cira.saveProfile({
         handle: normalizedHandle,
         displayName: (displayName || cira.me.displayName).trim().slice(0, 48),
-        avatarKey: cira.me.avatarKey,
+        avatarKey: cira.me.avatarKey ?? sanitizeCiraAvatarKey(effectiveAvatar),
       });
       setEditingHandle(false);
       setHandleNotice({ text: t("Saved"), tone: "ok" });

@@ -3,6 +3,7 @@ import { Check, Copy, Crown, Link2, LogIn, LogOut, Plus, RadioTower, Trash2, Use
 import { CatAvatar } from "@/components/icons/cat-avatar";
 import { avatarUrl } from "@/lib/avatars/url";
 import { useCira } from "@/lib/cira/provider";
+import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { copyText } from "@/lib/clipboard";
 import { confirmDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
@@ -33,6 +34,7 @@ function roomErrorText(t: ReturnType<typeof useT>, error: unknown): string {
 export function SalonsTab() {
   const t = useT();
   const { me, relationships } = useCira();
+  const { avatar: selfAvatar } = useSelfIdentity();
   const {
     repo,
     rooms,
@@ -197,14 +199,20 @@ export function SalonsTab() {
           <div className="flex flex-wrap items-center gap-2">
             {activeRoom.members.map((m) => {
               const memberIsHost = m.userId === activeRoom.hostId;
+              const isSelfMember = Boolean(me && m.userId === me.userId);
+              const memberAvatar = isSelfMember
+                ? selfAvatar ?? (m.avatarKey ? avatarUrl(m.avatarKey) : null)
+                : m.avatarKey
+                  ? avatarUrl(m.avatarKey)
+                  : null;
               return (
                 <div
                   key={m.userId}
                   className="flex items-center gap-2 rounded-full border border-edge-soft bg-canvas/55 py-1 pe-3 ps-1.5 text-[12.5px] text-ink"
                 >
                   <span className="h-6 w-6 overflow-hidden rounded-full bg-elevated">
-                    {m.avatarKey ? (
-                      <img src={avatarUrl(m.avatarKey)} alt="" className="h-full w-full object-cover" />
+                    {memberAvatar ? (
+                      <img src={memberAvatar} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <CatAvatar className="h-full w-full" />
                     )}
