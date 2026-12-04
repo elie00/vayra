@@ -1,4 +1,4 @@
-import { Check, Loader2, Share2 } from "lucide-react";
+import { Loader2, Share2 } from "lucide-react";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import type { EngineStats } from "@/lib/torrent/engine-stats";
@@ -19,10 +19,10 @@ export function P2pStatusChip({
   const { settings } = useSettings();
   const t = useT();
   if (!visible || !stats || !settings.playerP2pChip) return null;
-  const peers = stats.unchoked > 0 ? stats.unchoked : stats.peers;
   const pct = stats.streamLen ? Math.min(100, Math.round((stats.downloaded / stats.streamLen) * 100)) : null;
-  const fullyDownloaded = pct === 100;
-  const connecting = !fullyDownloaded && !stats.sawData && peers === 0 && stats.downloadSpeed === 0;
+  if (pct === 100) return null;
+  const peers = stats.unchoked > 0 ? stats.unchoked : stats.peers;
+  const connecting = !stats.sawData && peers === 0 && stats.downloadSpeed === 0;
 
   return (
     <div
@@ -30,18 +30,14 @@ export function P2pStatusChip({
       role="status"
     >
       <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/8">
-        {fullyDownloaded ? (
-          <Check size={12} strokeWidth={2.8} className="text-emerald-400" />
-        ) : connecting ? (
+        {connecting ? (
           <Loader2 size={11} strokeWidth={2.6} className="animate-spin text-white/70" />
         ) : (
           <Share2 size={11} strokeWidth={2.4} className="text-white/85" />
         )}
       </span>
       <div className="flex items-center gap-2 text-[11.5px] font-semibold leading-none tabular-nums text-white/80">
-        {fullyDownloaded ? (
-          <span>{t("Fully downloaded")}</span>
-        ) : connecting ? (
+        {connecting ? (
           <span>{stats.peerSearchRunning ? t("Finding peers") : t("Connecting")}</span>
         ) : (
           <>
