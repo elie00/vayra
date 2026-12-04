@@ -239,31 +239,33 @@ pub fn install(mpv_ctx: NonNull<mpv_handle>, ns_window_ptr: i64, edr: bool) -> R
 }
 
 pub fn set_hdr_active(active: bool, _bt2020: bool) {
-    let Ok(guard) = slot().lock() else {
-        return;
-    };
-    let Some(embed) = guard.as_ref() else {
-        return;
-    };
-    if !embed.edr {
-        return;
-    }
-    unsafe {
-        let view_as_view: &NSView = embed.view.as_super();
-        let _: () = msg_send![view_as_view, setWantsExtendedDynamicRangeOpenGLSurface: active];
-        if active {
-            let cg = CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearDisplayP3);
-            if !cg.is_null() {
-                let nscs_alloc: *mut AnyObject = msg_send![objc2::class!(NSColorSpace), alloc];
-                let nscs: *mut AnyObject = msg_send![nscs_alloc, initWithCGColorSpace: cg];
-                if !nscs.is_null() {
-                    let _: () = msg_send![&*embed.ns_window, setColorSpace: nscs];
+    {
+        let Ok(guard) = slot().lock() else {
+            return;
+        };
+        let Some(embed) = guard.as_ref() else {
+            return;
+        };
+        if !embed.edr {
+            return;
+        }
+        unsafe {
+            let view_as_view: &NSView = embed.view.as_super();
+            let _: () = msg_send![view_as_view, setWantsExtendedDynamicRangeOpenGLSurface: active];
+            if active {
+                let cg = CGColorSpaceCreateWithName(kCGColorSpaceExtendedLinearDisplayP3);
+                if !cg.is_null() {
+                    let nscs_alloc: *mut AnyObject = msg_send![objc2::class!(NSColorSpace), alloc];
+                    let nscs: *mut AnyObject = msg_send![nscs_alloc, initWithCGColorSpace: cg];
+                    if !nscs.is_null() {
+                        let _: () = msg_send![&*embed.ns_window, setColorSpace: nscs];
+                    }
+                    CGColorSpaceRelease(cg);
                 }
-                CGColorSpaceRelease(cg);
+            } else {
+                let nil: *mut AnyObject = std::ptr::null_mut();
+                let _: () = msg_send![&*embed.ns_window, setColorSpace: nil];
             }
-        } else {
-            let nil: *mut AnyObject = std::ptr::null_mut();
-            let _: () = msg_send![&*embed.ns_window, setColorSpace: nil];
         }
     }
     schedule_redraw();
@@ -360,26 +362,28 @@ pub fn make_resizable(ns_window_ptr: i64) -> Result<(), String> {
 pub fn resize_to(x: f64, y: f64, w: f64, h: f64) -> Result<(), String> {
     let _mtm = MainThreadMarker::new()
         .ok_or_else(|| "resize_to must run on main thread".to_string())?;
-    let guard = slot().lock().map_err(|e| format!("slot lock: {}", e))?;
-    let Some(embed) = guard.as_ref() else {
-        return Ok(());
-    };
-    unsafe {
-        let view_as_view: &NSView = embed.view.as_super();
-        let parent = view_as_view
-            .superview()
-            .ok_or_else(|| "GL view has no superview".to_string())?;
-        let parent_h = parent.bounds().size.height;
-        let flipped_y = parent_h - y - h;
-        let frame = objc2_foundation::NSRect {
-            origin: objc2_foundation::NSPoint { x, y: flipped_y },
-            size: objc2_foundation::NSSize { width: w, height: h },
+    {
+        let guard = slot().lock().map_err(|e| format!("slot lock: {}", e))?;
+        let Some(embed) = guard.as_ref() else {
+            return Ok(());
         };
-        view_as_view.setFrame(frame);
-        let mask: usize = 0;
-        let _: () = msg_send![view_as_view, setAutoresizingMask: mask];
-        if let Some(gl_ctx) = embed.view.openGLContext() {
-            let _: () = msg_send![&*gl_ctx, update];
+        unsafe {
+            let view_as_view: &NSView = embed.view.as_super();
+            let parent = view_as_view
+                .superview()
+                .ok_or_else(|| "GL view has no superview".to_string())?;
+            let parent_h = parent.bounds().size.height;
+            let flipped_y = parent_h - y - h;
+            let frame = objc2_foundation::NSRect {
+                origin: objc2_foundation::NSPoint { x, y: flipped_y },
+                size: objc2_foundation::NSSize { width: w, height: h },
+            };
+            view_as_view.setFrame(frame);
+            let mask: usize = 0;
+            let _: () = msg_send![view_as_view, setAutoresizingMask: mask];
+            if let Some(gl_ctx) = embed.view.openGLContext() {
+                let _: () = msg_send![&*gl_ctx, update];
+            }
         }
     }
     schedule_redraw();
@@ -433,11 +437,7 @@ pub fn render_now() -> Result<(), String> {
     Ok(())
 }
 
-pub fn uninstall() -> Result<(), String> {
-    let mut guard = slot().lock().map_err(|e| format!("slot lock: {}", e))?;
-    let Some(embed) = guard.take() else {
-        return Ok(());
-    };
+fn cleanup_embed_on_main(embed: Embed) {
     unsafe {
         let view_as_view: &NSView = embed.view.as_super();
         view_as_view.removeFromSuperview();
@@ -452,6 +452,31 @@ pub fn uninstall() -> Result<(), String> {
         }
     }
     eprintln!("[harbor::mpv_mac] uninstalled");
+}
+
+pub fn uninstall() -> Result<(), String> {
+    let embed = {
+        let mut guard = slot().lock().map_err(|e| format!("slot lock: {}", e))?;
+        guard.take()
+    };
+    let Some(embed) = embed else {
+        return Ok(());
+    };
+    if MainThreadMarker::new().is_some() {
+        cleanup_embed_on_main(embed);
+    } else {
+        extern "C" fn cleanup_cb(ctx: *mut c_void) {
+            if ctx.is_null() {
+                return;
+            }
+            let boxed = unsafe { Box::from_raw(ctx as *mut Embed) };
+            cleanup_embed_on_main(*boxed);
+        }
+        let ptr = Box::into_raw(Box::new(embed)) as *mut c_void;
+        unsafe {
+            dispatch_async_f(main_queue(), ptr, cleanup_cb);
+        }
+    }
     Ok(())
 }
 

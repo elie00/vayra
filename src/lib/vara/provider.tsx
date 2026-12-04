@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -85,15 +86,19 @@ export function VaraProvider({ children }: { children: ReactNode }) {
       return;
     }
     setStatus("loading");
-    void getVayraSupabaseClient().then((nextClient) => {
-      if (cancelled) return;
-      if (!nextClient) {
-        setStatus("unavailable");
-        return;
-      }
-      setClient(nextClient);
-      setRepo(createVaraRepository(nextClient));
-    });
+    void getVayraSupabaseClient()
+      .then((nextClient) => {
+        if (cancelled) return;
+        if (!nextClient) {
+          setStatus("unavailable");
+          return;
+        }
+        setClient(nextClient);
+        setRepo(createVaraRepository(nextClient));
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
     return () => {
       cancelled = true;
     };
@@ -106,13 +111,19 @@ export function VaraProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => transport?.close(), [transport]);
 
+  const repoRef = useRef(repo);
+  repoRef.current = repo;
+  const refreshSeqRef = useRef(0);
+
   const refresh = useCallback(async () => {
     if (!repo) return;
+    const seq = ++refreshSeqRef.current;
     try {
       const [nextRooms, nextInvitations] = await Promise.all([
         repo.listRooms(),
         repo.listInvitations(),
       ]);
+      if (repoRef.current !== repo || seq !== refreshSeqRef.current) return;
       setRooms(nextRooms);
       setInvitations(nextInvitations);
       setActiveRoom((current) =>
@@ -120,6 +131,7 @@ export function VaraProvider({ children }: { children: ReactNode }) {
       );
       setStatus("ready");
     } catch (error) {
+      if (repoRef.current !== repo || seq !== refreshSeqRef.current) return;
       // A signed-in beta account may not have chosen its CIRA handle yet.
       // That is an empty VARA state, not a service failure.
       if (error instanceof VaraError && error.code === "PROFILE_REQUIRED") {
@@ -190,7 +202,16 @@ export function VaraProvider({ children }: { children: ReactNode }) {
     if (!room || !transport || !repo) return;
     setActiveRoom(null);
     transport.leave(room.id);
-    await repo.leaveRoom(room.id);
+    try {
+      await repo.leaveRoom(room.id);
+    } catch (error) {
+      if (repoRef.current === repo) {
+        setActiveRoom(room);
+        transport.join(room.id);
+      }
+      throw error;
+    }
+    if (repoRef.current !== repo) return;
     await refresh();
   }, [activeRoom, transport, repo, refresh]);
 
@@ -199,7 +220,16 @@ export function VaraProvider({ children }: { children: ReactNode }) {
     if (!room || !transport || !repo) return;
     setActiveRoom(null);
     transport.leave(room.id);
-    await repo.closeRoom(room.id);
+    try {
+      await repo.closeRoom(room.id);
+    } catch (error) {
+      if (repoRef.current === repo) {
+        setActiveRoom(room);
+        transport.join(room.id);
+      }
+      throw error;
+    }
+    if (repoRef.current !== repo) return;
     await refresh();
   }, [activeRoom, transport, repo, refresh]);
 

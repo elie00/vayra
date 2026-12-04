@@ -146,8 +146,9 @@ export async function resolveStream(
   const tried: Array<{ slug: string; code: string }> = [];
 
   if (forceP2p && stream.infoHash && engineP2pEligible(stream)) {
-    const direct = await tryTorrentEngine(stream, hint);
+    const direct = await tryTorrentEngine(stream, hint, signal);
     if (direct) return { ok: true, data: direct, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried };
     return { ok: false, code: engineFailureCode(), tried };
   }
 
@@ -191,8 +192,9 @@ export async function resolveStream(
     return { ok: false, code: "no-source", tried };
   }
   if (debrids.length === 0) {
-    const direct = await tryTorrentEngine(stream, hint);
+    const direct = await tryTorrentEngine(stream, hint, signal);
     if (direct) return { ok: true, data: direct, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried };
     return { ok: false, code: engineFailureCode(), tried };
   }
   const sorted = sortDebridsForStream(stream, debrids);
@@ -208,8 +210,9 @@ export async function resolveStream(
   const libMap = (stream as { inLibrary?: Record<string, boolean> }).inLibrary ?? {};
   const anyCached = sorted.some((d) => cachedMap[d.slug] === true || libMap[d.slug] === true);
   if (userCommitted && !anyCached && hasUncachedMarker(stream) && engineP2pEligible(stream)) {
-    const direct = await tryTorrentEngine(stream, hint);
+    const direct = await tryTorrentEngine(stream, hint, signal);
     if (direct) return { ok: true, data: direct, via: "p2p" };
+    if (signal.aborted) return { ok: false, code: "aborted", tried };
   }
   const magnet = magnetFromHash(stream.infoHash);
   if (signal.aborted) {
@@ -229,8 +232,9 @@ export async function resolveStream(
     return { ok: true, data: won.data, via: won.slug };
   }
   if (signal.aborted) return { ok: false, code: "aborted", tried };
-  const direct = await tryTorrentEngine(stream, hint);
+  const direct = await tryTorrentEngine(stream, hint, signal);
   if (direct) return { ok: true, data: direct, via: "p2p" };
+  if (signal.aborted) return { ok: false, code: "aborted", tried };
   if (directTorrentEnabled()) return { ok: false, code: engineFailureCode(), tried };
   return { ok: false, code: tried[tried.length - 1]?.code ?? "all-debrids-failed", tried };
 }
@@ -341,19 +345,42 @@ export async function prewarmLocalEngine(stream: ParsedStream | ScoredStream, hi
   await torrentEnginePreload(added.info_hash, fileIdx);
 }
 
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T | null> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise<T | null>((resolve, reject) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(e);
+      },
+    );
+  });
+}
+
 async function tryLocalEngine(
   stream: ParsedStream | ScoredStream,
   hint?: EpisodeHint,
+  signal?: AbortSignal,
 ): Promise<DirectLink | null> {
-  if (!stream.infoHash || !localTorrentAllowed()) return null;
+  if (signal?.aborted || !stream.infoHash || !localTorrentAllowed()) return null;
   const addIdx = typeof stream.fileIdx === "number" && stream.fileIdx >= 0 ? stream.fileIdx : undefined;
-  const added = await torrentEngineAdd(
-    magnetFromHash(stream.infoHash),
-    trackersFromSources(stream.sources),
-    addIdx,
-    true,
+  const added = await raceAbort(
+    torrentEngineAdd(
+      magnetFromHash(stream.infoHash),
+      trackersFromSources(stream.sources),
+      addIdx,
+      true,
+    ),
+    signal,
   );
-  if (!added || added.files.length === 0) return null;
+  if (!added || added.files.length === 0 || signal?.aborted) return null;
   const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName ?? null;
   let chosenIdx = stream.fileIdx;
   if (chosenIdx == null || chosenIdx < 0) {
@@ -364,7 +391,8 @@ async function tryLocalEngine(
     });
   }
   if (added.started_file_idx !== chosenIdx) {
-    await torrentEngineSelect(added.info_hash, chosenIdx);
+    await raceAbort(torrentEngineSelect(added.info_hash, chosenIdx), signal);
+    if (signal?.aborted) return null;
   }
   const engineUrl = `${added.stream_base}/${added.info_hash.toLowerCase()}/${chosenIdx}`;
   if (fullDownloadEnabled()) startFullDownload(added.info_hash.toLowerCase(), engineUrl);
@@ -380,8 +408,9 @@ async function tryLocalEngine(
 async function tryTorrentEngine(
   stream: ParsedStream | ScoredStream,
   hint?: EpisodeHint,
+  signal?: AbortSignal,
 ): Promise<DirectLink | null> {
-  return tryLocalEngine(stream, hint);
+  return tryLocalEngine(stream, hint, signal);
 }
 
 function engineFailureCode(): string {

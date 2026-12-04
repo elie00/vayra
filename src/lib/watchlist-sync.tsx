@@ -5,17 +5,7 @@ import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { useTrakt } from "@/lib/trakt/provider";
 import { fetchWatchlist as fetchSimklWatchlist } from "@/lib/simkl/watchlist";
 import { useSimkl } from "@/lib/simkl/provider";
-import { setWatchlistAggregate } from "@/lib/watchlist";
-
-const STORE: { stremio: string[]; trakt: string[]; simkl: string[] } = {
-  stremio: [],
-  trakt: [],
-  simkl: [],
-};
-
-function pushAggregate() {
-  setWatchlistAggregate([...STORE.stremio, ...STORE.trakt, ...STORE.simkl]);
-}
+import { setWatchlistSource } from "@/lib/watchlist";
 
 export function WatchlistSync() {
   const { authKey } = useAuth();
@@ -24,8 +14,7 @@ export function WatchlistSync() {
 
   useEffect(() => {
     if (!authKey) {
-      STORE.stremio = [];
-      pushAggregate();
+      setWatchlistSource("stremio", []);
       return;
     }
     let cancelled = false;
@@ -37,8 +26,7 @@ export function WatchlistSync() {
           if (it.removed) continue;
           ids.push(it._id);
         }
-        STORE.stremio = ids;
-        pushAggregate();
+        setWatchlistSource("stremio", ids);
       })
       .catch(() => {});
     return () => {
@@ -48,8 +36,7 @@ export function WatchlistSync() {
 
   useEffect(() => {
     if (!traktConnected) {
-      STORE.trakt = [];
-      pushAggregate();
+      setWatchlistSource("trakt", []);
       return;
     }
     let cancelled = false;
@@ -63,8 +50,7 @@ export function WatchlistSync() {
             ids.push(t.type === "movie" ? `tmdb:movie:${t.ids.tmdb}` : `tmdb:tv:${t.ids.tmdb}`);
           }
         }
-        STORE.trakt = ids;
-        pushAggregate();
+        setWatchlistSource("trakt", ids);
       })
       .catch(() => {});
     return () => {
@@ -74,8 +60,7 @@ export function WatchlistSync() {
 
   useEffect(() => {
     if (!simklConnected) {
-      STORE.simkl = [];
-      pushAggregate();
+      setWatchlistSource("simkl", []);
       return;
     }
     let cancelled = false;
@@ -89,8 +74,7 @@ export function WatchlistSync() {
             ids.push(it.type === "movie" ? `tmdb:movie:${it.ids.tmdb}` : `tmdb:tv:${it.ids.tmdb}`);
           }
         }
-        STORE.simkl = ids;
-        pushAggregate();
+        setWatchlistSource("simkl", ids);
       })
       .catch(() => {});
     return () => {

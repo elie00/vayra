@@ -76,8 +76,25 @@ export function usePipelineResult({
         debridSlugs: debrids.map((d) => d.slug),
         scraperKeys: [],
         filterMode: filterDisabled ? "off" : strictMode ? "strict" : "balanced",
+        preferredLanguages: settings.preferredLanguages,
+        preferredAudioLangs: settings.preferredAudioLangs,
+        requirePreferredLanguage: settings.requirePreferredLanguage,
+        bandwidthMbps: settings.bandwidthMbps,
+        streamSort: settings.streamSort,
+        playerEngine: settings.playerEngine,
       }),
-    [addons, debrids, filterDisabled, strictMode],
+    [
+      addons,
+      debrids,
+      filterDisabled,
+      strictMode,
+      settings.preferredLanguages,
+      settings.preferredAudioLangs,
+      settings.requirePreferredLanguage,
+      settings.bandwidthMbps,
+      settings.streamSort,
+      settings.playerEngine,
+    ],
   );
 
   useEffect(() => {
@@ -173,7 +190,7 @@ export function usePipelineResult({
         setResult(partial);
         setLoading(false);
         setFirstResultAt((prev) => prev ?? performance.now());
-        setPickerCache(meta, episode, partial, configHash);
+        setPickerCache(meta, episode, partial, configHash, false);
       },
     )
       .then((r) => {

@@ -76,4 +76,11 @@ describe("safeFetch on Tauri", () => {
     expect(res.headers.get("content-type")).toBe("video/mp4");
     expect(res.headers.get("content-length")).toBe("536870912");
   });
+
+  it("does not fall back to plugin-http when native fetch times out", async () => {
+    invokeMock.mockRejectedValue(new Error("request timed out after 15000ms"));
+    const { safeFetch } = await import("./safe-fetch");
+    await expect(safeFetch("https://example.com/slow")).rejects.toThrow("timed out");
+    expect(tauriPluginFetchMock).not.toHaveBeenCalled();
+  });
 });

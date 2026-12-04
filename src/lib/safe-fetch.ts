@@ -82,8 +82,30 @@ function abortError(): DOMException {
   return new DOMException("The operation was aborted.", "AbortError");
 }
 
+const TAURI_FETCH_TIMEOUT_MS = 15_000;
+
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === "AbortError";
+}
+
+function isTimeoutError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === "TimeoutError") return true;
+  if (err instanceof Error && /timed?\s*out/i.test(err.message)) return true;
+  return typeof err === "string" && /timed?\s*out/i.test(err);
+}
+
+async function boundedTauriFallback(input: string, init?: RequestInit): Promise<Response> {
+  if (init?.signal?.aborted) throw abortError();
+  const ac = new AbortController();
+  const onOuterAbort = () => ac.abort();
+  init?.signal?.addEventListener("abort", onOuterAbort, { once: true });
+  const timer = globalThis.setTimeout(() => ac.abort(), TAURI_FETCH_TIMEOUT_MS);
+  try {
+    return (await tauriFetchImpl(input, { ...init, signal: ac.signal })) as Response;
+  } finally {
+    globalThis.clearTimeout(timer);
+    init?.signal?.removeEventListener("abort", onOuterAbort);
+  }
 }
 
 function raceWithSignal<T>(
@@ -183,8 +205,8 @@ export const safeFetch: typeof fetch = (input, init) => {
     if (target) {
       if (isIdempotent(init?.method)) {
         return tauriHarborFetch(target, init).catch((err) => {
-          if (isAbortError(err) || init?.signal?.aborted) throw err;
-          return tauriFetchImpl(target, init as RequestInit) as Promise<Response>;
+          if (isAbortError(err) || isTimeoutError(err) || init?.signal?.aborted) throw err;
+          return boundedTauriFallback(target, init);
         });
       }
       return tauriHarborFetch(target, init);

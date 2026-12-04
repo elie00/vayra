@@ -1518,13 +1518,17 @@ pub async fn mpv_gif_stop(out_path: String) -> Result<GifResult, String> {
 
 async fn run_gif_ffmpeg(ffmpeg: &std::path::Path, args: &[&str]) -> Result<(), String> {
     let mut cmd = tokio::process::Command::new(ffmpeg);
+    cmd.kill_on_drop(true);
     cmd.args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
-    let status = cmd.status().await.map_err(|e| format!("spawn ffmpeg: {}", e))?;
+    let status = tokio::time::timeout(Duration::from_secs(120), cmd.status())
+        .await
+        .map_err(|_| "ffmpeg timed out after 120s".to_string())?
+        .map_err(|e| format!("spawn ffmpeg: {}", e))?;
     if !status.success() {
         return Err(format!("ffmpeg exit {:?}", status.code()));
     }
@@ -1711,10 +1715,17 @@ pub async fn mpv_clip_save(
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000);
 
-    let status = cmd
-        .status()
-        .await
-        .map_err(|e| format!("spawn mpv encode: {}", e))?;
+    let status = match tokio::time::timeout(Duration::from_secs(300), cmd.status()).await {
+        Ok(Ok(status)) => status,
+        Ok(Err(e)) => {
+            let _ = std::fs::remove_file(&validated_out);
+            return Err(format!("spawn mpv encode: {}", e));
+        }
+        Err(_) => {
+            let _ = std::fs::remove_file(&validated_out);
+            return Err("clip encode timed out after 300s".to_string());
+        }
+    };
     if !status.success() {
         let _ = std::fs::remove_file(&validated_out);
         return Err(format!("clip encode failed (mpv exit {:?})", status.code()));

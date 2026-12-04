@@ -175,14 +175,15 @@ impl ChromecastConn {
                 job(&device);
             }
         });
-        match ready_rx.recv() {
+        match ready_rx.recv_timeout(std::time::Duration::from_secs(5)) {
             Ok(Ok(())) => Ok(ChromecastConn {
                 host: host.to_string(),
                 port,
                 tx,
             }),
             Ok(Err(e)) => Err(e),
-            Err(e) => Err(format!("cast worker init: {e}")),
+            Err(mpsc::RecvTimeoutError::Timeout) => Err("cast worker init timeout".to_string()),
+            Err(mpsc::RecvTimeoutError::Disconnected) => Err("cast worker init disconnected".to_string()),
         }
     }
 
@@ -213,7 +214,11 @@ where
         let _ = res_tx.send(f(device));
     });
     tx.send(job).map_err(|_| "cast worker gone".to_string())?;
-    res_rx.recv().map_err(|_| "cast worker dropped".to_string())
+    match res_rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(value) => Ok(value),
+        Err(mpsc::RecvTimeoutError::Timeout) => Err("cast worker timeout".to_string()),
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err("cast worker dropped".to_string()),
+    }
 }
 
 // Live status-polling connection, reused across `cast_status` ticks. Kept

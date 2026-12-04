@@ -8,7 +8,14 @@ import { filterLibrary, mergeWatchlist } from "@/lib/watchlist-merge";
 import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { useTrakt } from "@/lib/trakt/provider";
 import type { TraktItem } from "@/lib/trakt/types";
-import { readLocalEntries, removeFromWatchlist, setWatchlistAggregate, subscribeWatchlist, type LocalEntry } from "@/lib/watchlist";
+import {
+  readLocalEntries,
+  removeFromWatchlist,
+  removeFromWatchlistSource,
+  setWatchlistSource,
+  subscribeWatchlist,
+  type LocalEntry,
+} from "@/lib/watchlist";
 
 export function useWatchlistData() {
   const { authKey } = useAuth();
@@ -54,6 +61,7 @@ export function useWatchlistData() {
       try {
         await removeStremioLibraryItem(authKey, stremioId);
         if (wasLocal) removeFromWatchlist(stremioId);
+        removeFromWatchlistSource("stremio", stremioId);
       } catch {
         library(authKey)
           .then((items) => {
@@ -95,17 +103,22 @@ export function useWatchlistData() {
   );
 
   useEffect(() => {
-    const ids = new Set<string>();
-    for (const it of stremio) ids.add(it._id);
+    setWatchlistSource(
+      "stremio",
+      stremio.map((it) => it._id),
+    );
+  }, [stremio]);
+
+  useEffect(() => {
+    const ids: string[] = [];
     for (const t of trakt) {
-      if (t.ids.imdb) ids.add(t.ids.imdb);
+      if (t.ids.imdb) ids.push(t.ids.imdb);
       if (t.ids.tmdb) {
-        ids.add(t.type === "movie" ? `tmdb:movie:${t.ids.tmdb}` : `tmdb:tv:${t.ids.tmdb}`);
+        ids.push(t.type === "movie" ? `tmdb:movie:${t.ids.tmdb}` : `tmdb:tv:${t.ids.tmdb}`);
       }
     }
-    for (const e of localEntries) ids.add(e.id);
-    setWatchlistAggregate(ids);
-  }, [stremio, trakt, localEntries]);
+    setWatchlistSource("trakt", ids);
+  }, [trakt]);
 
   return { merged, handleRemove, authKey, trakt, traktConnected, traktStatus, localEntries, rawCount };
 }
