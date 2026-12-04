@@ -203,9 +203,11 @@ export function Home({ active = true }: { active?: boolean }) {
         }
       }
       if (cancelled) return;
-      if (!isClassic) {
+      if (!isClassic && !(diagnostics.failed && built.rows.length === 0 && rowsRef.current.length > 0)) {
         setRows(mergeRows(built.rows, []));
-        setHeroPool(built.hero);
+        if (built.hero.length > 0 || !diagnostics.failed) {
+          setHeroPool(built.hero);
+        }
       }
 
       const addons = await addonsPromise;
@@ -214,7 +216,9 @@ export function Home({ active = true }: { active?: boolean }) {
         ? addons
         : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
       const merged = mergeRows(built.rows, filtered, { dedup: dedupRows });
-      setRows(merged);
+      if (!(diagnostics.failed && merged.length === 0 && rowsRef.current.length > 0)) {
+        setRows(merged);
+      }
       setHydratedFromSnapshot(false);
       if (!diagnostics.failed && (merged.length > 0 || built.hero.length > 0)) {
         writeHomeSnapshot(currentSettings, uiLang, merged, built.hero, { userId: user?._id, authKey });

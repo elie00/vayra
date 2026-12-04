@@ -6,7 +6,7 @@ export function ViewLoading() {
   const [visible, setVisible] = useState(false);
   const t = useT();
   useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), 250);
+    const timer = window.setTimeout(() => setVisible(true), 120);
     return () => window.clearTimeout(timer);
   }, []);
   if (!visible) return null;

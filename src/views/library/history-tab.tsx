@@ -1,6 +1,7 @@
 import { Clock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { readLibrarySnapshot, writeLibrarySnapshot } from "@/views/home/home-snapshot";
 import {
   episodeFromVideoId,
   library,
@@ -43,29 +44,49 @@ type HistoryView = "posters" | "episodes";
 export function HistoryTab() {
   const t = useT();
   const { setView: navigateView } = useView();
-  const { authKey } = useAuth();
+  const { authKey, user } = useAuth();
   const { settings } = useSettings();
   const { isConnected: traktConnected } = useTrakt();
-  const [stremio, setStremio] = useState<LibraryItem[]>([]);
+  const [stremio, setStremio] = useState<LibraryItem[]>(() => {
+    if (!authKey) return [];
+    const snap = readLibrarySnapshot(user?._id);
+    return snap ? filterHistory(snap) : [];
+  });
+  const [stremioLoading, setStremioLoading] = useState(() => {
+    if (!authKey) return false;
+    return !readLibrarySnapshot(user?._id);
+  });
   const [trakt, setTrakt] = useState<HistoryItem[]>([]);
   const [traktStatus, setTraktStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
   useEffect(() => {
     if (!authKey) {
       setStremio([]);
+      setStremioLoading(false);
       return;
     }
     let cancelled = false;
+    const snap = readLibrarySnapshot(user?._id);
+    if (snap) {
+      setStremio(filterHistory(snap));
+      setStremioLoading(false);
+    } else {
+      setStremioLoading(true);
+    }
     library(authKey)
       .then((items) => {
         if (cancelled) return;
+        writeLibrarySnapshot(user?._id, items);
         setStremio(filterHistory(items));
+        setStremioLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setStremioLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [authKey]);
+  }, [authKey, user?._id]);
 
   const handleRemove = useCallback(
     async (stremioId: string) => {
@@ -128,6 +149,7 @@ export function HistoryTab() {
     } catch {}
   }, []);
   const counts = useMemo(() => countByType(merged), [merged]);
+  const initialLoading = merged.length === 0 && (stremioLoading || (traktConnected && traktStatus === "loading"));
   const visible = useMemo(() => applyFilter(merged, type, query), [merged, type, query]);
   const groups = useMemo(() => {
     if (settings.librarySort !== "recent") return sortedGroups(visible, settings.librarySort);
@@ -189,7 +211,17 @@ export function HistoryTab() {
           {traktConnected && traktStatus === "loading" ? t(" · Syncing Trakt…") : ""}
         </span>
       </div>
-      {merged.length === 0 ? (
+      {initialLoading ? (
+        <div role="status" aria-label={t("Loading…")} className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              aria-hidden
+              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge-soft/60"
+            />
+          ))}
+        </div>
+      ) : merged.length === 0 ? (
         <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
             <Clock size={24} strokeWidth={1.7} />

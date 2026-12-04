@@ -16,13 +16,26 @@ import {
   subscribeWatchlist,
   type LocalEntry,
 } from "@/lib/watchlist";
+import { readLibrarySnapshot, writeLibrarySnapshot } from "@/views/home/home-snapshot";
 
 export function useWatchlistData() {
-  const { authKey } = useAuth();
+  const { authKey, user } = useAuth();
   const { settings } = useSettings();
   const { isConnected: traktConnected } = useTrakt();
-  const [stremio, setStremio] = useState<LibraryItem[]>([]);
-  const [rawCount, setRawCount] = useState(0);
+  const [stremio, setStremio] = useState<LibraryItem[]>(() => {
+    if (!authKey) return [];
+    const snap = readLibrarySnapshot(user?._id);
+    return snap ? filterLibrary(snap, settings.libraryBookmarkedOnly) : [];
+  });
+  const [rawCount, setRawCount] = useState(() => {
+    if (!authKey) return 0;
+    const snap = readLibrarySnapshot(user?._id);
+    return snap ? snap.filter((i) => !i.removed).length : 0;
+  });
+  const [stremioLoading, setStremioLoading] = useState(() => {
+    if (!authKey) return false;
+    return !readLibrarySnapshot(user?._id);
+  });
   const [trakt, setTrakt] = useState<TraktItem[]>([]);
   const [localEntries, setLocalEntries] = useState<LocalEntry[]>(() => readLocalEntries());
   const [traktStatus, setTraktStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -38,19 +51,34 @@ export function useWatchlistData() {
   }, []);
 
   useEffect(() => {
-    if (!authKey) return;
+    if (!authKey) {
+      setStremioLoading(false);
+      return;
+    }
     let cancelled = false;
+    const snap = readLibrarySnapshot(user?._id);
+    if (snap) {
+      setRawCount(snap.filter((i) => !i.removed).length);
+      setStremio(filterLibrary(snap, settings.libraryBookmarkedOnly));
+      setStremioLoading(false);
+    } else {
+      setStremioLoading(true);
+    }
     library(authKey)
       .then((items) => {
         if (cancelled) return;
+        writeLibrarySnapshot(user?._id, items);
         setRawCount(items.filter((i) => !i.removed).length);
         setStremio(filterLibrary(items, settings.libraryBookmarkedOnly));
+        setStremioLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setStremioLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [authKey, settings.libraryBookmarkedOnly]);
+  }, [authKey, user?._id, settings.libraryBookmarkedOnly]);
 
   const handleRemove = useCallback(
     async (stremioId: string) => {
@@ -120,5 +148,5 @@ export function useWatchlistData() {
     setWatchlistSource("trakt", ids);
   }, [trakt]);
 
-  return { merged, handleRemove, authKey, trakt, traktConnected, traktStatus, localEntries, rawCount };
+  return { merged, handleRemove, authKey, trakt, traktConnected, traktStatus, localEntries, rawCount, stremioLoading };
 }

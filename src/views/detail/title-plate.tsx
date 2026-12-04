@@ -26,23 +26,16 @@ function LogoLayer({
       }}
       onLoad={done}
       onError={onFailed}
-      className={`absolute bottom-0 start-0 max-h-[112px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_8px_28px_rgba(0,0,0,0.55)] transition-opacity duration-500 ${loaded ? "opacity-100" : "opacity-0"}`}
+      className={`absolute bottom-0 start-0 max-h-[112px] w-auto max-w-[420px] object-contain object-left rtl:object-right drop-shadow-[0_8px_28px_rgba(0,0,0,0.55)] transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
     />
   );
 }
 
-export function TitlePlate({ title, logo, loading }: { title: string; logo?: string; loading: boolean }) {
+export function TitlePlate({ title, logo }: { title: string; logo?: string; loading?: boolean }) {
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const active = logo && !failed.has(logo) ? logo : undefined;
-  const [layers, setLayers] = useState<{ id: number; url: string }[]>([]);
+  const [layers, setLayers] = useState<{ id: number; url: string; ready?: boolean }[]>([]);
   const nextId = useRef(0);
-  const [settled, setSettled] = useState(false);
-
-  useEffect(() => {
-    setSettled(false);
-    const timer = setTimeout(() => setSettled(true), 700);
-    return () => clearTimeout(timer);
-  }, [title]);
 
   useEffect(() => {
     if (!active) {
@@ -50,24 +43,23 @@ export function TitlePlate({ title, logo, loading }: { title: string; logo?: str
       return;
     }
     setLayers((prev) =>
-      prev[prev.length - 1]?.url === active ? prev : [...prev, { id: nextId.current++, url: active }],
+      prev[prev.length - 1]?.url === active ? prev : [...prev, { id: nextId.current++, url: active, ready: false }],
     );
   }, [active]);
 
   const settle = (id: number) =>
     setLayers((prev) => {
       const idx = prev.findIndex((l) => l.id === id);
-      return idx > 0 ? prev.slice(idx) : prev;
+      const sliced = idx > 0 ? prev.slice(idx) : prev;
+      return sliced.map((l) => (l.id === id ? { ...l, ready: true } : l));
     });
 
-  const hasLogo = layers.length > 0;
-
-  if (loading && !hasLogo) return <div className="min-h-[108px]" />;
+  const hasReadyLogo = layers.some((l) => l.ready);
 
   return (
     <div className="relative flex min-h-[108px] flex-col justify-end">
       <h1
-        className={`font-display text-[clamp(38px,4.4vw,64px)] font-semibold leading-[1.03] tracking-[-0.03em] text-ink transition-opacity duration-500 ${!hasLogo && settled ? "opacity-100" : "opacity-0"}`}
+        className={`font-display text-[clamp(38px,4.4vw,64px)] font-semibold leading-[1.03] tracking-[-0.03em] text-ink transition-opacity duration-300 ${hasReadyLogo ? "opacity-0" : "opacity-100"}`}
       >
         {title}
       </h1>

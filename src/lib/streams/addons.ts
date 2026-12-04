@@ -35,13 +35,22 @@ export type StreamRequest = {
   ids: string[];
 };
 
+export type AddonFetchProgress = {
+  responded: number;
+  total: number;
+};
+
 export async function fetchAddonStreams(
   addons: Addon[],
   req: StreamRequest,
   signal: AbortSignal,
-  onPartial?: (current: Stream[]) => void,
+  onPartial?: (current: Stream[], progress: AddonFetchProgress) => void,
   onFastDone?: (current: Stream[]) => void,
 ): Promise<Stream[]> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (onPartial) onPartial([], { responded: 0, total: 0 });
+    return [];
+  }
   const namedTasks: Array<{ name: string; slow: boolean; p: Promise<Stream[]> }> = [];
   const skipped: string[] = [];
   for (let i = 0; i < addons.length; i++) {
@@ -72,15 +81,20 @@ export async function fetchAddonStreams(
   console.info(`[addons] querying ${namedTasks.length}: ${namedTasks.map((t) => t.name).join(", ")}`);
 
   const accumulated: Stream[] = [];
+  let responded = 0;
+  const total = namedTasks.length;
   const wrapped = namedTasks.map(({ name, slow, p }) => {
     const settled = p
       .then((streams) => {
         console.info(`[addons] ${name}: ${streams.length} streams`);
         accumulated.push(...streams);
-        if (onPartial) onPartial(accumulated.slice());
       })
       .catch((e) => {
         if (!signal.aborted) dwarn(`[addons] ${name} failed`, e);
+      })
+      .finally(() => {
+        responded += 1;
+        if (onPartial && !signal.aborted) onPartial(accumulated.slice(), { responded, total });
       });
     return { slow, settled };
   });

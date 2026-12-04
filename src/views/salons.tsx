@@ -16,8 +16,8 @@ export function SalonsView({ active }: { active: boolean }) {
   const scrollRef = useRef<HTMLElement>(null);
   useScrollMemory("salons", scrollRef, active);
 
-  const { status, me, autoProvisioning, retryProvision, inbox } = useCira();
-  const { invitations, activeRoom } = useVara();
+  const { status, me, autoProvisioning, retryProvision, inbox, refresh: refreshCira } = useCira();
+  const { status: varaStatus, invitations, activeRoom, refresh: refreshVara } = useVara();
   const { openSettings, canGoBack, goBack, meta } = useView();
   const [tab, setTab] = useState<SalonsSubTab>("rooms");
   const backLabel = meta ? t("Back to {title}", { title: meta.name }) : t("common.back");
@@ -150,10 +150,43 @@ export function SalonsView({ active }: { active: boolean }) {
               {t("Circle settings")}
             </button>
           </section>
+        ) : status === "error" || (status === "ready" && varaStatus === "error") ? (
+          <section
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-danger/35 bg-danger/10 p-5"
+          >
+            <div className="flex flex-col gap-1">
+              <h2 className="text-[15px] font-semibold text-ink">
+                {t("Could not load Watch Rooms")}
+              </h2>
+              <p className="text-[13px] text-ink-muted">
+                {t("Check your connection and try again.")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void refreshCira();
+                void refreshVara();
+              }}
+              className="mac-secondary-button"
+            >
+              {t("Try again")}
+            </button>
+          </section>
         ) : status === "loading" || (!me && autoProvisioning) ? (
-          <p className="text-[13.5px] text-ink-subtle">
-            {autoProvisioning ? t("Setting up your VAYRA identity…") : t("Loading…")}
-          </p>
+          <div role="status" className="grid gap-4 sm:grid-cols-2" aria-label={t("Loading…")}>
+            <p className="col-span-full text-[13.5px] text-ink-subtle">
+              {autoProvisioning ? t("Setting up your VAYRA identity…") : t("Loading…")}
+            </p>
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="h-28 animate-pulse rounded-2xl border border-edge-soft bg-elevated/40"
+              />
+            ))}
+          </div>
         ) : !me ? (
           <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-edge-soft bg-elevated/40 p-5">
             <p className="text-[13px] text-ink-muted">

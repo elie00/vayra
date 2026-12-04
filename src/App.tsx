@@ -22,7 +22,8 @@ import { hasNativeDesktopUx, isMacDesktop, isMobileDevice, isMobileTauri, isWeb 
 import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
-import { HarborErrorBoundary } from "@/components/error-boundary";
+import { HarborErrorBoundary, SectionErrorBoundary } from "@/components/error-boundary";
+import { ErrorView } from "@/components/error-view";
 import { CurfewGuard } from "@/components/curfew-guard";
 import { CustomHoverCssMount } from "@/components/custom-hover-css-mount";
 import { CustomCodeMount } from "@/components/custom-code-mount";
@@ -112,7 +113,6 @@ const TogetherLeaveForLiveModal = lazy(() => import("@/components/together-leave
 const PrivateBetaLaunchModal = lazy(() => import("@/components/private-beta-launch-modal").then((m) => ({ default: m.PrivateBetaLaunchModal })));
 const ThemeBackdrop = lazy(() => import("@/components/theme-backdrop").then((m) => ({ default: m.ThemeBackdrop })));
 const MemoryHud = lazy(() => import("@/components/memory-hud").then((m) => ({ default: m.MemoryHud })));
-const ErrorView = lazy(() => import("@/components/error-view").then((m) => ({ default: m.ErrorView })));
 
 const importAnime = () => import("@/views/anime");
 const importCalendar = () => import("@/views/calendar");
@@ -360,9 +360,7 @@ export function App() {
                         <UpdateRoot />
                       </Suspense>
                     </HarborErrorBoundary>
-                    <Suspense fallback={null}>
-                      <ErrorView />
-                    </Suspense>
+                    <ErrorView />
                     <DevErrorTrigger />
                   </TopRankModalProvider>
                 </ContextMenuProvider>
@@ -1143,20 +1141,26 @@ function Shell() {
       {!playerActive && !macFullscreen && <WindowResizeEdges />}
       <div className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${playerActive ? "invisible" : ""}`}>
         {Object.entries(primaryViewMounts).map(([view, mount]) => (
-          <Fragment key={view}>{mount}</Fragment>
+          <Fragment key={view}>
+            {mount ? <SectionErrorBoundary label={view}>{mount}</SectionErrorBoundary> : null}
+          </Fragment>
         ))}
         {queueAlive && (
           <div className={layer(queueTop)}>
-            <Suspense fallback={null}>
-              <QueueView />
-            </Suspense>
+            <SectionErrorBoundary label="Queue">
+              <Suspense fallback={<ViewLoading />}>
+                <QueueView />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {serviceAlive && service && (
           <div className={layer(serviceTop)}>
-            <Suspense fallback={null}>
-              <ServiceView key={service} service={service} />
-            </Suspense>
+            <SectionErrorBoundary label="Service" resetKey={service}>
+              <Suspense fallback={<ViewLoading />}>
+                <ServiceView key={service} service={service} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {detailAlive && meta && (
@@ -1165,98 +1169,120 @@ function Shell() {
             aria-hidden={detailBehindPicker ? "true" : undefined}
             inert={detailBehindPicker || undefined}
           >
-            <Suspense fallback={null}>
-              {kid ? (
-                <KidsDetailView key={`kid-meta-${meta.id}`} meta={meta} episodeHint={metaEpisodeHint ?? undefined} />
-              ) : (
-                <DetailView key={`meta-${meta.id}`} meta={meta} liveContext={metaLiveContext} episodeHint={metaEpisodeHint ?? undefined} />
-              )}
-            </Suspense>
+            <SectionErrorBoundary label={meta.name} resetKey={meta.id}>
+              <Suspense fallback={<ViewLoading />}>
+                {kid ? (
+                  <KidsDetailView key={`kid-meta-${meta.id}`} meta={meta} episodeHint={metaEpisodeHint ?? undefined} />
+                ) : (
+                  <DetailView key={`meta-${meta.id}`} meta={meta} liveContext={metaLiveContext} episodeHint={metaEpisodeHint ?? undefined} />
+                )}
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {personAlive && personId !== null && (
           <div className={layer(personTop)}>
-            <Suspense fallback={null}>
-              <PersonView key={`person-${personId}`} personId={personId} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={String(personId)}>
+              <Suspense fallback={<ViewLoading />}>
+                <PersonView key={`person-${personId}`} personId={personId} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {collectionAlive && collectionId !== null && (
           <div className={layer(collectionTop)}>
-            <Suspense fallback={null}>
-              <CollectionView key={`collection-${collectionId}`} collectionId={collectionId} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={String(collectionId)}>
+              <Suspense fallback={<ViewLoading />}>
+                <CollectionView key={`collection-${collectionId}`} collectionId={collectionId} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {episodeDetailAlive && episodeDetail && (
           <div className={layer(episodeDetailTop)}>
-            <Suspense fallback={null}>
-              <EpisodeDetailView
-                key={`episode-${episodeDetail.seriesId}-${episodeDetail.season}-${episodeDetail.episode}`}
-                seriesId={episodeDetail.seriesId}
-                season={episodeDetail.season}
-                episode={episodeDetail.episode}
-                seriesMeta={episodeDetail.seriesMeta}
-              />
-            </Suspense>
+            <SectionErrorBoundary resetKey={`${episodeDetail.seriesId}-${episodeDetail.season}-${episodeDetail.episode}`}>
+              <Suspense fallback={<ViewLoading />}>
+                <EpisodeDetailView
+                  key={`episode-${episodeDetail.seriesId}-${episodeDetail.season}-${episodeDetail.episode}`}
+                  seriesId={episodeDetail.seriesId}
+                  season={episodeDetail.season}
+                  episode={episodeDetail.episode}
+                  seriesMeta={episodeDetail.seriesMeta}
+                />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {matchDetailAlive && matchDetailGame && (
           <div className={layer(matchDetailTop)}>
-            <Suspense fallback={null}>
-              <MatchDetailView key={`match-${matchDetailGame.id}`} game={matchDetailGame} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={String(matchDetailGame.id)}>
+              <Suspense fallback={<ViewLoading />}>
+                <MatchDetailView key={`match-${matchDetailGame.id}`} game={matchDetailGame} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {filterAlive && filter && (
           <div className={layer(filterTop)}>
-            <Suspense fallback={null}>
-              <FilterView key={filterReactKey(filter)} filter={filter} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={filterReactKey(filter)}>
+              <Suspense fallback={<ViewLoading />}>
+                <FilterView key={filterReactKey(filter)} filter={filter} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {gridAlive && grid && (
           <div className={layer(gridTop)}>
-            <Suspense fallback={null}>
-              <GridView key={`grid-${grid.title}`} grid={grid} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={grid.title}>
+              <Suspense fallback={<ViewLoading />}>
+                <GridView key={`grid-${grid.title}`} grid={grid} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {collectionsIndexAlive && (
           <div className={layer(collectionsIndexTop)}>
-            <Suspense fallback={null}>
-              <CollectionsView />
-            </Suspense>
+            <SectionErrorBoundary>
+              <Suspense fallback={<ViewLoading />}>
+                <CollectionsView />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {awardAlive && awardType && (
           <div className={layer(awardTop)}>
-            <Suspense fallback={null}>
-              <AwardView key={`award-${awardType}`} awardType={awardType} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={awardType}>
+              <Suspense fallback={<ViewLoading />}>
+                <AwardView key={`award-${awardType}`} awardType={awardType} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {animeAwardAlive && animeAwardSource && (
           <div className={layer(animeAwardTop)}>
-            <Suspense fallback={null}>
-              <AnimeAwardView key={`anime-award-${animeAwardSource}`} sourceId={animeAwardSource} />
-            </Suspense>
+            <SectionErrorBoundary resetKey={animeAwardSource}>
+              <Suspense fallback={<ViewLoading />}>
+                <AnimeAwardView key={`anime-award-${animeAwardSource}`} sourceId={animeAwardSource} />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {pickerAlive && picker && (
           <div className={layer(pickerTop)}>
-            <Suspense fallback={null}>
-              <PlayPicker
-                key={`picker-${picker.meta.id}-${picker.episode?.season ?? ""}-${picker.episode?.episode ?? ""}-${picker.attempt ?? 0}-${picker.intent ?? "play"}`}
-                meta={picker.meta}
-                episode={picker.episode}
-                autoPlay={picker.intent === "play" || picker.intent == null ? picker.autoPlay : false}
-                attempt={picker.attempt}
-                intent={picker.intent}
-                resume={picker.resume}
-                seasonEpisodes={picker.seasonEpisodes}
-              />
-            </Suspense>
+            <SectionErrorBoundary label={picker.meta.name} resetKey={`${picker.meta.id}-${picker.attempt ?? 0}`}>
+              <Suspense fallback={<ViewLoading />}>
+                <PlayPicker
+                  key={`picker-${picker.meta.id}-${picker.episode?.season ?? ""}-${picker.episode?.episode ?? ""}-${picker.attempt ?? 0}-${picker.intent ?? "play"}`}
+                  meta={picker.meta}
+                  episode={picker.episode}
+                  autoPlay={picker.intent === "play" || picker.intent == null ? picker.autoPlay : false}
+                  attempt={picker.attempt}
+                  intent={picker.intent}
+                  resume={picker.resume}
+                  seasonEpisodes={picker.seasonEpisodes}
+                />
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         )}
         {pickerTop && !themeHasTopbar && (
@@ -1277,9 +1303,11 @@ function Shell() {
         )}
       </div>
       {player && (
-        <Suspense fallback={null}>
-          <PlayerView key={player.meta.id.startsWith("iptv:") ? "player-live" : `player-${player.meta.id}`} src={player} />
-        </Suspense>
+        <SectionErrorBoundary label={player.meta.name} resetKey={player.meta.id}>
+          <Suspense fallback={<ViewLoading />}>
+            <PlayerView key={player.meta.id.startsWith("iptv:") ? "player-live" : `player-${player.meta.id}`} src={player} />
+          </Suspense>
+        </SectionErrorBoundary>
       )}
       <CustomCodeMount />
       <WebhookLoopMount />

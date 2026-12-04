@@ -95,6 +95,8 @@ export function SeriesEpisodes({
   );
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [episodeError, setEpisodeError] = useState(false);
+  const [episodeRetry, setEpisodeRetry] = useState(0);
   const { traktWatched, simklWatched } = useWatchedSets({
     traktConnected,
     simklConnected,
@@ -153,29 +155,38 @@ export function SeriesEpisodes({
     const cached = cache.current.get(active);
     if (cached) {
       setEpisodes(cached);
+      setEpisodeError(false);
       setLoading(false);
       return;
     }
     setLoading(true);
-    tmdbSeasonEpisodes(settings.tmdbKey, tvId, active).then((eps) => {
-      if (cancelled) return;
-      if (eps.length > 0) {
-        const m = cache.current;
-        m.delete(active);
-        m.set(active, eps);
-        while (m.size > 2) {
-          const oldest = m.keys().next().value;
-          if (oldest === undefined) break;
-          m.delete(oldest);
+    setEpisodeError(false);
+    tmdbSeasonEpisodes(settings.tmdbKey, tvId, active)
+      .then((eps) => {
+        if (cancelled) return;
+        if (eps.length > 0) {
+          const m = cache.current;
+          m.delete(active);
+          m.set(active, eps);
+          while (m.size > 2) {
+            const oldest = m.keys().next().value;
+            if (oldest === undefined) break;
+            m.delete(oldest);
+          }
         }
-      }
-      setEpisodes(eps);
-      setLoading(false);
-    });
+        setEpisodes(eps);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setEpisodes([]);
+        setEpisodeError(true);
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [tvId, active, settings.tmdbKey]);
+  }, [tvId, active, settings.tmdbKey, episodeRetry]);
 
   const enrichedBase = useEpisodeEnrich({
     episodes,
@@ -386,7 +397,23 @@ export function SeriesEpisodes({
 
       {!altActive && loading && <EpisodeGridSkeleton />}
 
-      {!altActive && !loading && enrichedEpisodes.length === 0 && (
+      {!altActive && !loading && episodeError && enrichedEpisodes.length === 0 && (
+        <div
+          role="alert"
+          className="vayra-surface flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+        >
+          <p className="text-[13.5px] text-ink-muted">{t("Could not load episodes. Check your connection and try again.")}</p>
+          <button
+            type="button"
+            onClick={() => setEpisodeRetry((n) => n + 1)}
+            className="mac-secondary-button shrink-0"
+          >
+            {t("Try again")}
+          </button>
+        </div>
+      )}
+
+      {!altActive && !loading && !episodeError && enrichedEpisodes.length === 0 && (
         <CinemetaFallback meta={meta} videos={cinemetaVideos} season={active} />
       )}
 

@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { buildPickerConfigHash, clearOnePickerCache, getPickerCache, setPickerCache } from "@/lib/picker-cache";
 import { useSettings } from "@/lib/settings";
 import { readPlayback } from "@/lib/playback-history";
-import { runPipeline, type PipelineResult } from "@/lib/streams/pipeline";
+import { runPipeline, type PipelineProgress, type PipelineResult } from "@/lib/streams/pipeline";
 import { clearAddonStreamCache } from "@/lib/streams/addons";
 import type { Stream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
@@ -43,6 +43,7 @@ export function usePipelineResult({
   const [firstResultAt, setFirstResultAt] = useState<number | null>(null);
   const [autoSettleReady, setAutoSettleReady] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
+  const [addonProgress, setAddonProgress] = useState<PipelineProgress | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   const embedded = useMemo<Stream[]>(() => {
@@ -108,11 +109,13 @@ export function usePipelineResult({
       setFirstResultAt(performance.now());
       setAutoSettleReady(true);
       setResolveError(null);
+      setAddonProgress(null);
       return () => ac.abort();
     }
     setLoading(true);
     setResult(null);
     setResolveError(null);
+    setAddonProgress(null);
     setPipelineDone(false);
     setFirstResultAt(null);
     setAutoSettleReady(false);
@@ -183,8 +186,9 @@ export function usePipelineResult({
         },
       },
       ac.signal,
-      (partial) => {
+      (partial, progress) => {
         if (ac.signal.aborted) return;
+        if (progress) setAddonProgress(progress);
         if (partial.picker.all.length === 0) return;
         stampAddonOrder(partial.picker.all, partial.raw.addon);
         setResult(partial);
@@ -225,6 +229,7 @@ export function usePipelineResult({
     firstResultAt,
     autoSettleReady,
     resolveError,
+    addonProgress,
     refresh,
     setResult,
     setLoading,

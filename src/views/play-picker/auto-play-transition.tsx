@@ -4,6 +4,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { consumeRecentStubEvent } from "@/lib/dead-streams";
 import { useT } from "@/lib/i18n";
 import { useActiveKid } from "@/lib/profiles";
+import type { PipelineProgress } from "@/lib/streams/pipeline";
 import { type PlayEpisode } from "@/lib/view";
 import { LogoOrText } from "./logo-or-text";
 
@@ -12,6 +13,7 @@ export function AutoPlayTransition({
   episode,
   resolving,
   attemptIdx,
+  progress,
   onCancel,
   download = false,
 }: {
@@ -19,10 +21,10 @@ export function AutoPlayTransition({
   episode?: PlayEpisode;
   resolving: boolean;
   attemptIdx?: number;
+  progress?: PipelineProgress | null;
   onCancel: () => void;
   download?: boolean;
 }) {
-  void resolving;
   const t = useT();
   const kid = useActiveKid();
   const backdrop = episode?.still || meta.background || meta.poster;
@@ -110,9 +112,16 @@ export function AutoPlayTransition({
           caption={
             download
               ? t("Preparing download")
-              : attemptIdx && attemptIdx > 0
-                ? t("Trying source {n}", { n: attemptIdx + 1 })
-                : t("Connecting")
+              : resolving
+                ? attemptIdx && attemptIdx > 0
+                  ? t("Trying source {n}", { n: attemptIdx + 1 })
+                  : t("Opening source…")
+                : progress && progress.total > 0
+                  ? t("Searching streams ({done}/{total})", {
+                      done: progress.responded,
+                      total: progress.total,
+                    })
+                  : t("Connecting")
           }
         />
         {stubNotice && (

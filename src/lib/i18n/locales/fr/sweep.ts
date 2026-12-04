@@ -210,6 +210,18 @@ const sweep: Record<string, string> = {
   "{name} wants you here": "{name} veut vous voir ici",
   "{title} blocks embedding from outside its site.": "{title} bloque l'intégration depuis l'extérieur de son site.",
   "{title} won't load inside VAYRA.": "{title} ne se charge pas dans VAYRA.",
+  "Check your connection and try again.": "Vérifiez votre connexion et réessayez.",
+  "Could not load Watch Rooms": "Impossible de charger les salons",
+  "Could not load episodes. Check your connection and try again.": "Impossible de charger les épisodes. Vérifiez votre connexion et réessayez.",
+  "Could not load full details right now. You can still play or try again.": "Impossible de charger tous les détails pour l'instant. Vous pouvez tout de même lancer la lecture ou réessayer.",
+  "Crash": "Plantage",
+  "Opening source…": "Ouverture de la source…",
+  "Searching streams ({done}/{total})": "Recherche des sources ({done}/{total})",
+  "Something blew up while rendering. Reload to recover, or send us the technical detail.": "Une erreur s'est produite pendant l'affichage. Rechargez pour continuer ou envoyez-nous les détails techniques.",
+  "This screen could not be rendered.": "Impossible d'afficher cet écran.",
+  "This section could not be rendered.": "Impossible d'afficher cette section.",
+  "You are offline. Showing only locally available files.": "Vous êtes hors ligne. Seuls les fichiers disponibles localement sont affichés.",
+  "{section} could not be rendered.": "Impossible d'afficher « {section} ».",
   "★ Favorites": "★ Favoris",
 };
 

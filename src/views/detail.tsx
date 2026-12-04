@@ -7,6 +7,7 @@ import { stripFranchiseSuffix } from "@/lib/providers/jikan";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { useMalRating } from "@/lib/mal-rating";
 import type { KitsuEpisode, KitsuStreamer } from "@/lib/providers/kitsu";
+import { SectionErrorBoundary } from "@/components/error-boundary";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { Row } from "@/components/row";
@@ -201,6 +202,8 @@ export function DetailView({
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [detail, setDetail] = useState<TmdbDetail | null>(null);
+  const [detailError, setDetailError] = useState(false);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [animeEpisodes, setAnimeEpisodes] = useState<KitsuEpisode[]>([]);
   const [franchise, setFranchise] = useState<FranchiseEntry[]>([]);
   const [animeCanonicalId, setAnimeCanonicalId] = useState<string | null>(null);
@@ -574,6 +577,7 @@ export function DetailView({
       return;
     }
     setLoading(true);
+    setDetailError(false);
     const work = isAnime
       ? animeDetails(settingsRef.current, detectedKitsu != null ? { ...meta, id: `kitsu:${detectedKitsu}` } : meta).then((res) => {
           if (cancelled) return null;
@@ -621,12 +625,13 @@ export function DetailView({
       })
       .catch(() => {
         if (cancelled) return;
+        setDetailError(true);
         setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [meta.id, meta.type, settings.tmdbKey, settings.fanartKey, settings.tvdbKey, settings.tmdbLanguage, settings.translateDescriptions, settings.translateTitles, isAnime, addonNative, detectedKitsu, meta]);
+  }, [meta.id, meta.type, settings.tmdbKey, settings.fanartKey, settings.tvdbKey, settings.tmdbLanguage, settings.translateDescriptions, settings.translateTitles, isAnime, addonNative, detectedKitsu, meta, detailRetry]);
 
   useEffect(() => {
     if (!detail) return;
@@ -1807,6 +1812,14 @@ export function DetailView({
             saveDetailCustomization(next);
           };
           const hasChanges = layout.order.length > 0 || layout.hidden.length > 0;
+          const wrappedSections = railSections.map((section) => ({
+            ...section,
+            node: (
+              <SectionErrorBoundary label={section.label} compact resetKey={meta.id}>
+                {section.node}
+              </SectionErrorBoundary>
+            ),
+          }));
           return (
             <>
               <div className="flex items-center justify-end gap-2">
@@ -1833,7 +1846,7 @@ export function DetailView({
               </div>
               <FadeInUp>
               <ContentRails
-                sections={railSections}
+                sections={wrappedSections}
                 custom={layout}
                 editMode={layoutEdit}
                 onMove={(k, d) => persist(moveSection(layout, railKeys, k, d))}
@@ -1844,7 +1857,25 @@ export function DetailView({
           );
         })()}
 
-        {!loading && !detail && !isAnime && !addonNative && !settings.tmdbKey && (
+        {!loading && !detail && detailError && !isAnime && !addonNative && (
+          <div
+            role="alert"
+            className="vayra-surface flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+          >
+            <p className="text-[13.5px] text-ink-muted">
+              {t("Could not load full details right now. You can still play or try again.")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDetailRetry((n) => n + 1)}
+              className="mac-secondary-button shrink-0"
+            >
+              {t("Try again")}
+            </button>
+          </div>
+        )}
+
+        {!loading && !detail && !detailError && !isAnime && !addonNative && !settings.tmdbKey && (
           <div className="rounded-2xl border border-dashed border-edge px-6 py-12 text-center text-[14px] text-ink-muted">
             {t("Add a TMDB key in Settings to see cast, related titles, and trailers here.")}
           </div>
