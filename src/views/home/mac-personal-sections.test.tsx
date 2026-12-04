@@ -159,12 +159,12 @@ it("keeps invalid offline files out of the player and announces the problem", as
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("This file is missing or incomplete. Download it again from the title page.");
 });
 
-it("keeps only the Downloads pill in the top-right home header", async () => {
+it("keeps the home header free of duplicate action buttons", async () => {
   await renderHome();
   const header = host.querySelector("header")!;
-  const buttons = Array.from(header.querySelectorAll("button")).map((b) => b.textContent ?? "");
-  expect(buttons).toHaveLength(1);
-  expect(buttons[0]).toContain("Downloads");
+  const buttons = Array.from(header.querySelectorAll("button"));
+  expect(buttons).toHaveLength(0);
+  expect(header.textContent).not.toContain("Downloads");
   expect(header.textContent).not.toContain("My Watchlist");
   expect(header.textContent).not.toContain("Explore");
 });

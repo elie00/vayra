@@ -72,6 +72,27 @@ const secureStorage = {
   },
 };
 
+const SUPABASE_FETCH_TIMEOUT_MS = 15_000;
+
+function boundedSupabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const timeoutSignal = AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS);
+  const signal =
+    init?.signal && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : init?.signal
+        ? (() => {
+            const ac = new AbortController();
+            const onOuterAbort = () => ac.abort(init.signal?.reason);
+            const onTimeout = () => ac.abort(timeoutSignal.reason);
+            if (init.signal.aborted) ac.abort(init.signal.reason);
+            else init.signal.addEventListener("abort", onOuterAbort, { once: true });
+            timeoutSignal.addEventListener("abort", onTimeout, { once: true });
+            return ac.signal;
+          })()
+        : timeoutSignal;
+  return fetch(input, { ...init, signal });
+}
+
 let singleton: Promise<SupabaseClient | null> | undefined;
 
 function accountClient(): Promise<SupabaseClient | null> {
@@ -80,17 +101,25 @@ function accountClient(): Promise<SupabaseClient | null> {
     singleton = Promise.resolve(null);
     return singleton;
   }
-  singleton = import("@supabase/supabase-js").then(({ createClient }) =>
-    createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        flowType: "pkce",
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: false,
-        storage: secureStorage,
-      },
-    }),
-  );
+  singleton = import("@supabase/supabase-js")
+    .then(({ createClient }) =>
+      createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          flowType: "pkce",
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storage: secureStorage,
+        },
+        global: {
+          fetch: boundedSupabaseFetch,
+        },
+      }),
+    )
+    .catch((err) => {
+      singleton = undefined;
+      throw err;
+    });
   return singleton;
 }
 

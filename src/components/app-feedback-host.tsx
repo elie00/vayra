@@ -70,6 +70,19 @@ export function AppFeedbackHost() {
         <span className="min-w-0 flex-1 text-pretty px-0.5 text-[13px] font-medium leading-5 text-ink">
           {feedback.text}
         </span>
+        {feedback.action && (
+          <button
+            type="button"
+            onClick={() => {
+              const fn = feedback.action?.onAction;
+              setFeedback(null);
+              fn?.();
+            }}
+            className="shrink-0 rounded-xl bg-ink/12 px-3 py-1.5 text-[12px] font-semibold text-ink transition-colors hover:bg-ink/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {feedback.action.label}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setFeedback(null)}

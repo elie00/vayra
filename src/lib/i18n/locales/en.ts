@@ -60,7 +60,7 @@ const en: Record<string, string> = {
   "chrome.minimize": "Minimize",
   "chrome.maximize": "Maximize",
   "chrome.restore": "Restore",
-  "chrome.watchTogether": "VARA",
+  "chrome.watchTogether": "Rooms",
   "chrome.scrollForMore": "Scroll for more",
   "chrome.locked": "Locked",
   "chrome.parentalOn": "Parental controls on",

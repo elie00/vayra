@@ -108,7 +108,7 @@ export function MobileTogetherSheet() {
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-label={t("VARA")}
+        aria-label={t("Rooms")}
         className="vayra-sheet harbor-together-surface absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-3rem)] min-h-[55dvh] flex-col rounded-t-3xl ring-1 ring-edge-soft/70 shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)]"
       >
         {/* Drag handle */}

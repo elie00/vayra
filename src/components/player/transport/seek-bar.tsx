@@ -185,8 +185,9 @@ export function SeekBar({
         onPointerUp={onUp}
         onPointerCancel={onCancel}
         onKeyDown={onKeyDown}
-        className="absolute inset-x-0 top-1/2 -translate-y-1/2 cursor-pointer rounded-full"
+        className="absolute inset-0 flex cursor-pointer items-center rounded-full"
       >
+        <div className="relative w-full">
         <SeekBarVisual
           settings={settings}
           pct={pct}
@@ -210,6 +211,7 @@ export function SeekBar({
               {fmtTime(hover)}
             </div>
           ))}
+        </div>
       </div>
     </div>
   );

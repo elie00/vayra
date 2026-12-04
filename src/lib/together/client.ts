@@ -44,6 +44,7 @@ export class TogetherClient {
   private intentional = false;
   private suppressUntil = 0;
   private outQueue: ClientMessage[] = [];
+  private pendingLocalChats: string[] = [];
   private lastSentInvite: PlayInvite | null = null;
   private claimedHost = false;
 
@@ -132,6 +133,7 @@ export class TogetherClient {
     }
     this.cleanup();
     this.outQueue = [];
+    this.pendingLocalChats = [];
     this.lastSentInvite = null;
     this.reconnectAttempt = 0;
     this.intentional = false;
@@ -153,6 +155,7 @@ export class TogetherClient {
     this.reconnectAttempt = 0;
     this.room = null;
     this.outQueue = [];
+    this.pendingLocalChats = [];
     this.lastSentInvite = null;
     this.claimedHost = false;
     this.update({
@@ -191,8 +194,11 @@ export class TogetherClient {
   }
 
   sendChat(text: string): void {
-    if (!this.room || !text.trim()) return;
-    this.send({ t: "chat", room: this.room, clientId: this.clientId, text: text.trim() });
+    const clean = text.trim();
+    if (!this.room || !clean) return;
+    this.send({ t: "chat", room: this.room, clientId: this.clientId, text: clean });
+    this.pendingLocalChats.push(clean);
+    this.emit({ kind: "chat", from: this.clientId, name: this.name, text: clean, at: Date.now() });
   }
 
   sendInvite(invite: PlayInvite): void {
@@ -208,6 +214,13 @@ export class TogetherClient {
   markReady(ready: boolean): void {
     if (!this.room) return;
     this.send({ t: "ready", room: this.room, clientId: this.clientId, ready });
+    if (this.snapshot.participants.some((p) => p.id === this.clientId)) {
+      this.update({
+        participants: this.snapshot.participants.map((p) =>
+          p.id === this.clientId ? { ...p, ready } : p,
+        ),
+      });
+    }
   }
 
   claimHost(fresh: boolean): void {
@@ -463,6 +476,13 @@ export class TogetherClient {
         this.emit({ kind: "incoming-command", from: msg.from, command: msg.command });
         return;
       case "chat":
+        if (msg.from === this.clientId) {
+          const idx = this.pendingLocalChats.indexOf(msg.text);
+          if (idx !== -1) {
+            this.pendingLocalChats.splice(idx, 1);
+            return;
+          }
+        }
         this.emit({ kind: "chat", from: msg.from, name: msg.name, text: msg.text, at: msg.at });
         return;
       case "invite":

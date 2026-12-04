@@ -38,6 +38,12 @@ export function useSwitcherRefresh(params: {
       debridSlugs: debrids.map((d) => d.slug),
       scraperKeys: [],
       filterMode: filterDisabled ? "off" : strictMode ? "strict" : "balanced",
+      preferredLanguages: settings.preferredLanguages,
+      preferredAudioLangs: settings.preferredAudioLangs,
+      requirePreferredLanguage: settings.requirePreferredLanguage,
+      bandwidthMbps: settings.bandwidthMbps,
+      streamSort: settings.streamSort,
+      playerEngine: settings.playerEngine,
     });
     acRef.current?.abort();
     const ac = new AbortController();

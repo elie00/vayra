@@ -22,7 +22,7 @@ import {
   type TimeFormat,
 } from "@/lib/player-chrome";
 import { renderControl, type ControlContext } from "./transport/control-renderer";
-import { isMobileTauri } from "@/lib/platform";
+import { isMacDesktop, isMobileTauri } from "@/lib/platform";
 import { SongIdToast } from "@/components/song-id-toast";
 import { useCastModalPlay } from "./use-cast-modal-play";
 import { LUMA_OPEN_EVENT } from "@/lib/luma";
@@ -443,7 +443,11 @@ export function Transport({
         data-tauri-drag-region={fullscreen ? undefined : ""}
         aria-hidden={!visible}
         inert={!visible || undefined}
-        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/78 via-black/30 to-transparent ps-[calc(1.75rem+var(--vayra-safe-left,0px))] pe-[calc(1.75rem+var(--vayra-safe-right,0px))] pt-5 pb-12 max-sm:ps-[calc(1rem+var(--vayra-safe-left,0px))] max-sm:pe-[calc(1rem+var(--vayra-safe-right,0px))] max-sm:pt-[calc(var(--harbor-status-bar,0px)+0.5rem)] transition-[opacity,transform] duration-300 motion-reduce:transition-none motion-reduce:transform-none ${
+        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/78 via-black/30 to-transparent ${
+          isMacDesktop() && !fullscreen
+            ? "ps-[calc(5.5rem+var(--vayra-safe-left,0px))]"
+            : "ps-[calc(1.75rem+var(--vayra-safe-left,0px))]"
+        } pe-[calc(1.75rem+var(--vayra-safe-right,0px))] pt-5 pb-12 max-sm:ps-[calc(1rem+var(--vayra-safe-left,0px))] max-sm:pe-[calc(1rem+var(--vayra-safe-right,0px))] max-sm:pt-[calc(var(--harbor-status-bar,0px)+0.5rem)] transition-[opacity,transform] duration-300 motion-reduce:transition-none motion-reduce:transform-none ${
           visible ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
         }`}
       >

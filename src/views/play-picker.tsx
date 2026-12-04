@@ -49,7 +49,8 @@ import { usePipelineResult } from "./play-picker/use-pipeline-result";
 import { useStreamIds } from "./play-picker/use-stream-ids";
 import { findLocalEpisodeByIds, findLocalMovie } from "@/lib/local-library";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
-import { hasNativeDesktopUx, isMacDesktop, isMobileTauri, isWeb } from "@/lib/platform";
+import { isMacDesktop, isMobileTauri, isWeb } from "@/lib/platform";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useDownloads } from "@/lib/download/downloads-store";
 import { completedDownloadFor, validatedDownloadSource } from "@/lib/download/offline-playback";
 import { LocalStreamCard } from "./play-picker/local-stream-card";
@@ -119,7 +120,24 @@ export function PlayPicker({
   const inSession = roomSnapshot.state === "joined";
   const downloads = useDownloads();
   const completedDownload = completedDownloadFor(downloads, meta.id, episode);
-  const [offlineState, setOfflineState] = useState<"checking" | "stream" | "opened">(() => hasNativeDesktopUx() && autoPlay && !isDownload && !inSession && !attempt && completedDownload ? "checking" : "stream");
+  const [offlineState, setOfflineState] = useState<"checking" | "stream" | "opened">(() =>
+    currentPlatformCapabilities().nativeDownloads && autoPlay && !isDownload && !inSession && !attempt && completedDownload
+      ? "checking"
+      : "stream",
+  );
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine !== false,
+  );
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
   const resolvedImdb = useImdbId(meta, settings.tmdbKey);
   useEffect(() => {
     prefetchSegments(meta, episode);
@@ -171,6 +189,7 @@ export function PlayPicker({
     firstResultAt,
     autoSettleReady,
     resolveError,
+    addonProgress,
     refresh,
     setAutoSettleReady,
     setResolveError,
@@ -774,6 +793,7 @@ export function PlayPicker({
         episode={episode}
         resolving={resolving != null}
         attemptIdx={autoAttemptIdx}
+        progress={addonProgress}
         download={isDownload}
         onCancel={() => {
           abortResolve();
@@ -951,7 +971,7 @@ export function PlayPicker({
               )}
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div data-tauri-drag-region="false" className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={refresh}
@@ -1010,8 +1030,17 @@ export function PlayPicker({
               </div>
             )}
 
+            {!isOnline && (
+              <div
+                role="status"
+                className="rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-3 text-[12.5px] text-amber-200"
+              >
+                {t("You are offline. Showing only locally available files.")}
+              </div>
+            )}
+
             {!pipelineDone && !maxWaitElapsed && (!filteredPicker || filteredPicker.all.length === 0) && (
-              <CinematicLoader meta={metaForDisplay} />
+              <CinematicLoader meta={metaForDisplay} progress={addonProgress} />
             )}
 
             {/* 30s cutoff reached with nothing yet, but slow addons are still incoming:

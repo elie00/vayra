@@ -26,7 +26,7 @@ import {
   windowControlShortcut,
   windowZoomLabel,
 } from "@/lib/window";
-import { desktopUx, hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
+import { desktopUx, hasNativeDesktopUx, isMacDesktop, isMobileTauri } from "@/lib/platform";
 import { toggleNavDrawer } from "@/lib/nav-drawer";
 
 const TogetherPopover = lazy(() => import("@/components/together-modal").then((m) => ({ default: m.TogetherPopover })));
@@ -46,13 +46,14 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
   if (chromeHidden && !connecting) return null;
   const layout = hasNativeDesktopUx() ? "sidebar" : preview ? preview.layout : activeLayout(settings.theme);
   const onLiveRoot = topKind === "live";
+  const onPicker = topKind === "picker";
   const quietDesktopHeader = hasNativeDesktopUx();
-  const sidebarHidden = connecting || view === "settings" || (onLiveRoot && !quietDesktopHeader) || topKind === "picker";
+  const sidebarHidden = connecting || view === "settings" || (onLiveRoot && !quietDesktopHeader) || onPicker;
   // On native desktop, quick search lives directly in the left VAYRA rail so
   // the top edge stays calm and lets cinema artwork breathe edge-to-edge;
   // Settings and the source picker also suppress the top search pill.
   const searchInSidebar = quietDesktopHeader && !sidebarHidden;
-  const hideSearch = view === "addons" || searchInSidebar || (view === "settings" && quietDesktopHeader) || topKind === "picker";
+  const hideSearch = view === "addons" || searchInSidebar || (view === "settings" && quietDesktopHeader) || onPicker;
   // On mobile the primary nav is the bottom tab bar (MobileShell), so the header
   // reserves no rail space and shows no hamburger (the drawer is kept in the code
   // but intentionally unreachable on mobile).
@@ -69,6 +70,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
     ? "w-[16rem] sm:w-[22rem] lg:w-[26rem] xl:w-[28rem]"
     : "w-[16rem] sm:w-[22rem] lg:w-[26rem] xl:w-[30rem]";
   const dragProps = IS_TAURI && !fullscreen ? { "data-tauri-drag-region": true } : {};
+  const headerDragProps = !onPicker ? dragProps : {};
 
   // Mobile: the streaming-app header on tab-level views (MobileHeader), a Back
   // top bar on stacked views (MobileBackBar), never the desktop right-cluster
@@ -90,21 +92,21 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
     <header
       data-vayra-topbar
       data-scrolled={scrolled ? "" : undefined}
-      className={`fixed inset-x-0 top-0 ${topKind === "picker" || connecting ? "z-[130]" : "z-[55]"} ${
-        quietDesktopHeader ? "h-16" : "h-20"
-      } transition-[background-color,backdrop-filter,box-shadow] duration-200 ${
+      className={`fixed inset-x-0 top-0 ${onPicker || connecting ? "z-[130]" : "z-[55]"} ${
+        onPicker ? "pointer-events-none " : ""
+      }${quietDesktopHeader ? "h-16" : "h-20"} transition-[background-color,backdrop-filter,box-shadow] duration-200 ${
         scrolled ? "vayra-topbar-scrolled" : ""
       }`}
     >
       <div
-        {...dragProps}
+        {...headerDragProps}
         className="relative z-10 grid h-full grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-8"
       >
         <div
-          {...dragProps}
+          {...headerDragProps}
           className={
             sidebarHidden
-              ? "flex h-full min-w-0 items-center justify-start gap-3"
+              ? `flex h-full min-w-0 items-center justify-start gap-3 ${isMacDesktop() && !fullscreen ? "ps-[76px]" : ""}`
               : `flex h-full min-w-0 items-center justify-start ${sidebarOffset}`
           }
         >
@@ -142,22 +144,24 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
           {!onLiveRoot && !connecting && !(view === "settings" && quietDesktopHeader) && <BackChrome />}
         </div>
         <div
-          {...dragProps}
+          {...headerDragProps}
           className={`min-w-0 max-w-full transition-[width] duration-200 ease-out ${searchWidth}`}
         >
           {!hideSearch && <SearchPill />}
         </div>
         <div
-          {...dragProps}
+          {...headerDragProps}
           className="flex h-full min-w-0 items-center justify-end gap-2"
         >
-          <RecordingPill />
-          <DownloadsButton />
-          {!onLiveRoot && <TogetherButton />}
-          {IS_TAURI && !settings.useNativeTitleBar && (
+          <div className="pointer-events-auto flex items-center">
+            <RecordingPill />
+          </div>
+          {!onPicker && <DownloadsButton />}
+          {!onLiveRoot && !onPicker && <TogetherButton />}
+          {IS_TAURI && !settings.useNativeTitleBar && !isMacDesktop() && (
             <div
               data-tauri-drag-region="false"
-              className="ms-1 inline-flex items-center gap-0.5 rounded-full border border-edge-soft/75 bg-surface/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+              className="pointer-events-auto ms-1 inline-flex items-center gap-0.5 rounded-full border border-edge-soft/75 bg-surface/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
             >
               <Control
                 label={t("chrome.minimize")}

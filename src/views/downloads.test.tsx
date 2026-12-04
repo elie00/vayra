@@ -129,7 +129,9 @@ it("selects every episode of a show at once", async () => {
   await act(async () => root.render(<DownloadsView />));
   await click(byText("Select"));
   await click(byText("Select all"));
-  expect(Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).every((b) => b.checked)).toBe(true);
+  const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+  expect(boxes.length).toBe(2);
+  expect(boxes.every((b) => b.checked)).toBe(true);
   await click(byText("Cancel"));
   expect(host.querySelector('input[type="checkbox"]')).toBeNull();
 });

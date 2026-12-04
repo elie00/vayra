@@ -150,7 +150,7 @@ export function MobileMoreSheet({ ctx, onClose }: { ctx: ControlContext; onClose
           {ctx.capabilities.pictureInPicture && (
             <Row icon={<PictureInPicture2 size={22} />} label={t("Picture in Picture")} onClick={act(ctx.onPiP)} />
           )}
-          {ctx.onLuma && <Row icon={<ListVideo size={22} />} label={t("LUMA queue")} onClick={act(ctx.onLuma)} />}
+          {ctx.onLuma && <Row icon={<ListVideo size={22} />} label={t("Queue")} onClick={act(ctx.onLuma)} />}
         </div>
       </section>
     </div>

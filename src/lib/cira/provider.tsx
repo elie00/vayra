@@ -8,9 +8,10 @@ import {
   useState,
 } from "react";
 import { useProfiles } from "@/lib/profiles";
+import { useSettings } from "@/lib/settings";
 import { useVayraAccount, getVayraSupabaseClient } from "@/lib/vayra-account";
 import { useVara } from "@/lib/vara/provider";
-import { provisionCiraProfile } from "./auto-profile";
+import { provisionCiraProfile, sanitizeCiraAvatarKey } from "./auto-profile";
 import {
   CIRA_PRESENCE_EXPIRY_REFRESH_MS,
   hasExpiringCiraPresence,
@@ -83,6 +84,7 @@ export function useCira(): CiraValue {
 
 export function CiraProvider({ children }: { children: React.ReactNode }) {
   const { user } = useVayraAccount();
+  const { settings } = useSettings();
   const { activeProfile } = useProfiles();
   const { activeRoom, refresh: refreshVara } = useVara();
   const inVara = activeRoom !== null;
@@ -105,6 +107,8 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
   const autoProvisionedUserRef = useRef<string | null>(null);
   const activeProfileRef = useRef(activeProfile);
   activeProfileRef.current = activeProfile;
+  const localAvatarRef = useRef<string | null>(activeProfile?.avatar ?? settings.harborAvatar ?? null);
+  localAvatarRef.current = activeProfile?.avatar ?? settings.harborAvatar ?? null;
   const userEmailRef = useRef<string | null>(user?.email ?? null);
   userEmailRef.current = user?.email ?? null;
   const refreshVaraRef = useRef(refreshVara);
@@ -141,14 +145,18 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setStatus("loading");
-    void getVayraSupabaseClient().then((client) => {
-      if (cancelled) return;
-      if (!client) {
-        setStatus("unavailable");
-        return;
-      }
-      setRepo(createCiraRepository(client));
-    });
+    void getVayraSupabaseClient()
+      .then((client) => {
+        if (cancelled) return;
+        if (!client) {
+          setStatus("unavailable");
+          return;
+        }
+        setRepo(createCiraRepository(client));
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
     return () => {
       cancelled = true;
     };
@@ -156,13 +164,20 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
 
   const repoRef = useRef(repo);
   repoRef.current = repo;
+  const meRef = useRef(me);
+  meRef.current = me;
   const userIdRef = useRef(userId);
   userIdRef.current = userId;
+  const refreshSeqRef = useRef(0);
+  const relSeqRef = useRef(0);
   const refresh = useCallback(async () => {
     if (!repo) return;
+    const seq = ++refreshSeqRef.current;
+    const isCurrent = () => repoRef.current === repo && seq === refreshSeqRef.current;
     const load = async () => {
       let profile = await repo.getMe();
       let newlyProvisioned = false;
+      let syncedAvatar = false;
       const uid = userIdRef.current;
       if (!profile && uid && autoProvisionedUserRef.current !== uid) {
         autoProvisionedUserRef.current = uid;
@@ -175,7 +190,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
             localProfileName: activeProfileRef.current?.name,
             email: userEmailRef.current,
             userId: uid,
-            avatar: activeProfileRef.current?.avatar,
+            avatar: localAvatarRef.current,
           });
           newlyProvisioned = true;
         } catch (err) {
@@ -187,8 +202,22 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
         } finally {
           if (repoRef.current === repo) setAutoProvisioning(false);
         }
+      } else if (profile) {
+        const syncedKey = sanitizeCiraAvatarKey(localAvatarRef.current);
+        if (syncedKey && profile.avatarKey !== syncedKey) {
+          try {
+            profile = await repo.saveProfile({
+              handle: profile.handle,
+              displayName: profile.displayName,
+              avatarKey: syncedKey,
+            });
+            syncedAvatar = true;
+          } catch {
+            // Non-fatal: local avatar fallback still renders immediately for the current user.
+          }
+        }
       }
-      if (repoRef.current !== repo) return;
+      if (!isCurrent()) return;
       setMe(profile);
       if (profile) {
         setAutoProvisionError(null);
@@ -200,7 +229,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
           repo.listGroupInvitations(),
           repo.getInbox(),
         ]);
-        if (repoRef.current !== repo) return;
+        if (!isCurrent()) return;
         setRelationships(rels.items);
         setRelationshipsHasMore(rels.hasMore);
         setBlocks(blocked);
@@ -208,7 +237,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
         setGroups(nextGroups);
         setGroupInvitations(nextGroupInvitations);
         setInbox(nextInbox);
-        if (newlyProvisioned) {
+        if (newlyProvisioned || syncedAvatar) {
           void refreshVaraRef.current();
         }
       } else {
@@ -228,12 +257,12 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
           await client?.auth.refreshSession();
         },
         wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-        alive: () => repoRef.current === repo,
+        alive: isCurrent,
       });
-      if (repoRef.current === repo) setStatus("ready");
+      if (isCurrent()) setStatus("ready");
     } catch (err) {
-      // An attempt for an account signed out meanwhile must not mark the next one.
-      if (repoRef.current !== repo) return;
+      // An attempt for an account signed out or superseded meanwhile must not mark the next one.
+      if (!isCurrent()) return;
       console.warn("[cira] refresh failed", err, err instanceof CiraError && err.hint ? `(${err.hint})` : "");
       setStatus("error");
     }
@@ -241,8 +270,10 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
 
   const refreshRelationships = useCallback(async () => {
     if (!repo) return;
+    const seq = ++relSeqRef.current;
     try {
       const page = await repo.listRelationshipsPage();
+      if (repoRef.current !== repo || seq !== relSeqRef.current) return;
       setRelationships(page.items);
       setRelationshipsHasMore(page.hasMore);
     } catch (err) {
@@ -252,7 +283,9 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
 
   const loadMoreRelationships = useCallback(async () => {
     if (!repo || !relationshipsHasMore) return;
+    const seq = ++relSeqRef.current;
     const page = await repo.listRelationshipsPage(relationships.length);
+    if (repoRef.current !== repo || seq !== relSeqRef.current) return;
     setRelationships((current) => {
       const known = new Set(current.map((item) => item.id));
       return [...current, ...page.items.filter((item) => !known.has(item.id))];
@@ -353,7 +386,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
   const saveProfile = useCallback(
     async (input: { handle: string; displayName: string; avatarKey: string | null }) => {
       if (!repo) throw new CiraError("NOT_AUTHENTICATED");
-      const hadProfile = me !== null;
+      const hadProfile = meRef.current !== null;
       const saved = await repo.saveProfile(input);
       if (repoRef.current === repo) {
         setMe(saved);
@@ -365,7 +398,7 @@ export function CiraProvider({ children }: { children: React.ReactNode }) {
       }
       return saved;
     },
-    [repo, me, refresh],
+    [repo, refresh],
   );
 
   const value = useMemo<CiraValue>(

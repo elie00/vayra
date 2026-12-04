@@ -42,7 +42,7 @@ const GROUPS: { heading: string; entries: MobileSettingsEntry[] }[] = [
   {
     heading: "More",
     entries: [
-      { id: "cira", label: "CIRA", Icon: Users, sections: ["cira"] },
+      { id: "cira", label: "Circle", Icon: Users, sections: ["cira"] },
       { id: "advanced", label: "Advanced", Icon: Settings2, sections: ["advanced", "relay"] },
       { id: "help", label: "Help", Icon: HelpCircle, sections: ["bug"] },
     ],

@@ -2,6 +2,7 @@ import { PanelTop } from "lucide-react";
 import { ThemeGallery } from "@/components/theme-gallery";
 import { useSettings } from "@/lib/settings";
 import { activeFontPair, type ThemeSettings } from "@/lib/theme";
+import { isMacDesktop } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import { Section } from "./shared";
 import { SeekBarPanel } from "./player-panel";
@@ -98,7 +99,7 @@ export function ThemePanel() {
         <SeekBarPanel />
       </Section>
 
-      {isTauri && (
+      {isTauri && !isMacDesktop() && (
         <Section
           title={t("Window title bar")}
           subtitle={t("Use your operating system's native title bar and window buttons instead of VAYRA's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.")}

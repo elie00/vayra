@@ -270,7 +270,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
     case "luma": {
       if (!ctx.onLuma || ctx.tight) return null;
       return (
-        <BigButton onClick={ctx.onLuma} ariaLabel="LUMA" tooltip={`${t("Open LUMA")} · Q`}>
+        <BigButton onClick={ctx.onLuma} ariaLabel={t("Open LUMA")} tooltip={`${t("Open LUMA")} · Q`}>
           <ListVideo size={19} strokeWidth={1.9} />
         </BigButton>
       );

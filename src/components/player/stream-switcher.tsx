@@ -39,6 +39,7 @@ export function StreamSwitcher({
   onClose,
   onPick,
   resolvingKey,
+  errorMessage,
   currentUrl,
   currentInfoHash,
   currentFileIdx,
@@ -53,6 +54,7 @@ export function StreamSwitcher({
   onClose: () => void;
   onPick: (stream: ScoredStream) => void;
   resolvingKey: string | null;
+  errorMessage?: string | null;
   currentUrl: string;
   currentInfoHash?: string | null;
   currentFileIdx?: number | null;
@@ -375,6 +377,15 @@ export function StreamSwitcher({
               onToggleAdvanced={hasAdvancedControls ? () => setAdvancedOpen((v) => !v) : undefined}
               advancedActiveCount={advancedActiveCount}
             />
+          )}
+
+          {errorMessage && (
+            <p
+              role="alert"
+              className="rounded-xl border border-danger/40 bg-danger/12 px-3 py-2 text-[12px] font-medium text-danger"
+            >
+              {errorMessage}
+            </p>
           )}
 
           {advancedOpen && hasAdvancedControls && (

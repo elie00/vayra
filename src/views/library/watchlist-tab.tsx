@@ -17,7 +17,8 @@ import { useWatchlistData } from "./use-watchlist-data";
 export function WatchlistTab() {
   const tr = useT();
   const { settings } = useSettings();
-  const { merged, handleRemove, authKey, trakt, traktConnected, traktStatus, localEntries, rawCount } = useWatchlistData();
+  const { merged, handleRemove, authKey, trakt, traktConnected, traktStatus, localEntries, rawCount, stremioLoading } = useWatchlistData();
+  const initialLoading = merged.length === 0 && (stremioLoading || (traktConnected && traktStatus === "loading"));
 
   const [type, setType] = useState<TypeKey>("all");
   const [query, setQuery] = useState("");
@@ -68,7 +69,17 @@ export function WatchlistTab() {
       <div className="flex items-center justify-between">
         <span className="text-[12px] text-ink-muted">{subtitle}</span>
       </div>
-      {merged.length === 0 ? (
+      {initialLoading ? (
+        <div role="status" aria-label={tr("Loading…")} className="grid grid-cols-[repeat(auto-fill,minmax(145px,1fr))] gap-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <div
+              key={idx}
+              aria-hidden
+              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge-soft/60"
+            />
+          ))}
+        </div>
+      ) : merged.length === 0 ? (
         <EmptyWatchlist connected={traktConnected} />
       ) : visible.length === 0 ? (
         <div className="vayra-surface flex flex-col items-center gap-3.5 px-6 py-12 text-center">

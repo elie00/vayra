@@ -191,27 +191,43 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
 
-  const incomingInvitations = groupInvitations.filter((inv) => inv.direction === "incoming");
-  const outgoingInvitations = groupInvitations.filter((inv) => inv.direction === "outgoing");
+  const incomingInvitations = groupInvitations.filter((inv) => inv.direction === "incoming" && !hiddenIds.has(inv.id));
+  const outgoingInvitations = groupInvitations.filter((inv) => inv.direction === "outgoing" && !hiddenIds.has(inv.id));
+  const isPending = (key: string) => pendingIds.has(key);
 
-  const runGroupAction = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
+  const runGroupAction = async (key: string, action: () => Promise<void>, optimisticHideId?: string) => {
+    if (pendingIds.has(key)) return;
+    setPendingIds((prev) => new Set(prev).add(key));
+    if (optimisticHideId) {
+      setHiddenIds((prev) => new Set(prev).add(optimisticHideId));
+    }
     setError(null);
     try {
       await action();
     } catch (err) {
+      if (optimisticHideId) {
+        setHiddenIds((prev) => {
+          const next = new Set(prev);
+          next.delete(optimisticHideId);
+          return next;
+        });
+      }
       setError(groupTabErrorText(t, err));
     } finally {
-      setBusy(false);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
   const createGroup = () =>
-    runGroupAction(async () => {
+    runGroupAction("create-group", async () => {
       if (!ciraRepo || !name.trim()) return;
       await ciraRepo.createGroup({
         name: name.trim(),
@@ -226,7 +242,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
     });
 
   const startInRoom = (groupId: string) =>
-    runGroupAction(async () => {
+    runGroupAction(`start:${groupId}`, async () => {
       if (!varaRepo) return;
       if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
       const room = await varaRepo.createRoom(undefined, undefined, groupId);
@@ -271,11 +287,11 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={!name.trim() || busy}
+              disabled={!name.trim() || isPending("create-group")}
               onClick={() => void createGroup()}
               className="inline-flex h-9 items-center rounded-xl bg-ink px-4 text-[12.5px] font-semibold text-canvas disabled:opacity-45"
             >
-              {busy ? t("Saving…") : t("Create group")}
+              {isPending("create-group") ? t("Saving…") : t("Create group")}
             </button>
             <button
               type="button"
@@ -309,12 +325,16 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(inv.id)}
                   onClick={() =>
-                    void runGroupAction(async () => {
-                      await ciraRepo.acceptGroupInvitation(inv.id);
-                      await refreshCira();
-                    })
+                    void runGroupAction(
+                      inv.id,
+                      async () => {
+                        await ciraRepo.acceptGroupInvitation(inv.id);
+                        await refreshCira();
+                      },
+                      inv.id,
+                    )
                   }
                   className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:opacity-45"
                 >
@@ -322,12 +342,16 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(inv.id)}
                   onClick={() =>
-                    void runGroupAction(async () => {
-                      await ciraRepo.declineGroupInvitation(inv.id);
-                      await refreshCira();
-                    })
+                    void runGroupAction(
+                      inv.id,
+                      async () => {
+                        await ciraRepo.declineGroupInvitation(inv.id);
+                        await refreshCira();
+                      },
+                      inv.id,
+                    )
                   }
                   className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
                 >
@@ -349,12 +373,16 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
               </div>
               <button
                 type="button"
-                disabled={busy}
+                disabled={isPending(inv.id)}
                 onClick={() =>
-                  void runGroupAction(async () => {
-                    await ciraRepo.cancelGroupInvitation(inv.id);
-                    await refreshCira();
-                  })
+                  void runGroupAction(
+                    inv.id,
+                    async () => {
+                      await ciraRepo.cancelGroupInvitation(inv.id);
+                      await refreshCira();
+                    },
+                    inv.id,
+                  )
                 }
                 className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
               >
@@ -379,7 +407,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
             <GroupCard
               key={g.id}
               group={g}
-              busy={busy}
+              busy={isPending(`start:${g.id}`)}
               onStartInRoom={(id) => void startInRoom(id)}
             />
           ))}

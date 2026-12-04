@@ -268,7 +268,7 @@ export function ContextMenu() {
         <Item
           key="bring"
           icon={<UserPlus size={14} strokeWidth={2} />}
-          label={t("Invite your CIRA here")}
+          label={t("Invite your Circle here")}
           onClick={handleBring}
         />,
       );
@@ -326,7 +326,7 @@ export function ContextMenu() {
         <Item
           key="bring-page"
           icon={<UserPlus size={14} strokeWidth={2} />}
-          label={t("Invite your CIRA to {label}", { label })}
+          label={t("Invite your Circle to {label}", { label })}
           onClick={handleBringPage}
         />,
       );
@@ -342,7 +342,7 @@ export function ContextMenu() {
         <Item
           key="bring-addon"
           icon={<UserPlus size={14} strokeWidth={2} />}
-          label={t("Invite your CIRA to {label}", { label })}
+          label={t("Invite your Circle to {label}", { label })}
           onClick={handleBringAddon}
         />,
       );

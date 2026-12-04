@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { isWindowsDesktop } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -13,6 +15,7 @@ const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
 export function PlayerEnginePanel() {
   const { settings, update } = useSettings();
   const t = useT();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   if (!PLATFORM_CAPABILITIES.mpvPlayback) {
     return (
@@ -95,45 +98,61 @@ export function PlayerEnginePanel() {
       </DesktopOnlyBlock>
 
       <DesktopOnlyBlock>
-        <div className="flex flex-col gap-2">
-          <ToggleRow
-            label={t("Embed mpv inside VAYRA window")}
-            sub={t("Renders mpv inline so playback lives in VAYRA itself. Disable to open it in a separate window instead.")}
-            value={settings.playerMpvEmbed}
-            onChange={(v) => update({ playerMpvEmbed: v })}
-          />
-          {isWindowsDesktop() ? (
-            <HdrModePicker />
-          ) : (
-            <>
-              <ToggleRow
-                label={t("HDR-to-SDR tonemapping")}
-                sub={t("Maps HDR sources to SDR using bt.2446a. Recommended on SDR displays.")}
-                value={settings.playerHdrToSdr}
-                onChange={(v) => update({ playerHdrToSdr: v })}
-              />
-              <DisplayPanelSelector />
-            </>
-          )}
-          {isWindowsDesktop() && (
-            <ToggleRow
-              label={t("Line-free video mode")}
-              sub={t("Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer (this mode bypasses the HDR display path). Leave OFF unless you see that line. Restart playback to apply.")}
-              value={settings.playerD3d11Flip}
-              onChange={(v) => update({ playerD3d11Flip: v })}
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className="inline-flex w-fit items-center gap-2 rounded-xl border border-edge-soft bg-canvas/55 px-4 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
+          >
+            <ChevronRight
+              size={15}
+              strokeWidth={2.2}
+              className={`transition-transform duration-200 ${advancedOpen ? "rotate-90" : ""}`}
             />
+            {t("Advanced engine options")}
+          </button>
+          {advancedOpen && (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <ToggleRow
+                  label={t("Embed mpv inside VAYRA window")}
+                  sub={t("Renders mpv inline so playback lives in VAYRA itself. Disable to open it in a separate window instead.")}
+                  value={settings.playerMpvEmbed}
+                  onChange={(v) => update({ playerMpvEmbed: v })}
+                />
+                {isWindowsDesktop() ? (
+                  <HdrModePicker />
+                ) : (
+                  <>
+                    <ToggleRow
+                      label={t("HDR-to-SDR tonemapping")}
+                      sub={t("Maps HDR sources to SDR using bt.2446a. Recommended on SDR displays.")}
+                      value={settings.playerHdrToSdr}
+                      onChange={(v) => update({ playerHdrToSdr: v })}
+                    />
+                    <DisplayPanelSelector />
+                  </>
+                )}
+                {isWindowsDesktop() && (
+                  <ToggleRow
+                    label={t("Line-free video mode")}
+                    sub={t("Forces a compatibility present mode that removes a thin bright line some monitors show at the screen edge. Side effects: 4K playback can drop to a slideshow and HDR content looks dimmer (this mode bypasses the HDR display path). Leave OFF unless you see that line. Restart playback to apply.")}
+                    value={settings.playerD3d11Flip}
+                    onChange={(v) => update({ playerD3d11Flip: v })}
+                  />
+                )}
+                <ToggleRow
+                  label={t("Always re-encode when casting (recommended)")}
+                  sub={t("On by default. Pipes every cast through ffmpeg as H.264 + AAC + MPEG-TS so Samsung, LG, Sony, and other DLNA TVs accept the stream regardless of source codec. Turn off only if you have a beefy receiver that handles raw HEVC/DTS and want max quality. Requires ffmpeg in PATH.")}
+                  value={settings.castAlwaysTranscode}
+                  onChange={(v) => update({ castAlwaysTranscode: v })}
+                />
+              </div>
+              <BandwidthInput />
+            </div>
           )}
-          <ToggleRow
-            label={t("Always re-encode when casting (recommended)")}
-            sub={t("On by default. Pipes every cast through ffmpeg as H.264 + AAC + MPEG-TS so Samsung, LG, Sony, and other DLNA TVs accept the stream regardless of source codec. Turn off only if you have a beefy receiver that handles raw HEVC/DTS and want max quality. Requires ffmpeg in PATH.")}
-            value={settings.castAlwaysTranscode}
-            onChange={(v) => update({ castAlwaysTranscode: v })}
-          />
         </div>
-      </DesktopOnlyBlock>
-
-      <DesktopOnlyBlock>
-        <BandwidthInput />
       </DesktopOnlyBlock>
 
     </div>

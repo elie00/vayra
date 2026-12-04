@@ -155,7 +155,7 @@ export function CastModal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={view.kind === "queue" ? "LUMA" : t("About this title")}
+        aria-label={view.kind === "queue" ? t("Up Next") : t("About this title")}
         tabIndex={-1}
         style={cardHeight ? { height: cardHeight } : undefined}
         className={`relative z-10 flex max-h-[92dvh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-t-[24px] bg-neutral-950/90 ring-1 ring-white/10 shadow-[0_44px_120px_-32px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-[height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in slide-in-from-bottom-4 fade-in motion-reduce:animate-none motion-reduce:transition-none sm:max-h-[88vh] sm:w-[72vw] sm:rounded-[18px] sm:zoom-in-95 ${confirmTarget ? "pointer-events-none opacity-0" : ""}`}

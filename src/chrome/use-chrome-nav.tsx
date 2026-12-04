@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import type { NavItem } from "@/chrome/nav-items";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useT } from "@/lib/i18n";
+import { isMacDesktop } from "@/lib/platform";
 import { useParental } from "@/lib/parental";
 import { useSettings } from "@/lib/settings";
 import { getThemeById } from "@/lib/theme";
@@ -136,7 +137,7 @@ export function ChromeWindowStrip({
   const { settings } = useSettings();
   const maxed = useMaximized();
   const t = useT();
-  if (!IS_TAURI || settings.useNativeTitleBar) return null;
+  if (!IS_TAURI || settings.useNativeTitleBar || isMacDesktop()) return null;
 
   const svgSize = variant === "rail" ? 12 : 13;
   const strokeWidth = variant === "minui" ? "1.5" : "1.4";

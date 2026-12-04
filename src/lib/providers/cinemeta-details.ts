@@ -135,13 +135,15 @@ function toDetail(m: CinemetaMeta, kind: "movie" | "tv", related: Meta[]): TmdbD
   };
 }
 
-const detailCache = new Map<string, { v: TmdbDetail | null; t: number }>();
+const detailCache = new Map<string, { v: TmdbDetail | null; expiresAt: number }>();
 const TTL = 30 * 60 * 1000;
+const NOT_FOUND_TTL = 10 * 60 * 1000;
+const TRANSIENT_ERROR_TTL = 15 * 1000;
 
 registerEvictable("cinemeta-details", (aggressive) => {
   if (aggressive) return detailCache.clear();
   const now = Date.now();
-  for (const [k, e] of detailCache) if (now - e.t > TTL) detailCache.delete(k);
+  for (const [k, e] of detailCache) if (now >= e.expiresAt) detailCache.delete(k);
 });
 
 export async function cinemetaDetails(meta: Meta): Promise<TmdbDetail | null> {
@@ -149,19 +151,20 @@ export async function cinemetaDetails(meta: Meta): Promise<TmdbDetail | null> {
   if (!imdbId) return null;
   const cacheKey = `${meta.type}:${imdbId}`;
   const hit = detailCache.get(cacheKey);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  if (hit && Date.now() < hit.expiresAt) return hit.v;
   const kind: "movie" | "tv" = meta.type === "series" ? "tv" : "movie";
   const typePath = kind === "tv" ? "series" : "movie";
   try {
     const res = await fetch(`${CINEMETA}/meta/${typePath}/${imdbId}.json`);
     if (!res.ok) {
-      detailCache.set(cacheKey, { v: null, t: Date.now() });
+      const ttl = res.status === 404 ? NOT_FOUND_TTL : TRANSIENT_ERROR_TTL;
+      detailCache.set(cacheKey, { v: null, expiresAt: Date.now() + ttl });
       return null;
     }
     const json = (await res.json()) as { meta?: CinemetaMeta };
     const m = json.meta;
     if (!m) {
-      detailCache.set(cacheKey, { v: null, t: Date.now() });
+      detailCache.set(cacheKey, { v: null, expiresAt: Date.now() + NOT_FOUND_TTL });
       return null;
     }
     const primaryGenre = (m.genre ?? m.genres ?? [])[0];
@@ -171,10 +174,9 @@ export async function cinemetaDetails(meta: Meta): Promise<TmdbDetail | null> {
       : [];
     const filtered = related.filter((r) => r.id !== imdbId).slice(0, 30);
     const out = toDetail(m, kind, filtered);
-    detailCache.set(cacheKey, { v: out, t: Date.now() });
+    detailCache.set(cacheKey, { v: out, expiresAt: Date.now() + TTL });
     return out;
   } catch {
-    detailCache.set(cacheKey, { v: null, t: Date.now() });
     return null;
   }
 }

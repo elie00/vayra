@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { ScoredStream } from "@/lib/streams/types";
 import {
   classifyStreams,
+  dedupePlayableStreams,
   extractReleaseMeta,
+  extractTrackSummary,
   formatStreamLanguages,
   groupPlayableByQuality,
   normalizeLanguageToIso,
   pickBestPlayable,
+  rankPlayableStreams,
 } from "./stream-presentation";
 
 function makeStream(overrides: Partial<ScoredStream> = {}): ScoredStream {
@@ -350,5 +353,86 @@ describe("extractReleaseMeta", () => {
     expect(meta.sizeLabel).toBe("3.50 GB");
     expect(meta.seeders).toBeNull();
     expect(meta.seederHealth).toBeNull();
+  });
+});
+
+describe("dedupePlayableStreams", () => {
+  it("deduplicates same infoHash+fileIdx by cached status then score while keeping distinct episodes and URLs", () => {
+    const p2pLow = makeStream({
+      infoHash: "AAAA1111bbbb2222cccc3333dddd4444eeee5555",
+      fileIdx: 0,
+      score: 180,
+      seeders: 50,
+    });
+    const cachedWinner = makeStream({
+      infoHash: "aaaa1111bbbb2222cccc3333dddd4444eeee5555",
+      fileIdx: 0,
+      score: 120,
+      cached: { rd: true },
+    });
+    const differentFileIdx = makeStream({
+      infoHash: "aaaa1111bbbb2222cccc3333dddd4444eeee5555",
+      fileIdx: 1,
+      score: 110,
+    });
+    const directUrl = makeStream({
+      infoHash: undefined,
+      url: "https://cdn.example.invalid/stream.mp4",
+      score: 95,
+    });
+
+    const deduped = dedupePlayableStreams([p2pLow, cachedWinner, differentFileIdx, directUrl]);
+    expect(deduped).toHaveLength(3);
+    expect(deduped[0]).toBe(cachedWinner);
+    expect(deduped[1]).toBe(differentFileIdx);
+    expect(deduped[2]).toBe(directUrl);
+  });
+});
+
+describe("rankPlayableStreams", () => {
+  it("places ready cached sources before uncached P2P, queued downloads, and WatchHub", () => {
+    const watchHub = makeStream({
+      addonId: "com.stremio.watchhub",
+      addonName: "WatchHub",
+      score: 999,
+      cached: { rd: true },
+    });
+    const queued = makeStream({
+      title: "⏳ Downloading on debrid",
+      score: 300,
+      cached: {},
+    });
+    const highSeedP2p = makeStream({
+      infoHash: "1111111111111111111111111111111111111111",
+      score: 190,
+      seeders: 400,
+      cached: {},
+    });
+    const cachedStream = makeStream({
+      infoHash: "2222222222222222222222222222222222222222",
+      score: 140,
+      seeders: 10,
+      cached: { tb: true },
+    });
+
+    const ranked = rankPlayableStreams(
+      [watchHub, queued, highSeedP2p, cachedStream],
+      new Map(),
+      () => false,
+    );
+    expect(ranked).toEqual([cachedStream, highSeedP2p, queued, watchHub]);
+  });
+});
+
+describe("extractTrackSummary uiLanguage priority & cap", () => {
+  it("caps primary audio to 2 languages, elevates uiLanguage, and hides redundant subtitle languages", () => {
+    const stream = makeStream({
+      audioLanguages: ["English", "Japanese", "Russian", "French"],
+      subtitleLanguages: ["French", "Spanish"],
+    });
+    const summary = extractTrackSummary(stream, ["English"], "fr");
+    expect(summary.audioDisplay).toBe("EN · FR +2");
+    expect(summary.subtitleDisplay).toBe("ES");
+    expect(summary.matchesPreferred).toBe(true);
   });
 });

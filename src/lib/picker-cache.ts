@@ -130,17 +130,29 @@ export function pickerCacheMatches(meta: Meta, episode?: PlayEpisode): boolean {
 // Bumped whenever trust filter / parser / scoring logic changes in a way that
 // would re-classify existing cached results. Existing cache entries hash with
 // older versions and will fail equality on the next read → forced re-fetch.
-const TRUST_LOGIC_VERSION = "trust-2026-05-31-early-leak-rescue";
+const TRUST_LOGIC_VERSION = "trust-2026-12-04-config-hash-v2";
 
 export function buildPickerConfigHash(parts: {
   addonTransportUrls: string[];
   debridSlugs: string[];
   scraperKeys: string[];
   filterMode: string;
+  preferredLanguages?: string[];
+  preferredAudioLangs?: string[];
+  requirePreferredLanguage?: boolean;
+  bandwidthMbps?: number;
+  streamSort?: string;
+  playerEngine?: string;
 }): string {
   const tokens = [
     TRUST_LOGIC_VERSION,
     `filter:${parts.filterMode}`,
+    `langs:${(parts.preferredLanguages ?? []).join(",")}`,
+    `audio:${(parts.preferredAudioLangs ?? []).join(",")}`,
+    `reqLang:${parts.requirePreferredLanguage ? "1" : "0"}`,
+    `bw:${parts.bandwidthMbps ?? 0}`,
+    `sort:${parts.streamSort ?? ""}`,
+    `engine:${parts.playerEngine ?? ""}`,
     ...parts.addonTransportUrls.slice().sort(),
     ...parts.debridSlugs.slice().sort(),
     ...parts.scraperKeys.slice().sort(),

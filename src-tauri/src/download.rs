@@ -211,10 +211,17 @@ pub async fn download_remove_file(
     remove_download_files(&dest).await?;
     let tasks = state.tasks.clone();
     let cleanup = tokio::task::spawn_blocking(move || {
-        // Registering a writer and removing its empty folder must not race.
-        let tasks = tasks.lock().unwrap_or_else(|e| e.into_inner());
-        let active_folders = tasks.values().map(|task| task.folder.as_path());
-        remove_empty_download_folder(Path::new(&dest), Path::new(&root), active_folders)
+        // Collect active folders under lock, then release the mutex before doing
+        // filesystem canonicalization and directory removal.
+        let active_folders: Vec<PathBuf> = {
+            let tasks = tasks.lock().unwrap_or_else(|e| e.into_inner());
+            tasks.values().map(|task| task.folder.clone()).collect()
+        };
+        remove_empty_download_folder(
+            Path::new(&dest),
+            Path::new(&root),
+            active_folders.iter().map(|p| p.as_path()),
+        )
     }).await;
     // The video is already gone. Retrying file deletion after a folder error
     // could remove a different file that has since taken its place.
@@ -404,7 +411,10 @@ async fn run_download_inner(
         .ok()
         .and_then(|u| u.host_str().map(|h| matches!(h, "127.0.0.1" | "localhost" | "[::1]")))
         .unwrap_or(false);
-    let mut client_builder = reqwest::Client::builder().user_agent(BROWSER_UA);
+    let mut client_builder = reqwest::Client::builder()
+        .user_agent(BROWSER_UA)
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(30));
     if is_loopback {
         client_builder = client_builder.no_proxy();
     }
@@ -1215,7 +1225,9 @@ async fn download_from_torrent_engine(
         }
     }
 
+    const P2P_STALL_TIMEOUT: Duration = Duration::from_secs(90);
     let mut last_received = initial.received;
+    let mut last_progress_at = Instant::now();
     let mut last_emit = Instant::now();
     let mut missing_cache_ticks: u8 = 0;
     let _ = on_event.send(DownloadEvent::Started {
@@ -1246,6 +1258,9 @@ async fn download_from_torrent_engine(
         if max_bytes.is_some_and(|limit| received > limit) {
             return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
         }
+        if received > last_received {
+            last_progress_at = Instant::now();
+        }
         if received != last_received || last_emit.elapsed().as_millis() >= EMIT_INTERVAL_MS {
             let _ = on_event.send(DownloadEvent::Progress {
                 received,
@@ -1264,6 +1279,10 @@ async fn download_from_torrent_engine(
                     "The completed torrent file could not be located in cache".to_string(),
                 ));
             }
+        } else if last_progress_at.elapsed() >= P2P_STALL_TIMEOUT {
+            return Err(DownloadEnd::Failed(
+                "Download stalled (no P2P progress for 90s)".to_string(),
+            ));
         }
     }
 }

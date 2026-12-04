@@ -26,8 +26,8 @@ export function RelaySection({
           title={t("VAYRA Relay")}
           subtitle={
             IS_WEB
-              ? t("VARA rooms are routed through VAYRA's hosted relay.")
-              : t("A Cloudflare Worker on your own account that hosts your VARA rooms.")
+              ? t("Watch rooms are routed through VAYRA's hosted relay.")
+              : t("A Cloudflare Worker on your own account that hosts your watch rooms.")
           }
         >
           <TogetherRelayPanel

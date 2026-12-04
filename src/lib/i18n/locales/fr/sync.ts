@@ -10,7 +10,7 @@ const sync: Record<string, string> = {
   "It updates automatically; nothing to do.": "Il se met à jour automatiquement ; rien à faire.",
   "Relay outdated. Your self-hosted relay is running an older version.": "Relais obsolète. Votre relais auto-hébergé tourne sur une version plus ancienne.",
   "Redeploy it to get the latest VARA fixes. VAYRA's public relay updates on its own.":
-    "Redéployez-le pour obtenir les derniers correctifs de Regarder ensemble. Le relais public de VAYRA se met à jour tout seul.",
+    "Redéployez-le pour obtenir les derniers correctifs des Salons. Le relais public de VAYRA se met à jour tout seul.",
   "Open relay settings": "Ouvrir les paramètres du relais",
   "Start a room first.": "Créez d'abord une salle.",
   "Once you're in a room you can copy a link that joins anyone instantly: it sets the relay URL and the room code in one click.":

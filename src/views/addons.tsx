@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Library, Sparkles, Star, TrendingUp } from "lucide-react";
+import { Check, ChevronRight, Library, Link, Sparkles, Star, TrendingUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AgeGateModal } from "@/components/age-gate-modal";
 import { HarborLoader } from "@/components/harbor-loader";
@@ -90,6 +90,7 @@ export function AddonsView() {
   const [browseMode, setBrowseMode] = useState<BrowseModeId>("top");
   const saCategories = useCategories();
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const [urlBarOpen, setUrlBarOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   useScrollMemory("addons", scrollRef);
 
@@ -446,9 +447,19 @@ export function AddonsView() {
             <div className="min-w-0 max-w-72 flex-1">
               <SearchBar value={query} onChange={setQuery} />
             </div>
-            <div className="min-w-0 flex-[1.4]">
-              <AddByUrlBar onSubmit={async (raw) => { setInstallModal({ kind: "install", url: raw }); }} compact />
-            </div>
+            <button
+              type="button"
+              aria-expanded={urlBarOpen}
+              onClick={() => setUrlBarOpen((v) => !v)}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-medium transition-colors ${
+                urlBarOpen
+                  ? "border-ink bg-ink/10 text-ink"
+                  : "border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:text-ink"
+              }`}
+            >
+              <Link size={13} strokeWidth={2.1} aria-hidden />
+              {t("Add by URL")}
+            </button>
             <button
               type="button"
               aria-pressed={settings.showAdultAddons}
@@ -496,6 +507,11 @@ export function AddonsView() {
             )}
           </div>
         </div>
+        {urlBarOpen && (
+          <div className="mt-3 max-w-xl">
+            <AddByUrlBar onSubmit={async (raw) => { setInstallModal({ kind: "install", url: raw }); }} compact />
+          </div>
+        )}
         {tab === "browse" && (
           <div
             className={`grid transition-[grid-template-rows,opacity,margin-top] duration-300 ease-out ${

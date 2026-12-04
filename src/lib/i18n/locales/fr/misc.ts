@@ -56,7 +56,7 @@ const misc: Record<string, string> = {
   "Step 2 · VAYRA account": "Étape 2 · Compte VAYRA",
   "Your VAYRA account": "Votre compte VAYRA",
   "Use one private VAYRA identity for your profiles, settings, CIRA, and VARA. Stremio stays an optional integration you can connect later in Settings.":
-    "Utilisez une identité VAYRA privée pour vos profils, vos paramètres, CIRA et VARA. Stremio reste une intégration facultative que vous pourrez connecter plus tard dans les Paramètres.",
+    "Utilisez une identité VAYRA privée pour vos profils, vos paramètres, le Cercle et les Salons. Stremio reste une intégration facultative que vous pourrez connecter plus tard dans les Paramètres.",
   "VAYRA account connected": "Compte VAYRA connecté",
   "Check your inbox": "Consultez votre boîte mail",
   "Open the VAYRA sign-in link on this device. Your account will be created automatically if this email is new.":
@@ -737,6 +737,7 @@ const misc: Record<string, string> = {
   "None detected": "Aucune détectée",
   "None embedded (OpenSubtitles available)": "Aucun intégré (OpenSubtitles disponible)",
   "Quick download presets": "Préréglages de téléchargement rapide",
+  "Show {n} more sources": "Voir {n} autres sources",
   "Track inspector": "Inspecteur de pistes",
 };
 

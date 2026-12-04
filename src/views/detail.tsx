@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, HardDrive, Layers, ListPlus, Pencil, Play, Plus, RadioTower, RotateCcw, Star } from "lucide-react";
+import { Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
 import { animeDetails, type FranchiseEntry } from "@/lib/providers/anime-detail";
 import { imdbToKitsu, tmdbTvToKitsu } from "@/lib/providers/anime-mapping";
 import { kitsuAnime } from "@/lib/providers/kitsu";
@@ -7,6 +7,7 @@ import { stripFranchiseSuffix } from "@/lib/providers/jikan";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { useMalRating } from "@/lib/mal-rating";
 import type { KitsuEpisode, KitsuStreamer } from "@/lib/providers/kitsu";
+import { SectionErrorBoundary } from "@/components/error-boundary";
 import { BackToTop } from "@/components/back-to-top";
 import { PickCard } from "@/components/pick-card";
 import { Row } from "@/components/row";
@@ -41,6 +42,7 @@ import { manualWatchedState, manualWatchedVersion, subscribeManualWatched } from
 import { useTogether } from "@/lib/together/provider";
 import { useTrakt } from "@/lib/trakt/provider";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { findLocalSeriesEpisodes, useInLocalLibrary } from "@/lib/local-library";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { playLocalAware } from "@/lib/local-library/playback";
@@ -53,13 +55,8 @@ import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import { useScrollMemory, useView, type PlayEpisode } from "@/lib/view";
 import { prefetchSegments } from "@/lib/skip-intro";
 import { useT } from "@/lib/i18n";
-import { AddToListMenu } from "@/components/lists/add-to-list-menu";
-import { AddToCollectionMenu } from "@/components/lists/add-to-collection-menu";
 import { useVara } from "@/lib/vara/provider";
 import type { ListItemInput } from "@/lib/custom-lists";
-import { AddToAnilistButton } from "./detail/add-to-anilist-button";
-import { AddToMalButton } from "@/components/mal/add-to-mal-button";
-import { AddToSimklButton } from "./detail/add-to-simkl-button";
 import { getLocalCache, saveLocalCache } from "@/lib/simkl/activities";
 import { simklRequest } from "@/lib/simkl/client";
 import { CollectionRow } from "./detail/collection-row";
@@ -75,7 +72,6 @@ import {
   resetDetailCustomization,
   type DetailCustomization,
 } from "@/lib/detail-customization";
-import { EpisodeDownloadButton } from "./detail/episode-download-button";
 import { HeroBackdrop } from "./detail/hero-backdrop";
 import { isTitleUpcoming } from "./detail/helpers";
 import { HeroAwardsCorner } from "./detail/hero-awards";
@@ -99,7 +95,6 @@ import { PlayModeHint } from "./detail/play-mode-hint";
 import { UpcomingCta } from "./detail/upcoming-cta";
 import { Synopsis } from "./detail/synopsis";
 import { CastCard } from "./detail/cast-card";
-import { PreviewIcon } from "./detail/preview-icon";
 import { HeroActionOverflow, useHeroActionOverflow } from "./detail/hero-action-overflow";
 import { PlayOnMacButton } from "./detail/play-on-mac-button";
 import { HeroRatings } from "./detail/hero-ratings";
@@ -201,6 +196,8 @@ export function DetailView({
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [detail, setDetail] = useState<TmdbDetail | null>(null);
+  const [detailError, setDetailError] = useState(false);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [animeEpisodes, setAnimeEpisodes] = useState<KitsuEpisode[]>([]);
   const [franchise, setFranchise] = useState<FranchiseEntry[]>([]);
   const [animeCanonicalId, setAnimeCanonicalId] = useState<string | null>(null);
@@ -237,7 +234,7 @@ export function DetailView({
   );
   const scrollRef = useRef<HTMLElement>(null);
 
-  const { setNavStack, openPicker, openPlayer, openFilter, openSalons, promoteMetaToRoot, goBack, canGoBack } = useView();
+  const { setNavStack, openPicker, openPlayer, openFilter, promoteMetaToRoot, goBack, canGoBack } = useView();
   const { snapshot: roomSnapshot, claimHost } = useTogether();
   const { isConnected: traktConnected } = useTrakt();
   const inWatchlist = useInWatchlist(meta.id, [detail?.imdbId]);
@@ -375,12 +372,7 @@ export function DetailView({
     detail?.trailerCandidates?.[0] ?? meta.trailerStreams?.[0]?.ytId ?? null;
   const actionRowRef = useRef<HTMLDivElement | null>(null);
   const actionStage = useHeroActionOverflow(actionRowRef, [meta.id]);
-  const addToListRef = useRef<HTMLButtonElement | null>(null);
-  const [addToListOpen, setAddToListOpen] = useState(false);
-  const addToCollectionRef = useRef<HTMLButtonElement | null>(null);
-  const [addToCollectionOpen, setAddToCollectionOpen] = useState(false);
-  const vara = useVara();
-  const canUseCollections = vara.status === "ready" && vara.repo !== null;
+  useVara();
 
   useEffect(() => {
     let cancelled = false;
@@ -574,6 +566,7 @@ export function DetailView({
       return;
     }
     setLoading(true);
+    setDetailError(false);
     const work = isAnime
       ? animeDetails(settingsRef.current, detectedKitsu != null ? { ...meta, id: `kitsu:${detectedKitsu}` } : meta).then((res) => {
           if (cancelled) return null;
@@ -621,12 +614,13 @@ export function DetailView({
       })
       .catch(() => {
         if (cancelled) return;
+        setDetailError(true);
         setLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [meta.id, meta.type, settings.tmdbKey, settings.fanartKey, settings.tvdbKey, settings.tmdbLanguage, settings.translateDescriptions, settings.translateTitles, isAnime, addonNative, detectedKitsu, meta]);
+  }, [meta.id, meta.type, settings.tmdbKey, settings.fanartKey, settings.tvdbKey, settings.tmdbLanguage, settings.translateDescriptions, settings.translateTitles, isAnime, addonNative, detectedKitsu, meta, detailRetry]);
 
   useEffect(() => {
     if (!detail) return;
@@ -956,6 +950,22 @@ export function DetailView({
     prefetchSegments(playMeta, targetEp);
   }, [loading, isSeries, isAnime, lastPlay, animeEpisodes, cinemetaFull?.videos, playMeta]);
 
+  const handleToggleWatchlist = useCallback(() => {
+    const wasInWatchlist = inWatchlist;
+    toggleWatchlist({
+      id: meta.id,
+      type: meta.type,
+      name: title || meta.name,
+      poster: meta.poster ?? detail?.poster,
+      imdbId: detail?.imdbId,
+    });
+    emitAppFeedback({
+      kind: "success",
+      text: t(wasInWatchlist ? "Removed from watchlist" : "Added to watchlist"),
+      durationMs: 2200,
+    });
+  }, [detail?.imdbId, detail?.poster, inWatchlist, meta.id, meta.name, meta.poster, meta.type, t, title]);
+
   const smartPlay = useCallback(async (forcePicker = false) => {
     if (inSession) claimHost(true);
     const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: !forcePicker && settings.instantPlay };
@@ -1186,18 +1196,12 @@ export function DetailView({
         void smartPlay(false);
       } else if (e.key === "w" || e.key === "W") {
         e.preventDefault();
-        toggleWatchlist({
-          id: meta.id,
-          type: meta.type,
-          name: title || meta.name,
-          poster: meta.poster ?? detail?.poster,
-          imdbId: detail?.imdbId,
-        });
+        handleToggleWatchlist();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canGoBack, detail?.imdbId, detail?.poster, goBack, layoutEdit, meta.id, meta.name, meta.poster, meta.type, smartPlay, title, trailerOpen]);
+  }, [canGoBack, goBack, handleToggleWatchlist, layoutEdit, smartPlay, trailerOpen]);
 
   if (isMobileTauri()) {
     return (
@@ -1223,15 +1227,7 @@ export function DetailView({
           franchise={franchise}
           animeCanonicalId={animeCanonicalId}
           inWatchlist={inWatchlist}
-          onToggleWatchlist={() =>
-            toggleWatchlist({
-              id: meta.id,
-              type: meta.type,
-              name: title || meta.name,
-              poster: meta.poster ?? detail?.poster,
-              imdbId: detail?.imdbId,
-            })
-          }
+          onToggleWatchlist={handleToggleWatchlist}
           onPlay={() => void smartPlay(false)}
           playLabel={smartPlayLabel}
           trailerCandidate={trailerCandidate}
@@ -1342,15 +1338,7 @@ export function DetailView({
                 {actionStage < 2 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      toggleWatchlist({
-                        id: meta.id,
-                        type: meta.type,
-                        name: title || meta.name,
-                        poster: meta.poster ?? detail?.poster,
-                        imdbId: detail?.imdbId,
-                      })
-                    }
+                    onClick={handleToggleWatchlist}
                     title={traktConnected ? t("Synced to Trakt") : t("Saved locally. Connect Trakt in Settings to sync.")}
                     className={`inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-4.5 text-[13.5px] font-medium backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] ${
                       inWatchlist
@@ -1371,163 +1359,33 @@ export function DetailView({
                     )}
                   </button>
                 )}
-                {actionStage < 2 && canUseCollections && (
-                  <button
-                    type="button"
-                    onClick={openSalons}
-                    className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border border-edge-soft/80 bg-surface/82 px-4 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated active:scale-[0.98]"
-                  >
-                    <RadioTower size={15} strokeWidth={2} aria-hidden />
-                    {t("Watch in a room")}
-                  </button>
-                )}
-                {actionStage < 2 && isAnime && (
-                  <AddToAnilistButton
-                    harborId={animeCanonicalId ?? meta.id}
-                    title={title || meta.name}
-                  />
-                )}
-                {actionStage < 2 && isAnime && (
-                  <AddToMalButton
-                    harborId={animeCanonicalId ?? meta.id}
-                    title={title || meta.name}
-                  />
-                )}
-                {actionStage < 2 && (
-                  <AddToSimklButton
-                    harborId={isAnime ? (animeCanonicalId ?? meta.id) : meta.id}
-                    title={title || meta.name}
-                    type={meta.type === "movie" ? "movie" : "series"}
-                  />
-                )}
-                {actionStage >= 1 ? (
-                  <HeroActionOverflow
-                    meta={meta}
-                    isFav={isFav}
-                    onToggleFavorite={() =>
-                      toggleFavorite({
-                        id: meta.id,
-                        type: meta.type,
-                        name: title || meta.name,
-                        poster: meta.poster ?? detail?.poster,
-                      })
-                    }
-                    hasTrailer={!!trailerCandidate}
-                    onTrailer={() => setTrailerOpen(true)}
-                    canDownload={meta.type === "movie"}
-                    showWatched={settings.showWatchedButton && meta.type === "movie"}
-                    watchedMark={watchedMark}
-                    onWatched={markThisMovieWatched}
-                    showSync={actionStage >= 2}
-                    listItem={listSeed}
-                    inWatchlist={inWatchlist}
-                    onToggleWatchlist={() =>
-                      toggleWatchlist({
-                        id: meta.id,
-                        type: meta.type,
-                        name: title || meta.name,
-                        poster: meta.poster ?? detail?.poster,
-                        imdbId: detail?.imdbId,
-                      })
-                    }
-                    simkl={{
-                      harborId: isAnime ? (animeCanonicalId ?? meta.id) : meta.id,
-                      type: meta.type === "movie" ? "movie" : "series",
-                    }}
-                    anilist={isAnime ? { harborId: animeCanonicalId ?? meta.id } : null}
-                  />
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleFavorite({
-                          id: meta.id,
-                          type: meta.type,
-                          name: title || meta.name,
-                          poster: meta.poster ?? detail?.poster,
-                        })
-                      }
-                      aria-label={isFav ? t("Remove from favorites") : t("Add to favorites")}
-                      title={isFav ? t("Favorited") : t("Favorite")}
-                      className={`group flex h-11 w-11 items-center justify-center rounded-xl border backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.96] ${
-                        isFav
-                          ? "border-accent/55 bg-accent/15 text-accent hover:bg-accent/22"
-                          : "border-edge-soft/80 bg-surface/82 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
-                      }`}
-                    >
-                      <Star size={18} strokeWidth={isFav ? 0 : 1.9} fill={isFav ? "currentColor" : "none"} />
-                    </button>
-                    <button
-                      ref={addToListRef}
-                      type="button"
-                      onClick={() => setAddToListOpen((v) => !v)}
-                      aria-label={t("Add to list")}
-                      title={t("Add to list")}
-                      className="group flex h-11 w-11 items-center justify-center rounded-xl border border-edge-soft/80 bg-surface/82 text-ink-muted backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated hover:text-ink active:scale-[0.96]"
-                    >
-                      <Layers size={18} strokeWidth={1.9} />
-                    </button>
-                    <AddToListMenu
-                      item={listSeed}
-                      anchorRef={addToListRef}
-                      open={addToListOpen}
-                      onClose={() => setAddToListOpen(false)}
-                    />
-                    {canUseCollections && (
-                      <>
-                        <button
-                          ref={addToCollectionRef}
-                          type="button"
-                          onClick={() => setAddToCollectionOpen((v) => !v)}
-                          aria-label={t("Add to a group collection")}
-                          title={t("Add to a group collection")}
-                          className="group flex h-11 w-11 items-center justify-center rounded-xl border border-edge-soft/80 bg-surface/82 text-ink-muted backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated hover:text-ink active:scale-[0.96]"
-                        >
-                          <ListPlus size={18} strokeWidth={1.9} />
-                        </button>
-                        <AddToCollectionMenu
-                          seed={{
-                            metaId: meta.id,
-                            type: meta.type,
-                            title: title || meta.name,
-                            poster: meta.poster ?? detail?.poster,
-                          }}
-                          anchorRef={addToCollectionRef}
-                          open={addToCollectionOpen}
-                          onClose={() => setAddToCollectionOpen(false)}
-                        />
-                      </>
-                    )}
-                    {settings.showWatchedButton && meta.type === "movie" && (
-                      <button
-                        type="button"
-                        onClick={markThisMovieWatched}
-                        aria-label={t("Mark watched")}
-                        title={watchedMark ? t("Marked watched") : t("Mark watched")}
-                        className={`group flex h-11 w-11 items-center justify-center rounded-xl border backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.96] ${
-                          watchedMark
-                            ? "border-accent/55 bg-accent/15 text-accent"
-                            : "border-edge-soft/80 bg-surface/82 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
-                        }`}
-                      >
-                        <Check size={18} strokeWidth={2.4} />
-                      </button>
-                    )}
-                    {trailerCandidate && (
-                      <button
-                        type="button"
-                        onClick={() => setTrailerOpen(true)}
-                        aria-label={t("Watch trailer")}
-                        title={t("Watch trailer")}
-                        className="group flex h-11 w-11 items-center justify-center rounded-xl border border-edge-soft/80 bg-surface/82 text-ink-muted backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated hover:text-ink active:scale-[0.96]"
-                      >
-                        <PreviewIcon size={18} />
-                      </button>
-                    )}
-                    {meta.type === "movie" && <EpisodeDownloadButton meta={meta} variant="bar" />}
-                  </>
-                )}
+                <HeroActionOverflow
+                  meta={meta}
+                  isFav={isFav}
+                  onToggleFavorite={() =>
+                    toggleFavorite({
+                      id: meta.id,
+                      type: meta.type,
+                      name: title || meta.name,
+                      poster: meta.poster ?? detail?.poster,
+                    })
+                  }
+                  hasTrailer={!!trailerCandidate}
+                  onTrailer={() => setTrailerOpen(true)}
+                  canDownload={meta.type === "movie"}
+                  showWatched={settings.showWatchedButton && meta.type === "movie"}
+                  watchedMark={watchedMark}
+                  onWatched={markThisMovieWatched}
+                  showSync
+                  listItem={listSeed}
+                  inWatchlist={inWatchlist}
+                  onToggleWatchlist={handleToggleWatchlist}
+                  simkl={{
+                    harborId: isAnime ? (animeCanonicalId ?? meta.id) : meta.id,
+                    type: meta.type === "movie" ? "movie" : "series",
+                  }}
+                  anilist={isAnime ? { harborId: animeCanonicalId ?? meta.id } : null}
+                />
                 {liveContext && (
                   <button
                     type="button"
@@ -1807,6 +1665,14 @@ export function DetailView({
             saveDetailCustomization(next);
           };
           const hasChanges = layout.order.length > 0 || layout.hidden.length > 0;
+          const wrappedSections = railSections.map((section) => ({
+            ...section,
+            node: (
+              <SectionErrorBoundary label={section.label} compact resetKey={meta.id}>
+                {section.node}
+              </SectionErrorBoundary>
+            ),
+          }));
           return (
             <>
               <div className="flex items-center justify-end gap-2">
@@ -1833,7 +1699,7 @@ export function DetailView({
               </div>
               <FadeInUp>
               <ContentRails
-                sections={railSections}
+                sections={wrappedSections}
                 custom={layout}
                 editMode={layoutEdit}
                 onMove={(k, d) => persist(moveSection(layout, railKeys, k, d))}
@@ -1844,7 +1710,25 @@ export function DetailView({
           );
         })()}
 
-        {!loading && !detail && !isAnime && !addonNative && !settings.tmdbKey && (
+        {!loading && !detail && detailError && !isAnime && !addonNative && (
+          <div
+            role="alert"
+            className="vayra-surface flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+          >
+            <p className="text-[13.5px] text-ink-muted">
+              {t("Could not load full details right now. You can still play or try again.")}
+            </p>
+            <button
+              type="button"
+              onClick={() => setDetailRetry((n) => n + 1)}
+              className="mac-secondary-button shrink-0"
+            >
+              {t("Try again")}
+            </button>
+          </div>
+        )}
+
+        {!loading && !detail && !detailError && !isAnime && !addonNative && !settings.tmdbKey && (
           <div className="rounded-2xl border border-dashed border-edge px-6 py-12 text-center text-[14px] text-ink-muted">
             {t("Add a TMDB key in Settings to see cast, related titles, and trailers here.")}
           </div>

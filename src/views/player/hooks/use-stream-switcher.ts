@@ -8,6 +8,7 @@ import { savePlayback } from "@/lib/playback-history";
 import { resolveStream } from "@/lib/streams/resolve";
 import type { ScoredStream } from "@/lib/streams/types";
 import { hasNativeStreamProxy, registerStreamProxy } from "@/lib/stream-proxy";
+import { t } from "@/lib/i18n";
 import type { PlayerSrc } from "@/lib/view";
 import type { DebridStore } from "@/lib/debrid/types";
 
@@ -18,8 +19,9 @@ export function useStreamSwitcher(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   debrids: DebridStore[];
+  onSwitched?: (title: string) => void;
 }) {
-  const { bridgeRef, src, snap, debrids } = params;
+  const { bridgeRef, src, snap, debrids, onSwitched } = params;
   const snapRef = useRef(snap);
   snapRef.current = snap;
 
@@ -48,11 +50,13 @@ export function useStreamSwitcher(params: {
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [swapResolvingKey, setSwapResolvingKey] = useState<string | null>(null);
+  const [swapError, setSwapError] = useState<string | null>(null);
   const [liveUrl, setLiveUrl] = useState(src.url);
   const [liveStreamRef, setLiveStreamRef] = useState(src.streamRef);
   useEffect(() => {
     setLiveUrl(src.url);
     setLiveStreamRef(src.streamRef);
+    setSwapError(null);
   }, [src.url, src.streamRef]);
 
   const swapAcRef = useRef<AbortController | null>(null);
@@ -70,6 +74,7 @@ export function useStreamSwitcher(params: {
   // the "switching stream kicked me out of the movie" bug. The pinned cache
   // above keeps this item's streams available for the overlay.
   const pickAnother = useCallback(() => {
+    setSwapError(null);
     setSwitcherOpen(true);
   }, []);
 
@@ -77,6 +82,7 @@ export function useStreamSwitcher(params: {
     async (stream: ScoredStream) => {
       const key = stream.infoHash ?? stream.url ?? `${stream.addonId}:${stream.title ?? ""}`;
       setSwapResolvingKey(key);
+      setSwapError(null);
       swapAcRef.current?.abort();
       const ac = new AbortController();
       swapAcRef.current = ac;
@@ -91,6 +97,7 @@ export function useStreamSwitcher(params: {
       if (ac.signal.aborted) return;
       if (!r.ok) {
         console.warn(`[player] stream swap failed: ${r.code}`);
+        setSwapError(t("Could not switch to this source. Try another one."));
         setSwapResolvingKey(null);
         return;
       }
@@ -104,6 +111,7 @@ export function useStreamSwitcher(params: {
           const proxied = await registerStreamProxy(r.data.url, r.data.headers);
           playUrl = proxied.url;
         } catch {
+          setSwapError(t("Could not switch to this source. Try another one."));
           setSwapResolvingKey(null);
           return;
         }
@@ -130,6 +138,9 @@ export function useStreamSwitcher(params: {
         await b.play().catch(() => {});
       } catch (e) {
         console.warn("[player] stream swap failed", e);
+        setSwapError(t("Could not load this source. Try another one."));
+        setSwapResolvingKey(null);
+        return;
       }
       setLiveUrl(playUrl);
       setLiveStreamRef({
@@ -169,14 +180,16 @@ export function useStreamSwitcher(params: {
         );
       }
       setSwapResolvingKey(null);
+      setSwapError(null);
       setSwitcherOpen(false);
       checkShownRef.current = false;
       setStreamCheckOpen(false);
+      onSwitched?.(stream.addonName ? t("Switched to {addon}", { addon: stream.addonName }) : t("Source switched"));
     },
     // src.episode/src.meta changent en place lors d'un changement d'épisode (même
     // série, pas de remount) : sans ces deps, le switch de flux reprend à la position
     // de l'ancien épisode et enregistre l'historique sous le mauvais.
-    [src.episode, src.meta.id, src.meta.name, debrids, bridgeRef],
+    [src.episode, src.meta.id, src.meta.name, debrids, bridgeRef, onSwitched],
   );
 
   useEffect(() => () => swapAcRef.current?.abort(), []);
@@ -187,6 +200,7 @@ export function useStreamSwitcher(params: {
     switcherOpen,
     setSwitcherOpen,
     swapResolvingKey,
+    swapError,
     liveUrl,
     liveStreamRef,
     pickAnother,

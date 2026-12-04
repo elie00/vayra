@@ -63,6 +63,7 @@ export type PlayerOverlayLayersProps = {
   isLocalSrc: boolean;
   swappingEp: boolean;
   swapResolvingKey: string | null;
+  swapError?: string | null;
   closePlayer: () => void;
   cancelToPicker: () => void;
   nextSource: () => void;
@@ -453,6 +454,7 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
             onClose={() => p.setSwitcherOpen(() => false)}
             onPick={p.onSwitchStream}
             resolvingKey={p.swapResolvingKey}
+            errorMessage={p.swapError}
             currentUrl={p.liveUrl}
             currentInfoHash={p.currentInfoHash ?? null}
             currentFileIdx={p.currentFileIdx ?? null}

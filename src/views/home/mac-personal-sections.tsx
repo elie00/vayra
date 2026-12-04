@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Download, Film, Play } from "lucide-react";
+import { ArrowUpRight, Film, Play } from "lucide-react";
 import { Row } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import { ContinueCard } from "@/components/continue-card";
@@ -82,19 +82,6 @@ export function MacPersonalSections({
             {t("Your next viewing, right where you left it.")}
           </span>
         </div>
-        {allDownloads.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setView("downloads")}
-              className="group inline-flex h-9 items-center gap-2 rounded-full border border-edge-soft/75 bg-surface/85 px-3.5 text-[12.5px] font-medium text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
-            >
-              <Download size={13} strokeWidth={2} className="text-ink-subtle group-hover:text-ink" />
-              <span>{t("Downloads")}</span>
-              <span className="tabular-nums text-ink">{doneDownloads.length > 0 ? doneDownloads.length : allDownloads.length}</span>
-            </button>
-          </div>
-        )}
       </header>
 
       {notice}

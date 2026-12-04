@@ -182,7 +182,9 @@ check(
   "hide native WebKit search cancel button globally to prevent duplicate clear buttons",
 );
 checks.push("AGENTS.md links resolve to existing files");
-if (fs.existsSync(path.join(projectRoot, "AGENTS.md"))) {
+if (!fs.existsSync(path.join(projectRoot, "AGENTS.md"))) {
+  failures.push("AGENTS.md:1 - AGENTS.md is missing");
+} else {
   const agentsMd = read("AGENTS.md");
   for (const [, target] of agentsMd.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)/g)) {
     if (/^https?:\/\//i.test(target)) continue;
@@ -200,7 +202,11 @@ const debt = {
   narrowDiacriticRegex: [],
 };
 
+let scannedFiles = 0;
+let scannedMobileFiles = 0;
 for (const absolute of sourceFiles(sourceRoot)) {
+  scannedFiles++;
+  if (absolute.startsWith(mobileRoot)) scannedMobileFiles++;
   const relative = path.relative(projectRoot, absolute);
   const text = fs.readFileSync(absolute, "utf8");
 
@@ -253,6 +259,10 @@ for (const [key, budget] of Object.entries(debtBudgets)) {
     failures.push(`${entries[budget] ?? "src:1"} - ${key} debt increased (${entries.length} > ${budget})`);
   }
 }
+
+checks.push("scanned source and mobile files non-empty");
+if (scannedFiles === 0) failures.push("src/:1 - zero source files scanned");
+if (scannedMobileFiles === 0) failures.push("src/mobile/:1 - zero mobile files scanned");
 
 if (failures.length > 0) {
   console.error(failures.join("\n"));

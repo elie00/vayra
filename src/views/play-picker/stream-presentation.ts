@@ -191,6 +191,84 @@ export function pickBestPlayable(playable: ScoredStream[]): BestPlayablePick {
   return { best: playable[0], rest: playable.slice(1) };
 }
 
+function isDownloadQueueStream(stream: ScoredStream): boolean {
+  const haystack = `${stream.name ?? ""} ${stream.title ?? ""} ${stream.description ?? ""}`;
+  return /[⏳⌛⬇⏬🔽📥]|\bdownload(ing)?\b|\bqueued?\b|\bnot[\s_-]?cached\b/iu.test(haystack);
+}
+
+function isWatchHubStream(stream: ScoredStream): boolean {
+  return /watchhub/i.test(stream.addonId) || /watchhub/i.test(stream.addonName ?? "");
+}
+
+function shouldPreferPlayableStream(candidate: ScoredStream, existing: ScoredStream): boolean {
+  const candCached = anyStreamCached(candidate);
+  const prevCached = anyStreamCached(existing);
+  if (candCached !== prevCached) return candCached;
+  if (candidate.score !== existing.score) return candidate.score > existing.score;
+  return (candidate.seeders ?? -1) > (existing.seeders ?? -1);
+}
+
+/**
+ * Deduplicates playable streams that point to the same torrent infoHash and fileIdx,
+ * keeping the strongest entry (cached > score > seeders).
+ */
+export function dedupePlayableStreams(streams: ScoredStream[]): ScoredStream[] {
+  const out: ScoredStream[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const stream of streams) {
+    const hash = stream.infoHash?.trim().toLowerCase();
+    if (!hash) {
+      out.push(stream);
+      continue;
+    }
+    const key = `${hash}:${stream.fileIdx ?? ""}`;
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx === undefined) {
+      indexByKey.set(key, out.length);
+      out.push(stream);
+    } else if (shouldPreferPlayableStream(stream, out[existingIdx])) {
+      out[existingIdx] = stream;
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Orders streams for instant best-choice selection: ready non-WatchHub streams first,
+ * then Debrid-cached/instant availability, engine score, seeders, and addon order.
+ */
+export function rankPlayableStreams(
+  streams: ScoredStream[],
+  addonRank: Map<string, number>,
+  isInstant: (s: ScoredStream) => boolean,
+): ScoredStream[] {
+  return streams.slice().sort((a, b) => {
+    const aw = isWatchHubStream(a) ? 1 : 0;
+    const bw = isWatchHubStream(b) ? 1 : 0;
+    if (aw !== bw) return aw - bw;
+
+    const ad = isDownloadQueueStream(a) ? 1 : 0;
+    const bd = isDownloadQueueStream(b) ? 1 : 0;
+    if (ad !== bd) return ad - bd;
+
+    const ac = anyStreamCached(a) || isInstant(a) ? 1 : 0;
+    const bc = anyStreamCached(b) || isInstant(b) ? 1 : 0;
+    if (ac !== bc) return bc - ac;
+
+    if (b.score !== a.score) return b.score - a.score;
+
+    const sa = a.seeders ?? -1;
+    const sb = b.seeders ?? -1;
+    if (sb !== sa) return sb - sa;
+
+    const ar = addonRank.get(a.addonUrl ?? "") ?? 9999;
+    const br = addonRank.get(b.addonUrl ?? "") ?? 9999;
+    return ar - br;
+  });
+}
+
 const QUALITY_BUCKET_ORDER: readonly QualityBucketKey[] = ["4K", "1080p", "720p", "other"];
 
 function resolutionToBucket(resolution: string | undefined): QualityBucketKey {
@@ -581,6 +659,7 @@ export type TrackSummary = {
 export function extractTrackSummary(
   stream: ScoredStream,
   preferredLanguages: string[] = [],
+  uiLanguage?: string,
 ): TrackSummary {
   const rawText = [stream.name, stream.title, stream.description].filter(Boolean).join(" ");
   const subOnlyFr = isSubOnlyFrench(rawText);
@@ -588,7 +667,14 @@ export function extractTrackSummary(
   const subtitleLangs =
     stream.subtitleLanguages ?? parseSubtitleLanguages(rawText, stream.subtitles);
 
-  const formattedAudio = formatStreamLanguages(stream, preferredLanguages, 3);
+  const effectivePreferred = [...preferredLanguages];
+  if (uiLanguage?.trim()) {
+    const uiIso = normalizeLanguageToIso(uiLanguage);
+    const hasUiAlready = effectivePreferred.some((lang) => normalizeLanguageToIso(lang) === uiIso);
+    if (!hasUiAlready) effectivePreferred.push(uiLanguage);
+  }
+
+  const formattedAudio = formatStreamLanguages(stream, effectivePreferred, 2);
   const audioCodes = subOnlyFr
     ? formattedAudio.all.filter((c) => c !== "FR")
     : formattedAudio.all;
@@ -604,8 +690,8 @@ export function extractTrackSummary(
   }
 
   let audioDisplay: string | null = null;
-  const primaryAudio = audioCodes.slice(0, 3);
-  const audioSuffix = audioCodes.length > 3 ? ` +${audioCodes.length - 3}` : "";
+  const primaryAudio = audioCodes.slice(0, 2);
+  const audioSuffix = audioCodes.length > 2 ? ` +${audioCodes.length - 2}` : "";
   if (primaryAudio.length > 0) {
     const list = `${primaryAudio.join(" · ")}${audioSuffix}`;
     audioDisplay = audioTag && audioTag !== "VF" ? `${list} (${audioTag})` : list;
@@ -615,10 +701,12 @@ export function extractTrackSummary(
     audioDisplay = audioTag;
   }
 
+  const primaryAudioSet = new Set(primaryAudio);
+  const extraSubs = subtitleCodes.filter((code) => !primaryAudioSet.has(code));
   const subtitleDisplay =
-    subtitleCodes.length > 0
-      ? subtitleCodes.slice(0, 3).join(" · ") +
-        (subtitleCodes.length > 3 ? ` +${subtitleCodes.length - 3}` : "")
+    extraSubs.length > 0
+      ? extraSubs.slice(0, 2).join(" · ") +
+        (extraSubs.length > 2 ? ` +${extraSubs.length - 2}` : "")
       : null;
 
   const hasFrench =
@@ -630,7 +718,7 @@ export function extractTrackSummary(
 
   const matchesPreferred =
     formattedAudio.matchesPreferred ||
-    preferredLanguages.some((pref) => {
+    effectivePreferred.some((pref) => {
       const code = normalizeLanguageToIso(pref);
       return code != null && seenSubs.has(code);
     });

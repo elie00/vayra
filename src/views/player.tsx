@@ -376,12 +376,26 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     playing,
   );
 
+  const [syncToast, setSyncToast] = useState<ToastInfo | null>(null);
+  const syncToastTimerRef = useRef<number | null>(null);
+  const showSyncToast = useCallback((kind: "ok" | "error", text: string) => {
+    if (syncToastTimerRef.current != null) window.clearTimeout(syncToastTimerRef.current);
+    setSyncToast({ kind, text });
+    syncToastTimerRef.current = window.setTimeout(() => setSyncToast(null), kind === "error" ? 5000 : 3000);
+  }, []);
+
+  const onSwitchedSource = useCallback(
+    (msg: string) => showSyncToast("ok", msg),
+    [showSyncToast],
+  );
+
   const {
     streamCheckOpen,
     setStreamCheckOpen,
     switcherOpen,
     setSwitcherOpen,
     swapResolvingKey,
+    swapError,
     liveUrl,
     liveStreamRef,
     pickAnother,
@@ -391,6 +405,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     src,
     snap,
     debrids,
+    onSwitched: onSwitchedSource,
   });
   const { hostSourceRef } = useHostSource({
     inRoom,
@@ -607,13 +622,6 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   });
 
   const textSync = useTextSync(bridgeRef.current, src.meta.id);
-  const [syncToast, setSyncToast] = useState<ToastInfo | null>(null);
-  const syncToastTimerRef = useRef<number | null>(null);
-  const showSyncToast = useCallback((kind: "ok" | "error", text: string) => {
-    if (syncToastTimerRef.current != null) window.clearTimeout(syncToastTimerRef.current);
-    setSyncToast({ kind, text });
-    syncToastTimerRef.current = window.setTimeout(() => setSyncToast(null), kind === "error" ? 5000 : 3000);
-  }, []);
   const handleEnterSync = useCallback(() => {
     void textSync.enter(src.url, src.headers);
   }, [textSync, src.url, src.headers]);
@@ -929,6 +937,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     isLocalSrc,
     swappingEp,
     swapResolvingKey,
+    swapError,
     closePlayer,
     cancelToPicker,
     nextSource,

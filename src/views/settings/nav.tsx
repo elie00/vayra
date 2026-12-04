@@ -633,7 +633,7 @@ export const SETTINGS_OPTIONS: SettingsOption[] = [
   { label: "Usenet (Easynews+)", section: "streaming", anchorTitle: "Usenet", keywords: ["usenet", "easynews", "nzb", "addon"] },
   { label: "Streaming catalogs (Netflix, Disney+, etc.)", section: "streaming", anchorTitle: "Streaming catalogs", keywords: ["streaming catalogs", "netflix", "disney", "hulu", "prime", "apple tv", "max", "paramount", "peacock", "providers", "services"] },
 
-  { label: "VARA relay", section: "relay", anchorTitle: "VAYRA Relay", keywords: ["VARA", "relay", "party", "p2p", "host", "cloudflare", "deploy", "share"] },
+  { label: "Watch relay", section: "relay", anchorTitle: "VAYRA Relay", keywords: ["VARA", "relay", "party", "p2p", "host", "cloudflare", "deploy", "share"] },
 
   { label: "Theme preset", section: "theme", anchorTitle: "Theme", keywords: ["theme", "color", "preset", "mineral monochrome", "titanium", "ivory", "graphite", "custom theme", "palette", "dark", "appearance"] },
   { label: "Background image / wallpaper", section: "theme", anchorTitle: "Background image", keywords: ["background", "wallpaper", "image", "choose image", "replace", "remove", "dim overlay"] },

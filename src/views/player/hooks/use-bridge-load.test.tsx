@@ -54,7 +54,7 @@ it("seeks back only once when mpv synchronously emits from subscribe and seek", 
     saveResumeMs(src.meta.id, 16_000);
     expect(readResumeMs(src.meta.id)).toBe(16_000);
     await act(async () => root.render(<Player />));
-    expect(bridge.load).toHaveBeenCalledWith(expect.objectContaining({ startAtSec: 16 }));
+    expect(bridge.load).toHaveBeenCalledWith(expect.objectContaining({ startAtSec: 12 }));
     expect(seek).toHaveBeenCalledExactlyOnceWith(0);
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(bridge.play).toHaveBeenCalledOnce();

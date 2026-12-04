@@ -1,7 +1,7 @@
 import type { Addon } from "@/lib/addons";
 import { dlog } from "@/lib/debug";
 import type { DebridResult, DebridStore } from "@/lib/debrid/types";
-import { fetchAddonStreams, type StreamRequest } from "./addons";
+import { fetchAddonStreams, type AddonFetchProgress, type StreamRequest } from "./addons";
 import { enhanceAnimeStreams } from "./anitomy";
 import { fetchLibrarySnapshot, type LibraryQuery, type LibrarySnapshot } from "./library";
 import { parseStream } from "./parser";
@@ -109,15 +109,18 @@ export type PipelineResult = {
   raw: { addon: Stream[]; library: Stream[] };
 };
 
+export type PipelineProgress = AddonFetchProgress;
+
 export async function runPipeline(
   input: PipelineInput,
   signal: AbortSignal,
-  onProgress?: (partial: PipelineResult) => void,
+  onProgress?: (partial: PipelineResult, progress?: PipelineProgress) => void,
 ): Promise<PipelineResult> {
   let library: Stream[] = [];
   let librarySnapshot: LibrarySnapshot = { streams: [], hashesBySlug: new Map() };
   let lastPartialAt = 0;
   let lastPartialCount = 0;
+  let latestProgress: PipelineProgress | undefined;
 
   // Overlap WASM compilation with network I/O on non-Tauri targets.
   warmStreamCore();
@@ -135,7 +138,7 @@ export async function runPipeline(
       if (snap.streams.length > 0 && lastPartialCount === 0 && onProgress && !signal.aborted) {
         lastPartialAt = performance.now();
         try {
-          onProgress(buildPartial([]));
+          onProgress(buildPartial([]), latestProgress);
         } catch {
           /* swallow */
         }
@@ -155,19 +158,18 @@ export async function runPipeline(
     return { picker: fin.picker, rejected: fin.rejected, raw: { addon: addonStreams, library } };
   };
 
-  const emitPartial = (addonStreams: Stream[]) => {
+  const emitPartial = (addonStreams: Stream[], progress?: PipelineProgress) => {
+    if (progress) latestProgress = progress;
     if (!onProgress || signal.aborted) return;
     const now = performance.now();
-    if (now - lastPartialAt < 250) return;
-    // Skip re-ranking when the new-stream delta since the last partial is tiny:
-    // a handful of extra streams won't meaningfully change the displayed ranking,
-    // and the final rank (post-allSettled) is always computed in full below.
     const delta = addonStreams.length - lastPartialCount;
-    if (lastPartialCount > 0 && delta < 5) return;
+    const throttled = now - lastPartialAt < 250 || (lastPartialCount > 0 && delta < 5);
+    if (throttled && !progress) return;
+    if (throttled) return;
     lastPartialAt = now;
     lastPartialCount = addonStreams.length;
     try {
-      onProgress(buildPartial(addonStreams));
+      onProgress(buildPartial(addonStreams), latestProgress);
     } catch {
       /* swallow */
     }
@@ -287,7 +289,7 @@ export async function runPipeline(
       if (signal.aborted) return;
       try {
         const full = await finalize(addonStreams);
-        if (!signal.aborted) onProgress(full);
+        if (!signal.aborted) onProgress(full, latestProgress);
       } catch {
         /* swallow */
       }
@@ -302,7 +304,7 @@ export async function runPipeline(
       input.addons,
       input.request,
       signal,
-      emitPartial,
+      (streams, progress) => emitPartial(streams, progress),
       (fastStreams) => {
         finalize(fastStreams)
           .then((r) => {

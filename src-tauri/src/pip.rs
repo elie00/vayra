@@ -80,7 +80,7 @@ pub async fn pip_open(
     }
 
     let app_for_main = app.clone();
-    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
     app.run_on_main_thread(move || {
         eprintln!("[pip] >>> building window on main thread");
         let url = WebviewUrl::App("index.html".into());
@@ -119,15 +119,19 @@ pub async fn pip_open(
     })
     .map_err(|e| format!("run_on_main_thread: {}", e))?;
 
-    match rx.recv() {
-        Ok(Ok(())) => {
+    match tokio::time::timeout(std::time::Duration::from_secs(5), rx).await {
+        Ok(Ok(Ok(()))) => {
             eprintln!("[pip] open complete");
             Ok(())
         }
-        Ok(Err(e)) => Err(e),
-        Err(e) => {
+        Ok(Ok(Err(e))) => Err(e),
+        Ok(Err(e)) => {
             eprintln!("[pip] channel recv error: {}", e);
             Err(format!("channel: {}", e))
+        }
+        Err(_) => {
+            eprintln!("[pip] timed out waiting for main thread window build");
+            Err("pip open timed out".to_string())
         }
     }
 }

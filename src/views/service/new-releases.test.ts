@@ -93,6 +93,7 @@ it("falls back to TMDB releases when JustWatch does not answer", async () => {
 it("needs no TMDB key for JustWatch, and fetches nothing without either", async () => {
   safeFetch.mockImplementation(async () => json({ errors: [{ message: "down" }] }));
   expect(await fetchNewReleases("", "8", "IT", "fr", now)).toEqual([]);
+  expect(safeFetch.mock.calls.length).toBeGreaterThan(0);
   expect(safeFetch.mock.calls.every(([url]) => String(url).includes("justwatch"))).toBe(true);
 });
 

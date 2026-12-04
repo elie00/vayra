@@ -29,6 +29,7 @@ type SearchValue = SearchState & {
   recordRecent: (q: string) => void;
   removeRecent: (q: string) => void;
   clearRecent: () => void;
+  restoreRecent: (items: string[]) => void;
   retry: () => void;
 };
 
@@ -274,9 +275,32 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     saveRecent([]);
   }, []);
 
+  const restoreRecent = useCallback((items: string[]) => {
+    const clean = items
+      .filter((x) => typeof x === "string" && searchInputKind(x) === "text")
+      .slice(0, MAX_RECENT);
+    setRecent(clean);
+    saveRecent(clean);
+  }, []);
+
   const value = useMemo(
-    () => ({ open, setOpen, query, setQuery, results, status, sources, recent, clear, retry, recordRecent, removeRecent, clearRecent }),
-    [open, query, results, status, sources, recent, setQuery, clear, retry, recordRecent, removeRecent, clearRecent],
+    () => ({
+      open,
+      setOpen,
+      query,
+      setQuery,
+      results,
+      status,
+      sources,
+      recent,
+      clear,
+      retry,
+      recordRecent,
+      removeRecent,
+      clearRecent,
+      restoreRecent,
+    }),
+    [open, query, results, status, sources, recent, setQuery, clear, retry, recordRecent, removeRecent, clearRecent, restoreRecent],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

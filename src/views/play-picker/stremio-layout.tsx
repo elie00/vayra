@@ -17,10 +17,14 @@ import { matchesQuickFilter, QuickFilterBar, type QuickFilterKey } from "./quick
 import { FACET_DIMS, facetOptions, matchesFacets, type FacetState } from "./stream-facets";
 import {
   classifyStreams,
+  dedupePlayableStreams,
   groupPlayableByQuality,
   pickBestPlayable,
+  rankPlayableStreams,
   type QualityBucketKey,
 } from "./stream-presentation";
+
+const INITIAL_GROUP_LIMIT = 5;
 
 export function StremioLayout({
   streams,
@@ -54,6 +58,7 @@ export function StremioLayout({
   const [filter, setFilter] = useState<string>("all");
   const [quickFilter, setQuickFilter] = useState<QuickFilterKey>("all");
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [facet, setFacet] = useState<FacetState>({});
   const { settings, update } = useSettings();
   const customFilters = settings.customStreamFilters;
@@ -111,31 +116,16 @@ export function StremioLayout({
     );
     if (filter !== "all") return filtered;
     if (preserveOrder) return filtered;
-    const downloadRx = /[⏳⌛⬇⏬🔽📥]|\bdownload(ing)?\b|\bqueued?\b|\bnot[\s_-]?cached\b/iu;
-    const isDownload = (s: ScoredStream) => {
-      const haystack = `${s.name ?? ""} ${s.title ?? ""} ${s.description ?? ""}`;
-      return downloadRx.test(haystack);
-    };
-    return filtered.slice().sort((a, b) => {
-      const aw = /watchhub/i.test(a.addonId) || /watchhub/i.test(a.addonName ?? "") ? 1 : 0;
-      const bw = /watchhub/i.test(b.addonId) || /watchhub/i.test(b.addonName ?? "") ? 1 : 0;
-      if (aw !== bw) return aw - bw;
-      const ad = isDownload(a) ? 1 : 0;
-      const bd = isDownload(b) ? 1 : 0;
-      if (ad !== bd) return ad - bd;
-      const ar = addonRank.get(a.addonUrl ?? "") ?? 9999;
-      const br = addonRank.get(b.addonUrl ?? "") ?? 9999;
-      if (ar !== br) return ar - br;
-      const ai = isInstantText(a) ? 1 : 0;
-      const bi = isInstantText(b) ? 1 : 0;
-      if (ai !== bi) return bi - ai;
-      return 0;
-    });
+    return rankPlayableStreams(filtered, addonRank, isInstantText);
   }, [customFiltered, facet, quickFilter, filter, addonRank, preserveOrder]);
   const classified = useMemo(() => classifyStreams(visibleStreams), [visibleStreams]);
-  const { best, rest } = useMemo(
-    () => pickBestPlayable(classified.playable),
+  const dedupedPlayable = useMemo(
+    () => dedupePlayableStreams(classified.playable),
     [classified.playable],
+  );
+  const { best, rest } = useMemo(
+    () => pickBestPlayable(dedupedPlayable),
+    [dedupedPlayable],
   );
   const qualityGroups = useMemo(() => groupPlayableByQuality(rest), [rest]);
   const advancedActiveCount =
@@ -229,37 +219,58 @@ export function StremioLayout({
       )}
       {qualityGroups.length > 0 && (
         <div className="flex flex-col gap-3.5">
-          {qualityGroups.map((group) => (
-            <section
-              key={group.key}
-              aria-label={qualitySectionLabel(group.key, t)}
-              className="flex flex-col gap-1.5"
-            >
-              <header className="flex items-center gap-2 px-0.5 pt-0.5">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-                  {qualitySectionLabel(group.key, t)}
-                </h3>
-                <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
-                  {group.streams.length}
-                </span>
-                <span aria-hidden className="h-px flex-1 bg-edge-soft/35" />
-              </header>
-              <div className="flex flex-col gap-1.5">
-                {group.streams.map((s, i) => (
-                  <CinemaSourceRow
-                    key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
-                    stream={s}
-                    mode={download ? "download" : "play"}
-                    failure={failedStreams.get(s) ?? null}
-                    match={matchFor ? matchFor(s) : null}
-                    debrids={debrids}
-                    episodeHint={episodeHint}
-                    onPick={() => onPlay(s)}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+          {qualityGroups.map((group) => {
+            const isExpanded = Boolean(expandedGroups[group.key]);
+            const hiddenCount = Math.max(0, group.streams.length - INITIAL_GROUP_LIMIT);
+            const displayedStreams =
+              isExpanded || hiddenCount === 0
+                ? group.streams
+                : group.streams.slice(0, INITIAL_GROUP_LIMIT);
+            return (
+              <section
+                key={group.key}
+                aria-label={qualitySectionLabel(group.key, t)}
+                className="flex flex-col gap-1.5"
+              >
+                <header className="flex items-center gap-2 px-0.5 pt-0.5">
+                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                    {qualitySectionLabel(group.key, t)}
+                  </h3>
+                  <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
+                    {group.streams.length}
+                  </span>
+                  <span aria-hidden className="h-px flex-1 bg-edge-soft/35" />
+                </header>
+                <div className="flex flex-col gap-1.5">
+                  {displayedStreams.map((s, i) => (
+                    <CinemaSourceRow
+                      key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
+                      stream={s}
+                      mode={download ? "download" : "play"}
+                      failure={failedStreams.get(s) ?? null}
+                      match={matchFor ? matchFor(s) : null}
+                      debrids={debrids}
+                      episodeHint={episodeHint}
+                      onPick={() => onPlay(s)}
+                    />
+                  ))}
+                </div>
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedGroups((prev) => ({ ...prev, [group.key]: !isExpanded }))
+                    }
+                    className="mt-0.5 flex h-8 w-full items-center justify-center rounded-lg border border-edge-soft/45 bg-canvas/40 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/45 hover:text-ink"
+                  >
+                    {isExpanded
+                      ? t("Show less")
+                      : t("Show {n} more sources", { n: hiddenCount })}
+                  </button>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
       {nothingVisible && (

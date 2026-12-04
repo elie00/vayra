@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Check, Copy, Crown, Link2, LogIn, LogOut, Plus, RadioTower, Trash2, UserPlus, Users } from "lucide-react";
 import { CatAvatar } from "@/components/icons/cat-avatar";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { avatarUrl } from "@/lib/avatars/url";
 import { useCira } from "@/lib/cira/provider";
+import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { copyText } from "@/lib/clipboard";
-import { confirmDialog } from "@/lib/dialog";
 import { useT } from "@/lib/i18n";
 import { VaraError } from "@/lib/vara/errors";
 import { useVara } from "@/lib/vara/provider";
@@ -33,6 +34,7 @@ function roomErrorText(t: ReturnType<typeof useT>, error: unknown): string {
 export function SalonsTab() {
   const t = useT();
   const { me, relationships } = useCira();
+  const { avatar: selfAvatar } = useSelfIdentity();
   const {
     repo,
     rooms,
@@ -45,32 +47,55 @@ export function SalonsTab() {
     closeActiveRoom,
   } = useVara();
 
-  const [busy, setBusy] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [invitePickerOpen, setInvitePickerOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    body: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const friends = relationships.filter(
     (r) => r.status === "accepted" && Boolean(r.profile.userId),
   );
-  const incomingInvitations = invitations.filter((inv) => inv.direction === "incoming");
-  const outgoingInvitations = invitations.filter((inv) => inv.direction === "outgoing");
+  const incomingInvitations = invitations.filter((inv) => inv.direction === "incoming" && !hiddenIds.has(inv.id));
+  const outgoingInvitations = invitations.filter((inv) => inv.direction === "outgoing" && !hiddenIds.has(inv.id));
   const activeMemberIds = new Set(activeRoom?.members.map((m) => m.userId) ?? []);
   const isOwner = Boolean(activeRoom && me && activeRoom.ownerId === me.userId);
   const isHost = Boolean(activeRoom && me && activeRoom.hostId === me.userId);
   const canManage = isOwner || isHost;
+  const isPending = (key: string) => pendingIds.has(key);
 
-  const run = async (action: () => Promise<void>, okText?: string) => {
-    if (busy) return;
-    setBusy(true);
+  const run = async (key: string, action: () => Promise<void>, okText?: string, optimisticHideId?: string) => {
+    if (pendingIds.has(key)) return;
+    setPendingIds((prev) => new Set(prev).add(key));
+    if (optimisticHideId) {
+      setHiddenIds((prev) => new Set(prev).add(optimisticHideId));
+    }
     setNotice(null);
     try {
       await action();
       if (okText) setNotice({ tone: "ok", text: okText });
     } catch (err) {
+      if (optimisticHideId) {
+        setHiddenIds((prev) => {
+          const next = new Set(prev);
+          next.delete(optimisticHideId);
+          return next;
+        });
+      }
       setNotice({ tone: "error", text: roomErrorText(t, err) });
     } finally {
-      setBusy(false);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -148,8 +173,8 @@ export function SalonsTab() {
               {canManage && (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => void run(copyRoomLink)}
+                  disabled={isPending("copy-link")}
+                  onClick={() => void run("copy-link", copyRoomLink)}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
                 >
                   {copiedLink ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
@@ -159,7 +184,7 @@ export function SalonsTab() {
               {canManage && friends.length > 0 && (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending("room")}
                   onClick={() => setInvitePickerOpen((v) => !v)}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/50 px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
                 >
@@ -169,8 +194,8 @@ export function SalonsTab() {
               )}
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void run(() => leaveActiveRoom())}
+                disabled={isPending("room")}
+                onClick={() => void run("room", () => leaveActiveRoom())}
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
               >
                 <LogOut size={14} aria-hidden />
@@ -179,12 +204,16 @@ export function SalonsTab() {
               {isOwner && (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void confirmDialog(t("Close this room for everyone?")).then((ok) => {
-                      if (ok) void run(() => closeActiveRoom());
-                    });
-                  }}
+                  disabled={isPending("room")}
+                  onClick={() =>
+                    setPendingConfirm({
+                      title: t("Close this room for everyone?"),
+                      body: t("All participants will be disconnected and the invitation link will expire."),
+                      confirmLabel: t("Close room"),
+                      danger: true,
+                      onConfirm: () => run("room", () => closeActiveRoom()),
+                    })
+                  }
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/30 px-3 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger/10"
                 >
                   <Trash2 size={14} aria-hidden />
@@ -197,14 +226,20 @@ export function SalonsTab() {
           <div className="flex flex-wrap items-center gap-2">
             {activeRoom.members.map((m) => {
               const memberIsHost = m.userId === activeRoom.hostId;
+              const isSelfMember = Boolean(me && m.userId === me.userId);
+              const memberAvatar = isSelfMember
+                ? selfAvatar ?? (m.avatarKey ? avatarUrl(m.avatarKey) : null)
+                : m.avatarKey
+                  ? avatarUrl(m.avatarKey)
+                  : null;
               return (
                 <div
                   key={m.userId}
                   className="flex items-center gap-2 rounded-full border border-edge-soft bg-canvas/55 py-1 pe-3 ps-1.5 text-[12.5px] text-ink"
                 >
                   <span className="h-6 w-6 overflow-hidden rounded-full bg-elevated">
-                    {m.avatarKey ? (
-                      <img src={avatarUrl(m.avatarKey)} alt="" className="h-full w-full object-cover" />
+                    {memberAvatar ? (
+                      <img src={memberAvatar} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <CatAvatar className="h-full w-full" />
                     )}
@@ -216,12 +251,19 @@ export function SalonsTab() {
                   {isHost && m.userId !== me?.userId && repo && (
                     <button
                       type="button"
-                      disabled={busy}
+                      disabled={isPending(`host:${m.userId}`)}
                       onClick={() =>
-                        void run(async () => {
-                          await repo.transferHost(activeRoom.id, m.userId);
-                          await refresh();
-                        }, t("Host transferred"))
+                        setPendingConfirm({
+                          title: t("Transfer host to {name}?", { name: m.displayName }),
+                          body: t("They will take control of playback for everyone in the room."),
+                          confirmLabel: t("Make host"),
+                          danger: false,
+                          onConfirm: () =>
+                            run(`host:${m.userId}`, async () => {
+                              await repo.transferHost(activeRoom.id, m.userId);
+                              await refresh();
+                            }, t("Host transferred")),
+                        })
                       }
                       className="ms-1 text-[11px] font-medium text-ink-subtle transition-colors hover:text-ink"
                     >
@@ -243,9 +285,9 @@ export function SalonsTab() {
                     <button
                       key={f.id}
                       type="button"
-                      disabled={busy}
+                      disabled={isPending(`invite-friend:${f.id}`)}
                       onClick={() =>
-                        void run(async () => {
+                        void run(`invite-friend:${f.id}`, async () => {
                           if (!f.profile.userId) return;
                           await repo.inviteMember(activeRoom.id, f.profile.userId);
                           await refresh();
@@ -271,8 +313,8 @@ export function SalonsTab() {
           </div>
           <button
             type="button"
-            disabled={busy || !repo}
-            onClick={() => void run(createAndCopyRoom)}
+            disabled={isPending("create-room") || !repo}
+            onClick={() => void run("create-room", createAndCopyRoom)}
             className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
           >
             <Plus size={15} strokeWidth={2.4} aria-hidden />
@@ -308,13 +350,13 @@ export function SalonsTab() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={isPending(inv.id)}
                     onClick={() =>
-                      void run(async () => {
+                      void run(inv.id, async () => {
                         if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
                         const joined = await repo.acceptInvitation(inv.id);
                         activateRoom(joined);
-                      })
+                      }, undefined, inv.id)
                     }
                     className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
                   >
@@ -323,12 +365,12 @@ export function SalonsTab() {
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={isPending(inv.id)}
                     onClick={() =>
-                      void run(async () => {
+                      void run(inv.id, async () => {
                         await repo.declineInvitation(inv.id);
                         await refresh();
-                      })
+                      }, undefined, inv.id)
                     }
                     className="inline-flex h-9 items-center rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
                   >
@@ -367,12 +409,12 @@ export function SalonsTab() {
                 </div>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(inv.id)}
                   onClick={() =>
-                    void run(async () => {
+                    void run(inv.id, async () => {
                       await repo.cancelInvitation(inv.id);
                       await refresh();
-                    })
+                    }, undefined, inv.id)
                   }
                   className="inline-flex h-9 items-center rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
                 >
@@ -403,9 +445,9 @@ export function SalonsTab() {
                 </div>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(`open:${room.id}`)}
                   onClick={() =>
-                    void run(async () => {
+                    void run(`open:${room.id}`, async () => {
                       if (syncConflict) throw new VaraError("VARA_SYNC_CONFLICT");
                       activateRoom(room);
                     })
@@ -419,6 +461,22 @@ export function SalonsTab() {
             ))}
           </div>
         </section>
+      )}
+      {pendingConfirm && (
+        <ConfirmationDialog
+          danger={pendingConfirm.danger}
+          title={pendingConfirm.title}
+          confirmLabel={pendingConfirm.confirmLabel}
+          cancelLabel={t("Cancel")}
+          onCancel={() => setPendingConfirm(null)}
+          onConfirm={() => {
+            const job = pendingConfirm.onConfirm;
+            setPendingConfirm(null);
+            void job();
+          }}
+        >
+          <p>{pendingConfirm.body}</p>
+        </ConfirmationDialog>
       )}
     </div>
   );

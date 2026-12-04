@@ -165,7 +165,7 @@ export function RenderedStremioControl({
       if (!ctx.onLuma) return null;
       return (
         <Tooltip label={`${tr("Open LUMA")} · Q`} side="top">
-          <StremioBtn onClick={ctx.onLuma} ariaLabel="LUMA">
+          <StremioBtn onClick={ctx.onLuma} ariaLabel={tr("Open LUMA")}>
             <ListVideo size={24} strokeWidth={1.9} />
           </StremioBtn>
         </Tooltip>

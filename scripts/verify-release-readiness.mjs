@@ -20,9 +20,13 @@ if (manifestPath) latest = readJson(manifestPath);
 const versions = readJson("site/public/updates/versions.json");
 const cargo = readFileSync("src-tauri/Cargo.toml", "utf8");
 const androidPropertiesPath = "src-tauri/gen/android/app/tauri.properties";
+const skipAndroid = process.argv.includes("--skip-android");
 const android = existsSync(androidPropertiesPath)
   ? readFileSync(androidPropertiesPath, "utf8")
   : null;
+if (!android && !skipAndroid) {
+  fail(`${androidPropertiesPath} is missing (pass --skip-android to skip)`);
+}
 const site = readFileSync("site/public/index.html", "utf8");
 const robots = readFileSync("site/public/robots.txt", "utf8");
 const sitemap = readFileSync("site/public/sitemap.xml", "utf8");
@@ -56,7 +60,9 @@ if (tauri.productName !== "VAYRA") fail("Tauri productName must be VAYRA");
 if (tauri.identifier !== "app.vayra") fail("Tauri identifier must stay app.vayra");
 if (tauri.bundle?.publisher !== "EYBO") fail("bundle publisher must be EYBO");
 if (tauri.bundle?.homepage !== "https://vayra.eybo.tech") fail("bundle homepage is not VAYRA");
-if (tauri.bundle?.fileAssociations?.some((entry) => /harbor/i.test(entry.name ?? ""))) {
+if (!Array.isArray(tauri.bundle?.fileAssociations) || tauri.bundle.fileAssociations.length === 0) {
+  fail("bundle fileAssociations must be a non-empty array");
+} else if (tauri.bundle.fileAssociations.some((entry) => /harbor/i.test(entry.name ?? ""))) {
   fail("a visible file-association name still contains Harbor");
 }
 if (tauri.plugins?.updater?.endpoints?.[0] !== "https://vayra.eybo.tech/updates/latest.json") {
@@ -76,6 +82,9 @@ if (windowsConfig.bundle?.resources?.["libmpv/libmpv-2.dll"] !== "libmpv-2.dll")
   fail("Windows bundle must ship libmpv-2.dll next to VAYRA.exe");
 }
 if (!Array.isArray(versions.versions)) fail("versions.json must contain a versions array");
+if (typeof latest?.version !== "string" || latest.version.length === 0) {
+  fail("updater manifest lacks a non-empty version");
+}
 if (/REPLACE_WITH|TEMPLATE/i.test(JSON.stringify(latest))) fail("updater fallback contains placeholders");
 
 for (const [name, content] of [["site", site], ["robots", robots], ["sitemap", sitemap]]) {

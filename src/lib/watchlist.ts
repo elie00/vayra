@@ -105,7 +105,10 @@ export function subscribeWatchlist(fn: () => void): () => void {
   };
 }
 
+export type WatchlistSource = "stremio" | "trakt" | "simkl" | "legacy";
+
 let aggregateIds: Set<string> = readAggregateCache();
+const sourceSlices = new Map<WatchlistSource, Set<string>>();
 
 function readAggregateCache(): Set<string> {
   try {
@@ -126,8 +129,7 @@ function writeAggregateCache(set: Set<string>) {
   }
 }
 
-export function setWatchlistAggregate(ids: Iterable<string>): void {
-  const next = new Set(ids);
+function publishAggregate(next: Set<string>): void {
   // WatchlistTab both publishes this aggregate and subscribes to its changes.
   // Publishing unchanged membership must be a no-op, otherwise the subscriber
   // rereads a fresh localEntries array and republishes it on every React commit.
@@ -135,6 +137,40 @@ export function setWatchlistAggregate(ids: Iterable<string>): void {
   aggregateIds = next;
   writeAggregateCache(aggregateIds);
   for (const s of subs) s();
+}
+
+export function setWatchlistSource(source: WatchlistSource, ids: Iterable<string>): void {
+  sourceSlices.set(source, new Set(ids));
+  const merged = new Set<string>();
+  for (const slice of sourceSlices.values()) {
+    for (const id of slice) merged.add(id);
+  }
+  publishAggregate(merged);
+}
+
+export function removeFromWatchlistSource(
+  source: WatchlistSource,
+  ...ids: Array<string | null | undefined>
+): void {
+  const slice = sourceSlices.get(source);
+  if (!slice) return;
+  let changed = false;
+  for (const id of ids) {
+    if (id && slice.delete(id)) changed = true;
+  }
+  if (!changed) return;
+  const merged = new Set<string>();
+  for (const s of sourceSlices.values()) {
+    for (const id of s) merged.add(id);
+  }
+  publishAggregate(merged);
+}
+
+export function setWatchlistAggregate(ids: Iterable<string>): void {
+  sourceSlices.clear();
+  const next = new Set(ids);
+  if (next.size > 0) sourceSlices.set("legacy", next);
+  publishAggregate(next);
 }
 
 export function watchlistHas(id: string): boolean {
@@ -167,6 +203,10 @@ export function toggleWatchlist(input: string | WatchlistInput): boolean {
   const has = map.has(id) || aggregateIds.has(id) || (!!imdb && aggregateIds.has(imdb));
   if (has) {
     map.delete(id);
+    for (const slice of sourceSlices.values()) {
+      slice.delete(id);
+      if (imdb) slice.delete(imdb);
+    }
     aggregateIds.delete(id);
     if (imdb) aggregateIds.delete(imdb);
     writeAggregateCache(aggregateIds);

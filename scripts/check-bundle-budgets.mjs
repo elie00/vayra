@@ -15,7 +15,13 @@ const html = readFileSync(join(DIST, "index.html"), "utf8");
 const initialAssets = [...html.matchAll(/(?:src|href)="\/(assets\/[^\"]+)"/g)].map(
   ([, asset]) => asset,
 );
+if (initialAssets.length === 0) {
+  throw new Error("dist/index.html did not reference any /assets/* initial assets");
+}
 const assetNames = readdirSync(ASSETS);
+if (!assetNames.some((name) => name.endsWith(".js"))) {
+  throw new Error("dist/assets contains no JavaScript bundles");
+}
 
 function onlyAsset(pattern, label) {
   const matches = assetNames.filter((name) => pattern.test(name));

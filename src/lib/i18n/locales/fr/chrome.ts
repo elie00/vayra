@@ -38,7 +38,7 @@ const chrome: Record<string, string> = {
   "chrome.minimize": "Réduire",
   "chrome.maximize": "Agrandir",
   "chrome.restore": "Restaurer",
-  "chrome.watchTogether": "VARA",
+  "chrome.watchTogether": "Salons",
   "chrome.scrollForMore": "Faites défiler pour voir plus",
   "chrome.locked": "Verrouillé",
   "chrome.parentalOn": "Contrôle parental activé",

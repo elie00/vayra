@@ -418,32 +418,36 @@ async fn new_session(
     dht: bool,
     persist_dht: bool,
 ) -> Result<Arc<Session>, String> {
-    Session::new_with_opts(
-        dir.to_path_buf(),
-        SessionOptions {
-            fastresume: true,
-            persistence: Some(SessionPersistenceConfig::Json {
-                folder: Some(dir.to_path_buf()),
-            }),
-            dht: dht.then(|| DhtSessionConfig {
-                persistence: persist_dht.then(|| DhtPersistenceConfig {
-                    config_filename: Some(dir.join("dht.json")),
-                    dump_interval: None,
+    tokio::time::timeout(
+        Duration::from_secs(20),
+        Session::new_with_opts(
+            dir.to_path_buf(),
+            SessionOptions {
+                fastresume: true,
+                persistence: Some(SessionPersistenceConfig::Json {
+                    folder: Some(dir.to_path_buf()),
+                }),
+                dht: dht.then(|| DhtSessionConfig {
+                    persistence: persist_dht.then(|| DhtPersistenceConfig {
+                        config_filename: Some(dir.join("dht.json")),
+                        dump_interval: None,
+                    }),
+                    ..Default::default()
+                }),
+                trackers: trackers::as_url_set(),
+                connect: Some(ConnectionOptions { peer_opts: Some(peer_opts()), ..Default::default() }),
+                // `[::]` takes IPv6 peers as well as IPv4 ones on a dual-stack socket.
+                listen: full.then(|| ListenerOptions {
+                    listen_addr: (std::net::Ipv6Addr::UNSPECIFIED, free_listen_port()).into(),
+                    enable_upnp_port_forwarding: true,
+                    ..Default::default()
                 }),
                 ..Default::default()
-            }),
-            trackers: trackers::as_url_set(),
-            connect: Some(ConnectionOptions { peer_opts: Some(peer_opts()), ..Default::default() }),
-            // `[::]` takes IPv6 peers as well as IPv4 ones on a dual-stack socket.
-            listen: full.then(|| ListenerOptions {
-                listen_addr: (std::net::Ipv6Addr::UNSPECIFIED, free_listen_port()).into(),
-                enable_upnp_port_forwarding: true,
-                ..Default::default()
-            }),
-            ..Default::default()
-        },
+            },
+        ),
     )
     .await
+    .map_err(|_| "torrent session initialization timed out after 20s".to_string())?
     .map_err(|e| format!("{e:#}"))
 }
 
@@ -1062,7 +1066,14 @@ pub async fn torrent_engine_select_many(
     remember_saved(&info_hash, &file_idxs);
     // A file already complete in the cache is copied from there: its torrent, which
     // the player may have closed since, does not need to download anything.
-    if file_idxs.iter().all(|&i| cached_file(&info_hash, i).is_some()) {
+    let hash_for_cache = info_hash.clone();
+    let idxs_for_cache = file_idxs.clone();
+    let all_cached = tokio::task::spawn_blocking(move || {
+        idxs_for_cache.iter().all(|&i| cached_file(&hash_for_cache, i).is_some())
+    })
+    .await
+    .unwrap_or(false);
+    if all_cached {
         return Ok(());
     }
     let result = apply_selection(&info_hash, wanted_files(&info_hash, None)).await;
@@ -1211,7 +1222,11 @@ pub async fn torrent_engine_remove(info_hash: String, delete_files: bool) -> Res
     let id = TorrentIdOrHash::parse(&info_hash).map_err(|e| e.to_string())?;
     // librqbit forgets the torrent's metadata with it: note its finished files first.
     if let (false, Some(handle), Some(dir)) = (delete_files, session.get(id), current_dir()) {
-        cache_index::update(&dir, complete_files_of(&handle));
+        let complete = complete_files_of(&handle);
+        let _ = tokio::task::spawn_blocking(move || {
+            cache_index::update(&dir, complete);
+        })
+        .await;
     }
     session
         .delete(id, delete_files)
@@ -1312,26 +1327,30 @@ pub async fn torrent_engine_port_status() -> PortStatusDto {
 /// The complete files the engine's cache holds, whether or not their torrent is open.
 #[tauri::command]
 pub async fn torrent_engine_cached_files(app: AppHandle) -> Vec<CachedFileDto> {
-    let Some((dir, files)) = refresh_cache_index() else { return Vec::new() };
     let retention = read_config(&app).retention_hours.unwrap_or(24);
-    files
-        .into_iter()
-        .map(|f| {
-            // The sweep removes whole top-level entries: a pack goes with its folder.
-            let entry = f.path.components().next().map(|c| dir.join(c));
-            let expires_at_ms = entry
-                .and_then(|e| cache_sweep::expires_at(&e, retention))
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64);
-            CachedFileDto {
-                name: f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-                info_hash: f.info_hash,
-                file_idx: f.file_idx,
-                size: f.len,
-                expires_at_ms,
-            }
-        })
-        .collect()
+    tokio::task::spawn_blocking(move || {
+        let Some((dir, files)) = refresh_cache_index() else { return Vec::new() };
+        files
+            .into_iter()
+            .map(|f| {
+                // The sweep removes whole top-level entries: a pack goes with its folder.
+                let entry = f.path.components().next().map(|c| dir.join(c));
+                let expires_at_ms = entry
+                    .and_then(|e| cache_sweep::expires_at(&e, retention))
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64);
+                CachedFileDto {
+                    name: f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                    info_hash: f.info_hash,
+                    file_idx: f.file_idx,
+                    size: f.len,
+                    expires_at_ms,
+                }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]
