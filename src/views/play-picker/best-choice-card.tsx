@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Play, Sparkles } from "lucide-react";
+import { ArrowDownToLine, Play } from "lucide-react";
 import { useState } from "react";
 import { DubSubPill, streamDubSub } from "@/components/dub-sub-pill";
 import { HostMatchChip } from "@/components/host-match-chip";
@@ -56,8 +56,7 @@ export function BestChoiceCard({
     >
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
-            <Sparkles size={12} strokeWidth={2.2} className="text-ink-muted" aria-hidden />
+          <span className="inline-flex items-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
             {t("Best choice")}
           </span>
           <HostMatchChip match={match} />

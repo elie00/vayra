@@ -7,7 +7,6 @@ import {
   Headphones,
   Loader2,
   Play,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { useState } from "react";
@@ -251,8 +250,7 @@ export function CinemaSourceRow({
                 {t("Current source")}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink/10 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink ring-1 ring-ink/15">
-                <Sparkles size={11} strokeWidth={2.2} className="text-ink-muted" aria-hidden />
+              <span className="inline-flex items-center rounded-full bg-ink/10 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink ring-1 ring-ink/15">
                 {t("Best choice")}
               </span>
             )}
