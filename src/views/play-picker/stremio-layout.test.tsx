@@ -19,6 +19,13 @@ vi.mock("@/lib/view", () => ({
   useView: () => ({ setView: mockSetView, goBack: vi.fn(), openSettings: vi.fn() }),
 }));
 
+vi.mock("@/lib/streams/probe-tracks", () => ({
+  getCachedProbedTracks: () => null,
+  probeStreamTracks: vi.fn().mockResolvedValue({ ok: false, reason: "p2p-unprobed" }),
+  formatAudioTrack: () => "",
+  formatSubtitleTrack: () => "",
+}));
+
 vi.mock("@/lib/settings", () => ({
   useSettings: () => ({
     settings: {
@@ -27,6 +34,7 @@ vi.mock("@/lib/settings", () => ({
       showDubBadge: true,
       fullStreamDescription: mockFullStreamDescription,
       preferredLanguages: ["French", "English"],
+      uiLanguage: "fr",
     },
     update: vi.fn(),
   }),
@@ -219,22 +227,65 @@ describe("StremioLayout redesigned picker", () => {
     expect(onPlay).toHaveBeenCalledWith(peario);
   });
 
-  it("shows opt-in raw description when fullStreamDescription is enabled and toggles score details", () => {
+  it("keeps raw description out of card surface and opens unified inspect panel on click", async () => {
     mockFullStreamDescription = true;
     const s1 = makeStream({
+      addonName: "Torrentio",
       title: "RAW_MULTI_LINE_TITLE\nSecond raw line",
       reasons: [{ signal: "language-match", delta: 25 }],
     });
     const { host } = renderLayout([s1]);
 
+    expect(host.textContent).not.toContain("RAW_MULTI_LINE_TITLE");
+    expect(host.textContent).not.toContain("Second raw line");
+    expect(host.textContent).not.toContain("Torrentio");
+
+    const inspectBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Inspect tracks"]');
+    expect(inspectBtn?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      inspectBtn?.click();
+    });
+    expect(inspectBtn?.getAttribute("aria-expanded")).toBe("true");
+    expect(host.textContent).toContain("Track inspector");
+    expect(host.textContent).toContain("Torrentio");
     expect(host.textContent).toContain("RAW_MULTI_LINE_TITLE");
     expect(host.textContent).toContain("Second raw line");
+  });
 
-    const infoBtn = host.querySelector('button[aria-label="Why this score?"]');
-    expect(infoBtn?.getAttribute("aria-expanded")).toBe("false");
-    act(() => {
-      (infoBtn as HTMLButtonElement | null)?.click();
+  it("deduplicates matching infoHashes and collapses large quality groups behind Show N more sources", () => {
+    const best = makeStream({
+      infoHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      resolution: "4K",
+      score: 300,
     });
-    expect(infoBtn?.getAttribute("aria-expanded")).toBe("true");
+    const duplicateBestLowerScore = makeStream({
+      infoHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      addonName: "Comet",
+      resolution: "4K",
+      score: 120,
+    });
+    const extra4k = Array.from({ length: 7 }, (_, i) =>
+      makeStream({
+        infoHash: `${i + 1}`.repeat(40),
+        resolution: "4K",
+        score: 200 - i,
+      }),
+    );
+
+    const { host } = renderLayout([best, duplicateBestLowerScore, ...extra4k]);
+    const section4k = host.querySelector('section[aria-label="4K"]');
+    expect(section4k).not.toBeNull();
+    // 7 distinct 4K alternatives (duplicate dropped): 5 shown initially behind Show 2 more sources.
+    expect(section4k?.textContent).toContain("7");
+    expect(section4k?.textContent).toContain("Show 2 more sources");
+
+    const toggleBtn = [...(section4k?.querySelectorAll("button") ?? [])].find((b) =>
+      b.textContent?.includes("Show 2 more sources"),
+    );
+    expect(toggleBtn).toBeDefined();
+    act(() => {
+      toggleBtn?.click();
+    });
+    expect(section4k?.textContent).toContain("Show less");
   });
 });
