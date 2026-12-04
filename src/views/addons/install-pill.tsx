@@ -3,10 +3,8 @@ import { useState, type RefObject } from "react";
 import { manifestRequiresConfiguration } from "@/lib/addon-store";
 import type { ResolvedAddon } from "@/lib/addons-store/store";
 import { useT } from "@/lib/i18n";
-import { nameOf, withMinDuration } from "./addons-utils";
+import { nameOf } from "./addons-utils";
 import { UninstallAddonButton } from "./uninstall-addon-button";
-
-const MIN_INSTALL_FEEDBACK_MS = 650;
 
 export function InstallPill({
   resolved,
@@ -29,7 +27,7 @@ export function InstallPill({
     if (busy) return;
     setBusy(true);
     try {
-      await withMinDuration(onInstall(), MIN_INSTALL_FEEDBACK_MS);
+      await onInstall();
     } finally {
       setBusy(false);
     }

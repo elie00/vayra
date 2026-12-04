@@ -40,7 +40,9 @@ export function FriendsTab() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [handleDraft, setHandleDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set());
+  const [optimisticAccepted, setOptimisticAccepted] = useState<CiraRelationship[]>([]);
   const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<{
@@ -51,9 +53,12 @@ export function FriendsTab() {
   } | null>(null);
 
   const incoming = relationships.filter(
-    (r) => r.status === "pending" && r.direction === "incoming",
+    (r) => r.status === "pending" && r.direction === "incoming" && !hiddenIds.has(r.id),
   );
-  const friends = relationships.filter((r) => r.status === "accepted");
+  const baseFriends = relationships.filter((r) => r.status === "accepted" && !hiddenIds.has(r.id));
+  const friendIds = new Set(baseFriends.map((f) => f.id));
+  const friends = [...baseFriends, ...optimisticAccepted.filter((f) => !friendIds.has(f.id) && !hiddenIds.has(f.id))];
+  const isPending = (key: string) => pendingIds.has(key);
 
   const friendErrorText = (err: unknown): string => {
     const code = err instanceof CiraError ? err.code : "UNKNOWN";
@@ -62,24 +67,46 @@ export function FriendsTab() {
     return t("Something went wrong. Try again.");
   };
 
-  const runAction = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
+  const runAction = async (
+    key: string,
+    action: () => Promise<void>,
+    opts?: { hideId?: string; promote?: CiraRelationship },
+  ) => {
+    if (pendingIds.has(key)) return;
+    setPendingIds((prev) => new Set(prev).add(key));
+    if (opts?.hideId) setHiddenIds((prev) => new Set(prev).add(opts.hideId!));
+    if (opts?.promote) {
+      setOptimisticAccepted((prev) => [...prev.filter((x) => x.id !== opts.promote!.id), { ...opts.promote!, status: "accepted" }]);
+    }
     setNotice(null);
     try {
       await action();
     } catch (err) {
+      if (opts?.hideId) {
+        setHiddenIds((prev) => {
+          const next = new Set(prev);
+          next.delete(opts.hideId!);
+          return next;
+        });
+      }
+      if (opts?.promote) {
+        setOptimisticAccepted((prev) => prev.filter((x) => x.id !== opts.promote!.id));
+      }
       setNotice({ tone: "error", text: friendErrorText(err) });
     } finally {
-      setBusy(false);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
   const sendRequest = async () => {
-    if (!repo || busy) return;
+    if (!repo || isPending("send-request")) return;
     const target = handleDraft.trim().toLowerCase().replace(/^@/, "");
     if (!target) return;
-    setBusy(true);
+    setPendingIds((prev) => new Set(prev).add("send-request"));
     setNotice(null);
     try {
       await repo.sendRequest(target);
@@ -103,13 +130,17 @@ export function FriendsTab() {
                 : t("This request can't be sent. Check the handle and try again."),
       });
     } finally {
-      setBusy(false);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete("send-request");
+        return next;
+      });
     }
   };
 
   const createInviteLink = async () => {
-    if (!repo || busy) return;
-    setBusy(true);
+    if (!repo || isPending("invite-link")) return;
+    setPendingIds((prev) => new Set(prev).add("invite-link"));
     setNotice(null);
     try {
       const secret = await repo.createInvitation(3600);
@@ -124,7 +155,11 @@ export function FriendsTab() {
     } catch (err) {
       setNotice({ tone: "error", text: friendErrorText(err) });
     } finally {
-      setBusy(false);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete("invite-link");
+        return next;
+      });
     }
   };
 
@@ -171,7 +206,7 @@ export function FriendsTab() {
             />
             <button
               type="button"
-              disabled={busy || handleDraft.trim().length === 0}
+              disabled={isPending("send-request") || handleDraft.trim().length === 0}
               onClick={() => void sendRequest()}
               className="inline-flex h-10 items-center rounded-xl bg-ink px-4 text-[12.5px] font-semibold text-canvas disabled:opacity-45"
             >
@@ -179,7 +214,7 @@ export function FriendsTab() {
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={isPending("invite-link")}
               onClick={() => void createInviteLink()}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/50 px-3.5 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
             >
@@ -222,12 +257,16 @@ export function FriendsTab() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(r.id)}
                   onClick={() =>
-                    void runAction(async () => {
-                      await repo.acceptRequest(r.id);
-                      await refresh();
-                    })
+                    void runAction(
+                      r.id,
+                      async () => {
+                        await repo.acceptRequest(r.id);
+                        await refresh();
+                      },
+                      { hideId: r.id, promote: r },
+                    )
                   }
                   className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:opacity-45"
                 >
@@ -235,12 +274,16 @@ export function FriendsTab() {
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isPending(r.id)}
                   onClick={() =>
-                    void runAction(async () => {
-                      await repo.declineRequest(r.id);
-                      await refresh();
-                    })
+                    void runAction(
+                      r.id,
+                      async () => {
+                        await repo.declineRequest(r.id);
+                        await refresh();
+                      },
+                      { hideId: r.id },
+                    )
                   }
                   className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
                 >
@@ -286,7 +329,7 @@ export function FriendsTab() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={isPending(r.id)}
                     aria-label={t("Remove friend")}
                     onClick={() => {
                       if (!r.profile.userId) return;
@@ -296,10 +339,14 @@ export function FriendsTab() {
                         body: t("You will no longer see each other's presence or private invitations."),
                         confirmLabel: t("Remove"),
                         onConfirm: () =>
-                          runAction(async () => {
-                            await repo.removeFriend(targetId);
-                            await refresh();
-                          }),
+                          runAction(
+                            r.id,
+                            async () => {
+                              await repo.removeFriend(targetId);
+                              await refresh();
+                            },
+                            { hideId: r.id },
+                          ),
                       });
                     }}
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
@@ -308,7 +355,7 @@ export function FriendsTab() {
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={isPending(r.id)}
                     aria-label={t("Block user")}
                     onClick={() => {
                       if (!r.profile.userId) return;
@@ -318,10 +365,14 @@ export function FriendsTab() {
                         body: t("They won't be able to contact you again."),
                         confirmLabel: t("Block"),
                         onConfirm: () =>
-                          runAction(async () => {
-                            await repo.blockUser(targetId);
-                            await refresh();
-                          }),
+                          runAction(
+                            r.id,
+                            async () => {
+                              await repo.blockUser(targetId);
+                              await refresh();
+                            },
+                            { hideId: r.id },
+                          ),
                       });
                     }}
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-subtle transition-colors hover:border-danger/40 hover:text-danger disabled:opacity-45"

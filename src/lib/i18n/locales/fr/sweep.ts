@@ -280,6 +280,13 @@ const sweep: Record<string, string> = {
   "with a WebSocket upgrade: opens a watch room. State is held in a Durable Object, no persistence beyond the active session.": "avec une mise à niveau WebSocket : ouvre un salon. L'état est conservé dans un Durable Object, sans persistance au-delà de la session active.",
   "Room panel": "Panneau du salon",
   "Your Circle profile could not be prepared automatically.": "Votre profil Cercle n’a pas pu être préparé automatiquement.",
+  "Could not save rating. Try again.": "Impossible d’enregistrer la note. Réessayez.",
+  "Add another service": "Ajouter un autre service",
+  "Show all services": "Afficher tous les services",
+  "Hide extra services": "Masquer les services supplémentaires",
+  "Advanced picker options": "Options avancées du sélecteur",
+  "Advanced engine options": "Options avancées du moteur",
+  "Add by URL": "Ajouter par URL",
 };
 
 export default sweep;

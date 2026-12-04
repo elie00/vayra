@@ -54,6 +54,8 @@ export function StreamingSourcesPanel({
   const t = useT();
   const { settings, update, toggleStreaming } = useSettings();
   const aioHealth = useAioStatusHealth();
+  const [showAllDebrid, setShowAllDebrid] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const debridFields = [
     {
       id: "rd" as const,
@@ -133,8 +135,59 @@ export function StreamingSourcesPanel({
       ),
     },
   ];
+  const configuredDebrid = debridFields.filter((f) => f.value.trim().length > 0);
+  const visibleDebrid = showAllDebrid
+    ? debridFields
+    : configuredDebrid.length > 0
+      ? configuredDebrid
+      : debridFields.slice(0, 1);
+  const hiddenDebridCount = debridFields.length - visibleDebrid.length;
   return (
     <>
+      <Section
+        title={t("Debrid services")}
+        subtitle={t("Real-Debrid, TorBox, AllDebrid, Premiumize, Debrid-Link. Cached streams play direct. Keys stay local.")}
+      >
+        {aioHealth && <AioStatusBanner snapshot={aioHealth} />}
+        {visibleDebrid.map((f) => (
+          <KeyField
+            key={f.id}
+            label={f.label}
+            placeholder={f.placeholder}
+            value={f.value}
+            onChange={f.onChange}
+            onSave={() => saveKey(f.id, f.value)}
+            saved={savedKey === f.id}
+            iconSrc={f.iconSrc}
+            help={f.help}
+            headerExtra={
+              aioHealth?.health.has(f.id) ? (
+                <HealthBadge health={aioHealth.health.get(f.id)} logo={aioHealth.addonLogo} />
+              ) : undefined
+            }
+          />
+        ))}
+        {(hiddenDebridCount > 0 || showAllDebrid) && (
+          <button
+            type="button"
+            aria-expanded={showAllDebrid}
+            onClick={() => setShowAllDebrid((v) => !v)}
+            className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/50 px-3.5 py-2 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+          >
+            <ChevronRight
+              size={14}
+              strokeWidth={2.2}
+              className={`transition-transform duration-200 ${showAllDebrid ? "rotate-90" : ""}`}
+            />
+            {showAllDebrid
+              ? t("Hide extra services")
+              : configuredDebrid.length > 0
+                ? t("Add another service")
+                : t("Show all services")}
+          </button>
+        )}
+      </Section>
+
       <Section
         title={t("Stream safety filter")}
         subtitle={t("How aggressively VAYRA rejects shady or mismatched streams before showing them in the picker.")}
@@ -163,145 +216,140 @@ export function StreamingSourcesPanel({
         <StreamFilterPreview level={settings.streamFilterLevel} />
       </Section>
 
-      <Section
-        title={t("Picker layout")}
-        subtitle={t("Condensed shows a top pick, quality tiles, and a drawer. Stremio is a flat list grouped by addon, no scoring.")}
-      >
-        <RadioOptionCards
-          value={settings.pickerLayout}
-          onChange={(v) => update({ pickerLayout: v })}
-          options={[
-            {
-              id: "condensed",
-              label: t("Condensed"),
-              sub: t("Default. Top pick at the top, quality tiles, and an All-Sources drawer. VAYRA scores and ranks results."),
-            },
-            {
-              id: "stremio",
-              label: "Stremio",
-              sub: t("Flat list of sources grouped by addon, with a filter dropdown. No re-ranking. Closest match to the Stremio app's stream picker."),
-            },
-          ]}
-        />
-        <PickerLayoutPreview value={settings.pickerLayout} />
-      </Section>
+      <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen((v) => !v)}
+          className="inline-flex w-fit items-center gap-2 rounded-xl border border-edge-soft bg-canvas/55 px-4 py-2.5 text-[13px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
+        >
+          <ChevronRight
+            size={15}
+            strokeWidth={2.2}
+            className={`transition-transform duration-200 ${advancedOpen ? "rotate-90" : ""}`}
+          />
+          {t("Advanced picker options")}
+        </button>
 
-      <Section
-        title={t("Refresh button")}
-        subtitle={t("Where the Refresh button sits in the picker header. Default keeps it on the right, across from Back.")}
-      >
-        <ToggleRow
-          label={t("Move Refresh next to Back")}
-          sub={t("Group Refresh on the left beside Back instead of the far right of the header.")}
-          value={settings.pickerRefreshNextToBack}
-          onChange={(v) => update({ pickerRefreshNextToBack: v })}
-        />
-      </Section>
-
-      <Section
-        title={t("Torrent name")}
-        subtitle={t("Show each source's full release filename on the condensed layout. The Stremio layout already shows it.")}
-      >
-        <ToggleRow
-          label={t("Show torrent name")}
-          sub={t("Display the raw release filename under each source in the condensed picker. Off keeps rows compact.")}
-          value={settings.pickerShowFilename}
-          onChange={(v) => update({ pickerShowFilename: v })}
-        />
-        <TorrentNamePreview on={settings.pickerShowFilename} />
-      </Section>
-
-      <Section
-        title={t("Stream descriptions")}
-        subtitle={t("How much of each source's description the Stremio picker layout shows. Full keeps everything the addon sends, which matters for AIOStreams and other custom formats.")}
-      >
-        <ToggleRow
-          label={t("Show full descriptions")}
-          sub={t("Show the addon's complete description instead of trimming it to a few lines. Turn off for shorter, tidier rows.")}
-          value={settings.fullStreamDescription}
-          onChange={(v) => update({ fullStreamDescription: v })}
-        />
-        <StreamDescriptionPreview full={settings.fullStreamDescription} />
-      </Section>
-
-      <Section
-        title={t("Injected ad skip (experimental)")}
-        subtitle={t("Some cam and new-release rips have ads spliced into the video itself. When the community has marked one, a Skip button appears. You can also report ads you spot for review. Off by default.")}
-      >
-        <AdSkipShowcase />
-        <ToggleRow
-          label={t("Enable injected ad skip")}
-          sub={t("Show a Skip button when a known injected ad plays, and a small report button on new releases so you can mark ads for review.")}
-          value={settings.adSkipEnabled}
-          onChange={(v) => update({ adSkipEnabled: v })}
-        />
-        {settings.adSkipEnabled && (
+        {advancedOpen && (
           <>
-            <ToggleRow
-              label={t("Always show the report button")}
-              sub={t("Show the report button on every torrent stream, not just likely new releases.")}
-              value={settings.adReportAlwaysShow}
-              onChange={(v) => update({ adReportAlwaysShow: v })}
-            />
-            <ToggleRow
-              label={t("Skip injected ads automatically")}
-              sub={t("Jump past a known injected ad on its own instead of showing the Skip button.")}
-              value={settings.autoSkipAd}
-              onChange={(v) => update({ autoSkipAd: v })}
-            />
+            <Section
+              title={t("Picker layout")}
+              subtitle={t("Condensed shows a top pick, quality tiles, and a drawer. Stremio is a flat list grouped by addon, no scoring.")}
+            >
+              <RadioOptionCards
+                value={settings.pickerLayout}
+                onChange={(v) => update({ pickerLayout: v })}
+                options={[
+                  {
+                    id: "condensed",
+                    label: t("Condensed"),
+                    sub: t("Default. Top pick at the top, quality tiles, and an All-Sources drawer. VAYRA scores and ranks results."),
+                  },
+                  {
+                    id: "stremio",
+                    label: "Stremio",
+                    sub: t("Flat list of sources grouped by addon, with a filter dropdown. No re-ranking. Closest match to the Stremio app's stream picker."),
+                  },
+                ]}
+              />
+              <PickerLayoutPreview value={settings.pickerLayout} />
+            </Section>
+
+            <Section
+              title={t("Refresh button")}
+              subtitle={t("Where the Refresh button sits in the picker header. Default keeps it on the right, across from Back.")}
+            >
+              <ToggleRow
+                label={t("Move Refresh next to Back")}
+                sub={t("Group Refresh on the left beside Back instead of the far right of the header.")}
+                value={settings.pickerRefreshNextToBack}
+                onChange={(v) => update({ pickerRefreshNextToBack: v })}
+              />
+            </Section>
+
+            <Section
+              title={t("Torrent name")}
+              subtitle={t("Show each source's full release filename on the condensed layout. The Stremio layout already shows it.")}
+            >
+              <ToggleRow
+                label={t("Show torrent name")}
+                sub={t("Display the raw release filename under each source in the condensed picker. Off keeps rows compact.")}
+                value={settings.pickerShowFilename}
+                onChange={(v) => update({ pickerShowFilename: v })}
+              />
+              <TorrentNamePreview on={settings.pickerShowFilename} />
+            </Section>
+
+            <Section
+              title={t("Stream descriptions")}
+              subtitle={t("How much of each source's description the Stremio picker layout shows. Full keeps everything the addon sends, which matters for AIOStreams and other custom formats.")}
+            >
+              <ToggleRow
+                label={t("Show full descriptions")}
+                sub={t("Show the addon's complete description instead of trimming it to a few lines. Turn off for shorter, tidier rows.")}
+                value={settings.fullStreamDescription}
+                onChange={(v) => update({ fullStreamDescription: v })}
+              />
+              <StreamDescriptionPreview full={settings.fullStreamDescription} />
+            </Section>
+
+            <Section
+              title={t("Injected ad skip (experimental)")}
+              subtitle={t("Some cam and new-release rips have ads spliced into the video itself. When the community has marked one, a Skip button appears. You can also report ads you spot for review. Off by default.")}
+            >
+              <AdSkipShowcase />
+              <ToggleRow
+                label={t("Enable injected ad skip")}
+                sub={t("Show a Skip button when a known injected ad plays, and a small report button on new releases so you can mark ads for review.")}
+                value={settings.adSkipEnabled}
+                onChange={(v) => update({ adSkipEnabled: v })}
+              />
+              {settings.adSkipEnabled && (
+                <>
+                  <ToggleRow
+                    label={t("Always show the report button")}
+                    sub={t("Show the report button on every torrent stream, not just likely new releases.")}
+                    value={settings.adReportAlwaysShow}
+                    onChange={(v) => update({ adReportAlwaysShow: v })}
+                  />
+                  <ToggleRow
+                    label={t("Skip injected ads automatically")}
+                    sub={t("Jump past a known injected ad on its own instead of showing the Skip button.")}
+                    value={settings.autoSkipAd}
+                    onChange={(v) => update({ autoSkipAd: v })}
+                  />
+                </>
+              )}
+            </Section>
+
+            <Section
+              title={t("Result order")}
+              subtitle={t("VAYRA ranking puts the best-scoring sources first. Addon order follows your addon priority (organize it in Addons, Installed tab, Reorder) and keeps each addon's results in the order it returned them, like the Stremio and Vidi apps.")}
+            >
+              <RadioOptionCards
+                value={settings.streamSort}
+                onChange={(v) => update({ streamSort: v })}
+                options={[
+                  {
+                    id: "harbor",
+                    label: t("VAYRA ranking"),
+                    sub: t("Default. VAYRA parses and scores every source and surfaces the best quality first."),
+                  },
+                  {
+                    id: "addon",
+                    label: t("Addon order"),
+                    sub: t("Show each addon's results in the order it returned them, grouped by your addon list. Matches the Stremio and Vidi apps."),
+                  },
+                ]}
+              />
+              <p className="mt-3 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
+                {t("Using AIOStreams or another aggregator addon? Its own sorting and filtering happen inside the addon before VAYRA ever sees the results, then VAYRA applies the stream filter and result order above on top. If results look thinner than expected, keep one side permissive: either relax the addon's internal filters or set VAYRA's stream filter to Balanced or Off.")}
+              </p>
+            </Section>
           </>
         )}
-      </Section>
-
-      <Section
-        title={t("Result order")}
-        subtitle={t("VAYRA ranking puts the best-scoring sources first. Addon order follows your addon priority (organize it in Addons, Installed tab, Reorder) and keeps each addon's results in the order it returned them, like the Stremio and Vidi apps.")}
-      >
-        <RadioOptionCards
-          value={settings.streamSort}
-          onChange={(v) => update({ streamSort: v })}
-          options={[
-            {
-              id: "harbor",
-              label: t("VAYRA ranking"),
-              sub: t("Default. VAYRA parses and scores every source and surfaces the best quality first."),
-            },
-            {
-              id: "addon",
-              label: t("Addon order"),
-              sub: t("Show each addon's results in the order it returned them, grouped by your addon list. Matches the Stremio and Vidi apps."),
-            },
-          ]}
-        />
-        <p className="mt-3 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
-          {t("Using AIOStreams or another aggregator addon? Its own sorting and filtering happen inside the addon before VAYRA ever sees the results, then VAYRA applies the stream filter and result order above on top. If results look thinner than expected, keep one side permissive: either relax the addon's internal filters or set VAYRA's stream filter to Balanced or Off.")}
-        </p>
-      </Section>
-
-      <Section
-        title={t("Debrid services")}
-        subtitle={t("Real-Debrid, TorBox, AllDebrid, Premiumize, Debrid-Link. Cached streams play direct. Keys stay local.")}
-      >
-        {aioHealth && <AioStatusBanner snapshot={aioHealth} />}
-        {debridFields.map((f) => (
-          <KeyField
-            key={f.id}
-            label={f.label}
-            placeholder={f.placeholder}
-            value={f.value}
-            onChange={f.onChange}
-            onSave={() => saveKey(f.id, f.value)}
-            saved={savedKey === f.id}
-            iconSrc={f.iconSrc}
-            help={f.help}
-            headerExtra={
-              aioHealth?.health.has(f.id) ? (
-                <HealthBadge health={aioHealth.health.get(f.id)} logo={aioHealth.addonLogo} />
-              ) : undefined
-            }
-          />
-        ))}
-      </Section>
+      </div>
 
       <Section
         title={t("Usenet")}

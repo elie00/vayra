@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
-import { Star, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Star } from "lucide-react";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { kitsuToMal } from "@/lib/providers/anime-mapping";
 import type { SimklTarget } from "@/lib/simkl/types";
@@ -19,8 +20,8 @@ export function SimklRatingPicker({
   const [target, setTarget] = useState<SimklTarget | null>(null);
   const [currentRating, setCurrentRating] = useState<number | null>(null);
   const [hoverRating, setHoverRating] = useState<number>(0);
-  const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     if (!simklConnected) {
@@ -63,17 +64,25 @@ export function SimklRatingPicker({
   if (!simklConnected || !target || !ready) return null;
 
   const handleRatingClick = async (val: number) => {
-    if (loading) return;
-    setLoading(true);
-
-    if (currentRating === val) {
-      const ok = await removeSimklRating(target);
-      if (ok) setCurrentRating(null);
-    } else {
-      const ok = await addSimklRating(target, val);
-      if (ok) setCurrentRating(val);
+    const seq = ++reqSeqRef.current;
+    const prevRating = currentRating;
+    const nextRating = prevRating === val ? null : val;
+    setCurrentRating(nextRating);
+    try {
+      const ok =
+        nextRating === null
+          ? await removeSimklRating(target)
+          : await addSimklRating(target, nextRating);
+      if (seq !== reqSeqRef.current) return;
+      if (!ok) {
+        setCurrentRating(prevRating);
+        emitAppFeedback({ kind: "error", text: t("Could not save rating. Try again."), durationMs: 3200 });
+      }
+    } catch {
+      if (seq !== reqSeqRef.current) return;
+      setCurrentRating(prevRating);
+      emitAppFeedback({ kind: "error", text: t("Could not save rating. Try again."), durationMs: 3200 });
     }
-    setLoading(false);
   };
 
   const activeRating = hoverRating || currentRating || 0;
@@ -120,9 +129,7 @@ export function SimklRatingPicker({
         })}
       </div>
       <div className="flex items-center gap-1 text-[13px] font-semibold text-ink-muted">
-        {loading ? (
-          <Loader2 size={13} className="animate-spin text-ink-subtle" />
-        ) : currentRating !== null ? (
+        {currentRating !== null ? (
           <span className="font-bold text-info">{currentRating}/10</span>
         ) : (
           <span className="text-ink-subtle">{t("Rate on SIMKL")}</span>
