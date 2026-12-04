@@ -321,7 +321,7 @@ export const DEFAULT: Settings = {
   animeMalRowsHidden: [],
   pickerLayout: "stremio",
   streamSort: "addon",
-  fullStreamDescription: true,
+  fullStreamDescription: false,
   pickerShowFilename: false,
   pickerRefreshNextToBack: false,
   customStreamFilters: [],
