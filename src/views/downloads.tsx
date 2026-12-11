@@ -112,6 +112,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
     0,
   );
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const counts = {
     all: items.length, active: active + queued + items.filter(item => item.status === "removing").length,
     ready, attention,
@@ -123,7 +124,9 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
       if (filter === "ready" && d.status !== "done") return false;
       if (filter === "active" && !["downloading", "queued", "removing"].includes(d.status)) return false;
       if (filter === "attention" && !["paused", "error", "interrupted", "removal-error"].includes(d.status)) return false;
-      const title = normalize([d.title, d.subtitle, d.streamLabel].join(" "));
+      const episode = d.season != null && d.episode != null
+        ? "S" + d.season + "E" + String(d.episode).padStart(2, "0") : "";
+      const title = normalize([d.title, d.subtitle, d.streamLabel, episode].join(" "));
       return terms.every(term => title.includes(term));
     }));
   }, [items, filter, search]);
@@ -231,22 +234,29 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
               </button>
             ))}
           </div>
-          <label className="download-search">
+          <div className="download-search">
             <Search size={16} aria-hidden />
-            <input type="search" value={search} onChange={event => setSearch(event.currentTarget.value)}
+            <input type="search" ref={searchInput} data-local-keyboard data-local-back={search ? "" : undefined}
+              value={search} onChange={event => setSearch(event.currentTarget.value)}
               placeholder={t("Search downloads")} aria-label={t("Search downloads")}
-              onKeyDown={event => { if (event.key === "Escape" && search) {
+              onKeyDown={event => { if (!event.nativeEvent.isComposing && event.key === "Escape" && search) {
                 event.preventDefault();
                 event.stopPropagation();
                 setSearch("");
               } }} />
-          </label>
+            {search && (
+              <button type="button" aria-label={t("Clear")} className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-elevated hover:text-ink"
+                onClick={() => { setSearch(""); searchInput.current?.focus(); }}>
+                <X size={15} aria-hidden />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {items.length > 0 && groups.length === 0 && (
         <div className="vayra-surface flex flex-col items-center gap-3.5 px-6 py-12 text-center">
-          <p role="status" className="text-[14px] text-ink-muted">{t("No downloads in this category")}</p>
+          <p role="status" className="text-[14px] text-ink-muted">{search.trim() ? t("No matches") : t("No downloads in this category")}</p>
           <button type="button" className="mac-secondary-button" onClick={() => { setSearch(""); setFilter("all"); }}>
             {t("Show all")}
           </button>

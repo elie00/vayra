@@ -185,3 +185,26 @@ it("returns to the originating show when clicking the show group header", async 
     mocks.meta = null;
   }
 });
+
+it("filters episodes with an accent-insensitive title and returns focus on clear", async () => {
+  const film = mocks.items[0];
+  mocks.items = [film, { ...film, id: "ep", title: "L'Été", metaId: "series", season: 2, episode: 3 }];
+  await act(async () => root.render(<DownloadsView />));
+  const field = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const enter = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  enter("ete s2e03");
+  expect(host.textContent).toContain("L'Été");
+  expect(host.textContent).not.toContain("Fixture film");
+  expect(field.hasAttribute("data-local-back")).toBe(true);
+  await click(byText("Clear"));
+  expect(document.activeElement).toBe(field);
+  expect(host.textContent).toContain("Fixture film");
+  enter("other name");
+  expect(host.textContent).toContain("No matches");
+  act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(field.value).toBe("");
+  expect(field.hasAttribute("data-local-back")).toBe(false);
+});
