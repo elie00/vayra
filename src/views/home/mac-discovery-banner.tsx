@@ -38,7 +38,7 @@ export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[
   }
 
   return (
-    <section className="cinema-feature" aria-label={t("Discoveries")} onKeyDown={navigate}>
+    <section className="cinema-feature" data-local-keyboard aria-label={t("Discoveries")} onKeyDown={navigate}>
       {artwork && (
         <img key={artwork} className="feature-art" src={artwork} alt="" draggable={false}
           fetchPriority="high" onError={() => fail(artwork)} />

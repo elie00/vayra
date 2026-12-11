@@ -99,7 +99,7 @@
 }
 .download-search input { font-size: 13px; flex: 1; min-width: 0; color: var(--color-ink); background: transparent; }
 .download-search:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.download-search input[type="search"]:focus-visible { outline: none; }
+.download-search input[type="search"]:focus-visible { outline: none !important; }
 [data-os="android"] :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 [data-os="android"] .mobile-artwork { height: clamp(395px, 60dvh, 590px); }
 [data-os="android"] .mobile-artwork::after {
@@ -181,5 +181,17 @@
   outline-offset: 2px;
 }
 :is([data-os="macos"], [data-os="windows"]) [data-settings-nav] input[role="combobox"]:focus-visible {
-  outline: none;
+  outline: none !important;
 }
+
+[data-os="macos"] [data-command-palette] {
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  box-shadow: inset 0 1px 0 #ffffff17, 0 28px 90px #0007;
+}
+[data-os="macos"] [data-command-palette] [role="option"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+}
+[data-os="macos"] [data-command-palette] input[role="combobox"]:focus-visible { outline: none !important; }
+[data-os="macos"] [data-command-palette] > div:first-child:focus-within { box-shadow: inset 0 -2px var(--color-accent); }
+[data-command-palette] [role="option"] kbd { margin-inline-start: auto; font-family: inherit; }

@@ -81,6 +81,8 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
         <Search size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
         <input
           role="combobox"
+          data-local-keyboard
+          data-local-back={query ? "" : undefined}
           aria-autocomplete="list"
           aria-expanded={Boolean(q)}
           aria-controls={q ? resultsId : undefined}

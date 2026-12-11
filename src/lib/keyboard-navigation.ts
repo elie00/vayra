@@ -37,7 +37,7 @@ const BACK_KEYS = new Set(['Escape', 'Esc', 'BrowserBack', 'GoBack', 'Back']);
 
 const MODAL_SELECTOR = '[role="dialog"], [aria-modal="true"]';
 const LOCAL_KEYBOARD_SELECTOR = [
-  '[role="listbox"]', '[role="menu"]', '[role="grid"]', '[role="tree"]', '[role="tablist"]',
+  '[data-local-keyboard]', '[role="listbox"]', '[role="menu"]', '[role="grid"]', '[role="tree"]', '[role="tablist"]',
 ].join(', ');
 
 const AXIS_TOLERANCE = 24;
@@ -322,6 +322,9 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       const activeIsSearch = isSearchLikeField(active);
       const isEditingSearch = !!activeSearchEditEl && activeSearchEditEl === active;
 
+      // Let a local search dismiss its query before global Back leaves the page.
+      if (isBackKey(e) && target?.closest("[data-local-back]")) return;
+
       if (e.key === 'Escape' && isEditingSearch) {
         e.preventDefault();
         e.stopPropagation();
@@ -329,9 +332,6 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         exitSearchEditMode();
         return;
       }
-
-      // Overlays with their own back/close flow must receive Escape themselves.
-      if (isBackKey(e) && target?.closest("[data-local-back]")) return;
 
       if (isBackKey(e)) {
         if (activeModal) return;
