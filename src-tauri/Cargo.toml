@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tempfile = "3.27"
 realfft = "3"
 tauri = { version = "2", features = ["protocol-asset", "image-png"] }
 tauri-plugin-opener = "2"
@@ -38,7 +39,7 @@ base64 = "0.22"
 # Already built for rustls; VAYRA Connect seals addon addresses with it.
 ring = "0.17"
 png = "0.17"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 vayra-core = { path = "../vayra-core" }
 librqbit = { version = "=9.0.1", default-features = false, features = ["rust-tls"] }
 url = "2"
@@ -47,7 +48,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 
 # Dépendances desktop-only (mpv, cast, discord, plugins fenêtre/tray/updater) et TLS natif.
 [target.'cfg(not(target_os = "android"))'.dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-updater = "2"
 tauri-plugin-window-state = "2"
@@ -91,5 +92,7 @@ block2 = "0.6"
 core-foundation = "0.10"
 
 [patch.crates-io]
+# librqbit 9 uses utp 0.7, whose upstream manifest still pins ringbuf 0.4.
+librqbit-utp = { path = "vendor/librqbit-utp" }
 librqbit-upnp = { path = "vendor/librqbit-upnp" }
 librqbit-dualstack-sockets = { path = "vendor/librqbit-dualstack-sockets" }

@@ -613,7 +613,7 @@ pub fn run() {
     fd_limit::raise();
     #[cfg(target_os = "linux")]
     mpv_render_linux::enforce_nvidia_x11();
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     trailer::sweep_cache();
     let proxy_state = tauri::async_runtime::block_on(stream_proxy::ProxyState::start())
         .unwrap_or_else(|e| {
