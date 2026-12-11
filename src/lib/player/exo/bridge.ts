@@ -341,6 +341,10 @@ export function createExoBridge(): PlayerBridge {
   const selectJs = (id: string) => {
     selectedKind = "js";
     activeJsId = id;
+    snap.subText = "";
+    snap.subPosition = undefined;
+    snap.subRuns = undefined;
+    snap.subStartSec = 0;
     lastSubId = id;
     invokeExo("setSubTrack", "off");
     const track = jsSubs.find((s) => s.id === id);
@@ -473,6 +477,7 @@ export function createExoBridge(): PlayerBridge {
     },
     setSubVisible(on) {
       subVisible = on;
+      lastCueId = "";
       if (selectedKind === "native") invokeExo("setSubTrack", on ? lastSubId ?? "off" : "off");
       else tickCues();
     },

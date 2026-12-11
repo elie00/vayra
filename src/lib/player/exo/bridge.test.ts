@@ -2,6 +2,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createExoBridge, screenBrightness, setScreenBrightness } from "./bridge";
 
+vi.mock("@/lib/subtitles/parser", () => ({
+  fetchAndParse: async (url: string) => url.endsWith("a.srt") ? [{ start: 0, end: 30, text: "first" }] : new Promise(() => {}),
+  findActiveCue: (cues: unknown[]) => cues[0],
+}));
+
 const IDLE = JSON.stringify({ position: 0, duration: -1, buffered: 0, paused: true, buffering: false, ended: false, error: null });
 
 // Android's Java bridge refuses a method called away from the injected object:
@@ -79,4 +84,21 @@ it("reads and clamps window screen brightness through HarborExo", () => {
   expect(calls.find(([n]) => n === "setScreenBrightness")?.[1]).toBe("0.01");
   setScreenBrightness(1.5);
   expect(calls.filter(([n]) => n === "setScreenBrightness").at(-1)?.[1]).toBe("1");
+});
+
+it("removes text from the previous subtitle while the next file is pending", async () => {
+  (window as { HarborExo?: unknown }).HarborExo = strictBridge().api;
+  const bridge = createExoBridge();
+  let current = "";
+  bridge.subscribe(s => { current = s.subText; });
+  bridge.attach(document.createElement("div"));
+  try {
+    await bridge.load({ url: "https://example.invalid/movie.mp4" });
+    await bridge.addSubtitle("https://example.invalid/a.srt", "fr", "A", true);
+    await vi.waitFor(() => expect(current).toBe("first"));
+    await bridge.addSubtitle("https://example.invalid/b.srt", "en", "B", true);
+    expect(current).toBe("");
+  } finally {
+    bridge.destroy();
+  }
 });

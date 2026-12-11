@@ -6,9 +6,9 @@ wait Accueil 20000
 settle
 expect current Accueil
 
-tap "Ma liste"
+tap "Profil"
 settle
-expect current "Ma liste"
+expect current "Profil"
 
 tap Rechercher
 settle
