@@ -150,6 +150,26 @@ describe("secret vault", () => {
     expect(vault.secretStorageDegraded()).toBe(false);
   });
 
+  it("rejects a stale encrypted journal after a newer keychain write", async () => {
+    const kc = keychain(null);
+    const { storage, vault, store } = await load({ [SHARED]: blob({}) });
+    await vault.hydrateSecretVault(SHARED, store.allSourceKeys(), MIRROR);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    kc.failWrites = true;
+    store.persistEffective({ ...DEFAULT, rdKey: "OFFLINE_EDIT" }, "default", true);
+    await vault.flushSecretVault();
+    const journal = storage.getItem("vayra.vault.pending.v1");
+    expect(journal).toBeTruthy();
+    kc.failWrites = false;
+    store.persistEffective({ ...DEFAULT, rdKey: "LATEST_EDIT" }, "default", true);
+    await expect(vault.flushSecretVault()).resolves.toBe(true);
+    storage.setItem("vayra.vault.pending.v1", journal!);
+    vault.resetSecretVaultForTests();
+    await vault.hydrateSecretVault(SHARED, store.allSourceKeys(), MIRROR);
+    expect(store.loadEffective("default", true).rdKey).toBe("LATEST_EDIT");
+    expect(storage.dump()).not.toContain("LATEST_EDIT");
+  });
+
   it("gives a newly unlinked profile the shared keys", async () => {
     const kc = keychain(null);
     const { vault, store } = await load({ "harbor.profiles.v1": profiles, [SHARED]: blob({ rdKey: "SHARED_RD" }) });
