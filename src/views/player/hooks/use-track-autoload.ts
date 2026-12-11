@@ -78,6 +78,11 @@ export function useTrackAutoload(params: {
   }, [authKey]);
 
   const autoSubLoadKeyRef = useRef<string | null>(null);
+  const autoSubGeneration = useRef(0);
+  useEffect(() => () => {
+    autoSubGeneration.current++;
+    autoSubLoadKeyRef.current = null;
+  }, [src.url, src.meta.id, src.episode?.season, src.episode?.episode, engine, authKey]);
   useEffect(() => {
     if (!resolvedImdbId) return;
     if (snap.audioTracks.length === 0 && snap.durationSec === 0) return;
@@ -93,6 +98,8 @@ export function useTrackAutoload(params: {
     );
     const langs = subIsAnime ? rawLangs : rawLangs.filter((l) => !isJapanese(l));
     autoSubLoadKeyRef.current = key;
+    const generation = ++autoSubGeneration.current;
+    const current = () => generation === autoSubGeneration.current;
     const enabled = settings.subProvidersEnabled ?? {};
     void (async () => {
       // Do not log content identifiers (imdbId/season/episode) or the moviehash
@@ -101,6 +108,7 @@ export function useTrackAutoload(params: {
       const { videoHash, videoSize } = settings.subtitleAutoSync
         ? await resolveVideoHash(src)
         : {};
+      if (!current()) return;
       if (videoHash) console.info(`[subs/autoload] moviehash resolved`);
       const results = await searchSubtitles(
         {
@@ -130,6 +138,7 @@ export function useTrackAutoload(params: {
         },
       );
       console.info(`[subs/autoload] search returned ${results.length} subs`);
+      if (!current()) return;
       const b = bridgeRef.current;
       if (!b) {
         console.warn("[subs/autoload] no bridge ready, skipping");
@@ -147,13 +156,14 @@ export function useTrackAutoload(params: {
         if (n >= maxForLang(r.lang ?? "")) continue;
         perLang.set(k, n + 1);
         attempted++;
+        if (!current() || bridgeRef.current !== b) return;
         const ok = await b.addSubtitle(r.url, r.lang, labelForTrack(r), false);
         if (ok) added++;
       }
       console.info(
         `[subs/autoload] ${added}/${attempted} subs added (selection handled by priority effect)`,
       );
-    })();
+    })().catch(() => { if (current()) console.warn("[subs/autoload] search unavailable"); });
   }, [engine, resolvedImdbId, src.episode?.season, src.episode?.episode, src.url, snap.audioTracks.length, snap.durationSec, snap.subtitleTracks, settings, src.meta.id, src.meta.genres, src.meta.type, src.streamRef?.title, src.streamRef?.parsedTitle, src.streamRef?.source, src.streamRef?.resolution, bridgeRef, src]);
 
   const autoTrackKeyRef = useRef<string | null>(null);
