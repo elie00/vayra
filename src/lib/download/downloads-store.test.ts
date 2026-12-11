@@ -10,8 +10,11 @@ const mocks = vi.hoisted(() => ({
   downloadFileExists: vi.fn(),
   reveal: vi.fn(),
   feedback: vi.fn(),
+  readBackup: vi.fn(),
+  saveBackup: vi.fn(),
 }));
 
+vi.mock("./registry-backup", () => ({ readBackup: mocks.readBackup, saveBackup: mocks.saveBackup }));
 vi.mock("@tauri-apps/api/path", () => ({ downloadDir: mocks.downloadDir }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: mocks.reveal }));
 vi.mock("@/lib/app-feedback", () => ({ emitAppFeedback: mocks.feedback }));
@@ -83,6 +86,8 @@ beforeEach(() => {
   writes = 0;
   for (const m of Object.values(mocks)) m.mockReset();
   mocks.downloadDir.mockResolvedValue("/dl");
+  mocks.saveBackup.mockResolvedValue(undefined);
+  mocks.readBackup.mockResolvedValue(undefined);
   mocks.downloadFileExists.mockResolvedValue(false);
   mocks.removeDownloadFile.mockResolvedValue(true);
   mocks.torrentEngineStats.mockResolvedValue(null);
@@ -148,6 +153,34 @@ describe("download destination ownership", () => {
     write.mockRestore();
     await vi.advanceTimersByTimeAsync(15000);
     expect(JSON.parse(store.get("harbor.downloads.v1")!)).toContainEqual(expect.objectContaining({ id, status: "done" }));
+  });
+
+  it("replays the latest emergency snapshot after restart and retires it only after saving", async () => {
+    const key = "harbor.downloads.v1";
+    const original = JSON.stringify([{ id: "first", path: "/dl/first.mp4", status: "done" }]);
+    const next = JSON.stringify([{ id: "second", path: "/dl/second.mp4", status: "done" }]);
+    store.set(key, original);
+    vi.stubGlobal("indexedDB", {});
+    mocks.readBackup.mockResolvedValueOnce({ base: original, next });
+    vi.resetModules();
+    const restarted = await import("./downloads-store");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(restarted.downloadSnapshot().map(item => item.id)).toEqual(["second"]);
+    expect(JSON.parse(store.get(key)!)).toMatchObject([{ id: "second", status: "done" }]);
+    expect(mocks.saveBackup).toHaveBeenCalledWith(null);
+  });
+
+  it("never revives a deleted video from a stale emergency snapshot", async () => {
+    vi.stubGlobal("indexedDB", {});
+    store.set("harbor.downloads.v1", "[]");
+    mocks.readBackup.mockResolvedValueOnce({
+      base: null, next: JSON.stringify([{ id: "old", path: "/dl/old.mp4", status: "done" }]),
+    });
+    vi.resetModules();
+    const restarted = await import("./downloads-store");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(restarted.downloadSnapshot()).toEqual([]);
+    expect(store.get("harbor.downloads.v1")).toBe("[]");
   });
 
   it("reports a folder cleanup error without retrying deletion of an already removed video", async () => {
