@@ -75,6 +75,11 @@ if (!tauri.plugins?.updater?.pubkey || tauri.plugins.updater.pubkey === legacyUp
 if (releaseConfig.bundle?.createUpdaterArtifacts !== true) {
   fail("release config does not create updater artifacts");
 }
+if (/taskkill\b/i.test(windowsInstallerHooks) ||
+    !windowsInstallerHooks.includes("GetDirectoryName") ||
+    !windowsInstallerHooks.includes("ProcessName -match")) {
+  fail("Windows installer must close only known helpers inside the installation directory");
+}
 if (!windowsInstallerHooks.includes("@('VAYRA.exe', 'Harbor.exe')")) {
   fail("Windows installer hook must preserve both VAYRA.exe and legacy Harbor.exe");
 }
