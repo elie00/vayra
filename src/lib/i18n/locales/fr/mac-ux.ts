@@ -1,4 +1,7 @@
 const macUx: Record<string, string> = {
+  "Family": "Familial",
+  Play: "Lecture",
+  "View details": "Voir les détails",
   "Fantasy": "Fantastique",
   "Movies from {year}": "Films de {year}",
   "{genre} movies": "Films · {genre}",

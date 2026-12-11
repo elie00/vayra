@@ -72,19 +72,18 @@ export function MacPersonalSections({
   const downloads = doneDownloads.slice(0, 12);
   const [error, setError] = useState("");
   return (
-    <section aria-label={t("Your viewing")} className="flex flex-col gap-9">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <section aria-label={t("Your viewing")} className="flex flex-col gap-7">
+      <header className="personal-heading flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-baseline gap-3">
           <h1 className="font-display text-[28px] font-semibold leading-none tracking-[-0.028em] text-ink sm:text-[32px]">
             {t(greetingKey())}
           </h1>
-          <span className="hidden text-[13.5px] text-ink-subtle sm:inline">
-            {t("Your next viewing, right where you left it.")}
-          </span>
         </div>
+        <time className="hidden sm:block">
+          {new Intl.DateTimeFormat(document.documentElement.lang || "fr", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
+        </time>
       </header>
 
-      {notice}
       {stage}
 
       {resumes.length > 0 ? (
@@ -126,6 +125,7 @@ export function MacPersonalSections({
         </div>
       ) : null}
 
+      {(watchlist.length > 0 || !downloads.length) && (
       <Row
         title={t("My Watchlist")}
         titleExtra={
@@ -151,6 +151,7 @@ export function MacPersonalSections({
           </button>
         )}
       </Row>
+      )}
 
       {downloads.length > 0 && (
         <Row
@@ -175,7 +176,12 @@ export function MacPersonalSections({
               key={d.id}
               type="button"
               title={[d.title, d.subtitle || t("Watch offline")].join("\n")}
-              onClick={() => { void validatedDownloadSource(d).then((src) => { if (src) openPlayer(src); else setError(t("This file is missing or incomplete. Download it again from the title page.")); }); }}
+              onClick={async () => {
+                setError("");
+                const src = await validatedDownloadSource(d).catch(() => null);
+                if (src) openPlayer(src);
+                else setError(t("This file is missing or incomplete. Download it again from the title page."));
+              }}
               className="flex h-28 w-full min-w-0 items-center gap-3.5 rounded-2xl border border-edge-soft/75 bg-surface/85 p-4 text-start shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-edge hover:bg-elevated motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <span aria-hidden="true" className="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-raised text-ink-muted ring-1 ring-white/10">
@@ -189,6 +195,7 @@ export function MacPersonalSections({
           ))}
         </Row>
       )}
+      {notice}
       {error && (
         <p role="alert" className="rounded-xl border border-danger/35 bg-danger/10 px-4 py-3 text-[13px] text-danger">
           {error}

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Play, Plus, X } from "lucide-react";
+import { Check, Download, Play, Plus, X } from "lucide-react";
 import type { Slide } from "@/components/hero-carousel";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { PickCard } from "@/components/pick-card";
@@ -20,6 +20,7 @@ import type { HomeRow } from "@/views/home/home-types";
 import { RowSkeleton } from "@/views/home/row-skeleton";
 import { lumaStore, useLuma, type LumaResumeEntry } from "@/lib/luma";
 import { OfflineMark, useOfflineIds } from "@/mobile/offline-mark";
+import { useDownloads } from "@/lib/download/downloads-store";
 import { haptic } from "@/mobile/haptics";
 import { lumaResumeEpisode, resolveLumaResumeTarget } from "@/lib/luma/resume-target";
 
@@ -85,6 +86,7 @@ export function MobileHome({
           </Row>
         )}
 
+        <OfflineShortcut />
         <TmdbNudge suppress={nudgeSuppress} />
 
         {rows.length === 0
@@ -192,11 +194,25 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
   );
 }
 
-// The home carousel, after HBO Max: each slide's artwork runs edge to edge and
-// up under the transparent header, with the title, a line of genres, then Play
-// on the left and the watchlist on the right. It cancels the page's gutters and
-// header offset (5rem + status bar, plus the 0.5rem the pages add) to bleed.
+function OfflineShortcut() {
+  const { setView } = useView();
+  const t = useT();
+  const downloads = useDownloads();
+  const ready = downloads.filter(item => item.status === "done");
+  if (!ready.length) return null;
+  return (
+    <button className="mobile-offline" type="button" onClick={() => setView("downloads")}>
+      <Download size={19} aria-hidden />
+      <span>{t("Available offline")} · {ready.length}</span>
+      <span className="flex" aria-hidden>{ready.filter(d => d.poster).slice(0, 3).map(d =>
+        <img key={d.id} alt="" className="-ms-2 h-10 w-7 rounded-md object-cover ring-2 ring-canvas" src={d.poster!} />
+      )}</span>
+    </button>
+  );
+}
+
 export function MobileHeroRow({ slides }: { slides: Slide[] }) {
+  const t = useT();
   const [active, setActive] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -205,29 +221,36 @@ export function MobileHeroRow({ slides }: { slides: Slide[] }) {
     if (!el) return;
     const per = el.scrollWidth / slides.length;
     if (per <= 0) return;
-    setActive(Math.max(0, Math.min(slides.length - 1, Math.round(el.scrollLeft / per))));
+    setActive(Math.max(0, Math.min(slides.length - 1, Math.round(Math.abs(el.scrollLeft) / per))));
   };
 
   return (
-    <div className="-mx-4 -mt-[calc(5.5rem+var(--harbor-status-bar,1.75rem))] flex flex-col gap-4">
+    <div className="mobile-feature -mx-4 -mt-[calc(5.5rem+var(--harbor-status-bar,1.75rem))] flex flex-col gap-1">
       <div
         ref={ref}
+        role="region" aria-label={t("Discoveries")}
         onScroll={onScroll}
         className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {slides.map((s) => (
-          <div key={s.meta.id} className="w-full shrink-0 snap-center">
+        {slides.map((s, i) => (
+          <div key={s.meta.id} inert={i !== Math.min(active, slides.length - 1) || undefined} className="w-full shrink-0 snap-center">
             <HeroSlide meta={s.meta} label={s.rank.label} />
           </div>
         ))}
       </div>
       {slides.length > 1 && (
-        <div className="flex justify-center gap-2.5">
-          {slides.map((_, i) => (
-            <span
-              key={i}
-              className={`h-2 w-2 rounded-full transition-colors duration-300 ${i === active ? "bg-ink" : "bg-ink-muted/40"}`}
-            />
+        <div className="mobile-pages" role="group" aria-label={t("Discoveries")}>
+          {slides.map(({ meta }, i) => (
+            <button type="button" key={meta.id} aria-label={meta.name} aria-pressed={i === Math.min(active, slides.length - 1)}
+              onClick={() => {
+                const rail = ref.current;
+                if (!rail) return;
+                const rtl = getComputedStyle(rail).direction === "rtl";
+                rail.scrollTo({ left: (rtl ? -1 : 1) * rail.clientWidth * i,
+                  behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+              }}>
+              <span aria-hidden />
+            </button>
           ))}
         </div>
       )}
@@ -244,7 +267,7 @@ function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => openMeta(meta)} aria-label={meta.name} className="relative block aspect-[3/4] w-full overflow-hidden bg-elevated">
+      <button type="button" onClick={() => openMeta(meta)} aria-label={meta.name} className="mobile-artwork relative block w-full overflow-hidden bg-elevated">
         {bg && <img src={bg} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
         <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-canvas/50 via-transparent via-40% to-canvas" />
       </button>
@@ -258,12 +281,12 @@ function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
         {meta.logo ? (
           <img src={meta.logo} alt={meta.name} decoding="async" className="max-h-20 w-auto max-w-[75%] object-contain object-left drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)]" />
         ) : (
-          <h2 className="font-display text-[34px] font-medium leading-[1.02] tracking-tight text-ink" dir="auto">
+          <h2 className="line-clamp-2 font-display text-[34px] font-medium leading-[1.02] tracking-tight text-ink" dir="auto">
             {meta.name}
           </h2>
         )}
         {tags.length > 0 && <p className="type-footnote text-ink-muted">{tags.join("  ·  ")}</p>}
-        <div className="pointer-events-auto -ms-1 mt-1 flex items-center justify-between">
+        <div className="mobile-actions pointer-events-auto mt-2 flex items-center gap-3">
           <button
             type="button"
             onClick={() => (meta.type === "movie" ? openPicker(meta, undefined, { autoPlay: true, resume: true }) : openMeta(meta))}

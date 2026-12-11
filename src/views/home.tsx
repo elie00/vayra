@@ -894,7 +894,7 @@ export function Home({ active = true }: { active?: boolean }) {
   const nativeDesktop = hasNativeDesktopUx();
   const showHero = settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero");
   const desktopOpeningStage =
-    nativeDesktop && showHero ? (
+    nativeDesktop && showHero && heroSlides.length > 0 ? (
       <div data-scroll-anchor="hero" className="relative mac-home-discovery">
         {editMode && (
           <PinnedRowControls
@@ -914,7 +914,7 @@ export function Home({ active = true }: { active?: boolean }) {
     <main
       ref={scrollCb}
       className={`flex-1 overflow-y-auto overflow-x-hidden px-5 pb-16 sm:px-8 lg:px-12 ${
-        nativeDesktop ? "pt-16 lg:pt-20" : "pt-24 lg:pt-28"
+        nativeDesktop ? "native-home pt-16 lg:pt-20" : "pt-24 lg:pt-28"
       }`}
     >
       <ScrollRootContext.Provider value={scrollEl}>

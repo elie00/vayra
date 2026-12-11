@@ -67,7 +67,6 @@ const addons: Record<string, string> = {
   "OTA channels + IPTV": "Chaînes hertziennes + IPTV",
 
   Get: "Obtenir",
-  "View details": "Voir les détails",
   "Set up": "Configurer",
 
   Official: "Officiel",

@@ -87,7 +87,9 @@ afterEach(async () => {
 
 async function renderHome() {
   await act(async () => root.render(<MacPersonalSections items={[]} libraryItems={[]} onDismiss={() => {}} />));
-  return host.querySelectorAll<HTMLDivElement>(".harbor-row-track")[1];
+  const offline = [...host.querySelectorAll("h3")].find(title => title.textContent === "Available offline");
+  const section = offline?.parentElement?.parentElement?.parentElement;
+  return section!.querySelector<HTMLDivElement>(".harbor-row-track")!;
 }
 
 it("keeps one size contract for short, long, unbroken and missing-artwork offline cards", async () => {

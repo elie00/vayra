@@ -199,7 +199,6 @@ const misc: Record<string, string> = {
   "Ramadan series, drama, films, Egyptian classics, and Gulf - all in one place.":
     "Séries du Ramadan, drames, films, classiques égyptiens et du Golfe — tout au même endroit.",
 
-  Play: "Lecture",
   Year: "Année",
   "Play {name}": "Lire {name}",
   "Slide {n}": "Diapositive {n}",
@@ -281,7 +280,6 @@ const misc: Record<string, string> = {
   "Brazil": "Brésil",
   "Crime": "Policier",
   "Documentary": "Documentaire",
-  "Family": "Familial",
   "Thriller": "Thriller",
   "War": "Guerre",
   "Western": "Western",
