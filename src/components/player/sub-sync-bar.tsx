@@ -3,9 +3,10 @@
  * ينزل من أعلى الـ player مثل SubStyleBar
  * يتيح التحكم بتأخير/تقديم الترجمة أثناء تشغيل الفيديو مباشرة
  */
-import { Check, RotateCcw, Type, X } from "lucide-react";
+import { Check, Loader2, RotateCcw, Type, Wand2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { triggerManualAutoSync, useAutoSyncState } from "@/lib/player/auto-sync-state";
 import { closeSyncBar, useSyncBarOpen } from "@/lib/player/sub-sync";
 
 const IDLE_MS = 12000;
@@ -22,20 +23,24 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
 
   const t = useT();
   const open = useSyncBarOpen();
+  const autoSync = useAutoSyncState();
   const [localDelay, setLocalDelay] = useState(delaySec);
   const savedRef = useRef(delaySec);
 
-  // Sync external delay into local state when bar opens
+  // Capture the original value only once. Live preview changes also arrive
+  // through delaySec and must not overwrite the value used by Discard.
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (open) {
       setLocalDelay(delaySec);
-      savedRef.current = delaySec;
+      if (!wasOpen.current) savedRef.current = delaySec;
     }
+    wasOpen.current = open;
   }, [delaySec, open]);
 
   // Auto-close after idle
   useEffect(() => {
-    if (!open) return;
+    if (!open || autoSync.status === "analyzing") return;
     let timer = window.setTimeout(closeSyncBar, IDLE_MS);
     const bump = () => {
       window.clearTimeout(timer);
@@ -50,7 +55,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
       window.removeEventListener("pointerdown", bump);
       window.removeEventListener("keydown", bump);
     };
-  }, [open]);
+  }, [open, autoSync.status]);
 
   // Escape to close
   useEffect(() => {
@@ -90,11 +95,12 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-[68px] animate-in fade-in slide-in-from-top-2 duration-300">
       <div
         role="toolbar"
+        data-subtitle-sync
         aria-label={t("Subtitle sync")}
         className="pointer-events-auto flex items-stretch gap-2.5 rounded-[16px] border border-edge bg-elevated/95 px-2.5 py-2 shadow-[0_24px_64px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
       >
-        {/* Left Side: Text Sync (Fixed width to center the middle section) */}
-        <div className="flex w-[240px] items-center gap-1.5">
+        {/* Left Side: Text Sync & Auto-Sync */}
+        <div className="flex flex-1 items-center gap-1.5">
           {onEnterSync && (
             <button
               type="button"
@@ -114,6 +120,36 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
               <Type size={15} strokeWidth={2} />
               <span className="hidden lg:inline">{t("Text Sync")}</span>
             </button>
+          )}
+          {autoSync.canTrigger && (
+            <button
+              type="button"
+              onClick={() => triggerManualAutoSync()}
+              disabled={autoSync.status === "analyzing"}
+              title={t("Auto-Sync subtitle")}
+              aria-label={t("Auto-Sync")}
+              className="flex h-10 items-center gap-1.5 rounded-xl bg-raised px-3 text-[13px] font-semibold text-ink-muted transition-[transform,opacity,background-color,color] hover:bg-elevated hover:text-ink active:scale-95 disabled:opacity-60"
+            >
+              {autoSync.status === "analyzing" ? (
+                <Loader2 size={14} strokeWidth={2.2} className="animate-spin text-accent" />
+              ) : (
+                <Wand2 size={14} strokeWidth={2} className="text-accent" />
+              )}
+              <span className="hidden lg:inline">{t("Auto-Sync")}</span>
+            </button>
+          )}
+          {autoSync.canTrigger && autoSync.status !== "idle" && (
+            <span role="status" aria-live="polite" className="sync-feedback inline-flex items-center rounded-lg bg-raised/70 px-2 py-1 text-[11px] font-medium text-ink-muted whitespace-nowrap">
+              {autoSync.status === "analyzing"
+                ? t("Syncing subtitles…")
+                : autoSync.status === "synced"
+                  ? autoSync.offsetSec === 0 || autoSync.offsetSec == null
+                    ? t("Already in sync")
+                    : t("Synced ({offset})", {
+                        offset: `${autoSync.offsetSec >= 0 ? "+" : ""}${autoSync.offsetSec.toFixed(1)}s`,
+                      })
+                  : t("Could not auto-sync")}
+            </span>
           )}
         </div>
 
@@ -144,8 +180,8 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
           />
         </div>
 
-        {/* Right Side: Save & Discard (Fixed width to match left side) */}
-        <div className="flex w-[240px] items-center justify-end gap-1.5">
+        {/* Right Side: Save & Discard */}
+        <div className="flex flex-1 items-center justify-end gap-1.5">
           {isDirty && (
             <button
               type="button"

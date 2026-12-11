@@ -1,4 +1,10 @@
 const player: Record<string, string> = {
+  "Auto-Sync": "Synchro auto",
+  "Auto-Sync subtitle": "Synchroniser automatiquement",
+  "Syncing subtitles…": "Synchronisation des sous-titres…",
+  "Synced ({offset})": "Synchronisé ({offset})",
+  "Already in sync": "Déjà synchronisé",
+  "Could not auto-sync": "Synchronisation auto impossible",
   Pause: "Pause",
   "Play · Space": "Lecture · Espace",
   "Pause · Space": "Pause · Espace",
