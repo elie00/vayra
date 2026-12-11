@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useSyncExternalStore } from "react";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import { t } from "@/lib/i18n";
+import { readBackup, saveBackup } from "./registry-backup";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
 import {
@@ -21,9 +22,12 @@ import {
   removeDownloadFile,
   startDownload,
   type DownloadHandle,
+  type DownloadReceipt,
 } from "./video-download";
 
 export type DownloadItem = {
+  downloadRoot?: string;
+  receipt?: DownloadReceipt;
   priority?: number;
   id: string;
   metaId: string;
@@ -143,16 +147,44 @@ const PERSIST_KEY = "harbor.downloads.v1";
 const PERSIST_DEBOUNCE_MS = 1000;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
+let recoveryWarning = false;
+let failedWrite = false;
+let revision = 0;
 function persist() {
+  revision++;
   if (persistTimer) {
     clearTimeout(persistTimer);
     persistTimer = null;
   }
+  const durable = [...items.values()].map((d) => ({
+    ...d, bytesPerSec: 0, url: d.status === "done" || d.status === "canceled" ? "" : d.url,
+  }));
+  const next = JSON.stringify(durable);
+  let base: string | null = null;
   try {
-    const durable = [...items.values()].map((d) => ({ ...d, bytesPerSec: 0 }));
-    localStorage.setItem(PERSIST_KEY, JSON.stringify(durable));
+    base = localStorage.getItem(PERSIST_KEY);
+    localStorage.setItem(PERSIST_KEY, next);
+    if (localStorage.getItem(PERSIST_KEY) !== next) throw new Error("Write failed");
+    if (failedWrite && typeof indexedDB !== "undefined") void saveBackup(null).catch(() => undefined);
+    failedWrite = false;
+    recoveryWarning = false;
   } catch {
-    /* ignore */
+    if (typeof indexedDB !== "undefined") {
+      void saveBackup({ base, next }).catch(() => {
+        if (failedWrite && !recoveryWarning) {
+          recoveryWarning = true;
+          emitAppFeedback({ kind: "error", text: t("Keep VAYRA open until the download list is saved.") });
+        }
+      });
+    }
+    if (!failedWrite) {
+      failedWrite = true;
+      emitAppFeedback({
+        kind: "error", text: t("Download list not saved. Free some space and try again."),
+        action: { label: t("Retry"), onAction: persist },
+      });
+    }
+    persistTimer = setTimeout(persist, 15000);
   }
 }
 
@@ -170,12 +202,13 @@ function rebuild(durable = true) {
   listeners.forEach((l) => l());
 }
 
-function hydrate() {
+function hydrate(recovered?: string) {
   try {
-    const raw = localStorage.getItem(PERSIST_KEY);
+    const raw = recovered ?? localStorage.getItem(PERSIST_KEY);
     if (!raw) return;
     const arr = JSON.parse(raw) as DownloadItem[];
     if (!Array.isArray(arr)) return;
+    if (recovered) items.clear();
     for (const d of arr) {
       if (!d || typeof d.id !== "string" || typeof d.path !== "string") continue;
       const status = d.status === "removing" ? "removal-error" : d.status === "downloading" || d.status === "queued" ? "interrupted" : d.status;
@@ -188,12 +221,20 @@ function hydrate() {
 }
 
 hydrate();
+if (typeof indexedDB !== "undefined") {
+  void readBackup().then(backup => {
+    if (!backup || revision !== 0 || localStorage.getItem(PERSIST_KEY) !== backup.base) return;
+    hydrate(backup.next);
+    failedWrite = true;
+    rebuild();
+  }).catch(() => { /* The regular registry is still available. */ });
+}
 
 function patch(id: string, next: Partial<DownloadItem>) {
   const cur = items.get(id);
   if (!cur) return;
   items.set(id, { ...cur, ...next });
-  rebuild(next.status !== undefined && next.status !== cur.status);
+  rebuild(Boolean(next.receipt) || (next.status !== undefined && next.status !== cur.status));
 }
 
 const sep = pathSeparator;
@@ -260,16 +301,10 @@ export function activeDownloadFor(
   season?: number | null,
   episode?: number | null,
 ): DownloadItem | null {
-  for (const d of items.values()) {
-    if (d.metaId !== metaId) continue;
-    if (season != null && episode != null) {
-      if (d.season !== season || d.episode !== episode) continue;
-    } else if (d.season != null || d.episode != null) {
-      continue;
-    }
-    return d;
-  }
-  return null;
+  const matches = snapshot.filter(d => d.metaId === metaId && d.status !== "canceled"
+    && d.season === (season ?? null) && d.episode === (episode ?? null));
+  return matches.find(d => d.status === "downloading" || d.status === "queued")
+    ?? matches.find(d => d.status === "done") ?? matches[0] ?? null;
 }
 
 export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
@@ -281,8 +316,9 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
   if (requestedPath !== undefined && !requestedPath.trim()) {
     throw new Error("Choisissez un nom de fichier pour le téléchargement.");
   }
+  let downloadRoot = await resolveDir();
   if (requestedPath === undefined) {
-    let dir = await resolveDir();
+    let dir = downloadRoot;
     try {
       const raw = localStorage.getItem("harbor.settings");
       const settings = raw ? (JSON.parse(raw) as { downloadCreateFolders?: boolean }) : null;
@@ -294,6 +330,10 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
     } catch {}
     const filename = buildDefaultFilename(meta, episode, url, streamLabel);
     requestedPath = dir ? `${dir}${dir.endsWith(sep()) ? "" : sep()}${filename}` : filename;
+  }
+  if (destinationPath && (!downloadRoot || !destinationPath.startsWith(downloadRoot.replace(/[\\/]+$/, "") + sep()))) {
+    const boundary = Math.max(destinationPath.lastIndexOf("/"), destinationPath.lastIndexOf("\\"));
+    downloadRoot = destinationPath.slice(0, Math.max(0, boundary + 1));
   }
   const path = await reserveUniquePath(requestedPath);
   try {
@@ -311,6 +351,7 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
       streamLabel: streamLabel ?? null,
       url,
       path,
+      downloadRoot,
       status: "downloading",
       receivedBytes: 0,
       totalBytes: null,
@@ -507,13 +548,14 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
           prevReceived = p.receivedBytes;
         }
         patch(id, {
+          ...(p.receipt ? { receipt: p.receipt } : {}),
           receivedBytes: p.receivedBytes,
           totalBytes: p.totalBytes,
           ratio: p.ratio,
           ...(bps > 0 ? { bytesPerSec: bps } : {}),
         });
         pump();
-      }, headers, maxBytes);
+      }, headers, maxBytes, item.receipt);
       await transport.promise;
     })().catch((error: unknown) => {
       // A user pause/cancel wins even if native selection rejects while stopping.
@@ -672,7 +714,9 @@ export function removeDownload(id: string): Promise<boolean> {
     // has stopped. Never unlink a partial while that old writer can recreate it.
     if (handle) await handle.promise.catch(() => { /* Writer stopped after cancellation or failure. */ });
     try {
-      const folderCleanupSucceeded = await removeDownloadFile(item.path, await resolveDir());
+      const root = item.downloadRoot || await resolveDir();
+      const receipt = items.get(id)?.receipt;
+      const folderCleanupSucceeded = await removeDownloadFile(item.path, root, receipt);
       items.delete(id);
       rebuild();
       if (folderCleanupSucceeded === false) {
@@ -693,6 +737,17 @@ export function removeDownload(id: string): Promise<boolean> {
   })();
   removals.set(id, removal);
   return removal;
+}
+
+/** User-confirmed list cleanup. Never touches the filesystem. */
+export function forgetDownload(id: string): boolean {
+  const item = items.get(id);
+  if (!item) return true;
+  if (item.status !== "removal-error" || handles.has(id) || removals.has(id)) return false;
+  items.delete(id);
+  rebuild();
+  pump();
+  return true;
 }
 
 export async function revealDownload(id: string): Promise<void> {

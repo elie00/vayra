@@ -32,7 +32,8 @@ impl DownloadState {
 pub enum DownloadEvent {
     Started { total: Option<u64>, resumed: u64 },
     Progress { received: u64, total: Option<u64> },
-    Done { received: u64 },
+    Done { received: u64, receipt: DownloadReceipt },
+    Receipt { receipt: DownloadReceipt },
     Error { message: String },
     Canceled { received: u64 },
 }
@@ -95,6 +96,113 @@ fn valid_partial_range(value: &str, offset: u64, declared: Option<u64>) -> Optio
     Some(total)
 }
 
+// A name alone is never permission to delete a file. Receipts travel with
+// the download record and cover both artifacts of an interrupted transfer.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadReceipt {
+    file: Option<String>,
+    part: Option<String>,
+    resume: Option<String>,
+}
+
+fn fingerprint(meta: &std::fs::Metadata) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}:{}:{:?}:{}:{}:{}", meta.dev(), meta.ino(), meta.created().ok(), meta.len(), meta.mtime(), meta.mtime_nsec())
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        format!("{}:{}:{}", meta.creation_time(), meta.last_write_time(), meta.file_size())
+    }
+}
+
+fn file_stamp(path: &str) -> Result<Option<String>, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => Ok(Some(fingerprint(&meta))),
+        Ok(_) => Err("The download path no longer points to a regular file".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn verify_ownership(path: &str, expected: &Option<String>) -> Result<bool, String> {
+    let current = file_stamp(path)?;
+    if current.is_some() && &current != expected {
+        return Err("File identity changed or unavailable. The file was preserved.".into());
+    }
+    Ok(current.is_some())
+}
+
+fn artifact_paths(dest: &str) -> [String; 2] {
+    [format!("{dest}.part"), format!("{dest}.part.vayra-resume.json")]
+}
+
+struct TransferFiles(std::fs::File, std::fs::File);
+
+impl TransferFiles {
+    fn claim(dest: &str, previous: &DownloadReceipt) -> Result<Self, String> {
+        if let Some(parent) = Path::new(dest).parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let [part, resume] = artifact_paths(dest);
+        let open = |path: &str, stamp: &Option<String>| {
+            let exists = verify_ownership(path, stamp)?;
+            let mut opts = std::fs::OpenOptions::new();
+            opts.write(true).create_new(!exists);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.custom_flags(libc::O_NOFOLLOW);
+            }
+            let file = opts.open(path).map_err(|e| e.to_string())?;
+            if exists && Some(fingerprint(&file.metadata().map_err(|e| e.to_string())?)) != *stamp {
+                return Err("Download file changed".into());
+            }
+            Ok(file)
+        };
+        verify_ownership(&resume, &previous.resume)?;
+        let data = open(&part, &previous.part)?;
+        let sidecar = match open(&resume, &previous.resume) {
+            Ok(file) => file,
+            Err(e) => {
+                if previous.part.is_none() && verify_ownership(&part, &data.metadata().ok().map(|m| fingerprint(&m))) == Ok(true) {
+                    let _ = std::fs::remove_file(part);
+                }
+                return Err(e);
+            }
+        };
+        Ok(Self(data, sidecar))
+    }
+
+    fn receipt(&self) -> DownloadReceipt {
+        DownloadReceipt {
+            file: None,
+            part: self.0.metadata().ok().map(|m| fingerprint(&m)),
+            resume: self.1.metadata().ok().map(|m| fingerprint(&m)),
+        }
+    }
+}
+
+// Use the OS no-replace operation on macOS, Windows, Linux and Android.
+// Keep the partial on failure so a retry never overwrites a different video.
+fn publish_download(part: &str, dest: &str) -> Result<DownloadReceipt, DownloadEnd> {
+    let stamp = file_stamp(part).map_err(DownloadEnd::Failed)?
+        .ok_or_else(|| DownloadEnd::Failed("Missing download".into()))?;
+    let mut path = tempfile::TempPath::try_from_path(part).map_err(|e| DownloadEnd::Failed(e.to_string()))?;
+    path.disable_cleanup(true);
+    path.persist_noclobber(dest).map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {}", e.error)))?;
+    Ok(DownloadReceipt { file: Some(stamp), ..Default::default() })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferOptions {
+    max_bytes: Option<u64>,
+    receipt: Option<DownloadReceipt>,
+}
+
 #[tauri::command]
 pub async fn download_start(
     state: State<'_, DownloadState>,
@@ -102,9 +210,13 @@ pub async fn download_start(
     url: String,
     dest: String,
     headers: Option<HashMap<String, String>>,
-    max_bytes: Option<u64>,
+    options: TransferOptions,
     on_event: Channel<DownloadEvent>,
 ) -> Result<(), String> {
+    let TransferOptions { max_bytes, receipt } = options;
+    let target = dest.clone();
+    let files = tokio::task::spawn_blocking(move || TransferFiles::claim(&target, &receipt.unwrap_or_default()))
+        .await.map_err(|e| e.to_string())??;
     let cancel = Arc::new(AtomicBool::new(false));
     state.tasks.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), DownloadTask {
         cancel: cancel.clone(),
@@ -114,6 +226,10 @@ pub async fn download_start(
     let outcome = run_download(&url, &dest, &headers.unwrap_or_default(), &cancel, &on_event, max_bytes).await;
     state.tasks.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
 
+    if outcome.is_err() {
+        let _ = on_event.send(DownloadEvent::Receipt { receipt: files.receipt() });
+    }
+    drop(files);
     match outcome {
         Ok(()) => Ok(()),
         Err(DownloadEnd::Canceled(received)) => {
@@ -196,6 +312,7 @@ pub async fn download_remove_file(
     state: State<'_, DownloadState>,
     dest: String,
     download_root: Option<String>,
+    receipt: Option<DownloadReceipt>,
 ) -> Result<bool, String> {
     let Some(root) = download_root.filter(|s| !s.trim().is_empty()) else {
         return Err("download_root is required".to_string());
@@ -208,7 +325,7 @@ pub async fn download_remove_file(
     .await
     .map_err(|e| e.to_string())??;
 
-    remove_download_files(&dest).await?;
+    remove_download_files(&dest, &receipt.unwrap_or_default()).await?;
     let tasks = state.tasks.clone();
     let cleanup = tokio::task::spawn_blocking(move || {
         // Collect active folders under lock, then release the mutex before doing
@@ -228,22 +345,27 @@ pub async fn download_remove_file(
     Ok(matches!(cleanup, Ok(Ok(()))))
 }
 
-async fn remove_download_files(dest: &str) -> Result<(), String> {
-    let part = format!("{}.part", dest);
-    let identity = format!("{}.part.vayra-resume.json", dest);
-    let mut failure: Option<String> = None;
-    for path in [dest, part.as_str(), identity.as_str()] {
-        match tokio::fs::remove_file(path).await {
-            Ok(()) => {}
-            // Only one of the two is expected to be there at any point.
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => failure = Some(format!("{}: {}", path, e)),
+async fn remove_download_files(dest: &str, receipt: &DownloadReceipt) -> Result<(), String> {
+    let [part, resume] = artifact_paths(dest);
+    let paths = if receipt.file.is_some() {
+        vec![(dest, &receipt.file)]
+    } else {
+        // Old records have no receipt. Missing files are harmless, but never
+        // adopt a legacy file or a video that won a publication race.
+        if receipt.part.is_none() && receipt.resume.is_none() {
+            verify_ownership(dest, &None)?;
+        }
+        vec![(part.as_str(), &receipt.part), (resume.as_str(), &receipt.resume)]
+    };
+    for (path, expected) in &paths {
+        verify_ownership(path, expected)?;
+    }
+    for (path, expected) in paths {
+        if verify_ownership(path, expected)? {
+            std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }
     }
-    match failure {
-        Some(e) => Err(e),
-        None => Ok(()),
-    }
+    Ok(())
 }
 
 fn remove_empty_download_folder<'a>(
@@ -292,10 +414,10 @@ pub async fn download_file_exists(path: String) -> Result<bool, String> {
 /// Read-only validation before opening a completed download. Partial files are
 /// never eligible; matching size detects missing or truncated local copies.
 #[tauri::command]
-pub async fn download_file_valid(path: String, expected_bytes: u64) -> bool {
+pub async fn download_file_valid(path: String, expected_bytes: u64, stamp: Option<String>) -> bool {
     if path.ends_with(".part") || expected_bytes == 0 { return false; }
-    tokio::fs::metadata(path).await
-        .map(|m| m.is_file() && m.len() == expected_bytes)
+    tokio::fs::symlink_metadata(path).await
+        .map(|m| m.is_file() && m.len() == expected_bytes && stamp.is_none_or(|id| id == fingerprint(&m)))
         .unwrap_or(false)
 }
 
@@ -503,8 +625,9 @@ async fn run_download_inner(
                     Ok(()) => return Ok(()),
                     Err(MultiSegError::End(end)) => return Err(end),
                     Err(MultiSegError::FallbackSingleStream) => {
-                        let _ = tokio::fs::remove_file(&part).await;
-                        let _ = tokio::fs::remove_file(&identity_path).await;
+                        // Retain the claimed inodes when falling back to a single stream.
+                        tokio::fs::File::create(&part).await.map_err(|e| DownloadEnd::Failed(e.to_string()))?;
+                        tokio::fs::File::create(&identity_path).await.map_err(|e| DownloadEnd::Failed(e.to_string()))?;
                     }
                 }
             }
@@ -549,9 +672,9 @@ async fn run_download_inner(
         if total != Some(start_byte) || start_byte < MIN_VIDEO_BYTES || !same_identity(&saved_identity, &validator, total) {
             return Err(DownloadEnd::Failed("The source could not confirm the completed file size".to_string()));
         }
-        tokio::fs::rename(&part, dest).await.map_err(|e| DownloadEnd::Failed(format!("rename: {}", e)))?;
+        let receipt = publish_download(&part, dest)?;
         let _ = tokio::fs::remove_file(&identity_path).await;
-        let _ = on_event.send(DownloadEvent::Done { received: start_byte });
+        let _ = on_event.send(DownloadEvent::Done { received: start_byte, receipt });
         return Ok(());
     }
     if !status.is_success() {
@@ -665,14 +788,12 @@ async fn run_download_inner(
         )));
     }
 
-    tokio::fs::rename(&part, dest)
-        .await
-        .map_err(|e| DownloadEnd::Failed(format!("rename: {}", e)))?;
+    let receipt = publish_download(&part, dest)?;
 
     eprintln!("[harbor::download] done {} bytes -> {}", received, dest);
     let _ = tokio::fs::remove_file(&identity_path).await;
     let _ = on_event.send(DownloadEvent::Progress { received, total });
-    let _ = on_event.send(DownloadEvent::Done { received });
+    let _ = on_event.send(DownloadEvent::Done { received, receipt });
     Ok(())
 }
 
@@ -1182,16 +1303,14 @@ async fn run_multisegment_download(
         ))));
     }
 
-    tokio::fs::rename(part, dest)
-        .await
-        .map_err(|e| MultiSegError::End(DownloadEnd::Failed(format!("rename: {}", e))))?;
+    let receipt = publish_download(part, dest).map_err(MultiSegError::End)?;
     let _ = tokio::fs::remove_file(identity_path).await;
     eprintln!("[harbor::download] multiseg done {} bytes -> {}", total, dest);
     let _ = on_event.send(DownloadEvent::Progress {
         received: total,
         total: Some(total),
     });
-    let _ = on_event.send(DownloadEvent::Done { received: total });
+    let _ = on_event.send(DownloadEvent::Done { received: total, receipt });
     Ok(())
 }
 
@@ -1209,11 +1328,6 @@ async fn download_from_torrent_engine(
     if max_bytes.is_some_and(|limit| total > limit) {
         return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
     }
-    let part = format!("{}.part", dest);
-    let identity_path = format!("{}.part.vayra-resume.json", dest);
-    let _ = tokio::fs::remove_file(&part).await;
-    let _ = tokio::fs::remove_file(&identity_path).await;
-
     let initial = crate::torrent_engine::poll_file_progress(info_hash, file_idx)
         .map_err(DownloadEnd::Failed)?;
     if let Some(err) = initial.error {
@@ -1314,9 +1428,6 @@ async fn finalize_from_cache(
         return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
     }
     let part = format!("{}.part", dest);
-    // The copy replaces an earlier partial transfer, and a clone needs a free name.
-    let _ = tokio::fs::remove_file(&part).await;
-    let _ = tokio::fs::remove_file(format!("{}.vayra-resume.json", part)).await;
     if emit_started {
         let _ = on_event.send(DownloadEvent::Started { total: Some(total), resumed: 0 });
     }
@@ -1327,12 +1438,11 @@ async fn finalize_from_cache(
         let _ = tokio::fs::remove_file(&part).await;
         return Err(DownloadEnd::Failed("The cached copy changed while it was saved".to_string()));
     }
-    tokio::fs::rename(&part, dest)
-        .await
-        .map_err(|e| DownloadEnd::Failed(format!("rename: {}", e)))?;
+    let receipt = publish_download(&part, dest)?;
+    let _ = tokio::fs::remove_file(format!("{part}.vayra-resume.json")).await;
     eprintln!("[harbor::download] copied {} bytes from the engine cache -> {}", total, dest);
     let _ = on_event.send(DownloadEvent::Progress { received: total, total: Some(total) });
-    let _ = on_event.send(DownloadEvent::Done { received: total });
+    let _ = on_event.send(DownloadEvent::Done { received: total, receipt });
     Ok(())
 }
 
@@ -1371,6 +1481,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn collision_and_replacement_preserve_the_other_file() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = root.path().join("cache");
+        std::fs::write(&cache, b"saved").unwrap();
+        let name = root.path().join("episode.mp4");
+        let dest = name.to_str().unwrap();
+        assert_eq!(file_stamp(dest).unwrap(), None);
+        std::fs::write(dest, b"other").unwrap();
+        assert!(copy_from_cache(&cache, dest, &Channel::new(|_| Ok(())), None).await.is_err());
+        assert_eq!(std::fs::read(dest).unwrap(), b"other");
+        std::fs::remove_file(dest).unwrap();
+        let receipt = publish_download(&format!("{dest}.part"), dest).ok().unwrap();
+        std::fs::rename(dest, root.path().join("moved")).unwrap();
+        std::fs::write(dest, b"other").unwrap();
+        verify_dest_inside_root(&name, root.path()).unwrap();
+        assert!(!download_file_valid(dest.to_owned(), 5, receipt.file.clone()).await);
+        assert!(remove_download_files(dest, &receipt).await.is_err());
+        assert!(remove_download_files(dest, &DownloadReceipt::default()).await.is_err());
+        assert_eq!(std::fs::read(dest).unwrap(), b"other");
+    }
+
+    #[tokio::test]
+    async fn claimed_sidecars_are_checked_before_resume_and_removal() {
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join("video").to_str().unwrap().to_owned();
+        let receipt = TransferFiles::claim(&dest, &DownloadReceipt::default()).unwrap().receipt();
+        let [part, resume] = artifact_paths(&dest);
+        std::fs::write(&resume, b"replacement").unwrap();
+        assert!(TransferFiles::claim(&dest, &receipt).is_err());
+        assert!(remove_download_files(&dest, &receipt).await.is_err());
+        assert!(Path::new(&part).exists());
+        assert_eq!(std::fs::read(resume).unwrap(), b"replacement");
+    }
+
+    #[tokio::test]
     async fn last_download_removes_only_its_empty_subfolder() {
         let root = fixture_dir("empty-show-folder");
         let folder = root.join("Show");
@@ -1378,10 +1523,8 @@ mod tests {
         let first = folder.join("episode-1.mp4");
         let last = folder.join("episode-2.mp4");
         for file in [&first, &last] { std::fs::write(file, b"video").unwrap(); }
-        std::fs::write(folder.join("episode-2.mp4.part"), b"partial").unwrap();
-        std::fs::write(folder.join("episode-2.mp4.part.vayra-resume.json"), b"{}").unwrap();
         for file in [&first, &last] {
-            remove_download_files(file.to_str().unwrap()).await.unwrap();
+            remove_download_files(file.to_str().unwrap(), &DownloadReceipt { file: file_stamp(file.to_str().unwrap()).unwrap(), ..Default::default() }).await.unwrap();
             remove_empty_download_folder(file, &root, std::iter::empty()).unwrap();
             assert_eq!(folder.exists(), file == &first);
         }
@@ -1429,7 +1572,7 @@ mod tests {
         let remove = |video: PathBuf| {
             let root = &root;
             async move {
-                remove_download_files(video.to_str().unwrap()).await.unwrap();
+                remove_download_files(video.to_str().unwrap(), &DownloadReceipt { file: file_stamp(video.to_str().unwrap()).unwrap(), ..Default::default() }).await.unwrap();
                 remove_empty_download_folder(&video, root, std::iter::empty()).unwrap();
             }
         };
@@ -1555,11 +1698,11 @@ mod tests {
         let path = std::env::temp_dir().join(format!("vayra-file-check-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         tokio::fs::write(&path, b"test-video").await.unwrap();
         let name = path.to_string_lossy().to_string();
-        assert!(download_file_valid(name.clone(), 10).await);
-        assert!(!download_file_valid(name.clone(), 11).await);
-        assert!(!download_file_valid(format!("{}.part", name), 10).await);
+        assert!(download_file_valid(name.clone(), 10, None).await);
+        assert!(!download_file_valid(name.clone(), 11, None).await);
+        assert!(!download_file_valid(format!("{}.part", name), 10, None).await);
         tokio::fs::remove_file(&path).await.unwrap();
-        assert!(!download_file_valid(name, 10).await);
+        assert!(!download_file_valid(name, 10, None).await);
     }
 
     #[test]

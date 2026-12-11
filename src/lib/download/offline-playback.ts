@@ -12,7 +12,7 @@ export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, e
   if (item.status !== "done" || item.path.endsWith(".part") || item.receivedBytes <= 0) return null;
   const expectedBytes = item.totalBytes ?? item.receivedBytes;
   if (expectedBytes !== item.receivedBytes) return null;
-  const valid = await invoke<boolean>("download_file_valid", { path: item.path, expectedBytes }).catch(() => false);
+  const valid = await invoke<boolean>("download_file_valid", { path: item.path, expectedBytes, stamp: item.receipt?.file ?? null }).catch(() => false);
   if (!valid) return null;
   const parsedSub = parseEpisodeSubtitleMeta(item.subtitle);
   const baseEpisode: PlayEpisode | undefined =

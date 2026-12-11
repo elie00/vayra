@@ -14,7 +14,7 @@ it("only chooses a completed copy of the requested movie or exact episode", () =
 });
 it("validates the file size natively before preparing local playback", async () => {
   expect(await validatedDownloadSource(item)).toMatchObject({ url: item.path, resume: true, notWebReady: true });
-  expect(mocks.invoke).toHaveBeenCalledWith("download_file_valid", { path: item.path, expectedBytes: 1000 });
+  expect(mocks.invoke).toHaveBeenCalledWith("download_file_valid", { path: item.path, expectedBytes: 1000, stamp: null });
 });
 it("formats downloaded series episodes with season, episode number, and episode title", async () => {
   const showItem: DownloadItem = {

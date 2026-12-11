@@ -14,6 +14,7 @@ export function downloadStatusLabel(status: DownloadItem["status"], t: T): strin
   }
 }
 export function downloadRecoveryHint(error: string | null, t: T): string {
+  if (/identity changed|file changed|cannot save download|file exists/i.test(error ?? "")) return t("The file was preserved. Choose a new name or remove the entry from the list.");
   if (/storage limit/i.test(error ?? "")) return t("Storage budget reached. Increase it or remove a download before resuming.");
   if (/source changed|resume identity|resuming unsupported/i.test(error ?? "")) return t("The source identity could not be verified. Your partial file is kept; start a new download to avoid mixing files.");
   if (/space|enospc|disk full/i.test(error ?? "")) return t("Free up space in the download folder before resuming.");

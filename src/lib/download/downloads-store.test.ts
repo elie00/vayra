@@ -32,6 +32,7 @@ import type { Meta } from "@/lib/cinemeta";
 import {
   cancelDownload,
   configureDownloads,
+  activeDownloadFor,
   prioritizeDownload,
   downloadSnapshot,
   enqueueDownload,
@@ -107,6 +108,48 @@ afterEach(async () => {
 });
 
 describe("download destination ownership", () => {
+  it("restores only the second completed episode after deleting the first", async () => {
+    const ids: string[] = [];
+    for (const episode of [1, 2]) {
+      const job = startable();
+      mocks.startDownload.mockReturnValueOnce(job.handle);
+      ids.push(await enqueueDownload({ meta, url: "https://cdn/video.mp4", episode: { season: 1, episode },
+        destinationPath: "/dl/Show/E" + episode + ".mp4" }));
+      job.finish();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await removeDownload(ids[0]);
+    expect(downloadSnapshot().map(item => item.id)).toEqual([ids[1]]);
+    vi.resetModules();
+    const restored = await import("./downloads-store");
+    expect(restored.downloadSnapshot().map(item => item.id)).toEqual([ids[1]]);
+  });
+
+  it("prefers an active retry and remembers the root used at creation", async () => {
+    const args = { meta, url: "https://cdn/episode.mp4" };
+    cancelDownload(await enqueueDownload(args));
+    await vi.advanceTimersByTimeAsync(0);
+    const id = await enqueueDownload(args);
+    const fresh = activeDownloadFor(meta.id);
+    expect(fresh).toMatchObject({ id, status: "downloading" });
+    store.set("harbor.settings", JSON.stringify({ downloadDir: "/other" }));
+    await removeDownload(id);
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith(fresh!.path, "/dl", undefined);
+  });
+
+  it("reports quota failure once and retries the latest completed state", async () => {
+    const job = startable();
+    mocks.startDownload.mockReturnValueOnce(job.handle);
+    const write = vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new DOMException("full", "QuotaExceededError"); });
+    const id = await enqueueDownload({ meta, url: "https://cdn/video.mp4" });
+    job.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.feedback).toHaveBeenCalledTimes(1);
+    write.mockRestore();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(JSON.parse(store.get("harbor.downloads.v1")!)).toContainEqual(expect.objectContaining({ id, status: "done" }));
+  });
+
   it("reports a folder cleanup error without retrying deletion of an already removed video", async () => {
     const id = await enqueueDownload({ meta, url: "https://cdn/episode.mp4" });
     mocks.removeDownloadFile.mockResolvedValueOnce(false);
@@ -121,7 +164,7 @@ describe("download destination ownership", () => {
     store.set("harbor.settings", JSON.stringify({ downloadDir: "/films", downloadCreateFolders: true }));
     const id = await enqueueDownload({ meta, url: "https://cdn/episode.mp4" });
     expect(await removeDownload(id)).toBe(true);
-    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/films/Show/Show.mp4", "/films");
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/films/Show/Show.mp4", "/films", undefined);
   });
 
   it("reports folder-opening failure without changing or exposing the download", async () => {
@@ -499,7 +542,7 @@ describe("removing a download", () => {
     removeDownload(id);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(mocks.removeDownloadFile).toHaveBeenCalledWith(path, "/dl");
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith(path, "/dl", undefined);
   });
 
   it("reserves the name until the old writer stops and deferred deletion finishes", async () => {
@@ -523,7 +566,7 @@ describe("removing a download", () => {
     canceled.name = "AbortError";
     settleWriter(canceled);
     await vi.advanceTimersByTimeAsync(0);
-    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/dl/video.mkv", "/dl");
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/dl/video.mkv", "/dl", undefined);
 
     const duringRemoval = await enqueueDownload(args);
     expect(downloadSnapshot().find((item) => item.id === duringRemoval)?.path).toBe("/dl/video (3).mkv");
