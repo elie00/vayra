@@ -245,8 +245,8 @@ for (const absolute of sourceFiles(sourceRoot)) {
 }
 
 const debtBudgets = {
-  nonSemanticClick: 25,
-  autoFocus: 30,
+  nonSemanticClick: 17,
+  autoFocus: 23,
   transitionAll: 0,
   undersizedMobileButton: 1,
   narrowDiacriticRegex: 4,
