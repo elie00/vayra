@@ -549,7 +549,7 @@ fn pbt_core_10_rank_and_pick_total_ordering_and_permutation_invariance_on_distin
             let c0 = is_cached(&w[0]);
             let c1 = is_cached(&w[1]);
             assert!(
-                c0 > c1 || (c0 == c1 && w[0].score >= w[1].score),
+                c0 & !c1 || (c0 == c1 && w[0].score >= w[1].score),
                 "trial {trial} not sorted (cached DESC, score DESC)"
             );
         }
@@ -621,7 +621,7 @@ fn pbt_core_12_rank_and_pick_respects_addon_order_when_flag_is_set() {
             let r0 = w[0].parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
             let r1 = w[1].parsed.stream.addon_return_idx.unwrap_or(u32::MAX);
             assert!(
-                c0 > c1 || (c0 == c1 && (p0 < p1 || (p0 == p1 && r0 <= r1))),
+                c0 & !c1 || (c0 == c1 && (p0 < p1 || (p0 == p1 && r0 <= r1))),
                 "trial {trial}: addon order violated ({c0},{p0},{r0}) before ({c1},{p1},{r1})"
             );
         }

@@ -467,7 +467,7 @@ fn ptt_parse(title: &str) -> PttResult {
         }
     }
 
-    static PTT_UNCUT_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i-u).+\bUNCUT\b").unwrap());
+    static PTT_UNCUT_RX: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bUNCUT\b").unwrap());
     if contains_ascii_ci(b, b"uncut") {
         if let Some(m) = PTT_UNCUT_RX.find(title) {
             r.uncut = true;
@@ -494,7 +494,7 @@ fn ptt_parse(title: &str) -> PttResult {
     }
 
     static PTT_PROPER_RX: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?i-u)\b(?:REAL.)?PROPER\b").unwrap());
+        Lazy::new(|| Regex::new(r"(?i)\b(?:REAL[. _-])?PROPER\b").unwrap());
     if contains_ascii_ci(b, b"proper") {
         if let Some(m) = PTT_PROPER_RX.find(title) {
             r.proper = true;
@@ -545,18 +545,19 @@ fn ptt_parse(title: &str) -> PttResult {
     static PTT_CODEC_OTHER_RX: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i-u)dvix|mpeg2|divx|xvid|x[-. ]?26[45]").unwrap()
     });
-    if (contains_ascii_ci(b, b"hevc") || (b.contains(&b'2') && contains_bytes(b, b"265")))
-        && PTT_CODEC_265_RX.find(title).map(|m| {
-            r.codec = Some("h265".to_string());
-            note_idx!(Some(m.start()));
-        }).is_some()
-    {
-    } else if (contains_ascii_ci(b, b"avc") || (b.contains(&b'2') && contains_bytes(b, b"264")))
-        && PTT_CODEC_264_RX.find(title).map(|m| {
-            r.codec = Some("h264".to_string());
-            note_idx!(Some(m.start()));
-        }).is_some()
-    {
+    let codec_match = (contains_ascii_ci(b, b"hevc") || contains_bytes(b, b"265"))
+        .then(|| PTT_CODEC_265_RX.find(title))
+        .flatten()
+        .map(|m| ("h265", m))
+        .or_else(|| {
+            (contains_ascii_ci(b, b"avc") || contains_bytes(b, b"264"))
+                .then(|| PTT_CODEC_264_RX.find(title))
+                .flatten()
+                .map(|m| ("h264", m))
+        });
+    if let Some((codec, m)) = codec_match {
+        r.codec = Some(codec.to_owned());
+        note_idx!(Some(m.start()));
     } else if contains_bytes(b, b"26")
         || contains_ascii_ci(b, b"divx")
         || contains_ascii_ci(b, b"dvix")
@@ -1813,8 +1814,8 @@ fn parse_cache_flags(
             }
         } else if line.starts_with('\u{2B07}') {
             let after_down = &line['\u{2B07}'.len_utf8()..];
-            if after_down.len() >= 8 && after_down.as_bytes()[..8].eq_ignore_ascii_case(b"download") {
-                if sf_uncached_slug.is_none()
+            if after_down.len() >= 8 && after_down.as_bytes()[..8].eq_ignore_ascii_case(b"download")
+                && sf_uncached_slug.is_none()
                     && after_down[8..].trim_matches(|c: char| c != '\n' && c.is_whitespace()).is_empty()
                     && next_pos < text.len()
                 {
@@ -1823,7 +1824,6 @@ fn parse_cache_flags(
                         sf_uncached_slug = service_name_to_slug(next_line);
                     }
                 }
-            }
         }
         line_pos = next_pos;
     }
@@ -1859,13 +1859,12 @@ fn parse_cache_flags(
                     if service_cached_slug.is_none() {
                         service_cached_slug = match_service_after_emoji(after, true);
                     }
-                    if !has_template_cached {
-                        if match_ci_word(skip_ws(after), "ready").is_some()
-                            || has_mediafusion_service_before(&text[..idx])
+                    if !has_template_cached
+                        && (match_ci_word(skip_ws(after), "ready").is_some()
+                            || has_mediafusion_service_before(&text[..idx]))
                         {
                             has_template_cached = true;
                         }
-                    }
                 }
                 '\u{2705}' => {
                     // ✅
@@ -2305,6 +2304,16 @@ mod tests {
             addon_name: addon_name.to_string(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn edition_markers_accept_unicode_titles() {
+        let parse = |tag: &str| parse_stream(mk_stream(&format!("Été.2024.{tag}1080p.mkv"), "test"));
+        assert!(!parse("").proper);
+        assert_eq!(parse("UNCUT.").edition.as_deref(), Some("UNCUT"));
+        assert!(parse("PROPER.").proper);
+        assert!(parse("REAL.PROPER.").proper);
+        assert!(!parse("IMPROPER.").proper);
     }
 
     #[test]

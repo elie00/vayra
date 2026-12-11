@@ -388,8 +388,8 @@ fn check_one(
         return Some("cinema-bare-untagged".to_string());
     }
 
-    if strict && kind_is_movie && opts.expected_title.is_some() && !s.parsed_title.is_empty() {
-        if !title_matches_prepared(
+    if strict && kind_is_movie && opts.expected_title.is_some() && !s.parsed_title.is_empty()
+        && !title_matches_prepared(
             prep,
             &s.parsed_title,
             s.year.map(|y| y as i32),
@@ -397,7 +397,6 @@ fn check_one(
         ) {
             return Some("title-mismatch".to_string());
         }
-    }
 
     if strict && kind_is_movie && in_cinema_window {
         if let (Some(sy), Some(ey)) = (s.year, opts.expected_year) {
@@ -409,11 +408,10 @@ fn check_one(
 
     if strict && kind_is_movie {
         if let Some(expected_seq) = prep.expected_seq {
-            if expected_seq >= 2 {
-                if !haystack_has_sequel_token_parts(filename, raw_title, expected_seq) {
+            if expected_seq >= 2
+                && !haystack_has_sequel_token_parts(filename, raw_title, expected_seq) {
                     return Some("filename-missing-sequel".to_string());
                 }
-            }
         }
     }
 
@@ -454,8 +452,8 @@ fn check_one(
         }
     }
 
-    if strict && kind_is_series && !opts.is_anime && opts.expected_title.is_some() {
-        if !s.parsed_title.is_empty()
+    if strict && kind_is_series && !opts.is_anime && opts.expected_title.is_some()
+        && !s.parsed_title.is_empty()
             && !title_matches_prepared(
                 prep,
                 &s.parsed_title,
@@ -465,7 +463,6 @@ fn check_one(
         {
             return Some("title-mismatch".to_string());
         }
-    }
 
     let has_file_idx = s.stream.file_idx.is_some();
 
