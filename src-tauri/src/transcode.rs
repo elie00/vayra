@@ -66,6 +66,9 @@ fn default_max_height() -> u32 {
 
 pub fn locate_ffmpeg() -> Option<std::path::PathBuf> {
     let mut owned: Vec<String> = Vec::new();
+    if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(std::path::PathBuf::from)) {
+        owned.push(dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" }).to_string_lossy().into_owned());
+    }
     if cfg!(windows) {
         owned.push("ffmpeg.exe".into());
         owned.push("ffmpeg".into());
@@ -151,33 +154,6 @@ pub fn locate_ffmpeg() -> Option<std::path::PathBuf> {
             }
         }
     }
-    // Fallback: if the binary exists at a known absolute path and is executable,
-    // trust it. Mac apps launched via `open` don't inherit a shell PATH and
-    // sometimes can't exec arbitrary binaries to probe them, but ffmpeg will
-    // still run fine when actually invoked by the proxy.
-    for c in &candidates {
-        if !c.starts_with('/') {
-            continue;
-        }
-        let p = std::path::PathBuf::from(*c);
-        if !p.exists() {
-            continue;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if let Ok(meta) = std::fs::metadata(&p) {
-                if meta.permissions().mode() & 0o111 != 0 {
-                    eprintln!("[harbor::transcode] ffmpeg execution probe failed but file exists at {p:?} — trusting it");
-                    return Some(p);
-                }
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            return Some(p);
-        }
-    }
     None
 }
 
@@ -189,11 +165,11 @@ pub fn ffmpeg_present() -> bool {
 /// libass (no `subtitles` filter); its keg-only `ffmpeg-full` has it.
 pub fn locate_subtitles_ffmpeg() -> Option<std::path::PathBuf> {
     let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    candidates.extend(locate_ffmpeg());
     if cfg!(target_os = "macos") {
         candidates.push("/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg".into());
         candidates.push("/usr/local/opt/ffmpeg-full/bin/ffmpeg".into());
     }
-    candidates.extend(locate_ffmpeg());
     candidates.into_iter().find(|p| {
         let mut cmd = std::process::Command::new(p);
         cmd.arg("-hide_banner").arg("-filters");
@@ -203,7 +179,7 @@ pub fn locate_subtitles_ffmpeg() -> Option<std::path::PathBuf> {
             cmd.creation_flags(0x0800_0000);
         }
         cmd.output()
-            .map(|out| lists_subtitles_filter(&String::from_utf8_lossy(&out.stdout)))
+            .map(|out| out.status.success() && lists_subtitles_filter(&String::from_utf8_lossy(&out.stdout)))
             .unwrap_or(false)
     })
 }
@@ -217,11 +193,16 @@ pub fn locate_ffprobe() -> Option<std::path::PathBuf> {
     if let Some(ffmpeg) = locate_ffmpeg() {
         if let Some(parent) = ffmpeg.parent() {
             let candidate = parent.join(name);
-            if candidate.exists() {
+            if probe_binary(&candidate) {
                 return Some(candidate);
             }
         }
     }
+    let candidate = std::path::PathBuf::from(name);
+    probe_binary(&candidate).then_some(candidate)
+}
+
+fn probe_binary(name: &std::path::Path) -> bool {
     let mut cmd = std::process::Command::new(name);
     cmd.arg("-version")
         .stdout(std::process::Stdio::null())
@@ -231,10 +212,7 @@ pub fn locate_ffprobe() -> Option<std::path::PathBuf> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
-    if matches!(cmd.status(), Ok(s) if s.success()) {
-        return Some(std::path::PathBuf::from(name));
-    }
-    None
+    matches!(cmd.status(), Ok(s) if s.success())
 }
 
 #[derive(Default, Debug, Clone)]

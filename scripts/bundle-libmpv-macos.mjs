@@ -17,6 +17,7 @@ const APP = resolve(
   process.argv[2] ?? "src-tauri/target/release/bundle/macos/VAYRA.app"
 );
 const BIN = join(APP, "Contents/MacOS/vayra");
+const helpers = ["ffmpeg", "ffprobe"].map(name => join(APP, "Contents/MacOS", name));
 const FRAMEWORKS = join(APP, "Contents/Frameworks");
 
 if (!existsSync(BIN)) {
@@ -64,10 +65,22 @@ if (alreadyBundled) {
   );
 }
 
+// Separate library set: ffmpeg-full and mpv can use different libav builds
+// with identical install names. Keep the two dependency graphs independent.
+const toolsDir = join(FRAMEWORKS, "MediaTools");
+const dynamic = helpers.filter(path => /\/(opt\/homebrew|usr\/local)\//.test(loads(path)));
+if (dynamic.length) {
+  execFileSync("dylibbundler", [
+    "--overwrite-files", "--bundle-deps", "--create-dir",
+    "--dest-dir", toolsDir, "--install-path", INSTALL_PREFIX + "MediaTools/",
+    ...dynamic.flatMap(path => ["--fix-file", path]),
+  ], { stdio: "inherit" });
+}
+const toolLibs = existsSync(toolsDir) ? readdirSync(toolsDir).filter(n => n.endsWith(".dylib")).map(n => join(toolsDir, n)) : [];
 const dylibs = existsSync(FRAMEWORKS)
   ? readdirSync(FRAMEWORKS).filter((n) => n.endsWith(".dylib"))
   : [];
-const allBinaries = [BIN, ...dylibs.map((f) => join(FRAMEWORKS, f))];
+const allBinaries = [BIN, ...helpers, ...toolLibs, ...dylibs.map((f) => join(FRAMEWORKS, f))];
 
 // --- Lister les LC_RPATH d'un binaire (dans l'ordre) ---
 const rpathsOf = (f) => {
@@ -146,6 +159,7 @@ console.log(
   `[bundle-libmpv] re-signing (${releaseIdentity ? "Developer ID" : localIdentity?.label ?? "ad-hoc"})...`,
 );
 for (const f of dylibs) sign(join(FRAMEWORKS, f));
+for (const path of [...toolLibs, ...helpers]) sign(path);
 sign(BIN);
 sign(APP, ["--deep"]);
 
@@ -160,7 +174,7 @@ console.log(`  vayra -> ${binMpv.trim()}`);
 const fails = [];
 // (1) plus aucune reference /opt/homebrew (otool -L = load commands)
 for (const f of allBinaries) {
-  if (/\/opt\/homebrew/.test(loads(f))) fails.push(`/opt/homebrew ref: ${f}`);
+  if (/\/(opt\/homebrew|usr\/local)\//.test(loads(f))) fails.push(`/opt/homebrew ref: ${f}`);
 }
 // (2) le binaire pointe bien sur la libmpv embarquee
 if (!/@executable_path\/\.\.\/Frameworks\/libmpv\.2\.dylib/.test(binMpv)) {
@@ -170,6 +184,13 @@ if (!/@executable_path\/\.\.\/Frameworks\/libmpv\.2\.dylib/.test(binMpv)) {
 for (const f of allBinaries) {
   const rps = rpathsOf(f);
   if (new Set(rps).size !== rps.length) fails.push(`LC_RPATH duplique: ${f}`);
+}
+for (const path of helpers) {
+  const options = { encoding: "utf8", timeout: 10000, env: { PATH: "/usr/bin:/bin" } };
+  execFileSync(path, ["-version"], options);
+  if (path.endsWith("ffmpeg") && !/\bsubtitles\s+V->V/.test(execFileSync(path, ["-hide_banner", "-filters"], options))) {
+    fails.push("ffmpeg sans filtre subtitles");
+  }
 }
 if (fails.length) {
   console.error("[bundle-libmpv] FAIL:");

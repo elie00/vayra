@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,15 +17,28 @@ const ext = process.platform === "win32" ? ".exe" : "";
 const triple = targetTriple();
 const sizeMb = (p) => (statSync(p).size / 1048576).toFixed(0);
 
+function usable(name, path) {
+  if (!existsSync(path) || !statSync(path).size) return false;
+  const probe = (args) => spawnSync(path, args, { encoding: "utf8", timeout: 10000, windowsHide: true });
+  if (probe(["-version"]).status !== 0) return false;
+  if (name !== "ffmpeg") return true;
+  const filters = probe(["-hide_banner", "-filters"]);
+  return filters.status === 0 && /\bsubtitles\s+V->V/.test(filters.stdout);
+}
+
 let ok = true;
 for (const name of ["ffmpeg", "ffprobe"]) {
   const dest = join(binDir, `${name}-${triple}${ext}`);
-  if (existsSync(dest) && statSync(dest).size > 0) {
+  if (usable(name, dest)) {
     console.log(`[ffmpeg] ${name}-${triple}${ext} already present (${sizeMb(dest)} MB)`);
     continue;
   }
-  const src = join(binDir, `${name}${ext}`);
-  if (!existsSync(src) || statSync(src).size === 0) {
+  let src = join(binDir, `${name}${ext}`);
+  if (!usable(name, src) && process.platform === "darwin") {
+    src = ["/opt/homebrew", "/usr/local"].map(base => join(base, "opt/ffmpeg-full/bin", name))
+      .find(path => usable(name, path)) ?? src;
+  }
+  if (!usable(name, src)) {
     console.error(`[ffmpeg] missing ${src}`);
     console.error(`[ffmpeg] Drop a STATIC ${name}${ext} into src-tauri/binaries/ then re-run.`);
     console.error(`[ffmpeg]   Windows: github.com/BtbN/FFmpeg-Builds (gpl, static).`);

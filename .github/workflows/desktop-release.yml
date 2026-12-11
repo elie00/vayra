@@ -111,7 +111,7 @@ jobs:
         if: matrix.os == 'macos'
         shell: bash
         run: |
-          brew install mpv pkg-config dylibbundler
+          brew install mpv pkg-config ffmpeg-full dylibbundler
           echo "PKG_CONFIG_PATH=$(brew --prefix mpv)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
@@ -195,17 +195,10 @@ jobs:
             mv ffmpeg.exe "ffmpeg-${TARGET}${EXT}"
             mv ffprobe.exe "ffprobe-${TARGET}${EXT}"
           elif [[ "$TARGET" == *"apple"* ]]; then
-            FFMPEG_SHA256="15e67ff413d3d2436ddb3efd282344e50b8f1c6f834979b984371b90ebaf0449"
-            FFPROBE_SHA256="582842ca7e76197ae8f4299b7f5f2d257b42168f314fc37a675708b9d5f847e0"
-            curl --fail --location --retry 3 "https://www.osxexperts.net/ffmpeg6arm.zip" -o ffmpeg.zip
-            curl --fail --location --retry 3 "https://www.osxexperts.net/ffprobe6arm.zip" -o ffprobe.zip
-            echo "${FFMPEG_SHA256}  ffmpeg.zip" | sha256check
-            echo "${FFPROBE_SHA256}  ffprobe.zip" | sha256check
-            unzip -o ffmpeg.zip
-            unzip -o ffprobe.zip
-            mv ffmpeg "ffmpeg-${TARGET}${EXT}"
-            mv ffprobe "ffprobe-${TARGET}${EXT}"
-            chmod +x "ffmpeg-${TARGET}${EXT}" "ffprobe-${TARGET}${EXT}"
+            # Same probe as the local package. bundle-libmpv-macos embeds
+            # ffmpeg-full's own dylibs and checks both executable closures.
+            node ../../scripts/fetch-ffmpeg.mjs
+            test -x "ffmpeg-$TARGET" && test -x "ffprobe-$TARGET"
           else
             FFMPEG_ASSET="ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz"
             curl --fail --location --retry 3 \

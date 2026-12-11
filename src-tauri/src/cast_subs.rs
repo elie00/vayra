@@ -453,7 +453,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let srt = dir.join("a.srt");
         std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:01,000\nBonjour\n").unwrap();
-        let output = std::process::Command::new(crate::transcode::locate_ffmpeg().unwrap())
+        let output = std::process::Command::new(crate::transcode::locate_subtitles_ffmpeg().unwrap())
             .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=size=320x180:duration=1", "-vf"])
             .arg(burn_filter(srt.to_str().unwrap(), "FontSize=20"))
             .args(["-f", "null", "-"])
