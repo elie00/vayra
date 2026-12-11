@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react";
+import { useEffect, useId, useState, type ComponentType } from "react";
 import { ArrowLeft, ChevronRight, Download, Puzzle, Search, Shield, X } from "lucide-react";
 import { APP_VERSION } from "@/lib/build-info";
 import { useT } from "@/lib/i18n";
@@ -38,13 +38,20 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
   const { goBack, canGoBack, setView } = useView();
   const [query, setQuery] = useState("");
   const [highlightIdx, setHighlightIdx] = useState(0);
-  const q = query.trim().toLocaleLowerCase();
+  const resultsId = useId();
+  const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  const q = normalize(query.trim());
   const matches = q
     ? SETTINGS_OPTIONS.filter((o) =>
-        [t(o.label), o.label, ...(o.keywords ?? [])].some((s) => s.toLocaleLowerCase().includes(q)),
+        [t(o.label), o.label, ...(o.keywords ?? [])].some((s) => normalize(s).includes(q)),
       ).slice(0, 30)
     : [];
   const safeHighlight = matches.length > 0 ? Math.min(highlightIdx, matches.length - 1) : 0;
+
+  const highlighted = matches.length > 0 ? resultsId + "-" + safeHighlight : undefined;
+  useEffect(() => {
+    if (highlighted) document.getElementById(highlighted)?.scrollIntoView?.({ block: "nearest" });
+  }, [highlighted, q]);
 
   const openMatch = (m: (typeof matches)[number]) => {
     onChange(m.section, settingsAnchor(t(m.anchorTitle ?? m.label)));
@@ -54,6 +61,7 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
 
   return (
     <nav
+      data-settings-nav
       aria-label={t("Settings")}
       className="flex w-[264px] shrink-0 flex-col gap-4 border-e border-edge-soft/45 bg-canvas px-3.5 pb-5 pt-16 max-sm:hidden"
     >
@@ -72,6 +80,11 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
       <div className="flex h-10 items-center gap-2 rounded-xl border border-edge-soft/75 bg-surface/90 px-3 text-ink-subtle transition-colors focus-within:border-edge">
         <Search size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
         <input
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={Boolean(q)}
+          aria-controls={q ? resultsId : undefined}
+          aria-activedescendant={highlighted}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -81,7 +94,10 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
           aria-label={t("Search settings")}
           className="min-w-0 w-full bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-subtle"
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape" && query) {
+              e.preventDefault();
+              e.stopPropagation();
               setQuery("");
               setHighlightIdx(0);
             } else if (e.key === "ArrowDown" && matches.length > 0) {
@@ -116,7 +132,7 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pe-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div id={resultsId} role={q ? "listbox" : undefined} aria-label={q ? t("Search settings") : undefined} className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pe-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {q ? (
           <>
             {matches.length === 0 && (
@@ -128,13 +144,17 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
               <button
                 key={`${m.section}-${i}`}
                 type="button"
+                role="option"
+                aria-selected={i === safeHighlight}
+                tabIndex={-1}
+                id={resultsId + "-" + i}
                 onClick={() => openMatch(m)}
                 onMouseEnter={() => setHighlightIdx(i)}
-                className={`flex min-h-11 flex-col justify-center rounded-xl px-3 py-2 text-start transition-colors ${
+                className={`flex min-h-11 shrink-0 flex-col justify-center rounded-xl px-3 py-2 text-start transition-colors ${
                   i === safeHighlight ? "bg-elevated text-ink" : "hover:bg-elevated/70"
                 }`}
               >
-                <span className="truncate text-[13px] font-medium text-ink">{t(m.label)}</span>
+                <span className="text-[13px] leading-snug font-medium text-ink [overflow-wrap:anywhere]">{t(m.label)}</span>
                 <span className="truncate text-[11px] text-ink-subtle">
                   {t(sectionLabels.get(m.section) ?? m.section)}
                 </span>

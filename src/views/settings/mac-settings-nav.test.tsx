@@ -49,6 +49,7 @@ describe("MacSettingsNav", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(input.value).toBe("");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
 
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "subtitles");
@@ -58,6 +59,8 @@ describe("MacSettingsNav", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
     act(() => {
+      const selected = host.querySelector('[role="option"][aria-selected="true"]');
+      expect(selected?.id).toBe(input.getAttribute("aria-activedescendant"));
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
     expect(onChange).toHaveBeenCalledTimes(1);
