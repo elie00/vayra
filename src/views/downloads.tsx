@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Check, Download as DownloadIcon, FolderOpen, HardDrive, Pause, Play, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Download as DownloadIcon, FolderOpen, HardDrive, Pause, Play, Search, Trash2, X } from "lucide-react";
 import { Poster, usePosterChain } from "@/components/poster";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { DeleteDownloadDialog } from "@/components/delete-download-dialog";
@@ -111,7 +111,22 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
     (sum, d) => (d.status === "done" ? sum + (d.totalBytes ?? d.receivedBytes) : sum),
     0,
   );
-  const groups = useMemo(() => buildGroups(items.filter((d) => filter === "all" || (filter === "ready" ? d.status === "done" : filter === "active" ? ["downloading", "queued", "removing"].includes(d.status) : ["paused", "error", "interrupted", "removal-error"].includes(d.status)))), [items, filter]);
+  const [search, setSearch] = useState("");
+  const counts = {
+    all: items.length, active: active + queued + items.filter(item => item.status === "removing").length,
+    ready, attention,
+  };
+  const groups = useMemo(() => {
+    const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    const terms = normalize(search.trim()).split(/\s+/);
+    return buildGroups(items.filter(d => {
+      if (filter === "ready" && d.status !== "done") return false;
+      if (filter === "active" && !["downloading", "queued", "removing"].includes(d.status)) return false;
+      if (filter === "attention" && !["paused", "error", "interrupted", "removal-error"].includes(d.status)) return false;
+      const title = normalize([d.title, d.subtitle, d.streamLabel].join(" "));
+      return terms.every(term => title.includes(term));
+    }));
+  }, [items, filter, search]);
 
   useLayoutEffect(() => {
     if (focusedRef.current && !focusedRef.current.isConnected && document.activeElement === document.body) {
@@ -120,7 +135,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
   }, [groups]);
 
   const summaryCards = items.length > 0 && (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="download-totals grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div className="vayra-surface flex items-center gap-3.5 px-4 py-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-elevated/80 text-success">
           <Check size={17} strokeWidth={2.4} />
@@ -196,12 +211,13 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
 
       {items.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div aria-label={t("Filter downloads")} className="vayra-pill-track flex-wrap">
+          <div role="group" aria-label={t("Filter downloads")} className="download-filters vayra-pill-track flex-wrap">
             {(["all", "active", "ready", "attention"] as const).map((id) => (
               <button
                 type="button"
                 key={id}
                 ref={filter === id ? activeFilterRef : undefined}
+                aria-label={t(id === "all" ? "All" : id === "active" ? "Downloading" : id === "ready" ? "Ready to watch" : "Needs attention")}
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
                 className={`rounded-lg px-3.5 py-2 text-[13px] font-medium transition-[background-color,color] duration-150 ${
@@ -211,16 +227,27 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
                 }`}
               >
                 {t(id === "all" ? "All" : id === "active" ? "Downloading" : id === "ready" ? "Ready to watch" : "Needs attention")}
+                <span aria-hidden className="ms-2 text-xs tabular-nums opacity-75">{counts[id]}</span>
               </button>
             ))}
           </div>
+          <label className="download-search">
+            <Search size={16} aria-hidden />
+            <input type="search" value={search} onChange={event => setSearch(event.currentTarget.value)}
+              placeholder={t("Search downloads")} aria-label={t("Search downloads")}
+              onKeyDown={event => { if (event.key === "Escape" && search) {
+                event.preventDefault();
+                event.stopPropagation();
+                setSearch("");
+              } }} />
+          </label>
         </div>
       )}
 
       {items.length > 0 && groups.length === 0 && (
         <div className="vayra-surface flex flex-col items-center gap-3.5 px-6 py-12 text-center">
           <p role="status" className="text-[14px] text-ink-muted">{t("No downloads in this category")}</p>
-          <button type="button" className="mac-secondary-button" onClick={() => setFilter("all")}>
+          <button type="button" className="mac-secondary-button" onClick={() => { setSearch(""); setFilter("all"); }}>
             {t("Show all")}
           </button>
         </div>
@@ -484,7 +511,9 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
         </div>
         {downloading || paused ? (
           <>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-raised">
+            <div role="progressbar" aria-label={d.title} aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={d.totalBytes ? Math.max(0, Math.min(100, pct)) : undefined}
+              className="h-2 w-full overflow-hidden rounded-full bg-raised">
               <div
                 className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${paused ? "bg-ink-muted" : "bg-ink"}`}
                 style={{ width: `${Math.max(2, pct)}%` }}

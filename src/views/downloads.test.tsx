@@ -30,7 +30,7 @@ vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key, t: (key: string
 vi.mock("./downloads/download-dir-bar", () => ({ DownloadDirBar: () => null }));
 let host: HTMLDivElement;
 let root: Root;
-const byText = (text: string, scope: ParentNode = document) => Array.from(scope.querySelectorAll<HTMLButtonElement>("button")).find((button) => button.textContent === text)!;
+const byText = (text: string, scope: ParentNode = document) => Array.from(scope.querySelectorAll<HTMLButtonElement>("button")).find((button) => (button.getAttribute("aria-label") ?? button.textContent) === text)!;
 const click = async (button: HTMLButtonElement) => act(async () => { button.focus(); button.click(); });
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

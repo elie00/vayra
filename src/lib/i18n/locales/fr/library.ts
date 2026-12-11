@@ -1,4 +1,9 @@
 const library: Record<string, string> = {
+  "Remove from list only and keep files": "Retirer de la liste et garder les fichiers",
+  "Download list not saved. Free some space and try again.": "Liste non enregistrée. Libérez de l’espace et réessayez.",
+  "Keep VAYRA open until the download list is saved.": "Gardez VAYRA ouvert jusqu’à l’enregistrement de la liste.",
+  "The file was preserved. Choose a new name or remove the entry from the list.": "Fichier conservé. Choisissez un autre nom ou retirez l’entrée de la liste.",
+  "Search downloads": "Rechercher un téléchargement",
   "Your collection.": "Votre collection.",
   "Watchlist, history, offline downloads, and local files — all in one place.": "À voir, historique, téléchargements hors connexion et fichiers locaux réunis au même endroit.",
   Local: "Local",
