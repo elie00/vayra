@@ -45,7 +45,7 @@ const INSTALL_PREFIX = "@executable_path/../Frameworks/";
 // --- Idempotency guard ---
 const alreadyBundled =
   existsSync(join(FRAMEWORKS, "libmpv.2.dylib")) &&
-  !/\/opt\/homebrew/.test(loads(BIN));
+  !/\/(opt\/homebrew|usr\/local)\//.test(loads(BIN));
 if (alreadyBundled) {
   console.log("[bundle-libmpv] already bundled (binary -> Frameworks/libmpv.2.dylib)");
 } else {
@@ -199,5 +199,5 @@ if (fails.length) {
 }
 sh(`codesign --verify --deep --strict "${APP}"`);
 console.log(
-  `[bundle-libmpv] OK - ${dylibs.length} dylibs embedded, app is Homebrew-free.`
+  `[bundle-libmpv] OK - ${dylibs.length + toolLibs.length} dylibs embedded, app is Homebrew-free.`
 );

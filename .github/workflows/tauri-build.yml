@@ -23,7 +23,7 @@ jobs:
           if [ "$AGENT_DRIVER" = "true" ]; then
             echo 'matrix={"platform":[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"nsis","config":"--config src-tauri/tauri.windows.conf.json"}]}' >> "$GITHUB_OUTPUT"
           else
-            echo 'matrix={"platform":[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"nsis","config":"--config src-tauri/tauri.windows.conf.json"},{"name":"macOS-AppleSilicon","runner":"macos-latest","target":"aarch64-apple-darwin","bundle":"dmg","config":""},{"name":"Linux-x86_64","runner":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","bundle":"deb,appimage","config":""}]}' >> "$GITHUB_OUTPUT"
+            echo 'matrix={"platform":[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"nsis","config":"--config src-tauri/tauri.windows.conf.json"},{"name":"macOS-AppleSilicon","runner":"macos-latest","target":"aarch64-apple-darwin","bundle":"app","config":""},{"name":"Linux-x86_64","runner":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu","bundle":"deb,appimage","config":""}]}' >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -54,7 +54,7 @@ jobs:
       - name: Install Mac deps
         if: contains(matrix.platform.runner, 'macos')
         run: |
-          brew install mpv pkg-config ffmpeg-full
+          brew install mpv pkg-config ffmpeg-full dylibbundler
           # Make pkg-config find libmpv from homebrew
           echo "PKG_CONFIG_PATH=$(brew --prefix mpv)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> $GITHUB_ENV
 
@@ -189,6 +189,15 @@ jobs:
         with:
           tauriScript: pnpm tauri
           args: --target ${{ matrix.platform.target }} --bundles ${{ matrix.platform.bundle }} ${{ matrix.platform.config }}
+
+      - name: Embed and verify native macOS video tools before creating the disk image
+        if: runner.os == 'macOS' && inputs.agent_driver != true
+        run: |
+          set -euo pipefail
+          bundle="src-tauri/target/${{ matrix.platform.target }}/release/bundle"
+          app="$bundle/macos/VAYRA.app"
+          node scripts/bundle-libmpv-macos.mjs "$app"
+          bash scripts/package-macos-dmg.sh "$app" "$bundle/dmg/VAYRA_aarch64.dmg"
 
       - name: Tauri build (agent driver test)
         if: ${{ inputs.agent_driver == true && matrix.platform.name == 'Windows' }}

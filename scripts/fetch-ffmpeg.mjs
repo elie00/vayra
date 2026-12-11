@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, statSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,6 +26,7 @@ function usable(name, path) {
   return filters.status === 0 && /\bsubtitles\s+V->V/.test(filters.stdout);
 }
 
+mkdirSync(binDir, { recursive: true });
 let ok = true;
 for (const name of ["ffmpeg", "ffprobe"]) {
   const dest = join(binDir, `${name}-${triple}${ext}`);
@@ -42,7 +43,7 @@ for (const name of ["ffmpeg", "ffprobe"]) {
     console.error(`[ffmpeg] missing ${src}`);
     console.error(`[ffmpeg] Drop a STATIC ${name}${ext} into src-tauri/binaries/ then re-run.`);
     console.error(`[ffmpeg]   Windows: github.com/BtbN/FFmpeg-Builds (gpl, static).`);
-    console.error(`[ffmpeg]   macOS arm64: osxexperts.net (static, NOT brew/dynamic).`);
+    console.error(`[ffmpeg]   macOS: brew install ffmpeg-full dylibbundler, then pnpm tauri:build:macos.`);
     ok = false;
     continue;
   }
