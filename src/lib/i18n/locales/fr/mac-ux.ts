@@ -1,4 +1,5 @@
 const macUx: Record<string, string> = {
+  "Find a command or a download": "Rechercher une commande ou un téléchargement",
   "Family": "Familial",
   Play: "Lecture",
   "View details": "Voir les détails",

@@ -1,4 +1,4 @@
-import { ArrowUpRight, CornerDownLeft, Play, Search } from "lucide-react";
+import { ArrowUpRight, CornerDownLeft, Download, Film, Play, Search, Settings2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { emitAppFeedback } from "@/lib/app-feedback";
@@ -10,6 +10,9 @@ import { resolveLumaResumeTarget } from "@/lib/luma/resume-target";
 import { useSearch } from "@/lib/search-context";
 import { useView } from "@/lib/view";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
+import { hasNativeDesktopUx, isMacDesktop } from "@/lib/platform";
+import { downloadSnapshot, type DownloadItem } from "@/lib/download/downloads-store";
+import { validatedDownloadSource } from "@/lib/download/offline-playback";
 
 const CAPABILITIES = currentPlatformCapabilities();
 
@@ -18,7 +21,7 @@ type Command = {
   label: string;
   description?: string;
   keywords?: string[];
-  kind: "resume" | "search" | "navigation";
+  kind: "resume" | "search" | "navigation" | "offline";
   run: () => void;
 };
 
@@ -53,6 +56,9 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState(0);
+  const mac = isMacDesktop();
+  const nativeDesktop = hasNativeDesktopUx();
+  const pending = useRef<symbol | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -61,14 +67,24 @@ export function CommandPalette() {
   // Ouverture globale via Cmd+K (macOS) / Ctrl+K (Windows/Linux).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.shiftKey) return;
+      if (!open && document.querySelector('[aria-modal="true"]:not([hidden]), dialog[open]')) return;
+      const key = e.key.toLowerCase();
+      if (mac && !view.player && e.metaKey && !e.ctrlKey && (key === "," || key === "j")) {
+        e.preventDefault();
+        setOpen(false);
+        if (key === ",") view.openSettings();
+        else view.setView("downloads");
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && key === "k") {
         e.preventDefault();
         setOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [mac, open, view]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,6 +94,7 @@ export function CommandPalette() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      pending.current = null;
       window.clearTimeout(id);
       document.body.style.overflow = prev;
     };
@@ -88,7 +105,38 @@ export function CommandPalette() {
       run();
       setOpen(false);
     };
-    const resume = luma.document.resumes[0];
+    if (!open) return [];
+    const playOffline = async (item: DownloadItem) => {
+      const request = Symbol();
+      pending.current = request;
+      const player = await validatedDownloadSource(item).catch(() => null);
+      if (request !== pending.current) return;
+      const live = downloadSnapshot().find(entry => entry.id === item.id);
+      setOpen(false);
+      if (player && live?.status === "done" && live.path === item.path) {
+        view.openPlayer(player);
+      } else {
+        emitAppFeedback({
+          kind: "error", text: t("This file is missing or incomplete. Download it again from the title page."),
+          action: { label: t("Open downloads"), onAction: () => view.setView("downloads") },
+        });
+      }
+    };
+    const offline = nativeDesktop && query.trim()
+      ? downloadSnapshot().filter(item => item.status === "done").map((item): Command => {
+          const episode = item.season != null && item.episode != null
+            ? "S" + item.season + " E" + String(item.episode).padStart(2, "0") : "";
+          return {
+            id: "offline-" + item.id,
+            label: [item.title, episode].filter(Boolean).join(" · "),
+            description: [t("Watch offline"), item.subtitle].filter(Boolean).join(" · "),
+            keywords: [item.subtitle ?? "", episode.replace(" ", ""), t("Watch offline"), "offline"],
+            kind: "offline",
+            run: () => { void playOffline(item); },
+          };
+        })
+      : [];
+    const resume = luma.document.preferences.rememberActivity ? luma.document.resumes[0] : undefined;
     const navigation = (id: string, label: string, run: () => void, keywords: string[] = []): Command => ({
       id,
       label,
@@ -97,6 +145,7 @@ export function CommandPalette() {
       run: go(run),
     });
     return [
+      ...offline,
       ...(resume
         ? [{
             id: "luma-resume",
@@ -130,6 +179,11 @@ export function CommandPalette() {
       },
       navigation("home", t("nav.home"), () => view.setView("home"), ["start"]),
       navigation("discover", t("nav.discover"), () => view.setView("discover"), ["browse", "explore"]),
+      ...(nativeDesktop
+        ? [
+            navigation("downloads", t("nav.downloads"), () => view.setView("downloads"), ["offline", t("Watch offline")]),
+            navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"]),
+          ] : []),
       navigation("movies", t("nav.movies"), () => view.setView("movies"), ["film", "cinema"]),
       navigation("shows", t("nav.shows"), () => view.setView("shows"), ["series", "tv"]),
       navigation("anime", t("nav.anime"), () => view.setView("anime")),
@@ -138,20 +192,21 @@ export function CommandPalette() {
       navigation("vod", t("nav.playlists"), () => view.setView("vod")),
       navigation("calendar", t("nav.calendar"), () => view.setView("calendar"), ["schedule"]),
       navigation("library", t("nav.library"), () => view.setView("library"), ["saved", "local"]),
-      ...(CAPABILITIES.nativeDownloads
+      ...(!nativeDesktop && CAPABILITIES.nativeDownloads
         ? [navigation("downloads", t("nav.downloads"), () => view.setView("downloads"), ["offline"])]
         : []),
       navigation("collections", t("Collections"), () => view.openCollections(), ["saved"]),
       navigation("queue", t("Discovery Queue"), () => view.openQueue(), ["next"]),
       navigation("stats", t("Stats"), () => view.openStats(), ["history", "activity"]),
       navigation("addons", t("nav.addons"), () => view.setView("addons"), ["extensions"]),
-      navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"]),
+      ...(!nativeDesktop ? [navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"])] : []),
     ];
-  }, [luma.document.resumes, search, t, view]);
+  }, [open, query, nativeDesktop, luma.document.preferences.rememberActivity, luma.document.resumes, search, t, view]);
 
   const filtered = useMemo(() => {
-    return rankCommands(commands, query);
-  }, [commands, query]);
+    const ranked = rankCommands<Command>(commands, query);
+    return nativeDesktop ? ranked.slice(0, 40) : ranked;
+  }, [commands, query, nativeDesktop]);
 
   useEffect(() => {
     if (sel >= filtered.length) setSel(filtered.length > 0 ? filtered.length - 1 : 0);
@@ -166,8 +221,10 @@ export function CommandPalette() {
   if (!open) return null;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -188,6 +245,8 @@ export function CommandPalette() {
     >
       <div
         ref={dialogRef}
+        data-command-palette={nativeDesktop ? "" : undefined}
+        data-local-keyboard
         role="dialog"
         aria-modal="true"
         aria-label={t("Command palette")}
@@ -201,10 +260,11 @@ export function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={(e) => {
+              pending.current = null;
               setQuery(e.target.value);
               setSel(0);
             }}
-            placeholder={t("Jump to…")}
+            placeholder={nativeDesktop ? t("Find a command or a download") : t("Jump to…")}
             aria-label={t("Jump to…")}
             role="combobox"
             aria-expanded
@@ -231,6 +291,8 @@ export function CommandPalette() {
                 type="button"
                 role="option"
                 aria-selected={i === sel}
+                tabIndex={-1}
+                onMouseDown={event => event.preventDefault()}
                 onMouseEnter={() => setSel(i)}
                 onClick={() => c.run()}
                 className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[background-color,transform] duration-150 active:scale-[0.995] ${
@@ -244,19 +306,24 @@ export function CommandPalette() {
                       ? "border-edge bg-elevated text-ink"
                       : "border-edge-soft bg-surface text-ink-subtle"
                 }`}>
-                  {c.kind === "resume" ? <Play size={14} fill="currentColor" /> : c.kind === "search" ? <Search size={14} /> : <ArrowUpRight size={14} />}
+                  {c.kind === "offline" ? <Film size={16} /> : c.id === "downloads" ? <Download size={16} />
+                    : c.id === "settings" ? <Settings2 size={16} /> : c.kind === "resume" ? <Play size={14} fill="currentColor" />
+                    : c.kind === "search" ? <Search size={14} /> : <ArrowUpRight size={14} />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13.5px] font-semibold text-current">{c.label}</span>
                   {c.description ? <span className="mt-0.5 block truncate text-[11.5px] font-normal text-ink-subtle">{c.description}</span> : null}
                 </span>
+                {mac && !view.player && (c.id === "downloads" || c.id === "settings") && (
+                  <kbd className="text-xs text-ink-subtle">{c.id === "downloads" ? "⌘J" : "⌘,"}</kbd>
+                )}
                 {i === sel && <CornerDownLeft size={14} strokeWidth={1.9} className="shrink-0 text-ink-subtle" />}
               </button>
             ))
           )}
         </div>
         <div className="flex items-center justify-between border-t border-edge-soft px-5 py-2 text-[10.5px] text-ink-subtle">
-          <span className="font-medium tracking-wide">VAYRA COMMAND</span>
+          <span className="font-medium tracking-wide">{nativeDesktop ? t("Command palette") : "VAYRA COMMAND"}</span>
           <span className="flex items-center gap-3 font-mono"><span>↑↓</span><span>↵</span></span>
         </div>
       </div>
