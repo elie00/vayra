@@ -8,7 +8,7 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::State;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 pub struct DownloadState {
     tasks: Arc<Mutex<HashMap<String, DownloadTask>>>,
@@ -139,7 +139,11 @@ fn artifact_paths(dest: &str) -> [String; 2] {
     [format!("{dest}.part"), format!("{dest}.part.vayra-resume.json")]
 }
 
-struct TransferFiles(std::fs::File, std::fs::File);
+struct TransferFiles {
+    dest: String,
+    data: std::fs::File,
+    sidecar: std::fs::File,
+}
 
 impl TransferFiles {
     fn claim(dest: &str, previous: &DownloadReceipt) -> Result<Self, String> {
@@ -150,7 +154,7 @@ impl TransferFiles {
         let open = |path: &str, stamp: &Option<String>| {
             let exists = verify_ownership(path, stamp)?;
             let mut opts = std::fs::OpenOptions::new();
-            opts.write(true).create_new(!exists);
+            opts.read(true).write(true).create_new(!exists);
             #[cfg(unix)]
             {
                 use std::os::unix::fs::OpenOptionsExt;
@@ -173,27 +177,64 @@ impl TransferFiles {
                 return Err(e);
             }
         };
-        Ok(Self(data, sidecar))
+        Ok(Self { dest: dest.to_owned(), data, sidecar })
+    }
+
+    // All writes go through the two descriptors claimed at the start. Reopening
+    // either by name after a network wait could truncate an unrelated file.
+    async fn writer(file: &std::fs::File, offset: u64) -> Result<tokio::fs::File, DownloadEnd> {
+        let handle = file.try_clone().map_err(io_failure)?;
+        let mut output = tokio::fs::File::from_std(handle);
+        output.set_len(offset).await.map_err(io_failure)?;
+        output.seek(std::io::SeekFrom::Start(offset)).await.map_err(io_failure)?;
+        Ok(output)
+    }
+
+    async fn save_identity(&self, bytes: &[u8]) -> Result<(), DownloadEnd> {
+        let mut writer = Self::writer(&self.sidecar, 0).await?;
+        writer.write_all(bytes).await.map_err(io_failure)?;
+        writer.flush().await.map_err(io_failure)
+    }
+
+    fn discard(&self, include_data: bool) {
+        let [part, resume] = artifact_paths(&self.dest);
+        let receipt = self.receipt();
+        if include_data && verify_ownership(&part, &receipt.part) == Ok(true) {
+            let _ = std::fs::remove_file(part);
+        }
+        if verify_ownership(&resume, &receipt.resume) == Ok(true) {
+            let _ = std::fs::remove_file(resume);
+        }
     }
 
     fn receipt(&self) -> DownloadReceipt {
         DownloadReceipt {
             file: None,
-            part: self.0.metadata().ok().map(|m| fingerprint(&m)),
-            resume: self.1.metadata().ok().map(|m| fingerprint(&m)),
+            part: self.data.metadata().ok().map(|m| fingerprint(&m)),
+            resume: self.sidecar.metadata().ok().map(|m| fingerprint(&m)),
         }
     }
 }
 
-// Use the OS no-replace operation on macOS, Windows, Linux and Android.
-// Keep the partial on failure so a retry never overwrites a different video.
-fn publish_download(part: &str, dest: &str) -> Result<DownloadReceipt, DownloadEnd> {
-    let stamp = file_stamp(part).map_err(DownloadEnd::Failed)?
-        .ok_or_else(|| DownloadEnd::Failed("Missing download".into()))?;
-    let mut path = tempfile::TempPath::try_from_path(part).map_err(|e| DownloadEnd::Failed(e.to_string()))?;
+fn io_failure(error: std::io::Error) -> DownloadEnd {
+    DownloadEnd::Failed(format!("Download I/O: {error}"))
+}
+
+fn publish_download(files: &TransferFiles) -> Result<DownloadReceipt, DownloadEnd> {
+    let [part, _] = artifact_paths(&files.dest);
+    let stamp = Some(fingerprint(&files.data.metadata().map_err(io_failure)?));
+    if !verify_ownership(&part, &stamp).map_err(DownloadEnd::Failed)? {
+        return Err(DownloadEnd::Failed("Missing download".into()));
+    }
+    // Never overwrite another file or delete a partial after a collision.
+    let mut path = tempfile::TempPath::try_from_path(&part).map_err(io_failure)?;
     path.disable_cleanup(true);
-    path.persist_noclobber(dest).map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {}", e.error)))?;
-    Ok(DownloadReceipt { file: Some(stamp), ..Default::default() })
+    path.persist_noclobber(&files.dest).map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {}", e.error)))?;
+    if !verify_ownership(&files.dest, &stamp).map_err(DownloadEnd::Failed)? {
+        return Err(DownloadEnd::Failed("Download moved after saving".into()));
+    }
+    files.discard(false);
+    Ok(DownloadReceipt { file: stamp, ..Default::default() })
 }
 
 #[derive(Deserialize)]
@@ -223,7 +264,7 @@ pub async fn download_start(
         folder: Path::new(&dest).parent().unwrap_or(Path::new("")).to_owned(),
     });
 
-    let outcome = run_download(&url, &dest, &headers.unwrap_or_default(), &cancel, &on_event, max_bytes).await;
+    let outcome = run_download(&url, &files, &headers.unwrap_or_default(), &cancel, &on_event, max_bytes).await;
     state.tasks.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
 
     if outcome.is_err() {
@@ -465,7 +506,7 @@ pub fn download_cancel(state: State<'_, DownloadState>, id: String) {
 
 async fn run_download(
     url: &str,
-    dest: &str,
+    files: &TransferFiles,
     headers: &HashMap<String, String>,
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
@@ -473,7 +514,7 @@ async fn run_download(
 ) -> Result<(), DownloadEnd> {
     run_download_inner(
         url,
-        dest,
+        files,
         headers,
         cancel,
         on_event,
@@ -487,7 +528,7 @@ async fn run_download(
 #[allow(clippy::too_many_arguments)]
 async fn run_download_inner(
     url: &str,
-    dest: &str,
+    files: &TransferFiles,
     headers: &HashMap<String, String>,
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
@@ -495,21 +536,13 @@ async fn run_download_inner(
     multiseg_min_bytes: u64,
     allow_multiseg_loopback: bool,
 ) -> Result<(), DownloadEnd> {
-    let part = format!("{}.part", dest);
-    let identity_path = format!("{}.part.vayra-resume.json", dest);
-    let saved_identity: ResumeIdentity = tokio::fs::read(&identity_path).await.ok()
-        .and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
-
-    if let Some(parent) = std::path::Path::new(dest).parent() {
-        if !parent.as_os_str().is_empty() {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(|e| DownloadEnd::Failed(format!("create folder: {}", e)))?;
-        }
-    }
+    let mut raw = Vec::new();
+    tokio::fs::File::from_std(files.sidecar.try_clone().map_err(io_failure)?)
+        .take(1024 * 1024).read_to_end(&mut raw).await.map_err(io_failure)?;
+    let saved_identity: ResumeIdentity = serde_json::from_slice(&raw).unwrap_or_default();
 
     if let Some(cached) = crate::torrent_engine::cached_file_for_stream_url(url) {
-        return copy_from_cache(&cached, dest, on_event, max_bytes).await;
+        return copy_from_cache(&cached, files, on_event, max_bytes).await;
     }
 
     let rewritten_url = crate::torrent_engine::rewrite_stream_url_to_current_port(url);
@@ -518,16 +551,13 @@ async fn run_download_inner(
     if let Some((info_hash, file_idx)) = crate::torrent_engine::parse_stream_url(request_url) {
         if crate::torrent_engine::has_torrent(&info_hash) {
             return download_from_torrent_engine(
-                &info_hash, file_idx, dest, cancel, on_event, max_bytes,
+                &info_hash, file_idx, files, cancel, on_event, max_bytes,
             )
             .await;
         }
     }
 
-    let start_byte = match tokio::fs::metadata(&part).await {
-        Ok(meta) => meta.len(),
-        Err(_) => 0,
-    };
+    let start_byte = files.data.metadata().map_err(io_failure)?.len();
 
     let is_loopback = reqwest::Url::parse(request_url)
         .ok()
@@ -568,9 +598,7 @@ async fn run_download_inner(
             match run_multisegment_download(
                 &client,
                 request_url,
-                dest,
-                &part,
-                &identity_path,
+                files,
                 headers,
                 probe.validator,
                 total,
@@ -609,9 +637,7 @@ async fn run_download_inner(
                 match run_multisegment_download(
                     &client,
                     request_url,
-                    dest,
-                    &part,
-                    &identity_path,
+                    files,
                     headers,
                     probe.validator,
                     total,
@@ -626,8 +652,8 @@ async fn run_download_inner(
                     Err(MultiSegError::End(end)) => return Err(end),
                     Err(MultiSegError::FallbackSingleStream) => {
                         // Retain the claimed inodes when falling back to a single stream.
-                        tokio::fs::File::create(&part).await.map_err(|e| DownloadEnd::Failed(e.to_string()))?;
-                        tokio::fs::File::create(&identity_path).await.map_err(|e| DownloadEnd::Failed(e.to_string()))?;
+                        files.data.set_len(0).map_err(io_failure)?;
+                        files.sidecar.set_len(0).map_err(io_failure)?;
                     }
                 }
             }
@@ -672,8 +698,7 @@ async fn run_download_inner(
         if total != Some(start_byte) || start_byte < MIN_VIDEO_BYTES || !same_identity(&saved_identity, &validator, total) {
             return Err(DownloadEnd::Failed("The source could not confirm the completed file size".to_string()));
         }
-        let receipt = publish_download(&part, dest)?;
-        let _ = tokio::fs::remove_file(&identity_path).await;
+        let receipt = publish_download(files)?;
         let _ = on_event.send(DownloadEvent::Done { received: start_byte, receipt });
         return Ok(());
     }
@@ -727,13 +752,8 @@ async fn run_download_inner(
         return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
     }
     let identity = serde_json::to_vec(&ResumeIdentity { validator, total, segments: None }).map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
-    tokio::fs::write(&identity_path, identity).await.map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
-    let file = if resuming {
-        tokio::fs::OpenOptions::new().append(true).open(&part).await
-    } else {
-        tokio::fs::File::create(&part).await
-    }
-    .map_err(|e| DownloadEnd::Failed(format!("open: {}", e)))?;
+    files.save_identity(&identity).await?;
+    let file = TransferFiles::writer(&files.data, received).await?;
     let mut writer = tokio::io::BufWriter::with_capacity(1 << 20, file);
 
     let _ = on_event.send(DownloadEvent::Started {
@@ -781,17 +801,16 @@ async fn run_download_inner(
 
     if received < MIN_VIDEO_BYTES {
         eprintln!("[harbor::download] refusing {} bytes (not a video file)", received);
-        let _ = tokio::fs::remove_file(&part).await;
+        files.discard(true);
         return Err(DownloadEnd::Failed(format!(
             "source returned only {} bytes, not the video (try a different source)",
             received
         )));
     }
 
-    let receipt = publish_download(&part, dest)?;
+    let receipt = publish_download(files)?;
 
-    eprintln!("[harbor::download] done {} bytes -> {}", received, dest);
-    let _ = tokio::fs::remove_file(&identity_path).await;
+    eprintln!("[harbor::download] done {} bytes", received);
     let _ = on_event.send(DownloadEvent::Progress { received, total });
     let _ = on_event.send(DownloadEvent::Done { received, receipt });
     Ok(())
@@ -1110,7 +1129,7 @@ async fn download_segment_worker(
 }
 
 async fn persist_multiseg_identity(
-    identity_path: &str,
+    files: &TransferFiles,
     validator: &Option<String>,
     total: u64,
     seg_states: &Arc<Mutex<Vec<SegmentState>>>,
@@ -1125,18 +1144,14 @@ async fn persist_multiseg_identity(
         segments: Some(snapshot),
     })
     .map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))?;
-    tokio::fs::write(identity_path, payload)
-        .await
-        .map_err(|_| DownloadEnd::Failed("Could not save resume identity".to_string()))
+    files.save_identity(&payload).await
 }
 
 #[allow(clippy::too_many_arguments)]
 async fn run_multisegment_download(
     client: &reqwest::Client,
     url: &str,
-    dest: &str,
-    part: &str,
-    identity_path: &str,
+    files: &TransferFiles,
     headers: &HashMap<String, String>,
     validator: Option<String>,
     total: u64,
@@ -1145,13 +1160,8 @@ async fn run_multisegment_download(
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
 ) -> Result<(), MultiSegError> {
-    let part_owned = part.to_string();
+    let f = files.data.try_clone().map_err(|e| MultiSegError::End(io_failure(e)))?;
     let std_file = tokio::task::spawn_blocking(move || -> std::io::Result<std::fs::File> {
-        let f = std::fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(&part_owned)?;
         if fresh || f.metadata()?.len() < total {
             f.set_len(total)?;
         }
@@ -1167,7 +1177,7 @@ async fn run_multisegment_download(
     let seg_states = Arc::new(Mutex::new(segments.clone()));
     let abort_all = Arc::new(AtomicBool::new(false));
 
-    persist_multiseg_identity(identity_path, &validator, total, &seg_states)
+    persist_multiseg_identity(files, &validator, total, &seg_states)
         .await
         .map_err(MultiSegError::End)?;
 
@@ -1215,7 +1225,7 @@ async fn run_multisegment_download(
             _ = wait_cancelled(cancel) => {
                 abort_all.store(true, Ordering::Release);
                 while join_set.join_next().await.is_some() {}
-                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
                 return Err(MultiSegError::End(DownloadEnd::Canceled(received_total.load(Ordering::Relaxed))));
             }
             joined = join_set.join_next() => {
@@ -1247,7 +1257,7 @@ async fn run_multisegment_download(
                     last_emit_at = Instant::now();
                 }
                 if last_persist_at.elapsed().as_millis() >= MULTISEG_PERSIST_MS {
-                    let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                    let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
                     last_persist_at = Instant::now();
                 }
             }
@@ -1261,20 +1271,20 @@ async fn run_multisegment_download(
                 return Err(MultiSegError::FallbackSingleStream);
             }
             MultiSegError::FallbackSingleStream => {
-                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
                 return Err(MultiSegError::End(DownloadEnd::Failed(
                     "The source rejected ranged requests mid-transfer. Resume to continue.".to_string(),
                 )));
             }
             MultiSegError::End(end) => {
-                let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+                let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
                 return Err(MultiSegError::End(end));
             }
         }
     }
 
     if cancel.load(Ordering::Relaxed) {
-        let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+        let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
         return Err(MultiSegError::End(DownloadEnd::Canceled(
             received_total.load(Ordering::Relaxed),
         )));
@@ -1288,24 +1298,22 @@ async fn run_multisegment_download(
     drop(file);
 
     if !complete || final_received != total {
-        let _ = persist_multiseg_identity(identity_path, &validator, total, &seg_states).await;
+        let _ = persist_multiseg_identity(files, &validator, total, &seg_states).await;
         return Err(MultiSegError::End(DownloadEnd::Failed(
             "The video is incomplete. Resume the download to continue.".to_string(),
         )));
     }
 
     if total < MIN_VIDEO_BYTES {
-        let _ = tokio::fs::remove_file(part).await;
-        let _ = tokio::fs::remove_file(identity_path).await;
+        files.discard(true);
         return Err(MultiSegError::End(DownloadEnd::Failed(format!(
             "source returned only {} bytes, not the video (try a different source)",
             total
         ))));
     }
 
-    let receipt = publish_download(part, dest).map_err(MultiSegError::End)?;
-    let _ = tokio::fs::remove_file(identity_path).await;
-    eprintln!("[harbor::download] multiseg done {} bytes -> {}", total, dest);
+    let receipt = publish_download(files).map_err(MultiSegError::End)?;
+    eprintln!("[harbor::download] multiseg done {} bytes", total);
     let _ = on_event.send(DownloadEvent::Progress {
         received: total,
         total: Some(total),
@@ -1317,7 +1325,7 @@ async fn run_multisegment_download(
 async fn download_from_torrent_engine(
     info_hash: &str,
     file_idx: usize,
-    dest: &str,
+    files: &TransferFiles,
     cancel: &Arc<AtomicBool>,
     on_event: &Channel<DownloadEvent>,
     max_bytes: Option<u64>,
@@ -1335,7 +1343,7 @@ async fn download_from_torrent_engine(
     }
     if initial.finished {
         if let Some(cache_path) = initial.cache_path {
-            return finalize_from_cache(&cache_path, dest, on_event, max_bytes, true).await;
+            return finalize_from_cache(&cache_path, files, on_event, max_bytes, true).await;
         }
     }
 
@@ -1385,7 +1393,7 @@ async fn download_from_torrent_engine(
         }
         if progress.finished {
             if let Some(cache_path) = progress.cache_path {
-                return finalize_from_cache(&cache_path, dest, on_event, max_bytes, false).await;
+                return finalize_from_cache(&cache_path, files, on_event, max_bytes, false).await;
             }
             missing_cache_ticks = missing_cache_ticks.saturating_add(1);
             if missing_cache_ticks >= 20 {
@@ -1406,16 +1414,16 @@ async fn download_from_torrent_engine(
 /// files share their space until one of them changes.
 async fn copy_from_cache(
     src: &std::path::Path,
-    dest: &str,
+    files: &TransferFiles,
     on_event: &Channel<DownloadEvent>,
     max_bytes: Option<u64>,
 ) -> Result<(), DownloadEnd> {
-    finalize_from_cache(src, dest, on_event, max_bytes, true).await
+    finalize_from_cache(src, files, on_event, max_bytes, true).await
 }
 
 async fn finalize_from_cache(
     src: &std::path::Path,
-    dest: &str,
+    files: &TransferFiles,
     on_event: &Channel<DownloadEvent>,
     max_bytes: Option<u64>,
     emit_started: bool,
@@ -1427,20 +1435,20 @@ async fn finalize_from_cache(
     if max_bytes.is_some_and(|limit| total > limit) {
         return Err(DownloadEnd::Failed("Download storage limit reached".to_string()));
     }
-    let part = format!("{}.part", dest);
     if emit_started {
         let _ = on_event.send(DownloadEvent::Started { total: Some(total), resumed: 0 });
     }
-    let copied = tokio::fs::copy(src, &part)
-        .await
-        .map_err(|e| DownloadEnd::Failed(format!("copy: {}", e)))?;
+    let mut input = tokio::fs::File::open(src).await.map_err(io_failure)?;
+    let mut output = TransferFiles::writer(&files.data, 0).await?;
+    let copied = tokio::io::copy(&mut input, &mut output).await.map_err(io_failure)?;
+    output.flush().await.map_err(io_failure)?;
+    drop(output);
     if copied != total {
-        let _ = tokio::fs::remove_file(&part).await;
+        files.discard(true);
         return Err(DownloadEnd::Failed("The cached copy changed while it was saved".to_string()));
     }
-    let receipt = publish_download(&part, dest)?;
-    let _ = tokio::fs::remove_file(format!("{part}.vayra-resume.json")).await;
-    eprintln!("[harbor::download] copied {} bytes from the engine cache -> {}", total, dest);
+    let receipt = publish_download(files)?;
+    eprintln!("[harbor::download] copied {} bytes from the engine cache", total);
     let _ = on_event.send(DownloadEvent::Progress { received: total, total: Some(total) });
     let _ = on_event.send(DownloadEvent::Done { received: total, receipt });
     Ok(())
@@ -1480,6 +1488,38 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap(); dir
     }
 
+    fn claim_fixture(dest: &str) -> TransferFiles {
+        let [part, resume] = artifact_paths(dest);
+        let previous = DownloadReceipt {
+            file: None,
+            part: file_stamp(&part).unwrap(),
+            resume: file_stamp(&resume).unwrap(),
+        };
+        TransferFiles::claim(dest, &previous).unwrap()
+    }
+
+    #[tokio::test]
+    async fn replaced_part_and_sidecar_are_never_written_or_published() {
+        let dir = tempfile::tempdir().unwrap();
+        let name = dir.path().join("series.mp4");
+        let dest = name.to_str().unwrap();
+        let files = claim_fixture(dest);
+        let paths = artifact_paths(dest);
+        for path in &paths {
+            std::fs::rename(path, format!("{path}.moved")).unwrap();
+            std::fs::write(path, b"preserve").unwrap();
+        }
+        let cache = dir.path().join("cache");
+        std::fs::write(&cache, b"video").unwrap();
+        assert!(files.save_identity(b"metadata").await.is_ok());
+        assert!(copy_from_cache(&cache, &files, &Channel::new(|_| Ok(())), None).await.is_err());
+        files.discard(true);
+        assert!(!name.exists());
+        for path in paths {
+            assert_eq!(std::fs::read(path).unwrap(), b"preserve");
+        }
+    }
+
     #[tokio::test]
     async fn collision_and_replacement_preserve_the_other_file() {
         let root = tempfile::tempdir().unwrap();
@@ -1488,11 +1528,12 @@ mod tests {
         let name = root.path().join("episode.mp4");
         let dest = name.to_str().unwrap();
         assert_eq!(file_stamp(dest).unwrap(), None);
+        let files = claim_fixture(dest);
         std::fs::write(dest, b"other").unwrap();
-        assert!(copy_from_cache(&cache, dest, &Channel::new(|_| Ok(())), None).await.is_err());
+        assert!(copy_from_cache(&cache, &files, &Channel::new(|_| Ok(())), None).await.is_err());
         assert_eq!(std::fs::read(dest).unwrap(), b"other");
         std::fs::remove_file(dest).unwrap();
-        let receipt = publish_download(&format!("{dest}.part"), dest).ok().unwrap();
+        let receipt = publish_download(&files).ok().unwrap();
         std::fs::rename(dest, root.path().join("moved")).unwrap();
         std::fs::write(dest, b"other").unwrap();
         verify_dest_inside_root(&name, root.path()).unwrap();
@@ -1626,7 +1667,7 @@ mod tests {
             tokio::fs::write(&identity, serde_json::to_vec(&ResumeIdentity { validator: Some("\"one\"".into()), total: Some(MIN_VIDEO_BYTES + 3), segments: None }).unwrap()).await.unwrap();
             let response = format!("HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp4\r\nContent-Length: 3\r\nContent-Range: bytes {}-{}/{}\r\nETag: \"{}\"\r\nConnection: close\r\n\r\nabc", MIN_VIDEO_BYTES, MIN_VIDEO_BYTES + 2, MIN_VIDEO_BYTES + 3, tag);
             let (url, task) = serve_once(response.into_bytes()).await;
-            let result = run_download(&url, &dest, &HashMap::new(), &Arc::new(AtomicBool::new(false)), &Channel::new(|_| Ok(())), None).await;
+            let result = run_download(&url, &claim_fixture(&dest), &HashMap::new(), &Arc::new(AtomicBool::new(false)), &Channel::new(|_| Ok(())), None).await;
             assert_eq!(result.is_ok(), succeeds);
             assert!(task.await.unwrap().to_lowercase().contains("if-range: \"one\""));
             if succeeds {
@@ -1646,7 +1687,7 @@ mod tests {
         let mut response = b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nConnection: close\r\nETag: \"one\"\r\n\r\n".to_vec();
         response.extend(vec![0; 128 * 1024]);
         let (url, task) = serve_once(response).await;
-        let result = run_download(&url, &dest, &HashMap::new(), &Arc::new(AtomicBool::new(false)), &Channel::new(|_| Ok(())), Some(32768)).await;
+        let result = run_download(&url, &claim_fixture(&dest), &HashMap::new(), &Arc::new(AtomicBool::new(false)), &Channel::new(|_| Ok(())), Some(32768)).await;
         assert!(matches!(result, Err(DownloadEnd::Failed(message)) if message.contains("storage limit")));
         assert!(!std::path::Path::new(&dest).exists());
         assert!(tokio::fs::metadata(format!("{dest}.part")).await.unwrap().len() <= 32768);
@@ -1664,7 +1705,7 @@ mod tests {
         let dest = dir.join("saved.mkv").to_string_lossy().into_owned();
         tokio::fs::write(format!("{dest}.part"), b"half").await.unwrap();
         tokio::fs::write(format!("{dest}.part.vayra-resume.json"), b"{}").await.unwrap();
-        copy_from_cache(&src, &dest, &Channel::new(|_| Ok(())), None).await.ok().unwrap();
+        copy_from_cache(&src, &claim_fixture(&dest), &Channel::new(|_| Ok(())), None).await.ok().unwrap();
         assert_eq!(tokio::fs::read(&dest).await.unwrap(), b"complete video");
         assert!(!std::path::Path::new(&format!("{dest}.part")).exists());
         assert!(!std::path::Path::new(&format!("{dest}.part.vayra-resume.json")).exists());
@@ -1678,7 +1719,7 @@ mod tests {
         let src = dir.join("cached.mkv");
         tokio::fs::write(&src, b"complete video").await.unwrap();
         let dest = dir.join("saved.mkv").to_string_lossy().into_owned();
-        let result = copy_from_cache(&src, &dest, &Channel::new(|_| Ok(())), Some(4)).await;
+        let result = copy_from_cache(&src, &claim_fixture(&dest), &Channel::new(|_| Ok(())), Some(4)).await;
         assert!(matches!(result, Err(DownloadEnd::Failed(message)) if message.contains("storage limit")));
         assert!(!std::path::Path::new(&dest).exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -1842,7 +1883,7 @@ mod tests {
 
         let res = run_download_inner(
             &url,
-            &dest,
+            &claim_fixture(&dest),
             &HashMap::new(),
             &Arc::new(AtomicBool::new(false)),
             &Channel::new(|_| Ok(())),
@@ -1899,7 +1940,7 @@ mod tests {
         let (url, _, server_task) = serve_range_server(Arc::new(expected.clone()), true, 0).await;
         let res = run_download_inner(
             &url,
-            &dest,
+            &claim_fixture(&dest),
             &HashMap::new(),
             &Arc::new(AtomicBool::new(false)),
             &Channel::new(|_| Ok(())),
@@ -1925,7 +1966,7 @@ mod tests {
 
         let res = run_download_inner(
             &url,
-            &dest,
+            &claim_fixture(&dest),
             &HashMap::new(),
             &Arc::new(AtomicBool::new(false)),
             &Channel::new(|_| Ok(())),
