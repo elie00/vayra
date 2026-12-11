@@ -36,7 +36,9 @@ it("turns failed default detection into an actionable state and permits choosing
   await render();
   expect(host.textContent).not.toContain("Detecting...");
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Download folder is unavailable. Choose a folder.");
-  expect(host.querySelector<HTMLButtonElement>("button")?.disabled).toBe(true);
+  expect(host.textContent?.match(/Download folder is unavailable/g)).toHaveLength(1);
+  expect(host.querySelector("button:disabled")).toBeNull();
+  expect(host.querySelector('button[aria-label="Storage options"]')?.getAttribute("aria-expanded")).toBe("false");
   await act(async () => change().click());
   expect(mocks.update).toHaveBeenCalledWith({ downloadDir: "/fixtures/chosen" });
 });

@@ -102,15 +102,18 @@ export function DownloadDirBar() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            disabled={!current}
-            onClick={() => void reveal()}
-            title={current ? t("{path} (open folder)", { path: current }) : undefined}
-            className="truncate text-start font-mono text-[12.5px] text-ink-muted transition-colors hover:text-ink disabled:cursor-default"
-          >
-            {current || t(defaultFailed ? "Download folder is unavailable. Choose a folder." : "Detecting...")}
-          </button>
+          {current ? (
+            <button
+              type="button"
+              onClick={() => void reveal()}
+              title={t("{path} (open folder)", { path: current })}
+              className="truncate text-start font-mono text-[12.5px] text-ink-muted transition-colors hover:text-ink"
+            >
+              {current}
+            </button>
+          ) : !defaultFailed && (
+            <span role="status" className="text-[12.5px] text-ink-muted">{t("Detecting...")}</span>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <button
@@ -136,6 +139,7 @@ export function DownloadDirBar() {
           )}
           <button
             type="button"
+            aria-label={t("Storage options")}
             aria-expanded={optionsOpen}
             onClick={() => setOptionsOpen((open) => !open)}
             className="mac-secondary-button"
