@@ -113,3 +113,59 @@ describe("stream pipeline & addon cache performance", () => {
     expect(peekUserAddons("key-1")).toHaveLength(1);
   });
 });
+
+describe("source completion order", () => {
+  const input = (store: DebridStore) => ({
+    request: { type: "movie", ids: ["tt1234567"] },
+    query: { type: "movie" as const, imdbId: "tt1234567", title: "Example Movie", year: 2020 },
+    score: { activeDebrids: ["rd" as const], mediaKind: "movie" as const },
+    addons: ["Fast", "Comet"].map(name => ({
+      transportUrl: "https://" + name.toLowerCase() + ".invalid/manifest.json",
+      manifest: { id: name, name, resources: ["stream"], types: ["movie"], idPrefixes: ["tt"] },
+    })),
+    debrids: [store],
+  });
+  const debrid = (): DebridStore => ({
+    name: "Fixture", slug: "rd", account: vi.fn(), playableUrl: vi.fn(),
+    cacheCheck: vi.fn(async () => ({ ok: true as const, data: {} })),
+    listLibrary: vi.fn(async () => ({ ok: true as const, data: [] })),
+  });
+
+  it("delivers the complete set if the second source beats the shared library", async () => {
+    const store = debrid();
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    store.listLibrary = async () => { await gate; return { ok: true, data: [] }; };
+    safeFetchMock.mockImplementation(async (url: string) => {
+      const slow = url.includes("comet");
+      if (slow) await new Promise(resolve => setTimeout(resolve, 10));
+      return Response.json({ streams: [{ title: "Example.Movie.2020.1080p.mkv", infoHash: (slow ? "b" : "a").repeat(40) }] });
+    });
+    const clock = vi.spyOn(performance, "now").mockReturnValue(2000);
+    try {
+      const sizes: number[] = [];
+      const result = runPipeline(input(store), new AbortController().signal, r => sizes.push(r.raw.addon.length));
+      await new Promise(resolve => setTimeout(resolve, 45));
+      release();
+      expect((await result).raw.addon).toHaveLength(2);
+      expect(sizes.at(-1)).toBe(2);
+    } finally { release(); clock.mockRestore(); }
+  });
+
+  it("does not wait for the timeout after an immediate cache rejection", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = debrid();
+      store.cacheCheck = vi.fn().mockRejectedValue(new Error("offline"));
+      safeFetchMock.mockImplementation(async () => Response.json({ streams: [{ title: "Example.Movie.2020.1080p.mkv", infoHash: "a".repeat(40) }] }));
+      const params = input(store);
+      params.addons = params.addons.slice(0, 1);
+      const done = vi.fn();
+      const result = runPipeline(params, new AbortController().signal).then(done);
+      await vi.advanceTimersByTimeAsync(7999);
+      expect(store.cacheCheck).toHaveBeenCalledOnce();
+      expect(done).toHaveBeenCalledOnce();
+      await result;
+    } finally { vi.useRealTimers(); }
+  });
+});

@@ -42,7 +42,7 @@ function withDebridTimeout<T>(call: Promise<DebridResult<T>>): Promise<DebridRes
       DEBRID_LOOKUP_TIMEOUT_MS,
     );
   });
-  return Promise.race([call.catch(() => guard), guard]).finally(() => clearTimeout(timer));
+  return Promise.race([call.catch((): DebridResult<T> => ({ ok: false, code: "network", status: 0 })), guard]).finally(() => clearTimeout(timer));
 }
 
 function rescueCorroboratedLeaks(rejected: Rejection[], trust: TrustOptions): Set<ParsedStream> {
@@ -280,59 +280,42 @@ export async function runPipeline(
     return finalize(presets);
   }
 
-  // Fire slow-addon re-finalizes onto a background queue so the returned promise
-  // (and pipelineDone) resolves on the fast phase, not the slowest addon.
-  let backgroundChain: Promise<void> = Promise.resolve();
-  const runBackgroundFinalize = (addonStreams: Stream[]) => {
-    if (!onProgress || signal.aborted) return;
-    backgroundChain = backgroundChain.then(async () => {
-      if (signal.aborted) return;
-      try {
-        const full = await finalize(addonStreams);
-        if (!signal.aborted) onProgress(full, latestProgress);
-      } catch {
-        /* swallow */
-      }
-    });
-  };
-
-  // Resolve the returned result on the fast phase; keep collecting slow addons.
-  let fastResolved = false;
-  let fastResult: PipelineResult | null = null;
-  const fastResultPromise = new Promise<PipelineResult>((resolve, reject) => {
+  // A slow addon can finish before the shared library lookup does.
+  // Return the complete snapshot in that case, otherwise update via progress.
+  return new Promise<PipelineResult>((resolve, reject) => {
+    let fast: Promise<PipelineResult> | undefined;
+    let collected: Stream[] | undefined;
+    let delivered = false;
+    const publish = async (streams: Stream[]) => {
+      const result = await finalize(streams);
+      if (!signal.aborted) onProgress?.(result, latestProgress);
+      resolve(result);
+    };
     fetchAddonStreams(
       input.addons,
       input.request,
       signal,
       (streams, progress) => emitPartial(streams, progress),
       (fastStreams) => {
-        finalize(fastStreams)
-          .then((r) => {
-            fastResolved = true;
-            fastResult = r;
-            resolve(r);
-          })
-          .catch(reject);
+        if (!fastStreams.length) return;
+        fast = finalize(fastStreams);
+        fast.then((result) => {
+          if (collected && collected.length > fastStreams.length) {
+            return publish(collected);
+          }
+          delivered = true;
+          resolve(result);
+        }).catch(reject);
       },
-    )
-      .then((allStreams) => {
-        // No slow addons ran (onFastDone never fired): finalize the full set now.
-        if (!fastResolved) {
-          finalize(allStreams).then(resolve, reject);
-          return;
-        }
-        // Slow addons contributed: re-finalize in the background with the full set,
-        // but only if it actually added streams beyond the fast phase.
-        if (fastResult && allStreams.length > fastResult.raw.addon.length) {
-          runBackgroundFinalize(allStreams);
-        }
-      })
-      .catch((e) => {
-        if (!fastResolved) reject(e);
-      });
+    ).then(async (all) => {
+      collected = all;
+      if (!fast) {
+        resolve(await finalize(all));
+      } else if (delivered && onProgress && !signal.aborted && all.length > (await fast).raw.addon.length) {
+        await publish(all);
+      }
+    }).catch(reject);
   });
-
-  return fastResultPromise;
 }
 
 async function runCorePipeline(
