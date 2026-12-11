@@ -8,7 +8,7 @@ export function SecretStorageWarning() {
   if (!degraded) return null;
   return (
     <div role="alert" className="fixed inset-x-4 top-12 z-[240] mx-auto max-w-xl rounded-xl border border-danger/45 bg-elevated px-4 py-3 text-sm text-ink shadow-lg">
-      {t("Secure storage is unavailable. Your keys are kept in local settings. Restart VAYRA after unlocking the keychain to restore protection.")}
+      {t("Secure storage is unavailable. Unlock it and retry before closing VAYRA. Some changes may not be saved.")}
     </div>
   );
 }

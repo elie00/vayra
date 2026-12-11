@@ -8,13 +8,15 @@ const MANIFEST_PREFIX: &str = "vayra-chunked:v1:";
 // Below the 1280-unit hard limit, with room to spare. Other stores have no limit.
 const MAX_UTF16_UNITS: Option<usize> = if cfg!(windows) { Some(1200) } else { None };
 
-fn chunk_user(user: &str, index: usize) -> String {
-    format!("{user}#{index}")
+const ALTERNATE_PREFIX: &str = "vayra-chunked:v2:";
+fn chunk_user(user: &str, index: usize, alternate: bool) -> String {
+    if alternate { format!("{user}#next#{index}") } else { format!("{user}#{index}") }
 }
 
 fn manifest_count(value: &str) -> Option<usize> {
     value
         .strip_prefix(MANIFEST_PREFIX)
+        .or_else(|| value.strip_prefix(ALTERNATE_PREFIX))
         .and_then(|n| n.parse().ok())
         .filter(|n| *n > 0)
 }
@@ -41,17 +43,17 @@ fn entry(service: &str, user: &str) -> keyring::Result<keyring::Entry> {
     keyring::Entry::new(service, user)
 }
 
-fn stored_chunks(service: &str, user: &str) -> keyring::Result<usize> {
+fn stored_chunks(service: &str, user: &str) -> keyring::Result<(usize, bool)> {
     match entry(service, user)?.get_password() {
-        Ok(head) => Ok(manifest_count(&head).unwrap_or(0)),
-        Err(keyring::Error::NoEntry) => Ok(0),
+        Ok(head) => Ok((manifest_count(&head).unwrap_or(0), head.starts_with(ALTERNATE_PREFIX))),
+        Err(keyring::Error::NoEntry) => Ok((0, false)),
         Err(e) => Err(e),
     }
 }
 
-fn delete_chunks(service: &str, user: &str, from: usize, to: usize) -> keyring::Result<()> {
-    for i in from..=to {
-        match entry(service, &chunk_user(user, i))?.delete_credential() {
+fn delete_chunks(service: &str, user: &str, alternate: bool, to: usize) -> keyring::Result<()> {
+    for i in 1..=to {
+        match entry(service, &chunk_user(user, i, alternate))?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => {}
             Err(e) => return Err(e),
         }
@@ -64,39 +66,42 @@ pub fn get(service: &str, user: &str) -> keyring::Result<String> {
     let Some(count) = manifest_count(&head) else {
         return Ok(head);
     };
+    let alternate = head.starts_with(ALTERNATE_PREFIX);
     let mut value = String::new();
     for i in 1..=count {
-        value.push_str(&entry(service, &chunk_user(user, i))?.get_password()?);
+        value.push_str(&entry(service, &chunk_user(user, i, alternate))?.get_password()?);
     }
     Ok(value)
 }
 
 pub fn set(service: &str, user: &str, value: &str) -> keyring::Result<()> {
-    let previous = stored_chunks(service, user)?;
+    let (previous, old_slot) = stored_chunks(service, user)?;
     let parts = match MAX_UTF16_UNITS {
         Some(max) if value.encode_utf16().count() > max => split_utf16(value, max),
         _ => Vec::new(),
     };
-    // Chunks go first so the manifest never points at parts that are not written yet.
-    for (i, part) in parts.iter().enumerate() {
-        entry(service, &chunk_user(user, i + 1))?.set_password(part)?;
-    }
-    let head = if parts.is_empty() {
-        value.to_string()
-    } else {
-        format!("{MANIFEST_PREFIX}{}", parts.len())
+    // Stage in the inactive slot. The manifest is the commit point.
+    let alternate = !old_slot;
+    let prefix = if alternate { ALTERNATE_PREFIX } else { MANIFEST_PREFIX };
+    let head = if parts.is_empty() { value.to_string() } else { format!("{prefix}{}", parts.len()) };
+    let staging = || -> keyring::Result<()> {
+        for (i, part) in parts.iter().enumerate() {
+            entry(service, &chunk_user(user, i + 1, alternate))?.set_password(part)?;
+        }
+        entry(service, user)?.set_password(&head)
     };
-    entry(service, user)?.set_password(&head)?;
-    if previous > parts.len() {
-        delete_chunks(service, user, parts.len() + 1, previous)?;
+    if let Err(e) = staging() {
+        let _ = delete_chunks(service, user, alternate, parts.len());
+        return Err(e);
     }
+    let _ = delete_chunks(service, user, old_slot, previous);
     Ok(())
 }
 
 pub fn delete(service: &str, user: &str) -> keyring::Result<()> {
-    let previous = stored_chunks(service, user)?;
+    let (previous, old_slot) = stored_chunks(service, user)?;
     entry(service, user)?.delete_credential()?;
-    delete_chunks(service, user, 1, previous)
+    delete_chunks(service, user, old_slot, previous)
 }
 
 #[cfg(test)]
@@ -120,6 +125,8 @@ mod tests {
     #[test]
     fn only_a_well_formed_manifest_counts() {
         assert_eq!(manifest_count(&format!("{MANIFEST_PREFIX}3")), Some(3));
+        assert_eq!(manifest_count("vayra-chunked:v2:3"), Some(3));
+        assert_ne!(super::chunk_user("test", 1, true), super::chunk_user("test", 1, false));
         assert_eq!(manifest_count(&format!("{MANIFEST_PREFIX}0")), None);
         assert_eq!(manifest_count(&format!("{MANIFEST_PREFIX}x")), None);
         assert_eq!(manifest_count("{\"access_token\":\"…\"}"), None);

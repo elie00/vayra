@@ -36,15 +36,10 @@ export async function persistSettings(settings: Settings): Promise<void> {
     return;
   }
 
-  if (vaultActive() && (await flushSecretVault())) {
-    const json = JSON.stringify(withoutSecrets(serializable));
-    localStorage.setItem(STORAGE_KEY, json);
-    await writeSettingsFile(json);
-    return;
-  }
-  // Never lose credentials when the OS keyring is unavailable (for example a
-  // headless Linux session): keep them in the legacy storage.
-  const fallback = JSON.stringify(serializable);
-  localStorage.setItem(STORAGE_KEY, fallback);
-  await writeSettingsFile(fallback);
+  if (vaultActive()) await flushSecretVault();
+  const json = JSON.stringify(withoutSecrets(serializable));
+  // Do not overwrite pre-migration blobs if the vault could not be opened.
+  if (!vaultActive()) return;
+  localStorage.setItem(STORAGE_KEY, json);
+  await writeSettingsFile(json);
 }

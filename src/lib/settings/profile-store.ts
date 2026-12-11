@@ -89,7 +89,10 @@ export function applyLegacyToActive(): boolean {
 export function persistEffective(settings: Settings, profileId: string, linked: boolean): string {
   const key = sourceKeyFor(profileId, linked);
   const secure = vaultActive();
-  const json = serializeSettings(secure ? withoutSecrets(settings) : settings);
+  const native = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  const json = serializeSettings(secure || native ? withoutSecrets(settings) : settings);
+  // Preserve any pre-migration data until a successful read of the OS store.
+  if (native && !secure) return json;
   localStorage.setItem(MIRROR_KEY, json);
   localStorage.setItem(key, json);
   if (secure) stashSecrets(key, pickSecrets(settings));

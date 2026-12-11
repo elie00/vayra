@@ -125,7 +125,7 @@ describe("secret vault", () => {
     expect(store.loadEffective("default", true).rdKey).toBe("TYPED_RD");
   });
 
-  it("puts secrets back into the blobs when a later keychain write fails", async () => {
+  it("recovers the latest edit after a failed write without storing plaintext", async () => {
     const kc = keychain(null);
     const { storage, vault, store } = await load({ "harbor.profiles.v1": profiles, [SHARED]: blob({}), [P2]: blob({ rdKey: "P2_RD" }) });
     await vault.hydrateSecretVault(SHARED, store.allSourceKeys(), MIRROR);
@@ -134,10 +134,20 @@ describe("secret vault", () => {
 
     await expect(vault.flushSecretVault()).resolves.toBe(false);
 
-    expect(vault.vaultActive()).toBe(false);
+    expect(vault.vaultActive()).toBe(true);
     expect(vault.secretStorageDegraded()).toBe(true);
-    expect(storage.dump()).toContain("P2_RD");
+    store.persistEffective({ ...DEFAULT, rdKey: "OFFLINE_EDIT" }, "default", true);
+    await vault.flushSecretVault();
+    expect(storage.dump()).not.toContain("OFFLINE_EDIT");
+    expect(storage.dump()).not.toContain("P2_RD");
+    expect(storage.getItem("vayra.vault.pending.v1")).toBeTruthy();
+    vault.resetSecretVaultForTests();
+    kc.failWrites = false;
+    await vault.hydrateSecretVault(SHARED, store.allSourceKeys(), MIRROR);
+    expect(store.loadEffective("default", true).rdKey).toBe("OFFLINE_EDIT");
     expect(store.loadEffective("p2", false).rdKey).toBe("P2_RD");
+    expect(storage.getItem("vayra.vault.pending.v1")).toBeNull();
+    expect(vault.secretStorageDegraded()).toBe(false);
   });
 
   it("gives a newly unlinked profile the shared keys", async () => {

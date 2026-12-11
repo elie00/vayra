@@ -1,5 +1,5 @@
 const misc: Record<string, string> = {
-  "Secure storage is unavailable. Your keys are kept in local settings. Restart VAYRA after unlocking the keychain to restore protection.": "Le stockage sécurisé est indisponible. Vos clés sont conservées dans les réglages locaux. Déverrouillez le trousseau puis redémarrez VAYRA pour rétablir leur protection.",
+  "Secure storage is unavailable. Unlock it and retry before closing VAYRA. Some changes may not be saved.": "Coffre indisponible. Déverrouillez-le et réessayez avant de fermer VAYRA. Certaines modifications risquent de ne pas être enregistrées.",
   "VAYRA account": "Compte VAYRA",
   "Local profile": "Profil local",
   "Stremio integration": "Intégration Stremio",

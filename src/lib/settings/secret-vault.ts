@@ -35,7 +35,7 @@ export type SettingsSecrets = Partial<Pick<Settings, SecretKey>>;
  * per-profile) under `sources`, and repeats the active source's secrets at the top
  * level, which is all an older VAYRA reads — rolling back keeps the active keys.
  */
-type VaultPayload = SettingsSecrets & { v?: number; sources?: Record<string, SettingsSecrets> };
+type VaultPayload = SettingsSecrets & { v?: number; sources?: Record<string, SettingsSecrets>; recoveryKey?: string; revision?: string };
 
 const vault: { active: boolean; activeKey: string; sources: Record<string, SettingsSecrets> } = {
   active: false,
@@ -43,6 +43,9 @@ const vault: { active: boolean; activeKey: string; sources: Record<string, Setti
   sources: {},
 };
 
+const JOURNAL = "vayra.vault.pending.v1";
+let recoveryKey = "";
+let revision = "";
 let storageDegraded = false;
 const storageListeners = new Set<() => void>();
 export const secretStorageDegraded = () => storageDegraded;
@@ -83,38 +86,56 @@ export function activeVaultSecret<K extends SecretKey>(key: K): Settings[K] | un
   return vault.active ? vault.sources[vault.activeKey]?.[key] as Settings[K] | undefined : undefined;
 }
 
-function payload(): string {
-  const body: VaultPayload = { ...vault.sources[vault.activeKey], v: 2, sources: vault.sources };
-  return JSON.stringify(body);
+// Keep the journal key exclusively in the OS vault. An interrupted write
+// leaves an authenticated snapshot tied to the last committed revision.
+const encode = (bytes: Uint8Array) => {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+};
+const decode = (value: string) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+const journalKey = () => crypto.subtle.importKey("raw", decode(recoveryKey), "AES-GCM", false, ["encrypt", "decrypt"]);
+const algorithm = (iv: Uint8Array<ArrayBuffer>) => ({
+  name: "AES-GCM", iv, additionalData: new TextEncoder().encode(revision),
+});
+
+async function savePending(sources: typeof vault.sources) {
+  if (!revision) return;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new TextEncoder().encode(JSON.stringify(sources));
+  const encrypted = await crypto.subtle.encrypt(algorithm(iv), await journalKey(), data);
+  localStorage.setItem(JOURNAL, JSON.stringify({ revision, iv: encode(iv), data: encode(new Uint8Array(encrypted)) }));
+}
+
+async function recoverPending(): Promise<typeof vault.sources | null> {
+  const raw = localStorage.getItem(JOURNAL);
+  if (!raw || !revision) return null;
+  const record = JSON.parse(raw);
+  if (record.revision !== revision) return null;
+  const decrypted = await crypto.subtle.decrypt(algorithm(decode(record.iv)), await journalKey(), decode(record.data));
+  return JSON.parse(new TextDecoder().decode(decrypted));
 }
 
 let writes: Promise<unknown> = Promise.resolve();
-
-/** Writes run one after another and serialize the vault when they start, so the last
- * write to land is always the latest state. */
 function writeVault(): Promise<void> {
-  const next = writes.catch(() => undefined).then(() => invoke("settings_secrets_write", { content: payload() }));
-  writes = next;
-  return next.then(() => undefined);
-}
-
-/** Put secrets that only exist in the vault back into their blobs, so nothing is lost. */
-function restoreBlobs(): void {
-  for (const [key, secrets] of Object.entries(vault.sources)) {
+  const next = writes.catch(() => undefined).then(async () => {
+    const sources = vault.sources;
+    const nextRevision = crypto.randomUUID();
+    const body: VaultPayload = {
+      ...sources[vault.activeKey], v: 2, sources, revision: nextRevision, recoveryKey,
+    };
     try {
-      const raw = localStorage.getItem(key);
-      if (raw == null) continue;
-      localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(raw) as object), ...secrets }));
-    } catch {
-      continue;
+      await invoke("settings_secrets_write", { content: JSON.stringify(body) });
+    } catch (error) {
+      await savePending(sources);
+      throw error;
     }
-  }
-}
-
-function disable(): void {
-  if (!vault.active) return;
-  restoreBlobs();
-  vault.active = false;
+    revision = nextRevision;
+    try { localStorage.removeItem(JOURNAL); } catch { /* stale revisions cannot override a new write */ }
+    setStorageDegraded(false);
+  });
+  writes = next;
+  return next;
 }
 
 function readBlob(key: string): Record<string, unknown> | null {
@@ -134,10 +155,15 @@ function readBlob(key: string): Record<string, unknown> | null {
  */
 export async function hydrateSecretVault(activeKey: string, sourceKeys: string[], mirrorKey: string): Promise<boolean> {
   if (!isTauri) return false;
+  await writes.catch(() => undefined);
   let stored: VaultPayload | null;
   try {
     const raw = await invoke<string | null>("settings_secrets_read");
     stored = raw ? (JSON.parse(raw) as VaultPayload) : null;
+    recoveryKey = stored?.recoveryKey ?? encode(crypto.getRandomValues(new Uint8Array(32)));
+    revision = stored?.revision ?? "";
+    const pending = await recoverPending();
+    if (pending) stored = { v: 2, sources: pending };
   } catch {
     setStorageDegraded(true);
     return false;
@@ -161,7 +187,8 @@ export async function hydrateSecretVault(activeKey: string, sourceKeys: string[]
   try {
     await writeVault();
   } catch {
-    vault.sources = {};
+    // A readable vault with an existing key can still protect later edits.
+    vault.active = Boolean(revision);
     setStorageDegraded(true);
     return false;
   }
@@ -203,7 +230,7 @@ export function dropVaultSecrets(sourceKey: string): void {
   void flushSecretVault();
 }
 
-/** Write the vault; on failure fall back to the blobs so credentials survive. */
+/** A failed flush leaves the in-memory values active and the journal encrypted. */
 export async function flushSecretVault(): Promise<boolean> {
   if (!vault.active) return false;
   try {
@@ -211,8 +238,7 @@ export async function flushSecretVault(): Promise<boolean> {
     return true;
   } catch {
     // Native error messages can contain credential details; never log their payload.
-    console.warn("[settings] secure credential storage unavailable; using legacy storage");
-    disable();
+    console.warn("[settings] secure credential storage unavailable");
     setStorageDegraded(true);
     return false;
   }
@@ -223,5 +249,7 @@ export function resetSecretVaultForTests(): void {
   vault.activeKey = "";
   vault.sources = {};
   writes = Promise.resolve();
+  recoveryKey = "";
+  revision = "";
   setStorageDegraded(false);
 }
