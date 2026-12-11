@@ -304,6 +304,7 @@ jobs:
           OUTPUT="$BUNDLE_DIR/release-output"
           pnpm tauri build --target "$TARGET" --bundles app --no-sign --ci
           node scripts/bundle-libmpv-macos.mjs "$APP"
+          bash scripts/smoke-macos-media.sh "$APP"
 
           mkdir -p "$OUTPUT"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/VAYRA-notarization.zip"

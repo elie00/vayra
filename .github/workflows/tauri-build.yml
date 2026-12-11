@@ -197,6 +197,7 @@ jobs:
           bundle="src-tauri/target/${{ matrix.platform.target }}/release/bundle"
           app="$bundle/macos/VAYRA.app"
           node scripts/bundle-libmpv-macos.mjs "$app"
+          bash scripts/smoke-macos-media.sh "$app"
           bash scripts/package-macos-dmg.sh "$app" "$bundle/dmg/VAYRA_aarch64.dmg"
 
       - name: Tauri build (agent driver test)
