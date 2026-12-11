@@ -1,14 +1,14 @@
 // Prototype de décision, autonome et sans accès à un compte ou à des médias distants.
 const styles = [
-  { id: 'opale', name: 'Opale', dark: false, palette: ['#1265E8','#BADEFF','#F8FAFE','#17243B'],
+  { id: 'opale', name: 'Opale', dark: false, palette: ['#0662DB','#BADEFF','#FDFDFE','#191A1E'],
     cut: 'Le quotidien sur Mac', font: 'SF Pro pour les titres et les commandes',
     note: 'La barre latérale reste visible. Le bleu signale la sélection et la progression. Les visuels gardent leurs propres couleurs.',
     trade: 'À privilégier si tu passes souvent de la découverte à la bibliothèque et aux téléchargements. Tu peux masquer la barre latérale pour agrandir les affiches.' },
-  { id: 'obscura', name: 'Obscura', dark: true, palette: ['#FFBC72','#F5EFDF','#283239','#0C1013'],
+  { id: 'obscura', name: 'Obscura', dark: true, palette: ['#FFBC72','#F7F5F2','#22252A','#0E1013'],
     cut: 'Le cinéma en plein cadre', font: 'SF Pro Display en capitales espacées, SF Pro pour les commandes',
     note: 'Une barre de navigation suspendue libère toute la largeur. L’ambre accompagne la lecture et les repères de temps. Le décor se fond dans la fenêtre.',
     trade: 'À privilégier pour regarder un film le soir. Le contraste des textes est à vérifier sur chaque affiche.' },
-  { id: 'folio', name: 'Folio', dark: false, palette: ['#B43B24','#F6F2E9','#D5C9B6','#28231F'],
+  { id: 'folio', name: 'Folio', dark: false, palette: ['#B33A20','#F8F6EF','#EBE6DA','#28241E'],
     cut: 'La cinémathèque personnelle', font: 'Iowan Old Style pour les titres, SF Pro pour les commandes',
     note: 'Une page en deux parties sépare le récit de la photographie. Les titres à empattements et le vermillon signent la sélection.',
     trade: 'À privilégier pour parcourir une collection. Les icônes de la barre latérale demandent un court apprentissage.' }
@@ -189,7 +189,176 @@ function compare(cmd) {
   else return false;
   render();
 }
+
+function secondaryView() {
+  const page=state.page;
+  const collection=page==='saved'?state.watch:page==='down'?state.downloads:null;
+  const ids=collection?[...collection]:films.map((_,i)=>i);
+  const title={
+    library:'Tous mes titres', explore:'Les choix de la semaine', salons:'Soirée entre amis',
+    saved:'À regarder plus tard', down:'Disponibles hors ligne'
+  }[page];
+  const links=nav(['library','saved','down']);
+  const header=`<div class="section-title"><h1>${title}</h1>
+    ${['library','saved','down'].includes(page)?`<nav>${links}</nav>`:action('search','Rechercher',icon('search')+' Rechercher','text')}</div>`;
+  if(page==='salons') return `<section class="collection">${header}
+    <p>Choisis un titre pour prévisualiser le salon. Les participants de cette maquette sont fictifs.</p>
+    <div class="films">${ids.map(i=>action('room-'+i,films[i].name,`<span class="still">${tile(i)}</span><strong>${films[i].name}</strong>`,'card')).join('')}</div></section>`;
+  if(!ids.length) return `<section class="collection">${header}<div class="empty">${icon(page,36)}
+    <p>${page==='saved'?'Ta liste est vide.':'Aucun titre téléchargé.'}</p>${action('explore','Explorer','Explorer les films','text')}</div></section>`;
+  if(page==='down') return `<section class="collection">${header}${ids.map(i=>{
+    const f=films[i];
+    return `<div class="line">${action('info-'+i,f.name,`<span class="still">${tile(i)}</span>
+      <span class="caption"><strong>${f.name}</strong><span>${f.life} · ${f.time}</span></span>`,'summary')}
+      <span class="space"></span>${action('play-'+i,'Reprendre '+f.name,icon('play',15)+(f.progress?'Reprendre':'Lecture'),'pill')}
+      ${circle('offline-'+i,'Retirer des téléchargements','close',16)}</div>`;
+  }).join('')}</section>`;
+  return `<section class="collection">${header}<div class="films">${ids.map(card).join('')}</div></section>`;
+}
+
+const simplify=text=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+function results(value='') {
+  return films.map((f,i)=>{
+    if(!simplify(f.name+' '+f.genre+' '+f.year).includes(simplify(value))) return '';
+    return action('info-'+i,f.name,`<span class="still">${tile(i)}</span><span class="caption"><strong>${f.name}</strong>
+      <span>${f.genre} · ${f.year}</span></span><span class="space"></span>${icon('right',14)}`,'summary');
+  }).join('') || '<p>Aucun titre trouvé. Essaie un autre titre ou un genre.</p>';
+}
+function toggle(cmd,text,active) {
+  return action(cmd,text,`${text}<span class="switch"></span>`,'pref',`role="switch" aria-checked="${active}"`);
+}
+function details(i) {
+  const f=films[i], saved=state.watch.has(i), local=state.downloads.has(i);
+  const room=state.modal==='room';
+  return `<div class="sheet-art">${tile(i)}</div><div class="sheet-body">
+    <div class="meta">${room?'Salon privé · 3 participants':f.life+' · '+f.genre+' · '+f.year+' · '+f.time}</div>
+    <h2>${f.name}</h2><p>${room?'Manon, Léa et Simon sont prêts à regarder le film ensemble.':f.desc}</p>
+    <div class="actions">
+      ${action('play-'+i,'Lecture',icon('play',16)+(room?'Démarrer la séance':f.progress?'Reprendre':'Lecture'),'main-action')}
+      ${action('save-'+i,saved?'Retirer de ma liste':'Ajouter à ma liste',icon(saved?'check':'plus',18)+'Ma liste','pill',`aria-pressed="${saved}"`)}
+      ${action('offline-'+i,local?'Retirer des téléchargements':'Télécharger',icon(local?'check':'down',18)+(local?'Téléchargé':'Télécharger'),'pill',`aria-pressed="${local}"`)}
+    </div></div>`;
+}
+function overlay() {
+  const i=state.pick, f=films[i];
+  let title=f.name, content;
+  switch(state.modal) {
+    case 'search':
+      title='Rechercher';
+      content=`<label class="field">${icon('search',22)}<input id="query" type="search" aria-label="Rechercher" placeholder="Titre, genre ou année" autocomplete="off"></label>
+        <div id="results" aria-live="polite">${results(state.term)}</div>`;
+      break;
+    case 'settings':
+      title='Apparence';
+      content=`<div class="sheet-body"><div class="account">${profile}Manon</div><h2>Apparence</h2>
+      ${toggle('dark','Mode sombre',dark())}${toggle('glass','Réduire la transparence',state.noGlass)}
+      ${action('reset','Reprendre le style proposé','Reprendre le style proposé','text')}
+      <p>Les préférences de cette maquette sont temporaires.</p></div>`;
+      break;
+    case 'play':
+      content=`${tile(i)}<div class="film-strip"><div class="kicker">Aperçu du lecteur · Image fixe</div>
+        <h2>${f.name}</h2><div class="scrub">${circle('pause',state.paused?'Lecture':'Pause',state.paused?'play':'pause')}
+        <input aria-label="Position de lecture" type="range" min="0" max="100" value="${state.position}">
+        <span>${f.time}</span></div></div>`;
+      break;
+    default: content=details(i);
+  }
+  return `<div class="shade"><section class="sheet sheet-${state.modal}" role="dialog" aria-label="${title}">
+    ${content}${circle('close','Fermer','close',16)}</section></div>`;
+}
+
+function guide() {
+  const s=styles[state.theme], element=el('guide');
+  element.innerHTML=`${circle('dismiss','Fermer','close',16)}<header>${dock}<div><h2 id="guide-title">${s.name}</h2>${s.cut}</div></header>
+    <p>${s.trade}</p>
+    <div class="chips">${s.palette.map(color=>`<span><i style="background:${color}"></i>${color}</span>`).join('')}</div>
+    <p>${s.font}.</p>
+    <hr><p><strong>Comparer les trois propositions</strong></p>
+    <dl><dt>Choisir une identité</dt><dd>1 &nbsp; 2 &nbsp; 3</dd>
+    <dt>Changer de film à l’accueil</dt><dd>← &nbsp; →</dd><dt>Rechercher</dt><dd>⌘ K</dd>
+    <dt>Revenir en arrière</dt><dd>Échap</dd></dl>
+    <p class="fine">Fenêtre de ${state.small?'960 × 600':'1 280 × 800'} points. Le verre, les téléchargements et le lecteur sont simulés. Tout reste dans cette page.</p>`;
+  element.showModal();
+}
+function handle(cmd) {
+  if(cmd==='guide') return guide();
+  if(cmd==='dismiss') return el('guide').close();
+  const [kind,number]=cmd.split('-'), index=Number(number);
+  const focus=document.activeElement, input=el('query');
+  const queryFocus=focus===input;
+  const offset=input?.selectionStart;
+  const wasOpen=state.modal;
+  const scroll=document.querySelector('.view').scrollTop;
+  if(compare(cmd)===false) {
+    if(Object.hasOwn(pageNames,cmd)) {
+      state.page=cmd;
+      state.modal=null;
+    } else if(['info','room','play','settings','search'].includes(kind)) {
+      state.modal=kind;
+      if(Number.isInteger(index)) state.pick=index;
+      if(kind==='play') {
+        state.position=films[index].progress;
+        state.paused=false;
+      }
+    } else if(kind==='save'||kind==='offline') {
+      const set=kind==='save'?state.watch:state.downloads;
+      if(!set.delete(index)) set.add(index);
+    } else if(cmd==='glass') state.noGlass=!state.noGlass;
+    else if(cmd==='reset') { state.dark=null; state.noGlass=false; }
+    else if(cmd==='pause') state.paused=!state.paused;
+    else if(cmd==='close') state.modal=null;
+    else return;
+    render();
+  }
+  if(!Object.hasOwn(pageNames,cmd)) document.querySelector('.view').scrollTop=scroll;
+  if(!wasOpen && state.modal) state.returnTo=cmd;
+  const destination=wasOpen&&!state.modal?state.returnTo:cmd;
+  const frame=el('frame');
+  const target=state.modal&&frame.querySelector('.sheet [data-cmd="'+destination+'"]');
+  const search=el('query');
+  if(search) {
+    search.value=state.term||'';
+    if(cmd==='search'||queryFocus) {
+      search.focus({preventScroll:true});
+      if(queryFocus) search.setSelectionRange(offset,offset);
+      return;
+    }
+  }
+  const button=target||Array.from(document.querySelectorAll('[data-cmd="'+destination+'"]'))
+    .find(item=>item.getClientRects().length&&!item.closest('[inert]'));
+  const fallback=frame.querySelector('.sheet [data-cmd="close"]')||frame.querySelector('[aria-current]');
+  (button||fallback)?.focus({preventScroll:true});
+}
 document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-cmd]');
-  if(button) compare(button.dataset.cmd);
+  if(button) handle(button.dataset.cmd);
+  else if(event.target.classList.contains('shade')) handle('close');
+});
+document.addEventListener('input',event=>{
+  if(event.target.id==='query') {
+    state.term=event.target.value;
+    el('results').innerHTML=results(state.term);
+  }
+  if(event.target.type==='range') state.position=event.target.value;
+});
+document.addEventListener('keydown',event=>{
+  if(el('guide').open) return;
+  const key=event.key;
+  if(key==='Escape') {
+    event.preventDefault();
+    if(state.modal) handle('close');
+    else if(state.page!=='home') handle('home');
+  } else if((event.metaKey||event.ctrlKey)&&key.toLowerCase()==='k') {
+    event.preventDefault();
+    handle('search');
+  } else if(event.target.id==='query'&&key==='Enter') {
+    event.preventDefault();
+    el('results').querySelector('button')?.click();
+  } else if(event.target.tagName!=='INPUT'&&!event.metaKey&&!event.ctrlKey&&!event.altKey) {
+    if(/^[123]$/.test(key)) handle('theme-'+(Number(key)-1));
+    if(!state.modal&&state.page==='home'&&['ArrowLeft','ArrowRight'].includes(key)) {
+      event.preventDefault();
+      handle(key==='ArrowLeft'?'previous':'next');
+    }
+  }
 });
