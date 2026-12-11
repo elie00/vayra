@@ -1239,6 +1239,7 @@ export function DetailView({
   return (
     <main
       ref={scrollRef}
+      data-title-detail
       className="absolute inset-0 z-30 overflow-y-auto bg-canvas"
     >
       <section className="relative">

@@ -46,15 +46,7 @@ export function OwnedCard({
       onMouseLeave={() => setConfirm(false)}
     >
       <div
-        role="button"
-        tabIndex={0}
-        onClick={onActivate}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onActivate();
-          }
-        }}
+        data-library-poster
         className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-xl bg-elevated shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4)] outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-2 focus-visible:ring-ink ${
           isSelected ? "ring-2 ring-accent" : ""
         }`}
@@ -66,6 +58,8 @@ export function OwnedCard({
           lazy
           className="h-full w-full transition-transform duration-200 group-hover:scale-[1.02]"
         />
+        <button type="button" className="absolute inset-0 rounded-[inherit]"
+          aria-label={entry.title} onClick={onActivate} aria-pressed={selectMode ? isSelected : undefined} />
         <LocalBadge label={entry.resolution ?? t("local")} className="absolute start-2 top-2" />
         {entry.needsReview && !selectMode && (
           <span className="absolute bottom-2 start-2 inline-flex items-center gap-1 rounded-md bg-info px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-black">
@@ -84,7 +78,7 @@ export function OwnedCard({
         )}
         {!selectMode && (
           <>
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/55 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/55 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
                 <Play size={18} strokeWidth={2.4} fill="currentColor" className="ml-0.5" />
               </span>
@@ -117,7 +111,7 @@ export function OwnedCard({
                 className={`flex h-7 w-7 items-center justify-center rounded-full text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[background-color,border-color,color,opacity,box-shadow] duration-200 ${
                   confirm
                     ? "bg-danger"
-                    : "bg-canvas/70 opacity-0 backdrop-blur-sm hover:bg-canvas/90 group-hover:opacity-100"
+                    : "bg-canvas/70 opacity-0 backdrop-blur-sm hover:bg-canvas/90 group-hover:opacity-100 group-focus-within:opacity-100"
                 }`}
                 aria-label={confirm ? t("Confirm remove") : t("Remove from library")}
               >

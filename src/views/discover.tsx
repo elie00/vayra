@@ -322,7 +322,7 @@ export function Discover({ active = true }: { active?: boolean }) {
             </div>
 
             {universes.length > 0 && (
-              <nav aria-label={t("Explore categories")} className="flex flex-wrap items-center gap-2">
+              <nav data-explore-categories aria-label={t("Explore categories")} className="flex flex-wrap items-center gap-2">
                 {universes.map(({ id, label, icon: Icon, onClick }) => (
                   <button
                     key={id}

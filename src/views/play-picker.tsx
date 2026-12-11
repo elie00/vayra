@@ -1,3 +1,4 @@
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Download, Loader2, RefreshCw, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
@@ -228,7 +229,7 @@ export function PlayPicker({
     settings.requirePreferredLanguage === true && baseLangs.length > 0,
   );
   const [cachedOnly, setCachedOnly] = useState(false);
-  const pickerMainRef = useRef<HTMLElement | null>(null);
+  const sourceDialog = useRef<HTMLElement | null>(null);
 
   const { inviteKey, canInvite, inviteSentRef, hostSourceForMedia, expectHostSource } = useRoomInvite({
     meta,
@@ -659,10 +660,14 @@ export function PlayPicker({
       ? `picker:${meta.id}:${episode.season}:${episode.episode}${attemptKey}`
       : `picker:${meta.id}${attemptKey}`;
   }, [attempt, episode, meta.id]);
-  useScrollMemory(pickerScrollKey, pickerMainRef, !showAutoTransition);
 
   const noSourcesConfigured =
     addons !== null && addons.length === 0 && debrids.length === 0;
+  const drawerVisible = !isMobileTauri() && offlineState === "stream" &&
+    !pendingPreselect && !p2pConfirm && !seasonProgress && !debridDown && !autoExhausted &&
+    !showAutoTransition && (!noSourcesConfigured || Boolean(completedDownload));
+  useScrollMemory(pickerScrollKey, mainRef, drawerVisible);
+  useFocusTrap(sourceDialog, drawerVisible);
 
   useEffect(() => {
     if (isMobileTauri()) return;
@@ -943,6 +948,8 @@ export function PlayPicker({
       />
 
       <aside
+        ref={sourceDialog}
+        data-source-picker
         role="dialog"
         aria-modal="true"
         aria-label={isDownload ? t("Download") : t("Choose a source")}
