@@ -342,8 +342,6 @@ export function createExoBridge(): PlayerBridge {
     selectedKind = "js";
     activeJsId = id;
     snap.subText = "";
-    snap.subPosition = undefined;
-    snap.subRuns = undefined;
     snap.subStartSec = 0;
     lastSubId = id;
     invokeExo("setSubTrack", "off");
