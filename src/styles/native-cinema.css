@@ -186,7 +186,7 @@
 
 [data-os="macos"] [data-command-palette] {
   border-radius: 20px;
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 98%, var(--color-canvas));
   box-shadow: inset 0 1px 0 #ffffff17, 0 28px 90px #0007;
 }
 [data-os="macos"] [data-command-palette] [role="option"][aria-selected="true"] {
@@ -195,3 +195,24 @@
 [data-os="macos"] [data-command-palette] input[role="combobox"]:focus-visible { outline: none !important; }
 [data-os="macos"] [data-command-palette] > div:first-child:focus-within { box-shadow: inset 0 -2px var(--color-accent); }
 [data-command-palette] [role="option"] kbd { margin-inline-start: auto; font-family: inherit; }
+
+/* Keep playback and transfer controls in sight at the 960 × 600 window minimum. */
+@media (max-height: 740px), (max-width: 1080px) {
+  :is([data-os="macos"], [data-os="windows"]) [data-tauri-drag-region]:has(> section > .download-totals) {
+    gap: 14px;
+    & > header, & > section { gap: 12px; }
+    & > header .vayra-kicker, & > header .mac-page-title + p, & > header .vayra-header-rule { display: none; }
+    & > header .mac-page-title { font-size: 26px; }
+    & .download-totals { gap: 8px; }
+    & .download-totals > div {
+      gap: 8px; padding: 8px 10px; min-width: 0;
+      background: transparent; border: 0; box-shadow: none;
+    }
+    & .download-totals > div > span { width: 28px; height: 28px; border: 0; background: transparent; }
+    & .download-totals > div > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    & .download-totals p:last-child { font-size: 16px; }
+    & .download-totals + section { padding: 10px 12px; }
+    & .download-filters button { padding-inline: 9px; }
+    & .download-search { flex-basis: 185px; }
+  }
+}
