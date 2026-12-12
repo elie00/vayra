@@ -90,9 +90,10 @@ it.each([false, true])("opening the library with retained Mac home settles and k
       <div data-testid="library"><WatchlistTab /></div>
     </>));
     expect(notifications).toBeLessThanOrEqual(1);
-    expect(host.querySelector(".harbor-row-track")).not.toBeNull();
+    if (seedTitle) expect(host.querySelector(".harbor-row-track")).not.toBeNull();
 
     await act(async () => addToWatchlist({ id: "tt456", type: "movie", name: "New saved title" }));
+    expect(host.querySelector(".harbor-row-track")).not.toBeNull();
     expect(host.querySelector('[data-testid="retained-home"]')?.textContent).toContain("New saved title");
     expect(host.querySelector('[data-testid="library"]')?.textContent).toContain("New saved title");
 

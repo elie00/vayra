@@ -118,7 +118,7 @@ afterEach(async () => {
 });
 
 describe("LumaResumeCard visual parity with ContinueCard", () => {
-  it("matches ContinueCard layout: title below the 16:9 poster, centered logo, compact badge, and hover play", async () => {
+  it("hides duplicate title below when an official logo resolves, keeps aria-label, hover-reveals metadata, and keeps progress bar underneath", async () => {
     await act(async () => {
       root.render(<LumaResumeCard entry={catalogEntry} announce={vi.fn()} />);
     });
@@ -128,21 +128,36 @@ describe("LumaResumeCard visual parity with ContinueCard", () => {
     expect(poster.classList.contains("rounded-xl")).toBe(true);
     expect(poster.classList.contains("aspect-[16/9]")).toBe(true);
 
-    // Title sits underneath the poster frame, never overlaid inside it.
-    const titleBelow = host.querySelector("p");
-    expect(titleBelow?.textContent).toBe("Detective Conan");
-    expect(poster.textContent).not.toContain("Detective Conan");
-    expect(poster.textContent).toContain("S1E574");
-    expect(poster.textContent).toContain("24m left");
-
-    // Official logo resolves and centers over the artwork.
+    // Official logo resolves and centers over the artwork at 95% resting opacity.
     await vi.waitFor(() => {
       const imgs = [...poster.querySelectorAll("img")].map((i) => i.getAttribute("src"));
       expect(imgs).toContain("https://image.tmdb.org/t/p/w500/conan-logo.png");
     });
+    const logoImg = poster.querySelector<HTMLImageElement>(
+      'img[src="https://image.tmdb.org/t/p/w500/conan-logo.png"]',
+    )!;
+    expect(logoImg.classList.contains("opacity-95")).toBe(true);
+    expect(logoImg.classList.contains("group-hover:opacity-25")).toBe(true);
+
+    // No duplicate <p> title under the poster when a logo is shown, while button aria-label preserves accessibility.
+    expect(host.querySelector("p")).toBeNull();
+    const buttons = host.querySelectorAll("button");
+    expect(buttons[0].getAttribute("aria-label")).toContain("Detective Conan");
+
+    // Metadata sits inside .harbor-poster inside a hover-reveal wrapper, and inset progress bar stays below .harbor-poster.
+    expect(poster.textContent).not.toContain("Detective Conan");
+    expect(poster.textContent).toContain("S1E574");
+    expect(poster.textContent).toContain("24m left");
+    const revealWrapper = poster.querySelector(".opacity-0.group-hover\\:opacity-100");
+    expect(revealWrapper).not.toBeNull();
+    expect(revealWrapper!.textContent).toContain("S1E574");
+    expect(revealWrapper!.textContent).toContain("24m left");
+
+    const progressBar = host.querySelector('.w-\\[68\\%\\]');
+    expect(progressBar).not.toBeNull();
+    expect(poster.contains(progressBar)).toBe(false);
 
     // Clicking the card opens catalog detail; clicking the play overlay resumes directly.
-    const buttons = host.querySelectorAll("button");
     await act(async () => buttons[0].click());
     expect(mocks.openMeta).toHaveBeenCalledWith(
       expect.objectContaining({ id: "tt0131179", name: "Detective Conan" }),
@@ -156,6 +171,26 @@ describe("LumaResumeCard visual parity with ContinueCard", () => {
       expect.objectContaining({ season: 1, episode: 574 }),
       { autoPlay: true, resume: true },
     );
+  });
+
+  it("renders the title below the progress bar when no logo resolves", async () => {
+    mocks.peekCachedLogo.mockReturnValue(undefined);
+    mocks.resolveLogo.mockResolvedValue(undefined);
+
+    await act(async () => {
+      root.render(<LumaResumeCard entry={catalogEntry} announce={vi.fn()} />);
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.resolveLogo).toHaveBeenCalled();
+    });
+
+    const poster = host.querySelector(".harbor-poster")!;
+    const progressBar = host.querySelector('.w-\\[68\\%\\]')!;
+    const titleBelow = host.querySelector("p");
+    expect(titleBelow?.textContent).toBe("Detective Conan");
+    expect(poster.contains(titleBelow)).toBe(false);
+    expect(Boolean(progressBar.compareDocumentPosition(titleBelow!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
   it("clears the entry from LUMA when dismissed", async () => {

@@ -1,13 +1,16 @@
-import { useState, type KeyboardEvent } from "react";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Info, Play, Plus, Star } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Check, Info, Play, Plus, Star } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { peekCachedLogo, resolveLogo } from "@/lib/logo";
+import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
 import type { Meta } from "@/lib/cinemeta";
 
 export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[] }) {
   const t = useT();
-  const { openMeta, openPicker, setView } = useView();
+  const { openMeta, openPicker } = useView();
+  const { settings } = useSettings();
   const slides = (items?.length ? items : meta ? [meta] : []).slice(0, 5);
   const [selected, setSelected] = useState<string>();
   const [failedArtwork, setFailedArtwork] = useState<ReadonlySet<string>>(() => new Set());
@@ -17,8 +20,48 @@ export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[
   const index = Math.max(0, slides.findIndex(slide => slide.id === selected));
   const active = slides[index];
   const saved = useInWatchlist(active?.id ?? "");
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const activeId = active?.id;
+  const activeLogo = active?.logo;
+
+  const [logoState, setLogoState] = useState<{ id: string; url?: string; failed: boolean }>(() => ({
+    id: active?.id ?? "",
+    url: active ? (peekCachedLogo(settings.tmdbKey, active) ?? active.logo) : undefined,
+    failed: false,
+  }));
+
+  useEffect(() => {
+    const current = activeRef.current;
+    if (!current || !activeId) return;
+    const cached = peekCachedLogo(settings.tmdbKey, current);
+    if (cached) {
+      setLogoState({ id: activeId, url: cached, failed: false });
+      return;
+    }
+    setLogoState({ id: activeId, url: activeLogo, failed: false });
+    let cancelled = false;
+    resolveLogo(settings.tmdbKey, current)
+      .then((url) => {
+        if (cancelled) return;
+        setLogoState((prev) =>
+          prev.id === activeId && prev.failed
+            ? prev
+            : { id: activeId, url: url ?? activeLogo, failed: false },
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId, activeLogo, settings.tmdbKey]);
+
   if (!active) return null;
   const artwork = cover(active);
+  const cachedLogo = peekCachedLogo(settings.tmdbKey, active) ?? active.logo;
+  const logo = logoState.id === active.id
+    ? (logoState.failed ? undefined : logoState.url)
+    : cachedLogo;
   const year = active.releaseInfo?.slice(0, 4);
   const choose = (position: number) => setSelected(slides[(position + slides.length) % slides.length].id);
   function navigate(event: KeyboardEvent<HTMLElement>) {
@@ -32,8 +75,8 @@ export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[
     event.stopPropagation();
     const next = (names[event.key] + slides.length) % slides.length;
     choose(next);
-    if ((event.target as HTMLElement).closest(".feature-frames")) {
-      event.currentTarget.querySelectorAll<HTMLButtonElement>(".feature-frames button")[next]?.focus();
+    if ((event.target as HTMLElement).closest(".feature-dots")) {
+      event.currentTarget.querySelectorAll<HTMLButtonElement>(".feature-dots button")[next]?.focus();
     }
   }
 
@@ -43,20 +86,25 @@ export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[
         <img key={artwork} className="feature-art" src={artwork} alt="" draggable={false}
           fetchPriority="high" onError={() => fail(artwork)} />
       )}
-      <div className="feature-heading">
-        <span className="feature-caption">{t("Tonight on VAYRA")}</span>
-        <button type="button" className="feature-browse" onClick={() => setView("discover")}>
-          {t("Explore")} <ArrowUpRight size={16} aria-hidden />
-        </button>
-      </div>
       <div className="feature-story" aria-live="polite" aria-atomic="true">
-        <h2 dir="auto" className="line-clamp-2">{active.name}</h2>
+        {logo ? (
+          <img
+            key={logo}
+            src={logo}
+            alt={active.name}
+            className="feature-logo"
+            draggable={false}
+            onError={() => setLogoState({ id: active.id, url: logo, failed: true })}
+          />
+        ) : (
+          <h2 dir="auto" className="line-clamp-2">{active.name}</h2>
+        )}
         <div className="feature-facts">
-          {active.imdbRating && <span><Star aria-hidden size={14} fill="currentColor" /> {active.imdbRating}</span>}
+          <span>{t(active.type === "movie" ? "Movie" : "Series")}</span>
           {year && <span>{year}</span>}
           {active.genres?.slice(0, 2).map(genre => <span key={genre}>{t(genre)}</span>)}
+          {active.imdbRating && <span><Star aria-hidden size={14} fill="currentColor" /> {active.imdbRating}</span>}
         </div>
-        {active.description && <p className="line-clamp-2" dir="auto">{active.description}</p>}
       </div>
       <div className="feature-controls">
         <div className="feature-actions">
@@ -74,19 +122,23 @@ export function MacDiscoveryBanner({ meta, items }: { meta?: Meta; items?: Meta[
             {saved ? <Check size={19} /> : <Plus size={19} />}
           </button>
         </div>
-        {slides.length > 1 && <div className="feature-pager">
-          <div className="feature-frames" role="group" aria-label={t("Discoveries")}>
-            {slides.map((slide, i) => <button key={slide.id} type="button" title={slide.name}
-              aria-pressed={i === index} aria-label={slide.name} tabIndex={i === index ? 0 : -1} onClick={() => choose(i)}>
-              {cover(slide)
-                ? <img src={cover(slide)} loading="lazy" alt="" onError={e => fail(e.currentTarget.getAttribute("src")!)} />
-                : <span>{i + 1}</span>}
-            </button>)}
+        {slides.length > 1 && (
+          <div className="feature-dots" role="group" aria-label={t("Discoveries")}>
+            {slides.map((slide, i) => (
+              <button
+                key={slide.id}
+                type="button"
+                title={slide.name}
+                aria-pressed={i === index}
+                aria-label={slide.name}
+                tabIndex={i === index ? 0 : -1}
+                onClick={() => choose(i)}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ))}
           </div>
-          <button type="button" aria-label={t("common.previous")} onClick={() => choose(index - 1)}><ChevronLeft className="dir-icon" size={17} /></button>
-          <span className="tabular-nums">{String(index + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</span>
-          <button type="button" aria-label={t("common.next")} onClick={() => choose(index + 1)}><ChevronRight className="dir-icon" size={17} /></button>
-        </div>}
+        )}
       </div>
     </section>
   );

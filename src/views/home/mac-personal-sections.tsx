@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Film, Play } from "lucide-react";
+import { Film } from "lucide-react";
 import { Row } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import { ContinueCard } from "@/components/continue-card";
@@ -18,13 +18,9 @@ import type { TraktItem } from "@/lib/trakt/types";
 import { LumaResumeCard } from "./luma-resume-section";
 import { unifiedResumes } from "@/lib/unified-resumes";
 import { connectResumes, publishHistory } from "@/lib/connect/history";
+import { OfflineMark } from "@/mobile/offline-mark";
 
-function greetingKey(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
+const HOME_RESUME_LIMIT = 15;
 
 export function MacPersonalSections({
   items,
@@ -58,9 +54,9 @@ export function MacPersonalSections({
   }, [traktConnected]);
   const watchlist = useMemo(() => mergeWatchlist(localEntries, filterLibrary(libraryItems, settings.libraryBookmarkedOnly), trakt)
     .sort((a, b) => (b.date ?? 0) - (a.date ?? 0)).map((entry) => entry.meta), [localEntries, libraryItems, settings.libraryBookmarkedOnly, trakt]);
-  const { openPlayer, setView } = useView();
+  const { openPlayer } = useView();
   const luma = useLuma();
-  const resumes = unifiedResumes(luma.document.preferences.rememberActivity ? luma.document.resumes : [], items);
+  const resumes = unifiedResumes(luma.document.preferences.rememberActivity ? luma.document.resumes : [], items).slice(0, HOME_RESUME_LIMIT);
   // VAYRA Connect: paired phones pick up where this Mac left off.
   const history = JSON.stringify(connectResumes(resumes));
   useEffect(() => {
@@ -72,28 +68,12 @@ export function MacPersonalSections({
   const downloads = doneDownloads.slice(0, 12);
   const [error, setError] = useState("");
   return (
-    <section aria-label={t("Your viewing")} className="flex flex-col gap-7">
-      <header className="personal-heading flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-baseline gap-3">
-          <h1 className="font-display text-[28px] font-semibold leading-none tracking-[-0.028em] text-ink sm:text-[32px]">
-            {t(greetingKey())}
-          </h1>
-        </div>
-        <time className="hidden sm:block">
-          {new Intl.DateTimeFormat(document.documentElement.lang || "fr", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
-        </time>
-      </header>
-
+    <section aria-label={t("Your viewing")} className="flex flex-col gap-8">
       {stage}
 
-      {resumes.length > 0 ? (
+      {resumes.length > 0 && (
         <Row
           title={t("Continue Watching")}
-          titleExtra={
-            <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
-              {resumes.length}
-            </span>
-          }
           min={260}
           shape="landscape"
           scrollKey="home:mac:resume"
@@ -106,91 +86,54 @@ export function MacPersonalSections({
             ),
           )}
         </Row>
-      ) : !stage ? (
-        <div className="vayra-surface flex flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/70 bg-elevated/80 text-ink-subtle">
-              <Play size={16} strokeWidth={2} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[14px] font-medium text-ink">{t("Continue Watching")}</p>
-              <p className="mt-0.5 text-[13px] text-ink-muted">
-                {t("Start a video and find your progress here next time.")}
-              </p>
-            </div>
-          </div>
-          <button type="button" className="mac-secondary-button" onClick={() => setView("discover")}>
-            {t("Find something to watch")}
-          </button>
-        </div>
-      ) : null}
+      )}
 
-      {(watchlist.length > 0 || !downloads.length) && (
-      <Row
-        title={t("My Watchlist")}
-        titleExtra={
-          watchlist.length > 0 ? (
-            <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
-              {watchlist.length}
-            </span>
-          ) : undefined
-        }
-        min={150}
-        scrollKey="home:mac:watchlist"
-        headerRight={
-          <button type="button" className="mac-secondary-button" onClick={() => setView("library")}>
-            {t("My library")}
-            <ArrowUpRight size={13} strokeWidth={2} className="text-ink-subtle" />
-          </button>
-        }
-      >
-        {watchlist.slice(0, 12).map((meta) => <PickCard key={meta.id} meta={meta} />)}
-        {!watchlist.length && (
-          <button type="button" className="mac-secondary-button" onClick={() => setView("discover")}>
-            {t("Find something to watch")}
-          </button>
-        )}
-      </Row>
+      {watchlist.length > 0 && (
+        <Row
+          title={t("My Watchlist")}
+          min={150}
+          scrollKey="home:mac:watchlist"
+        >
+          {watchlist.slice(0, 12).map((meta) => <PickCard key={meta.id} meta={meta} hideTitle />)}
+        </Row>
       )}
 
       {downloads.length > 0 && (
         <Row
           title={t("Available offline")}
-          titleExtra={
-            <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
-              {doneDownloads.length}
-            </span>
-          }
-          min={240}
-          shape="compact"
+          min={150}
           scrollKey="home:mac:offline"
-          headerRight={
-            <button type="button" className="mac-secondary-button" onClick={() => setView("downloads")}>
-              {t("Open downloads")}
-              <ArrowUpRight size={13} strokeWidth={2} className="text-ink-subtle" />
-            </button>
-          }
         >
           {downloads.map((d) => (
             <button
               key={d.id}
               type="button"
               title={[d.title, d.subtitle || t("Watch offline")].join("\n")}
+              aria-label={d.title}
               onClick={async () => {
                 setError("");
                 const src = await validatedDownloadSource(d).catch(() => null);
                 if (src) openPlayer(src);
                 else setError(t("This file is missing or incomplete. Download it again from the title page."));
               }}
-              className="flex h-28 w-full min-w-0 items-center gap-3.5 rounded-2xl border border-edge-soft/75 bg-surface/85 p-4 text-start shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-edge hover:bg-elevated motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="group relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-elevated text-start shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
-              <span aria-hidden="true" className="flex h-20 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-raised text-ink-muted ring-1 ring-white/10">
-                {d.poster ? <img src={d.poster} alt="" className="h-full w-full object-cover" loading="lazy" /> : <Film size={22} />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words text-[14px] leading-5 font-semibold text-ink">{d.title}</span>
-                <span className="mt-1 block truncate text-[12px] leading-4 text-ink-muted">{d.subtitle || t("Watch offline")}</span>
-              </span>
+              {d.poster ? (
+                <img
+                  src={d.poster}
+                  alt=""
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                  loading="lazy"
+                />
+              ) : (
+                <span className="flex h-full w-full flex-col items-center justify-center gap-2 bg-raised/90 p-2">
+                  <Film size={24} className="shrink-0 text-ink-muted" />
+                  <span className="line-clamp-2 w-full break-words px-2.5 text-center text-[12px] font-semibold text-ink-muted">
+                    {d.title}
+                  </span>
+                </span>
+              )}
+              <OfflineMark />
             </button>
           ))}
         </Row>

@@ -82,11 +82,13 @@ export const PickCard = memo(function PickCard({
   flagRerun = false,
   awardLookupName,
   kids = false,
+  hideTitle = false,
 }: {
   meta: Meta;
   flagRerun?: boolean;
   awardLookupName?: string;
   kids?: boolean;
+  hideTitle?: boolean;
 }) {
   const { openMeta, openPicker } = useView();
   const { open: openContextMenu } = useContextMenu();
@@ -478,6 +480,9 @@ export const PickCard = memo(function PickCard({
     />
   ) : null;
 
+  const showTitle = !hideTitle && !settings.hidePosterTitles;
+  const cardLabel = translatedTitle || meta.name;
+
   // The hover actions sit beside the card's button, over its poster: a button
   // inside a button cannot take focus. The wrapper is a group too, so hovering
   // or focusing an action keeps the card in its hover state.
@@ -485,12 +490,14 @@ export const PickCard = memo(function PickCard({
     <div className="group relative w-full min-w-0">
       <button
         ref={ref}
+        aria-label={showTitle ? undefined : cardLabel}
+        title={showTitle ? undefined : cardLabel}
         onClick={() => (isMobileTauri() ? previewMeta(meta) : openMeta(meta))}
         onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
         onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
         onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
         data-no-card-ring={inCardHover !== "none" || activeCustom ? "" : undefined}
-        className="group flex w-full min-w-0 flex-col gap-2.5 text-start"
+        className="group flex w-full min-w-0 flex-col gap-2.5 rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         <div
           data-preview-anchor
@@ -532,7 +539,7 @@ export const PickCard = memo(function PickCard({
           )}
           {inWatchlist && settings.watchlistBadge !== "off" && (
             <span
-              className={`pointer-events-none absolute flex h-6 w-6 items-center justify-center rounded-full bg-canvas/85 text-ink ring-1 ring-edge-soft/70 backdrop-blur-sm ${WATCHLIST_POS[settings.watchlistBadge]}`}
+              className={`pointer-events-none absolute flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/15 backdrop-blur-sm ${WATCHLIST_POS[settings.watchlistBadge]}`}
               title={t("In your watchlist")}
               aria-label={t("In watchlist")}
             >
@@ -565,7 +572,7 @@ export const PickCard = memo(function PickCard({
           )}
           </div>
         </div>
-        {!settings.hidePosterTitles && (
+        {showTitle && (
           <p
             className={
               kids
@@ -573,7 +580,7 @@ export const PickCard = memo(function PickCard({
                 : "line-clamp-2 min-h-9 text-[13px] font-medium leading-[1.35] tracking-[-0.005em] text-ink"
             }
           >
-            {translatedTitle || meta.name}
+            {cardLabel}
           </p>
         )}
       </button>
@@ -609,9 +616,9 @@ function BadgeContent({ badge }: { badge: CardBadge }) {
       return (
         <span className="flex items-center gap-1 tabular-nums">
           {badge.source === "mal" ? (
-            <MalLogo className="h-[11px] w-auto text-ink-muted" />
+            <MalLogo className="h-[11px] w-auto text-white/75" />
           ) : badge.source === "tmdb" ? (
-            <span className="text-[8.5px] font-bold leading-none tracking-tight text-ink-muted">TMDB</span>
+            <span className="text-[8.5px] font-bold leading-none tracking-tight text-white/75">TMDB</span>
           ) : (
             <ImdbIcon className="h-[11px] w-auto rounded-[2px]" />
           )}
@@ -628,7 +635,7 @@ function BadgeContent({ badge }: { badge: CardBadge }) {
     case "audience":
       return (
         <span className="flex items-center gap-0.5 tabular-nums">
-          <Popcorn size={12} strokeWidth={2.4} className={badge.value >= 60 ? "text-accent" : "text-ink-muted"} />
+          <Popcorn size={12} strokeWidth={2.4} className={badge.value >= 60 ? "text-white" : "text-white/70"} />
           <span>{Math.round(badge.value)}%</span>
         </span>
       );
@@ -686,7 +693,7 @@ function ScoreStack({
   return (
     <div
       style={scale < 1 ? { transform: `scale(${scale})`, transformOrigin: "right" } : undefined}
-      className={`absolute end-1.5 flex items-center gap-1 whitespace-nowrap rounded-md bg-canvas/95 px-1.5 py-0.5 text-[10px] font-semibold text-ink ${
+      className={`absolute end-1.5 flex items-center gap-1 whitespace-nowrap rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/12 backdrop-blur-sm ${
         placement === "top" ? "top-1.5" : "bottom-1.5"
       }`}
     >
@@ -707,7 +714,7 @@ function Badge({ label, tone = "default", kids = false, dubShift = false }: { la
     ? "bg-black text-white"
     : tone === "accent"
       ? "bg-accent/90 text-canvas"
-      : "border border-edge-soft bg-canvas/95 text-ink";
+      : "border border-white/15 bg-black/75 text-white backdrop-blur-sm";
   return (
     <span
       className={`absolute start-2 ${dubShift ? "top-[28px]" : "top-2"} rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${styles}`}
@@ -842,7 +849,7 @@ function AnimeAwardBadge({
   const topClass = above >= 2 ? "top-[48px]" : above === 1 ? "top-[28px]" : "top-2";
   return (
     <span
-      className={`pointer-events-none absolute start-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-md bg-canvas/85 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-ink backdrop-blur-md ring-1 ring-edge-soft/60 ${topClass}`}
+      className={`pointer-events-none absolute start-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-sm ring-1 ring-white/15 ${topClass}`}
       title={`${src.name} · ${win.categoryName} (${win.year})`}
     >
       <img
@@ -877,7 +884,7 @@ function CinemaBadge({ dubShift = false }: { dubShift?: boolean }) {
 function RerunBadge({ year, dubShift = false }: { year?: string; dubShift?: boolean }) {
   const t = useT();
   return (
-    <span className={`absolute start-2 ${dubShift ? "top-[28px]" : "top-2"} flex items-center gap-1 rounded-md border border-edge-soft bg-canvas/95 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-ink-muted`}>
+    <span className={`absolute start-2 ${dubShift ? "top-[28px]" : "top-2"} flex items-center gap-1 rounded-md border border-white/15 bg-black/75 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.14em] text-white/85 backdrop-blur-sm`}>
       <RefreshCcw size={9} strokeWidth={2.4} />
       <span>{t("Rerun")}{year ? ` · ${year}` : ""}</span>
     </span>

@@ -228,6 +228,10 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
         background: item.background,
       };
 
+  const displayTitle = translatedTitle || hydratedMeta?.name?.trim() || item.name;
+  const detailLabel = [sub, upNext ? t("Up Next") : episodeTitle || remaining].filter(Boolean).join(" · ");
+  const cardAriaLabel = detailLabel ? `${displayTitle} · ${detailLabel}` : displayTitle;
+
   const onClick = () => {
     openMeta(meta, ep ? { episodeHint: ep } : undefined);
   };
@@ -283,7 +287,8 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
         ref={cardRef}
         onClick={onClick}
         onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
-        className="flex w-full min-w-0 flex-col gap-2.5 text-start"
+        aria-label={cardAriaLabel}
+        className="flex w-full min-w-0 flex-col gap-2 rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
       <div className="harbor-poster relative aspect-[16/9] overflow-hidden rounded-xl bg-elevated shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] will-change-transform [transform:translate3d(0,0,0)] transition-transform duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] group-hover:scale-[1.02]">
         <div className="absolute inset-0 bg-gradient-to-br from-raised via-elevated to-surface" />
@@ -301,7 +306,7 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
         <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.45)]" />
         {watched && (
           <span
-            className="absolute start-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400/22 text-emerald-200 ring-1 ring-emerald-400/40 backdrop-blur-sm"
+            className="absolute start-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white ring-1 ring-white/25 backdrop-blur-sm"
             title={t("Watched on Trakt")}
           >
             <Check size={12} strokeWidth={3} />
@@ -330,42 +335,45 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
               alt=""
               loading="lazy"
               decoding="async"
-              className="max-h-[55%] w-auto max-w-[78%] object-contain opacity-80 transition-opacity duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] group-hover:opacity-25"
+              onError={() => setLogo(undefined)}
+              className="max-h-[55%] w-auto max-w-[78%] object-contain opacity-95 transition-opacity duration-[220ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] group-hover:opacity-25 motion-reduce:transition-none"
             />
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-canvas/80 to-transparent" />
-        {(sub || remaining || isExternal || upNext || episodeTitle) && (
-          <div className="absolute bottom-2 start-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-canvas/95 px-2 py-1 text-[11px]">
-            {isExternal ? (
-              <img src={simklLogo} alt="" className="h-3.5 w-3.5 shrink-0 rounded-sm" title={t("Paused on Simkl")} />
-            ) : (
-              <Play size={11} fill="currentColor" className="shrink-0 text-ink" />
-            )}
-            {sub && <span className="shrink-0 font-medium text-ink">{sub}</span>}
-            {upNext ? (
-              <>
-                {sub && <span className="shrink-0 text-ink-subtle">·</span>}
-                <span className="shrink-0 font-medium text-accent">{t("Up Next")}</span>
-              </>
-            ) : episodeTitle ? (
-              <>
-                {sub && <span className="shrink-0 text-ink-subtle">·</span>}
-                <span className="min-w-0 truncate text-ink-muted">{episodeTitle}</span>
-              </>
-            ) : (
-              remaining && (
+        <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0c141b]/88 to-transparent" />
+          {(sub || remaining || isExternal || upNext || episodeTitle) && (
+            <div className="absolute bottom-2 start-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-[#0e1a26]/88 px-2 py-1 text-[11px] text-white backdrop-blur-sm">
+              {isExternal ? (
+                <img src={simklLogo} alt="" className="h-3.5 w-3.5 shrink-0 rounded-sm" title={t("Paused on Simkl")} />
+              ) : (
+                <Play size={11} fill="currentColor" className="shrink-0 text-white" />
+              )}
+              {sub && <span className="shrink-0 font-medium text-white">{sub}</span>}
+              {upNext ? (
                 <>
-                  {sub && <span className="shrink-0 text-ink-subtle">·</span>}
-                  <span className="shrink-0 text-ink-muted">{remaining}</span>
+                  {sub && <span className="shrink-0 text-white/55">·</span>}
+                  <span className="shrink-0 font-medium text-white">{t("Up Next")}</span>
                 </>
-              )
-            )}
-          </div>
-        )}
+              ) : episodeTitle ? (
+                <>
+                  {sub && <span className="shrink-0 text-white/55">·</span>}
+                  <span className="min-w-0 truncate text-white/75">{episodeTitle}</span>
+                </>
+              ) : (
+                remaining && (
+                  <>
+                    {sub && <span className="shrink-0 text-white/55">·</span>}
+                    <span className="shrink-0 text-white/75">{remaining}</span>
+                  </>
+                )
+              )}
+            </div>
+          )}
+        </div>
         {showWatcher && watcher && (
           <div
-            className="absolute bottom-2.5 end-2 z-[1]"
+            className="absolute bottom-2 end-2 z-[1]"
             title={t("Watched by {name}", { name: watcher.name })}
           >
             <span
@@ -380,13 +388,18 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
             </span>
           </div>
         )}
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-canvas/40">
-          <div className="h-full bg-accent" style={{ width: `${progress * 100}%` }} />
-        </div>
       </div>
-      <p className="truncate text-[13px] font-medium text-ink">
-        {translatedTitle || hydratedMeta?.name?.trim() || item.name}
-      </p>
+      <div className="mx-auto mt-0.5 h-[3px] w-[68%] overflow-hidden rounded-full bg-ink/20" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${progress * 100}%` }}
+        />
+      </div>
+      {!logo && (
+        <p className="truncate text-[13px] font-medium text-ink">
+          {displayTitle}
+        </p>
+      )}
       </button>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex aspect-[16/9] items-center justify-center opacity-0 transition-opacity duration-[220ms] group-hover:opacity-100 group-focus-within:opacity-100">
         <button
@@ -394,9 +407,9 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
           onClick={onPlay}
           aria-label={t("Play")}
           title={t("Play")}
-          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-canvas ring-1 ring-white/15 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)] transition-transform duration-150 hover:scale-[1.06]"
+          className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.65)] transition-transform duration-150 hover:scale-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          <Play size={22} fill="currentColor" className="ml-0.5 text-ink" />
+          <Play size={22} fill="currentColor" className="ml-0.5 text-[#0c141b]" />
         </button>
       </div>
       {onDismiss && (
@@ -407,9 +420,9 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
             onDismiss(item);
           }}
           aria-label={t("Remove from Continue Watching")}
-          className="group/x absolute end-0.5 top-0.5 z-10 flex h-11 w-11 items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100"
+          className="group/x absolute end-0.5 top-0.5 z-10 flex h-11 w-11 items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 rounded-full"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-canvas/85 text-ink-muted ring-1 ring-white/12 backdrop-blur-sm transition-colors group-hover/x:bg-canvas group-hover/x:text-ink">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white/85 ring-1 ring-white/15 backdrop-blur-sm transition-colors group-hover/x:bg-[#182b3e] group-hover/x:text-white">
             <X size={20} strokeWidth={2.4} />
           </span>
         </button>

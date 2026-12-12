@@ -29,7 +29,7 @@ export function ElegantHoverActions({
         label={t("Play")}
         onActivate={onPlay}
         preview={preview}
-        className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#22a45d] text-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.7)] transition-transform hover:scale-110`}
+        className={`flex h-11 w-11 items-center justify-center rounded-full bg-[#22a45d] text-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.7)] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60`}
       >
         <Play size={17} fill="currentColor" strokeWidth={0} className="translate-x-[1px]" />
       </HoverAction>
@@ -46,7 +46,7 @@ export function ElegantHoverActions({
               );
             }}
             preview={preview}
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-110 ${
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               watched ? "text-emerald-400" : "text-white"
             }`}
           >
@@ -57,7 +57,7 @@ export function ElegantHoverActions({
           label={inWatchlist ? t("Remove from watchlist") : t("Add to watchlist")}
           onActivate={() => toggleWatchlist({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster })}
           preview={preview}
-          className={`flex h-9 w-9 items-center justify-center rounded-full text-white transition-transform hover:scale-110`}
+          className={`flex h-9 w-9 items-center justify-center rounded-full text-white transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60`}
         >
           <Heart size={17} strokeWidth={2.2} fill={inWatchlist ? "currentColor" : "none"} />
         </HoverAction>

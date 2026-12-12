@@ -101,12 +101,12 @@ export function RowControls({
   }
 
   return (
-    <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/60 px-2 py-1.5 text-[12px]">
+    <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-edge/70 bg-surface/90 px-2 py-1.5 text-[12px]">
       <button
         onClick={onMoveUp}
         disabled={!canMoveUp}
         title={t("Move up")}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
       >
         <ArrowUp size={14} strokeWidth={2.2} />
       </button>
@@ -114,15 +114,15 @@ export function RowControls({
         onClick={onMoveDown}
         disabled={!canMoveDown}
         title={t("Move down")}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
+        className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-ink-muted"
       >
         <ArrowDown size={14} strokeWidth={2.2} />
       </button>
       <button
         onClick={onToggleHidden}
         title={hidden ? t("Show row") : t("Hide row")}
-        className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors ${
-          hidden ? "bg-danger/15 text-danger hover:bg-danger/25" : "text-ink-muted hover:bg-raised hover:text-ink"
+        className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          hidden ? "bg-danger/15 text-danger hover:bg-danger/25" : "text-ink-muted hover:bg-elevated hover:text-ink"
         }`}
       >
         {hidden ? <EyeOff size={14} strokeWidth={2.2} /> : <Eye size={14} strokeWidth={2.2} />}
@@ -138,10 +138,10 @@ export function RowControls({
                 ? t("Show as a Top 10 with big numerals")
                 : t("Needs at least 10 titles for the Top 10 look")
           }
-          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent ${
+          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-30 disabled:hover:bg-transparent ${
             numeralsActive
-              ? "bg-accent/15 text-accent hover:bg-accent/25"
-              : "text-ink-muted hover:bg-raised hover:text-ink"
+              ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/35 hover:bg-accent/24"
+              : "text-ink-muted hover:bg-elevated hover:text-ink"
           }`}
         >
           <ListOrdered size={14} strokeWidth={2.2} />
@@ -158,10 +158,10 @@ export function RowControls({
                 ? t("Feature this catalog in the hero carousel")
                 : t("Needs artwork-rich titles to feed the hero")
           }
-          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent ${
+          className={`flex h-7 w-7 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-30 disabled:hover:bg-transparent ${
             heroActive
-              ? "bg-accent/15 text-accent hover:bg-accent/25"
-              : "text-ink-muted hover:bg-raised hover:text-ink"
+              ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/35 hover:bg-accent/24"
+              : "text-ink-muted hover:bg-elevated hover:text-ink"
           }`}
         >
           <Sparkles size={14} strokeWidth={2.2} />
@@ -187,7 +187,7 @@ export function RowControls({
               if (e.key === "Enter") commit();
               if (e.key === "Escape") setEditing(false);
             }}
-            className="flex-1 rounded-md border border-edge bg-elevated px-2 py-1 text-[13px] font-medium text-ink outline-none focus:border-ink-subtle"
+            className="flex-1 rounded-md border border-edge/70 bg-elevated px-2 py-1 text-[13px] font-medium text-ink outline-none focus:border-accent/60"
           />
           <button
             onClick={commit}

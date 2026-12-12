@@ -475,7 +475,7 @@ export function Row({
   // pushed rails off the page's 16px gutters, so they sat off-centre.
   const mobile = isMobileTauri();
   return (
-    <div className={`flex min-w-0 flex-col ${mobile ? "gap-3" : "gap-5 ps-[9px]"} ${className}`}>
+    <div className={`flex min-w-0 flex-col ${mobile ? "gap-3" : "gap-3.5 ps-[9px]"} ${className}`}>
       {(title || onViewAll || headerRight) && (
         <div className="flex items-baseline justify-between gap-4 pe-1">
           {title && (
@@ -569,7 +569,7 @@ function EdgeArrow({
           onClick={onClick}
           aria-label={label}
           tabIndex={visible ? 0 : -1}
-          className={`harbor-row-arrow mx-1 flex h-12 w-12 items-center justify-center rounded-full border border-edge-soft/50 bg-canvas/90 text-ink shadow-[0_6px_20px_-6px_rgba(0,0,0,0.6)] backdrop-blur-md transition-transform duration-150 hover:scale-110 active:scale-95 ${
+          className={`harbor-row-arrow mx-1 flex h-12 w-12 items-center justify-center rounded-full border border-edge/70 bg-surface/90 text-ink shadow-[0_6px_20px_-6px_rgba(0,0,0,0.55)] backdrop-blur-md transition-[transform,border-color,background-color] duration-150 hover:scale-110 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95 ${
             visible ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
@@ -589,7 +589,7 @@ function EdgeArrow({
         onClick={onClick}
         aria-label={label}
         tabIndex={visible ? 0 : -1}
-        className={`harbor-row-arrow pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-canvas/85 text-ink backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:bg-canvas ${
+        className={`harbor-row-arrow pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full border border-edge/70 bg-surface/90 text-ink backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
           visible ? "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100" : "pointer-events-none opacity-0"
         }`}
       >

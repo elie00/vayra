@@ -22,9 +22,9 @@ export function CWSection({ signedIn, items, watchedSet, onDismiss }: Props) {
     <button
       type="button"
       onClick={() => openSettings("account")}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-edge-soft px-3 py-1 text-[12.5px] font-medium text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-3 py-1 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <LogIn size={13} strokeWidth={2.2} />
+      <LogIn size={13} strokeWidth={2.2} className="text-accent" />
       {t("Connect Stremio in Settings")}
     </button>
   );
@@ -39,7 +39,7 @@ export function CWSection({ signedIn, items, watchedSet, onDismiss }: Props) {
           scrollKey="home:cw"
           headerRight={signInButton}
         >
-          {items.map((item) => (
+          {items.slice(0, 15).map((item) => (
             <ContinueCard
               key={item._id}
               item={item}
@@ -54,7 +54,7 @@ export function CWSection({ signedIn, items, watchedSet, onDismiss }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <h3 className="text-[17px] font-medium tracking-tight text-ink">{t("Continue Watching")}</h3>
-      <div className="flex items-center justify-center rounded-2xl border border-dashed border-edge px-6 py-14 text-center">
+      <div className="flex items-center justify-center rounded-2xl border border-dashed border-edge/70 bg-surface/50 px-6 py-14 text-center">
         {signedIn ? (
           <p className="text-[15.5px] leading-relaxed text-ink-muted">
             {t("Nothing in progress yet. Press Play on something.")}

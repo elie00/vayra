@@ -132,8 +132,6 @@ export function CustomizableRows({
   stremioWatched?: Set<string>;
   homeLanguages?: string[];
 }) {
-  const { openGrid } = useView();
-  const t = useT();
   const { settings } = useSettings();
   const hideUnreleased = settings.hideUnreleased;
   const watchedTitleKeys = useMemo(() => {
@@ -176,9 +174,6 @@ export function CustomizableRows({
           return null;
         const idx = orderKeys.indexOf(row.key);
         const eager = rowIndex < 2;
-        const viewAll = row.fetcher
-          ? () => openGrid({ title: t(row.name), fetcher: row.fetcher!, initial: row.metas })
-          : undefined;
         const ranked =
           (customization.numerals ?? []).includes(row.key) && metas.length >= 10;
         let rowEl;
@@ -192,7 +187,6 @@ export function CustomizableRows({
               min={180}
               shape="rank"
               scrollKey={`home:${row.key}`}
-              onViewAll={viewAll}
             >
               {metas.slice(0, 10).map((m, i) => (
                 <TopRankCard key={m.id} meta={m} rank={i + 1} />
@@ -206,10 +200,9 @@ export function CustomizableRows({
               titleExtra={<RowTitleExtra row={row} />}
               scrollKey={`home:${row.key}`}
               onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}
-              onViewAll={viewAll}
             >
               {metas.map((m, i) => (
-                <PickCard key={`${m.id}-${i}`} meta={m} />
+                <PickCard key={`${m.id}-${i}`} meta={m} hideTitle />
               ))}
             </Row>
           );

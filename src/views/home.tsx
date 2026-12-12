@@ -568,7 +568,7 @@ export function Home({ active = true }: { active?: boolean }) {
       seenId.add(i._id);
       if (nm) seenName.add(key);
       out.push(i);
-      if (out.length >= 100) break;
+      if (out.length >= 15) break;
     }
     return out;
   }, [items, simklCw, localCwVer, cwVersion, settings.animeOnlyInAnimeRoom, animeDetectVer]);
@@ -914,11 +914,11 @@ export function Home({ active = true }: { active?: boolean }) {
     <main
       ref={scrollCb}
       className={`flex-1 overflow-y-auto overflow-x-hidden px-5 pb-16 sm:px-8 lg:px-12 ${
-        nativeDesktop ? "native-home pt-16 lg:pt-20" : "pt-24 lg:pt-28"
+        nativeDesktop ? "native-home pt-12 lg:pt-14" : "pt-24 lg:pt-28"
       }`}
     >
       <ScrollRootContext.Provider value={scrollEl}>
-        <div data-tauri-drag-region className="relative flex flex-col gap-12">
+        <div data-tauri-drag-region className="relative flex flex-col gap-8">
           {nativeDesktop ? (
             <MacPersonalSections
               items={cwItems}
@@ -932,25 +932,9 @@ export function Home({ active = true }: { active?: boolean }) {
               <div className="pointer-events-auto">{tmdbNudge}</div>
             </div>
           )}
-          {nativeDesktop && settings.homeMode !== "classic" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="vayra-kicker shrink-0">{t("Picked for you")}</span>
-                <div className="vayra-header-rule flex-1" aria-hidden="true" />
-              </div>
-              {!editMode && (
-                <CustomizeBar
-                  editMode={editMode}
-                  customization={homeRowsCustom}
-                  onToggleEdit={() => setEditMode((v) => !v)}
-                  onReset={() => mutateHomeRows(resetHomeRows())}
-                />
-              )}
-            </div>
-          )}
           {editMode && (
             <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-              <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+              <div className="pointer-events-auto rounded-xl border border-edge/70 bg-elevated/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
                 <CustomizeBar
                   editMode={editMode}
                   customization={homeRowsCustom}
@@ -1107,6 +1091,16 @@ export function Home({ active = true }: { active?: boolean }) {
             <p role="status" className="text-[13.5px] text-ink-muted">{t("No catalogs to show yet.")}</p>
             <button type="button" className="mac-secondary-button" onClick={() => setCatalogRetry((n) => n + 1)}>{t("Retry catalogs")}</button>
           </div>}
+          {nativeDesktop && settings.homeMode !== "classic" && !editMode && (
+            <div className="flex justify-end pt-2 opacity-70 transition-opacity duration-200 hover:opacity-100">
+              <CustomizeBar
+                editMode={editMode}
+                customization={homeRowsCustom}
+                onToggleEdit={() => setEditMode((v) => !v)}
+                onReset={() => mutateHomeRows(resetHomeRows())}
+              />
+            </div>
+          )}
         </div>
       </ScrollRootContext.Provider>
       <BackToTop scrollRef={scrollRef} />
@@ -1134,9 +1128,9 @@ function PinnedRowControls({
   onToggleHidden: () => void;
 }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-edge-soft/60 bg-elevated/40 px-4 py-2">
+    <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-2">
       <span className="flex items-center gap-2 text-[13px] font-semibold text-ink">
-        <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] uppercase tracking-[0.16em] text-accent">
+        <span className="rounded-full bg-accent/16 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-accent ring-1 ring-inset ring-accent/35">
           {t("Pinned")}
         </span>
         {label}
@@ -1145,7 +1139,7 @@ function PinnedRowControls({
       <button
         type="button"
         onClick={onToggleHidden}
-        className="h-8 rounded-md border border-edge-soft/60 bg-canvas/70 px-3 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+        className="h-8 rounded-md border border-edge/70 bg-elevated/80 px-3 text-[12px] font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {hidden ? t("Show") : t("Hide")}
       </button>

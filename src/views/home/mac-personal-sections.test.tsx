@@ -92,7 +92,7 @@ async function renderHome() {
   return section!.querySelector<HTMLDivElement>(".harbor-row-track")!;
 }
 
-it("keeps one size contract for short, long, unbroken and missing-artwork offline cards", async () => {
+it("keeps one portrait poster contract for short, long, unbroken and missing-artwork offline cards", async () => {
   const track = await renderHome();
   const cards = Array.from(track.querySelectorAll("button"));
   expect(cards).toHaveLength(6);
@@ -100,43 +100,45 @@ it("keeps one size contract for short, long, unbroken and missing-artwork offlin
     // jsdom does not perform layout. Lock the actual Tailwind layout contract;
     // rendered dimensions must also be checked in the installed macOS app.
     expect(card.classList.contains("w-full")).toBe(true);
-    expect(card.classList.contains("h-28")).toBe(true);
-    expect(card.classList.contains("min-w-0")).toBe(true);
-    expect(card.classList.contains("min-h-28")).toBe(false);
-    const poster = card.children[0];
-    for (const token of ["h-20", "w-14", "shrink-0"]) expect(poster.classList.contains(token)).toBe(true);
-    expect(poster.getAttribute("aria-hidden")).toBe("true");
-    const text = card.children[1];
-    expect(text.classList.contains("min-w-0")).toBe(true);
-    expect(text.children[0].classList.contains("line-clamp-2")).toBe(true);
-    expect(text.children[0].classList.contains("break-words")).toBe(true);
-    expect(text.children[1].classList.contains("truncate")).toBe(true);
-    expect(text.children[0].textContent).toBe(downloads[index].title);
+    expect(card.classList.contains("aspect-[2/3]")).toBe(true);
+    expect(card.classList.contains("rounded-xl")).toBe(true);
+    expect(card.getAttribute("aria-label")).toBe(downloads[index].title);
     expect(card.title).toBe(`${downloads[index].title}\n${downloads[index].subtitle || "Watch offline"}`);
+    expect(card.querySelector('[role="img"][aria-label="Available offline"]')).not.toBeNull();
+    if (downloads[index].poster) {
+      const img = card.querySelector("img");
+      expect(img).not.toBeNull();
+      expect(img?.getAttribute("src")).toBe(downloads[index].poster);
+    }
   }
-  expect(cards[5].children[0].querySelector("svg")).not.toBeNull();
+  expect(cards[5].querySelector("img")).toBeNull();
+  expect(cards[5].querySelector("svg")).not.toBeNull();
+  expect(cards[5].textContent).toContain("Without an image");
   expect(host.textContent).not.toContain("Not ready to watch");
 });
 
-it("uses the same footprint for lazy placeholders and loaded cards, including after resize", async () => {
+it("uses the same portrait footprint for lazy placeholders and loaded cards, including after resize", async () => {
   const track = await renderHome();
   const placeholder = track.children[6].firstElementChild!;
-  expect((track.children[6] as HTMLElement).style.containIntrinsicSize).toBe("auto 7rem");
-  expect(placeholder.classList.contains("h-28")).toBe(true);
+  expect((track.children[6] as HTMLElement).style.containIntrinsicSize).toBe("auto 200px");
   expect(placeholder.classList.contains("w-full")).toBe(true);
+  expect(placeholder.firstElementChild?.classList.contains("aspect-[2/3]")).toBe(true);
+  expect(placeholder.firstElementChild?.classList.contains("rounded-xl")).toBe(true);
   await act(async () => intersections.forEach((intersect) => intersect()));
-  expect(track.children[6].querySelector("button")?.classList.contains("h-28")).toBe(true);
+  const revealed = track.children[6].querySelector("button");
+  expect(revealed?.classList.contains("aspect-[2/3]")).toBe(true);
+  expect(revealed?.classList.contains("w-full")).toBe(true);
   for (const width of [600, 900, 1380]) {
     availableWidth = width;
     await act(async () => {
       resizes.forEach((resize) => resize());
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     });
-    const columns = Math.max(1, Math.floor((width + 20) / 260));
+    const columns = Math.max(1, Math.floor((width + 20) / 170));
     expect(track.style.gridAutoColumns).toBe(`${(width - (columns - 1) * 20) / columns}px`);
     for (const card of track.querySelectorAll("button")) {
       expect(card.classList.contains("w-full")).toBe(true);
-      expect(card.classList.contains("h-28")).toBe(true);
+      expect(card.classList.contains("aspect-[2/3]")).toBe(true);
     }
   }
 });
@@ -161,12 +163,43 @@ it("keeps invalid offline files out of the player and announces the problem", as
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("This file is missing or incomplete. Download it again from the title page.");
 });
 
-it("keeps the home header free of duplicate action buttons", async () => {
-  await renderHome();
-  const header = host.querySelector("header")!;
-  const buttons = Array.from(header.querySelectorAll("button"));
-  expect(buttons).toHaveLength(0);
-  expect(header.textContent).not.toContain("Downloads");
-  expect(header.textContent).not.toContain("My Watchlist");
-  expect(header.textContent).not.toContain("Explore");
+it("opens directly onto the hero stage without a greeting header", async () => {
+  await act(async () =>
+    root.render(
+      <MacPersonalSections
+        items={[]}
+        libraryItems={[]}
+        onDismiss={() => {}}
+        stage={<div data-testid="hero-stage">Hero</div>}
+      />,
+    ),
+  );
+  expect(host.querySelector("header")).toBeNull();
+  expect(host.querySelector("time")).toBeNull();
+  expect(host.textContent).not.toContain("Good morning");
+  expect(host.textContent).not.toContain("Good afternoon");
+  expect(host.textContent).not.toContain("Good evening");
+  const section = host.querySelector("section");
+  expect(section?.classList.contains("gap-8")).toBe(true);
+  expect(section?.firstElementChild?.getAttribute("data-testid")).toBe("hero-stage");
+});
+
+it("keeps home personal sections minimal without count pills, trailing buttons, or >15 resumes", async () => {
+  const manyItems = Array.from({ length: 20 }, (_, i) => ({
+    _id: `tt${100 + i}`,
+    name: `Series ${i + 1}`,
+    type: "series",
+    removed: false,
+    temp: false,
+    _ctime: "",
+    _mtime: new Date(1_700_000_000_000 - i * 1000).toISOString(),
+  }));
+  await act(async () => root.render(<MacPersonalSections items={manyItems} libraryItems={[]} onDismiss={() => {}} />));
+  const continueHeading = [...host.querySelectorAll("h3")].find((h) => h.textContent === "Continue Watching");
+  expect(continueHeading).not.toBeUndefined();
+  const continueRow = continueHeading?.parentElement?.parentElement?.parentElement;
+  expect(continueRow?.querySelector(".harbor-row-track")?.children).toHaveLength(15);
+  expect(host.textContent).not.toContain("Open downloads");
+  expect(host.textContent).not.toContain("My library");
+  expect(host.textContent).not.toContain("Local only");
 });
