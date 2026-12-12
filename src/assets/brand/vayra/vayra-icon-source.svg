@@ -1,8 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
-  <title id="title">VAYRA Mineral Monochrome icon source</title>
-  <rect width="1024" height="1024" fill="#0A0B0D"/>
-  <g transform="translate(179.2,179.2) scale(1.3)">
-    <path fill="#A8AAAD" d="M342 74c71 17 108 80 94 151-14 73-85 142-211 207 61-49 105-94 129-137 42-74 37-161-12-221Z"/>
-    <path fill="#A8AAAD" d="M170 74C99 91 62 154 76 225c14 73 85 142 211 207-61-49-105-94-129-137-42-74-37-161 12-221Z"/>
+  <title id="title">VAYRA Opale Obscura icon source</title>
+  <defs>
+    <radialGradient id="bg-graphite" cx="512" cy="400" r="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1a1f29"/>
+      <stop offset="54%" stop-color="#0e1015"/>
+      <stop offset="100%" stop-color="#08090c"/>
+    </radialGradient>
+    <radialGradient id="opal-glow" cx="512" cy="496" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7ea9db" stop-opacity="0.14"/>
+      <stop offset="58%" stop-color="#7ea9db" stop-opacity="0.045"/>
+      <stop offset="100%" stop-color="#7ea9db" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark-opal" x1="256" y1="74" x2="256" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4f6fb"/>
+      <stop offset="52%" stop-color="#c7daef"/>
+      <stop offset="100%" stop-color="#7ea9db"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg-graphite)"/>
+  <circle cx="512" cy="496" r="320" fill="url(#opal-glow)"/>
+  <g transform="translate(179.2,179.2) scale(1.3)" fill="url(#mark-opal)">
+    <path d="M342 74c71 17 108 80 94 151-14 73-85 142-211 207 61-49 105-94 129-137 42-74 37-161-12-221Z"/>
+    <path d="M170 74C99 91 62 154 76 225c14 73 85 142 211 207-61-49-105-94-129-137-42-74-37-161 12-221Z"/>
   </g>
 </svg>

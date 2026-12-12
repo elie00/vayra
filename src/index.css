@@ -85,8 +85,8 @@
   --color-ink-subtle: #8d9096;
   --color-edge: rgb(75 77 80 / 0.72);
   --color-edge-soft: rgb(75 77 80 / 0.38);
-  --color-accent: #a8aaad;
-  --color-accent-soft: rgb(168 170 173 / 0.16);
+  --color-accent: #7ea9db;
+  --color-accent-soft: rgb(126 169 219 / 0.16);
   --color-info: #c5c7ca;
   --color-info-soft: rgb(197 199 202 / 0.16);
   --color-danger: oklch(0.55 0.18 25);
@@ -550,9 +550,9 @@ html[data-os="windows"] ::-webkit-scrollbar-corner {
 }
 
 @keyframes verified-pulse {
-  0% { border-color: var(--color-edge); box-shadow: 0 0 0 0 rgb(168 170 173 / 0); }
-  35% { border-color: var(--color-accent); box-shadow: 0 0 0 4px rgb(168 170 173 / 0.2); }
-  100% { border-color: var(--color-edge); box-shadow: 0 0 0 0 rgb(168 170 173 / 0); }
+  0% { border-color: var(--color-edge); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent); }
+  35% { border-color: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 22%, transparent); }
+  100% { border-color: var(--color-edge); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent); }
 }
 
 .animate-verified-pulse {

@@ -12,6 +12,7 @@ import { getCustomThemes } from "./custom-themes";
 
 export type ThemePresetId =
   | "cool-grey"
+  | "opale-light"
   | "obsidian"
   | "sage"
   | "ivory"
@@ -109,20 +110,45 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
     name: "VAYRA default",
     blurb: "Mineral Monochrome. Quiet, precise, and cinematic.",
     previewImage: vayraMineralPreview,
-    swatch: ["#0a0b0d", "#242529", "#a8aaad"],
+    swatch: ["#182b3e", "#0c141b", "#ffffff"],
+    background: {
+      image: "linear-gradient(180deg, #182b3e 0%, #152636 24%, #111f2c 54%, #0e1823 78%, #0c141b 100%)",
+      dim: 0,
+    },
     tokens: {
-      "--color-canvas": "#0a0b0d",
-      "--color-surface": "#111214",
-      "--color-elevated": "#18191c",
-      "--color-raised": "#242529",
-      "--color-ink": "#f4f2ed",
-      "--color-ink-muted": "#a8aaad",
-      "--color-ink-subtle": "#8d9096",
-      "--color-edge": "rgb(75 77 80 / 0.72)",
-      "--color-edge-soft": "rgb(75 77 80 / 0.38)",
-      "--color-accent": "#a8aaad",
-      "--color-accent-soft": "rgb(168 170 173 / 0.16)",
-      "--color-danger": "oklch(0.55 0.18 25)",
+      "--color-canvas": "#0c141b",
+      "--color-surface": "#111f2c",
+      "--color-elevated": "#182b3e",
+      "--color-raised": "#26333d",
+      "--color-ink": "#ffffff",
+      "--color-ink-muted": "#bfd0df",
+      "--color-ink-subtle": "#a4b8ca",
+      "--color-edge": "rgb(180 205 228 / 0.22)",
+      "--color-edge-soft": "rgb(180 205 228 / 0.11)",
+      "--color-accent": "#ffffff",
+      "--color-accent-soft": "rgb(255 255 255 / 0.14)",
+      "--color-danger": "#f87171",
+    },
+  },
+  "opale-light": {
+    id: "opale-light",
+    name: "Opale Light",
+    blurb: "Cool mineral light, slate opal accent. Clear for daytime browsing.",
+    swatch: ["#f5f7fa", "#e1e6ef", "#182b3e"],
+    colorScheme: "light",
+    tokens: {
+      "--color-canvas": "#f5f7fa",
+      "--color-surface": "#fbfcfd",
+      "--color-elevated": "#edf1f7",
+      "--color-raised": "#e1e6ef",
+      "--color-ink": "#171a21",
+      "--color-ink-muted": "#424956",
+      "--color-ink-subtle": "#555d6c",
+      "--color-edge": "rgb(20 35 60 / 0.24)",
+      "--color-edge-soft": "rgb(20 35 60 / 0.11)",
+      "--color-accent": "#182b3e",
+      "--color-accent-soft": "rgb(24 43 62 / 0.12)",
+      "--color-danger": "#a52a2a",
     },
   },
   obsidian: {
@@ -1701,16 +1727,16 @@ export type ThemeSettings = {
 };
 
 export const DEFAULT_CUSTOM_COLORS: CustomColors = {
-  canvas: "#0a0b0d",
-  surface: "#111214",
-  elevated: "#18191c",
-  raised: "#242529",
-  ink: "#f4f2ed",
-  inkMuted: "#a8aaad",
-  inkSubtle: "#8d9096",
-  edge: "#4b4d50",
-  accent: "#a8aaad",
-  danger: "#b94545",
+  canvas: "#0c141b",
+  surface: "#111f2c",
+  elevated: "#182b3e",
+  raised: "#26333d",
+  ink: "#ffffff",
+  inkMuted: "#bfd0df",
+  inkSubtle: "#a4b8ca",
+  edge: "#4a647c",
+  accent: "#ffffff",
+  danger: "#f87171",
 };
 
 export const DEFAULT_THEME: ThemeSettings = {
@@ -1787,7 +1813,17 @@ export function applyTheme(theme: ThemeSettings): void {
     root.style.setProperty(k, v);
   }
   const preset = theme.preset !== "custom" ? getThemeById(theme.preset) : null;
-  root.style.colorScheme = preset?.colorScheme ?? "dark";
+  const scheme = preset?.colorScheme ?? "dark";
+  root.style.colorScheme = scheme;
+  root.dataset.colorScheme = scheme;
+  root.dataset.themePreset = theme.preset;
+  const bgImg = theme.backgroundImage ?? preset?.background?.image ?? null;
+  const isGrad = !!bgImg && /^(linear|radial|conic)-gradient/.test(bgImg);
+  root.style.setProperty("--vayra-canvas-bg", isGrad ? bgImg : "var(--color-canvas)");
+  root.style.setProperty(
+    "--vayra-top-bg",
+    isGrad && theme.preset === "cool-grey" ? "#182b3e" : "var(--color-canvas)",
+  );
   const fontPairId = activeFontPair(theme);
   const pair = FONT_PAIRS[fontPairId] ?? FONT_PAIRS[DEFAULT_THEME.fontPair];
   root.dataset.fontPair = theme.customFontId ? "custom" : pair.id;

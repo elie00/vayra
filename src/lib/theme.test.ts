@@ -27,7 +27,8 @@ describe("theme decisions", () => {
   });
 
   it("sets every palette in Google Sans, phone included", () => {
-    for (const preset of ["obsidian", "sage", "ivory"] as const) {
+    expect(THEME_PRESETS["opale-light"].fontPair).toBeUndefined();
+    for (const preset of ["opale-light", "obsidian", "sage", "ivory"] as const) {
       expect(activeFontPair({ ...DEFAULT_THEME, preset })).toBe("google-sans");
     }
     vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
@@ -54,7 +55,7 @@ describe("theme decisions", () => {
   });
 
   it("keeps an explicit font choice when switching palettes", () => {
-    for (const preset of ["obsidian", "sage", "ivory"] as const) {
+    for (const preset of ["opale-light", "obsidian", "sage", "ivory"] as const) {
       expect(activeFontPair({ ...DEFAULT_THEME, preset, fontPair: "general-sans", fontPairOverride: true })).toBe("general-sans");
     }
   });
@@ -69,16 +70,34 @@ describe("theme decisions", () => {
   });
 
   it("switches native controls to light mode for Ivory and resets on dark themes", () => {
-    const root = { style: { setProperty: vi.fn(), colorScheme: "" }, dataset: {} };
+    const root = { style: { setProperty: vi.fn(), colorScheme: "" }, dataset: {} as Record<string, string> };
     vi.stubGlobal("document", { documentElement: root });
     applyTheme({ ...DEFAULT_THEME, preset: "ivory" });
     expect(root.style.colorScheme).toBe("light");
+    expect(root.dataset.colorScheme).toBe("light");
     expect(root.style.setProperty).toHaveBeenCalledWith("--color-canvas", "#f4f0e7");
+    applyTheme({ ...DEFAULT_THEME, preset: "opale-light" });
+    expect(root.style.colorScheme).toBe("light");
+    expect(root.dataset.colorScheme).toBe("light");
+    expect(root.dataset.themePreset).toBe("opale-light");
+    expect(root.style.setProperty).toHaveBeenCalledWith("--color-canvas", "#f5f7fa");
+    expect(root.style.setProperty).toHaveBeenCalledWith("--vayra-canvas-bg", "var(--color-canvas)");
+    expect(root.style.setProperty).toHaveBeenCalledWith("--vayra-top-bg", "var(--color-canvas)");
     applyTheme({ ...DEFAULT_THEME, preset: "obsidian" });
     expect(root.style.colorScheme).toBe("dark");
+    expect(root.dataset.colorScheme).toBe("dark");
+    applyTheme({ ...DEFAULT_THEME, preset: "cool-grey" });
+    expect(root.style.colorScheme).toBe("dark");
+    expect(root.dataset.colorScheme).toBe("dark");
+    expect(root.dataset.themePreset).toBe("cool-grey");
+    expect(root.style.setProperty).toHaveBeenCalledWith(
+      "--vayra-canvas-bg",
+      THEME_PRESETS["cool-grey"].background?.image,
+    );
+    expect(root.style.setProperty).toHaveBeenCalledWith("--vayra-top-bg", "#182b3e");
   });
 
-  it.each(["cool-grey", "obsidian", "sage", "ivory"] as const)("keeps %s readable on every opaque surface", (id) => {
+  it.each(["cool-grey", "opale-light", "obsidian", "sage", "ivory"] as const)("keeps %s readable on every opaque surface", (id) => {
     const theme = THEME_PRESETS[id];
     const luminance = (hex: string) => {
       const rgb = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255)
@@ -123,18 +142,18 @@ describe("theme decisions", () => {
 
   it("derives all CSS tokens from custom colors", () => {
     expect(customColorsToTokens(DEFAULT_CUSTOM_COLORS)).toEqual({
-      "--color-canvas": "#0a0b0d",
-      "--color-surface": "#111214",
-      "--color-elevated": "#18191c",
-      "--color-raised": "#242529",
-      "--color-ink": "#f4f2ed",
-      "--color-ink-muted": "#a8aaad",
-      "--color-ink-subtle": "#8d9096",
-      "--color-edge": "#4b4d508c",
-      "--color-edge-soft": "#4b4d5040",
-      "--color-accent": "#a8aaad",
-      "--color-accent-soft": "#a8aaad2e",
-      "--color-danger": "#b94545",
+      "--color-canvas": "#0c141b",
+      "--color-surface": "#111f2c",
+      "--color-elevated": "#182b3e",
+      "--color-raised": "#26333d",
+      "--color-ink": "#ffffff",
+      "--color-ink-muted": "#bfd0df",
+      "--color-ink-subtle": "#a4b8ca",
+      "--color-edge": "#4a647c8c",
+      "--color-edge-soft": "#4a647c40",
+      "--color-accent": "#ffffff",
+      "--color-accent-soft": "#ffffff2e",
+      "--color-danger": "#f87171",
     });
   });
 });

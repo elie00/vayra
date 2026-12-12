@@ -1,6 +1,8 @@
 const appearance: Record<string, string> = {
   "VAYRA default": "VAYRA par défaut",
   "Mineral Monochrome. Quiet, precise, and cinematic.": "Monochrome minéral. Sobre, précis, pensé pour le cinéma.",
+  "Opale Light": "Opale clair",
+  "Cool mineral light, slate opal accent. Clear for daytime browsing.": "Lumière minérale fraîche, accent opale ardoise. Net pour la navigation de jour.",
   Obsidian: "Obsidienne",
   Sage: "Sauge",
   Ivory: "Ivoire",
