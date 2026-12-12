@@ -23,7 +23,7 @@ export function WindowControls() {
   return (
     <div
       data-tauri-drag-region="false"
-      className="inline-flex items-center gap-0.5 rounded-full border border-edge-soft/75 bg-surface/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+      className="inline-flex items-center gap-0.5 rounded-full border border-edge/70 bg-elevated/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
     >
       <Ctl
         label={t("chrome.minimize")}
@@ -79,7 +79,7 @@ function Ctl({
       title={label}
       onClick={onClick}
       data-tauri-drag-region="false"
-      className={`flex h-8 w-9 items-center justify-center rounded-full text-ink-muted transition-[color,background-color] duration-150 ${
+      className={`flex h-8 w-9 items-center justify-center rounded-full text-ink-muted transition-[color,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         danger ? "hover:bg-danger hover:text-white" : "hover:bg-elevated hover:text-ink"
       }`}
     >

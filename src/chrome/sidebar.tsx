@@ -26,7 +26,7 @@ import { setNavDrawer, useNavDrawer } from "@/lib/nav-drawer";
 
 export function Sidebar() {
   const { view, setView, chromeHidden } = useView();
-  const { locked, unlock } = useParental();
+  const { locked, unlock, hiddenTabs } = useParental();
   const { settings } = useSettings();
   const t = useT();
   const [pendingPinView, setPendingPinView] = useState<View | null>(null);
@@ -79,7 +79,7 @@ export function Sidebar() {
         <div
           data-tauri-drag-region
           className={`flex h-16 shrink-0 items-center justify-center px-3 pt-1 text-ink ${
-            collapsed ? "" : "min-[960px]:justify-between min-[960px]:ps-5 min-[960px]:pe-3.5"
+            collapsed ? "" : "min-[960px]:justify-start min-[960px]:ps-5 min-[960px]:pe-3.5"
           }`}
         >
           <button
@@ -97,7 +97,7 @@ export function Sidebar() {
                 className="h-8 w-8 shrink-0 object-contain min-[960px]:h-8 min-[960px]:w-8"
               />
             ) : (
-              <HarborMark className="h-8 w-8 shrink-0" />
+              <HarborMark className={hasNativeDesktopUx() ? "h-8 w-8 shrink-0 text-accent" : "h-8 w-8 shrink-0"} />
             )}
             {!collapsed &&
               (customWordmark ? (
@@ -118,11 +118,6 @@ export function Sidebar() {
                 </span>
               ))}
           </button>
-          {!mobile && !collapsed && (
-            <div className="hidden min-[960px]:flex">
-              <CollapseToggle collapsed={false} compact />
-            </div>
-          )}
         </div>
         {!mobile && hasNativeDesktopUx() && <SidebarSearchTrigger collapsed={collapsed} />}
         <ScrollableNav
@@ -132,36 +127,68 @@ export function Sidebar() {
           collapsed={collapsed}
           onPinNav={(v) => setPendingPinView(v)}
         />
-        <div className={`relative p-2.5 ${collapsed ? "" : "min-[960px]:px-3.5 min-[960px]:pb-3.5 min-[960px]:pt-2.5"}`}>
+        <div className={`relative flex flex-col gap-2 p-2.5 ${collapsed ? "" : "min-[960px]:px-3.5 min-[960px]:pb-3.5 min-[960px]:pt-2.5"}`}>
           <div
             aria-hidden
             className={`pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-edge-soft/60 to-transparent ${
               collapsed ? "" : "min-[960px]:inset-x-4"
             }`}
           />
-          {!mobile && collapsed && (
-            <div className="hidden justify-center pb-2 min-[960px]:flex">
-              <CollapseToggle collapsed />
-            </div>
-          )}
           {locked ? (
-            <div
-              className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 ${
-                collapsed ? "" : "min-[960px]:justify-start min-[960px]:border min-[960px]:border-edge-soft/60 min-[960px]:bg-surface/80 min-[960px]:px-2.5"
-              }`}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-elevated/60 text-ink-subtle">
-                <Lock size={15} />
-              </div>
-              {!collapsed && (
-                <div className="hidden min-w-0 flex-1 min-[960px]:block">
-                  <div className="truncate text-[13px] font-medium text-ink-muted">{t("chrome.locked")}</div>
-                  <div className="truncate text-[11.5px] text-ink-subtle">{t("chrome.parentalOn")}</div>
+            hiddenTabs.library ? (
+              <div
+                className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 ${
+                  collapsed ? "" : "min-[960px]:justify-start min-[960px]:border min-[960px]:border-edge-soft/60 min-[960px]:bg-white/[0.06] min-[960px]:px-2.5"
+                }`}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-white/[0.08] text-ink-muted">
+                  <Lock size={15} strokeWidth={1.9} />
                 </div>
-              )}
-            </div>
+                {!collapsed && (
+                  <div className="hidden min-w-0 flex-1 min-[960px]:block">
+                    <div className="truncate text-[13px] font-semibold text-ink">{t("chrome.locked")}</div>
+                    <div className="truncate text-[11.5px] font-normal text-ink-muted">{t("chrome.parentalOn")}</div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-vayra-nav="library"
+                data-active={isLibraryView(view) ? "" : undefined}
+                aria-current={isLibraryView(view) ? "page" : undefined}
+                onClick={() => navigate("library")}
+                aria-label={t("My library")}
+                className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 ${
+                  collapsed
+                    ? isLibraryView(view)
+                      ? "bg-white/[0.11]"
+                      : "hover:bg-white/[0.08]"
+                    : `min-[960px]:justify-start min-[960px]:border min-[960px]:px-2.5 ${
+                        isLibraryView(view)
+                          ? "min-[960px]:border-edge min-[960px]:bg-white/[0.11]"
+                          : "min-[960px]:border-edge-soft/60 min-[960px]:bg-white/[0.06] min-[960px]:hover:border-edge min-[960px]:hover:bg-white/[0.11]"
+                      }`
+                }`}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-white/[0.08] text-ink-muted">
+                  <Lock size={15} strokeWidth={1.9} />
+                </div>
+                {!collapsed && (
+                  <div className="hidden min-w-0 flex-1 min-[960px]:block">
+                    <div className="truncate text-[13px] font-semibold text-ink">{t("chrome.locked")}</div>
+                    <div className="truncate text-[11.5px] font-normal text-ink-muted">{t("chrome.parentalOn")}</div>
+                  </div>
+                )}
+              </button>
+            )
           ) : (
-            <ProfileChip collapsed={collapsed} />
+            <ProfileChip collapsed={collapsed} onNavigate={mobile ? () => setNavDrawer(false) : undefined} />
+          )}
+          {!mobile && (
+            <div className={`hidden min-[960px]:flex ${collapsed ? "justify-center" : ""}`}>
+              <CollapseToggle collapsed={collapsed} />
+            </div>
           )}
         </div>
       </aside>
@@ -195,22 +222,23 @@ function SidebarSearchTrigger({ collapsed }: { collapsed: boolean }) {
     <div className={`shrink-0 pb-2 pt-1 ${collapsed ? "flex justify-center px-3" : "px-3 min-[960px]:px-3.5"}`}>
       <button
         type="button"
+        data-sidebar-search=""
         data-tauri-drag-region="false"
         onClick={() => setOpen(true)}
         aria-label={t("common.search")}
         aria-keyshortcuts={os === "mac" ? "Meta+F" : os === "windows" ? "Control+F" : undefined}
         title={`${t("common.search")} (${kbd})`}
-        className={`group flex h-10 items-center justify-center rounded-xl border border-edge-soft/75 bg-surface/90 text-ink-subtle transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink ${
+        className={`group flex h-10 items-center justify-center rounded-xl border border-edge-soft/75 bg-white/[0.08] text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-white/[0.14] hover:text-ink ${
           collapsed ? "w-10" : "w-10 min-[960px]:w-full min-[960px]:justify-start min-[960px]:gap-2.5 min-[960px]:px-3"
         }`}
       >
-        <Search size={15} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+        <Search size={15} strokeWidth={1.9} className="shrink-0 text-ink" aria-hidden="true" />
         {!collapsed && (
           <>
-            <span className="hidden min-w-0 flex-1 truncate text-start text-[13px] font-medium text-ink-subtle group-hover:text-ink-muted min-[960px]:inline">
+            <span className="hidden min-w-0 flex-1 truncate text-start text-[13px] font-normal text-ink-muted group-hover:text-ink min-[960px]:inline">
               {t("common.search")}
             </span>
-            <kbd className="hidden shrink-0 rounded-md border border-edge-soft/75 bg-canvas/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-subtle min-[960px]:inline">
+            <kbd className="hidden shrink-0 rounded-md border border-edge-soft/75 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted min-[960px]:inline">
               {kbd}
             </kbd>
           </>
@@ -281,16 +309,14 @@ function ScrollableNav({
       <nav
         ref={ref}
         aria-label={t("Navigation")}
-        className={`flex flex-1 flex-col overflow-y-auto pt-2 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        className={`flex flex-1 flex-col overflow-y-auto pt-2 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
           collapsed ? "px-3" : "px-3 min-[960px]:px-3.5"
         }`}
       >
         <div className="flex flex-col gap-1">
           {visiblePrimary.map((item) => {
-            const isLibraryRow = mac && item.id === "library";
             const isSalonsRow = item.id === "salons";
-            const showsDownloadsBadge =
-              activeDownloads > 0 && (mac ? isLibraryRow : item.view === "downloads");
+            const showsDownloadsBadge = activeDownloads > 0 && !mac && item.view === "downloads";
             const showsSalonsBadge =
               isSalonsRow && !collapsed && salonsIndicator.pendingCount > 0;
             const showsSalonsDot =
@@ -308,11 +334,10 @@ function ScrollableNav({
                       ? salonsIndicator.pendingCount
                       : undefined
                 }
-                dot={(collapsed && mac && activeDownloads > 0 && isLibraryRow) || showsSalonsDot}
+                dot={showsSalonsDot}
                 active={
                   view === item.view ||
-                  (mac && item.id === "discover" && isExploreView(view)) ||
-                  (isLibraryRow && isLibraryView(view))
+                  (mac && item.id === "discover" && isExploreView(view))
                 }
                 onClick={() => setView(item.view)}
               />
@@ -327,7 +352,7 @@ function ScrollableNav({
                   {t(isExploreView(view) ? "Explore categories" : "Pinned categories")}
                 </p>
                 {pins.length > 0 && (
-                  <span className="rounded-full bg-elevated px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-subtle">
+                  <span className="rounded-full bg-white/[0.11] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-muted">
                     {pins.length}
                   </span>
                 )}
@@ -361,13 +386,13 @@ function ScrollableNav({
                               : [...pins, item.view],
                           })
                         }
-                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-[opacity,color,background-color] duration-150 hover:bg-elevated focus-visible:opacity-100 min-[960px]:flex ${
+                        className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-[opacity,color,background-color] duration-150 hover:bg-white/[0.11] focus-visible:opacity-100 min-[960px]:flex ${
                           isPinned
                             ? "text-ink opacity-90"
-                            : "text-ink-subtle opacity-0 hover:text-ink group-hover/cat:opacity-100 group-focus-within/cat:opacity-100"
+                            : "text-ink-muted opacity-0 hover:text-ink group-hover/cat:opacity-100 group-focus-within/cat:opacity-100"
                         }`}
                       >
-                        <Pin size={13} strokeWidth={2} fill={isPinned ? "currentColor" : "none"} />
+                        <Pin size={13} strokeWidth={1.9} fill={isPinned ? "currentColor" : "none"} />
                       </button>
                     )}
                   </div>
@@ -376,7 +401,7 @@ function ScrollableNav({
             </div>
           </div>
         )}
-        <div data-tauri-drag-region className="py-3">
+        <div data-tauri-drag-region className="py-2">
           <div className="mx-2 h-px bg-gradient-to-r from-transparent via-edge-soft/60 to-transparent" />
         </div>
         <div className="flex flex-col gap-1">
@@ -465,16 +490,16 @@ export function NavItem({
       } ${
         collapsed
           ? active
-            ? "text-ink"
-            : "text-ink-muted hover:text-ink"
+            ? "bg-white/[0.11] text-ink font-semibold"
+            : "text-ink-muted hover:bg-white/[0.06] hover:text-ink"
           : active
-            ? "bg-elevated text-ink font-medium"
-            : "text-ink-muted hover:bg-elevated/45 hover:text-ink"
+            ? "bg-white/[0.11] text-ink font-semibold"
+            : "text-ink-muted hover:bg-white/[0.06] hover:text-ink"
       }`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute start-0 top-1/2 w-[2.5px] -translate-y-1/2 rounded-full bg-ink transition-[height,opacity] duration-200 motion-reduce:transition-none ${
+        className={`pointer-events-none absolute start-0 top-1/2 w-[2.5px] -translate-y-1/2 rounded-full bg-accent transition-[height,opacity] duration-200 motion-reduce:transition-none ${
           active ? (compact ? "h-4 opacity-100" : "h-5 opacity-100") : "h-0 opacity-0"
         }`}
       />
@@ -496,12 +521,16 @@ export function NavItem({
         )}
       </span>
       {!collapsed && (
-        <span className="hidden min-w-0 flex-1 truncate text-start min-[960px]:inline">
+        <span className={`hidden min-w-0 flex-1 truncate text-start min-[960px]:inline ${active ? "font-semibold" : "font-normal"}`}>
           {translatedLabel}
         </span>
       )}
       {!collapsed && badge != null && badge > 0 && (
-        <span className="hidden shrink-0 rounded-full bg-ink/12 px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-ink min-[960px]:inline-flex">
+        <span
+          className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums min-[960px]:inline-flex ${
+            active ? "bg-accent/18 text-accent" : "bg-ink/10 text-ink-muted"
+          }`}
+        >
           {badge > 99 ? "99+" : badge}
         </span>
       )}

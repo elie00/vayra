@@ -44,14 +44,14 @@ export function RecordingPill() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={t("Recordings")}
-        className={`relative h-9 gap-2 px-3.5 vayra-chrome-pill ${
-          showRecording || open ? "border-edge bg-elevated text-ink" : ""
+        className={`relative h-9 gap-2 px-3.5 vayra-chrome-pill focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          showRecording || open ? "border-accent/40 bg-accent/14 text-ink ring-1 ring-inset ring-accent/35" : ""
         }`}
       >
         <span className="relative h-2 w-2">
           <span
             className={`absolute inset-0 rounded-full ${
-              showRecording ? "bg-danger" : "bg-emerald-400"
+              showRecording ? "bg-danger" : "bg-success"
             }`}
           />
           {showRecording && (
@@ -73,8 +73,8 @@ export function RecordingPill() {
         )}
       </button>
       {open && (
-        <div className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-edge-soft/85 bg-surface/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150">
-          <div className="flex items-center justify-between border-b border-edge-soft/60 px-4 py-3">
+        <div className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(360px,calc(100vw-32px))] overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="flex items-center justify-between border-b border-edge/70 px-4 py-3">
             <span className="vayra-kicker text-ink">
               {t("Recordings")}
             </span>
@@ -136,11 +136,11 @@ function SessionRow({
   const remaining = Math.max(0, session.plannedDurationSec - session.elapsedSec);
   const title = session.programTitle ?? session.channelName;
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-canvas/55 px-3 py-2.5">
+    <div className="flex flex-col gap-2 rounded-xl border border-edge/70 bg-surface/80 px-3 py-2.5">
       <div className="flex items-center gap-2">
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${
-            isError ? "bg-danger" : isActive ? "bg-danger animate-pulse" : "bg-emerald-400"
+            isError ? "bg-danger" : isActive ? "bg-danger animate-pulse" : "bg-success"
           }`}
         />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -165,7 +165,7 @@ function SessionRow({
       <div className="flex items-center gap-2">
         <button
           onClick={onReveal}
-          className="flex h-7 items-center gap-1 rounded-md bg-raised px-2 text-[11.5px] font-semibold text-ink-muted transition-colors hover:bg-raised/70 hover:text-ink"
+          className="flex h-7 items-center gap-1 rounded-md bg-raised px-2 text-[11.5px] font-semibold text-ink-muted transition-colors hover:bg-raised/70 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <FolderOpen size={12} strokeWidth={2.2} />
           {t("Show")}
@@ -173,7 +173,7 @@ function SessionRow({
         {isActive && onStop && (
           <button
             onClick={onStop}
-            className="flex h-7 items-center gap-1 rounded-md bg-danger/85 px-2 text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90"
+            className="flex h-7 items-center gap-1 rounded-md bg-danger/85 px-2 text-[11.5px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <CircleStop size={12} strokeWidth={2.2} />
             {t("Stop")}
@@ -182,7 +182,7 @@ function SessionRow({
         {!isActive && onDismiss && (
           <button
             onClick={onDismiss}
-            className="ms-auto text-[11px] font-semibold text-ink-subtle transition-colors hover:text-ink"
+            className="ms-auto rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Dismiss")}
           </button>

@@ -20,7 +20,7 @@ export function CollapseToggle({
       aria-label={label}
       aria-pressed={collapsed}
       title={label}
-      className={`flex items-center justify-center rounded-lg text-ink-subtle transition-colors duration-150 hover:bg-elevated/75 hover:text-ink ${
+      className={`flex items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-white/[0.08] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 ${
         compact
           ? "h-8 w-8 shrink-0"
           : collapsed
@@ -29,9 +29,9 @@ export function CollapseToggle({
       }`}
     >
       {collapsed ? (
-        <PanelLeftOpen size={16} strokeWidth={1.85} className="dir-icon" />
+        <PanelLeftOpen size={16} strokeWidth={1.9} className="dir-icon text-ink" />
       ) : (
-        <PanelLeftClose size={16} strokeWidth={1.85} className="dir-icon" />
+        <PanelLeftClose size={16} strokeWidth={1.9} className="dir-icon text-ink" />
       )}
       {!collapsed && !compact && (
         <span className="hidden text-[12.5px] font-medium min-[960px]:inline">{t("Collapse")}</span>

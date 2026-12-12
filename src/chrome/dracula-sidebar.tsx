@@ -144,7 +144,7 @@ function NavPill({
       aria-current={active ? "page" : undefined}
       aria-label={gated ? t("chrome.lockedRequiresPin", { label }) : label}
       title={gated ? t("chrome.lockedShort", { label }) : label}
-      className={`group relative flex h-12 items-center justify-center gap-3.5 rounded-[18px] transition-colors duration-200 ${
+      className={`group relative flex h-12 items-center justify-center gap-3.5 rounded-[18px] transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         collapsed ? "" : "lg:justify-start lg:px-4"
       } ${
         active ? "text-accent" : "text-ink-muted hover:text-ink"

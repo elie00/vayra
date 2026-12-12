@@ -37,7 +37,7 @@ export function FloatingBack({
       onClick={onClick}
       aria-label={label}
       style={{ position: "fixed", top: offsetTop, insetInlineStart: offsetLeft, zIndex: 70 }}
-      className="vayra-chrome-pill h-9 max-w-[20rem] gap-2 ps-3 pe-4 text-[13px] font-medium"
+      className="vayra-chrome-pill h-9 max-w-[20rem] gap-2 ps-3 pe-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon shrink-0" />
       <span className="truncate">{label}</span>

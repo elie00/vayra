@@ -37,16 +37,16 @@ export function DockButton({
         onClick={handleClick}
         aria-label={label}
         aria-current={active ? "page" : undefined}
-        className="harbor-minui-button flex items-center justify-center rounded-2xl border outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="harbor-minui-button flex items-center justify-center rounded-2xl border outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         style={{
           width: baseSize,
           height: baseSize,
           background: active ? "var(--color-accent)" : "var(--color-surface)",
-          color: active ? "#fff" : "var(--color-ink-muted)",
-          borderColor: active ? "transparent" : "var(--color-edge-soft)",
+          color: active ? "var(--color-canvas)" : "var(--color-ink-muted)",
+          borderColor: active ? "transparent" : "var(--cinema-rule)",
           boxShadow: active
             ? "0 10px 24px -10px var(--color-accent-soft), inset 0 1px 0 rgba(255,255,255,0.22)"
-            : "0 2px 6px -2px rgba(15,15,18,0.10), inset 0 1px 0 rgba(255,255,255,0.7)",
+            : "0 2px 6px -2px rgba(15,15,18,0.14)",
           transform: `translateY(${-lift}px) scale(${punch ? 0.9 : scale})`,
           transformOrigin: "center bottom",
           transition: punch

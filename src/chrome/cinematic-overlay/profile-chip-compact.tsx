@@ -35,7 +35,7 @@ export function ProfileChipCompact({
     activeProfile?.name ??
     user?.email?.split("@")[0] ??
     t("profile.fallback");
-  const color = activeProfile?.color ?? "#7cd6ff";
+  const color = activeProfile?.color ?? "#ffffff";
   const avatarSrc =
     activeProfile?.avatar ?? settings.harborAvatar ?? null;
 
@@ -47,10 +47,10 @@ export function ProfileChipCompact({
         data-open={String(open)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-full ps-1 pe-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-white/12 hover:text-ink"
+        className="flex h-9 items-center gap-2 rounded-full ps-1 pe-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-white/12 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-white/25"
+          className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-edge/70"
           style={{ background: color }}
         >
           {avatarSrc ? (
@@ -67,8 +67,8 @@ export function ProfileChipCompact({
         <span className="hidden max-w-[8rem] truncate sm:inline">{name}</span>
       </button>
       {open && (
-        <div className="harbor-profile-dropdown absolute end-0 top-[calc(100%+8px)] z-40 w-60 overflow-hidden rounded-2xl border border-white/15 bg-canvas/95 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
-          <div className="border-b border-white/10 px-4 py-3">
+        <div className="harbor-profile-dropdown absolute end-0 top-[calc(100%+8px)] z-40 w-60 overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+          <div className="border-b border-edge/70 px-4 py-3">
             <div className="text-[13.5px] font-semibold text-ink">{name}</div>
             {user?.email && (
               <div className="truncate text-[11.5px] text-ink-subtle">
@@ -83,7 +83,7 @@ export function ProfileChipCompact({
                 openSettings("account");
                 setOpen(false);
               }}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Pencil size={13} strokeWidth={2.2} /> {t("Edit profile")}
             </button>
@@ -93,8 +93,8 @@ export function ProfileChipCompact({
                 onOpenSettings();
                 setOpen(false);
               }}
-              className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] transition-colors hover:bg-white/10 ${
-                settingsActive ? "text-ink" : "text-ink-muted hover:text-ink"
+              className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] transition-colors hover:bg-accent/14 focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                settingsActive ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:text-ink"
               }`}
             >
               <SettingsIcon size={13} strokeWidth={2.2} /> {t("nav.settings")}
@@ -106,7 +106,7 @@ export function ProfileChipCompact({
                   void signOut();
                   setOpen(false);
                 }}
-                className="flex items-center gap-2.5 border-t border-white/10 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+                className="flex items-center gap-2.5 border-t border-edge/70 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <LogOut size={13} strokeWidth={2.2} /> {t("Sign out")}
               </button>

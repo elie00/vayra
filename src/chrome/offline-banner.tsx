@@ -38,9 +38,9 @@ export function OfflineBanner() {
   if (online) return null;
   return (
     <div role="status" aria-live="assertive" className="pointer-events-none fixed inset-x-0 top-16 z-50 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-amber-500/40 bg-amber-500/14 py-2 ps-4 pe-2 shadow-[0_8px_28px_-8px_rgba(0,0,0,0.55)] backdrop-blur-md">
-        <WifiOff size={14} strokeWidth={2.2} className="text-amber-300" />
-        <span className="text-[12.5px] font-medium text-amber-100">
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-edge/70 bg-elevated/95 py-2 ps-4 pe-2 shadow-[0_12px_32px_-10px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
+        <WifiOff size={14} strokeWidth={2.2} className="text-accent" />
+        <span className="text-[12.5px] font-medium text-ink">
           {hasSaved && CAPABILITIES.nativeDownloads
             ? t("You're offline. Your downloads still play.")
             : t("You're offline")}
@@ -48,7 +48,7 @@ export function OfflineBanner() {
         {hasSaved && CAPABILITIES.nativeDownloads && view !== "downloads" ? (
           <button
             onClick={() => setView("downloads")}
-            className="rounded-full bg-ink px-3 py-1 text-[12px] font-semibold text-canvas transition-opacity hover:opacity-90"
+            className="rounded-full bg-accent px-3 py-1 text-[12px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("nav.downloads")}
           </button>

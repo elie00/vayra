@@ -122,7 +122,7 @@ function MoreMenu({ entries, buttonClassName }: { entries: NavEntry[]; buttonCla
     <div ref={ref} className="relative shrink-0">
       <MoreButton className={buttonClassName} open={open} active={anyActive} onClick={() => setOpen((o) => !o)} />
       {open && (
-        <div className="absolute start-0 top-[calc(100%+8px)] z-50 flex min-w-[184px] flex-col overflow-hidden rounded-xl border border-edge bg-canvas/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+        <div className="absolute start-0 top-[calc(100%+8px)] z-50 flex min-w-[184px] flex-col overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
           {entries.map((e) => (
             <button
               key={e.key}
@@ -131,8 +131,8 @@ function MoreMenu({ entries, buttonClassName }: { entries: NavEntry[]; buttonCla
                 e.onSelect();
                 setOpen(false);
               }}
-              className={`flex h-9 items-center rounded-lg px-3 text-start text-[13px] font-medium transition-colors hover:bg-raised ${
-                e.active ? "text-ink" : "text-ink-muted hover:text-ink"
+              className={`flex h-9 items-center rounded-lg px-3 text-start text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                e.active ? "bg-accent/14 font-semibold text-ink" : "font-medium text-ink-muted hover:bg-accent/10 hover:text-ink"
               }`}
             >
               {e.label}
@@ -162,7 +162,7 @@ function MoreButton({
       onClick={onClick}
       aria-haspopup="menu"
       aria-expanded={open}
-      className={`${className} ${active || open ? "text-ink" : ""}`}
+      className={`${className} focus-visible:ring-2 focus-visible:ring-accent/60 ${active || open ? "text-ink" : ""}`}
     >
       {t("common.more")}
       <ChevronDown size={14} strokeWidth={2.2} className={`transition-transform ${open ? "rotate-180" : ""}`} />

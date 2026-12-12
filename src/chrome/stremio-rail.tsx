@@ -94,7 +94,7 @@ function RailAvatar() {
       onClick={() => openSettings("account")}
       aria-label={label}
       title={label}
-      className="group flex h-16 w-full flex-col items-center justify-center gap-1 rounded-xl text-white/55 transition-colors hover:bg-white/[0.05] hover:text-white/85"
+      className="group flex h-16 w-full flex-col items-center justify-center gap-1 rounded-xl text-white/55 transition-colors hover:bg-white/[0.05] hover:text-white/85 focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span
         className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-elevated"
@@ -143,7 +143,7 @@ function RailTab({
       aria-current={active ? "page" : undefined}
       aria-label={gated ? t("chrome.lockedRequiresPin", { label: translated }) : translated}
       title={gated ? t("chrome.lockedShort", { label: translated }) : translated}
-      className={`group flex h-[4.5rem] w-full flex-col items-center justify-center gap-1.5 rounded-xl transition-colors duration-150 ${
+      className={`group flex h-[4.5rem] w-full flex-col items-center justify-center gap-1.5 rounded-xl transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
           ? "text-accent"
           : "text-white/35 hover:bg-white/[0.05] hover:text-white/85"

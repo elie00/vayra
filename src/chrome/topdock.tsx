@@ -36,14 +36,14 @@ export function TopDock() {
             type="button"
             onClick={() => navigate(tab)}
             aria-current={active ? "page" : undefined}
-            className={`relative h-9 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium transition-colors ${
+            className={`relative h-9 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
               active ? "text-ink" : "text-ink-muted hover:text-ink"
             }`}
           >
             {active && (
               <span
                 aria-hidden
-                className="absolute inset-0 -z-10 rounded-full bg-white/15 ring-1 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_12px_-2px_rgba(0,0,0,0.3)] backdrop-blur-md"
+                className="absolute inset-0 -z-10 rounded-full bg-accent/18 ring-1 ring-accent/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_4px_12px_-2px_rgba(0,0,0,0.3)] backdrop-blur-md"
               />
             )}
             {label}
@@ -62,7 +62,7 @@ export function TopDock() {
       >
         <div
           data-tauri-drag-region
-          className="pointer-events-auto flex h-14 w-full items-center gap-2 rounded-full border border-white/20 bg-black/55 ps-4 pe-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_18px_60px_-20px_rgba(0,0,0,0.75)] backdrop-blur-md"
+          className="pointer-events-auto flex h-14 w-full items-center gap-2 rounded-full border border-edge/70 bg-elevated/88 ps-4 pe-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_18px_60px_-20px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
         >
           <button
             type="button"
@@ -82,7 +82,7 @@ export function TopDock() {
             )}
           </button>
 
-          <div className="mx-1 h-6 w-px shrink-0 bg-white/15" />
+          <div className="mx-1 h-6 w-px shrink-0 bg-edge/70" />
 
           <OverflowNav
             entries={navEntries}
@@ -128,10 +128,10 @@ function IconBtn({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-white/20 text-ink ring-1 ring-white/25"
-          : "text-ink-muted hover:bg-white/12 hover:text-ink"
+          ? "bg-accent/18 text-ink ring-1 ring-accent/40"
+          : "text-ink-muted hover:bg-accent/12 hover:text-ink"
       }`}
     >
       {children}

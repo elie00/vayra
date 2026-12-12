@@ -94,7 +94,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
       data-scrolled={scrolled ? "" : undefined}
       className={`fixed inset-x-0 top-0 ${onPicker || connecting ? "z-[130]" : "z-[55]"} ${
         onPicker ? "pointer-events-none " : ""
-      }${quietDesktopHeader ? "h-16" : "h-20"} transition-[background-color,backdrop-filter,box-shadow] duration-200 ${
+      }${quietDesktopHeader ? "h-16" : "h-20"} transition-opacity duration-200 ${
         scrolled ? "vayra-topbar-scrolled" : ""
       }`}
     >
@@ -116,7 +116,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
               onClick={toggleNavDrawer}
               aria-label={t("Open menu")}
               data-tauri-drag-region="false"
-              className="vayra-chrome-pill h-9 w-9 shrink-0"
+              className="vayra-chrome-pill h-9 w-9 shrink-0 focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Menu size={18} strokeWidth={2} />
             </button>
@@ -126,7 +126,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
               type="button"
               onClick={() => setView("home")}
               aria-label={t("common.back")}
-              className="vayra-chrome-pill h-9 shrink-0 gap-2 ps-3 pe-4 text-[13px] font-medium"
+              className="vayra-chrome-pill h-9 shrink-0 gap-2 ps-3 pe-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon" />
               {t("common.back")}
@@ -161,7 +161,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
           {IS_TAURI && !settings.useNativeTitleBar && !isMacDesktop() && (
             <div
               data-tauri-drag-region="false"
-              className="pointer-events-auto ms-1 inline-flex items-center gap-0.5 rounded-full border border-edge-soft/75 bg-surface/85 p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+              className="pointer-events-auto ms-1 inline-flex items-center gap-0.5 rounded-full border border-edge/70 bg-white/[0.08] p-0.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl"
             >
               <Control
                 label={t("chrome.minimize")}
@@ -251,11 +251,13 @@ export function TogetherButton({
   const idleChrome =
     variant === "ghost"
       ? `rounded-full border border-transparent ${
-          live ? "text-ink hover:bg-white/12" : "text-ink-muted hover:bg-white/12 hover:text-ink"
+          live
+            ? "bg-accent/14 text-ink ring-1 ring-inset ring-accent/35 hover:bg-accent/20"
+            : "text-ink-muted hover:bg-white/12 hover:text-ink"
         }`
-      : `vayra-chrome-pill ${live ? "border-edge text-ink" : ""}`;
+      : `vayra-chrome-pill ${live ? "border-accent/40 bg-accent/14 text-ink ring-1 ring-inset ring-accent/30" : ""}`;
   const chrome = modalOpen
-    ? `z-[51] harbor-together-surface border border-edge text-ink ${
+    ? `z-[51] harbor-together-surface border border-edge/70 text-ink ${
         above ? "rounded-t-none rounded-b-lg border-t-0" : "rounded-b-none rounded-t-lg border-b-0"
       }`
     : idleChrome;
@@ -266,7 +268,7 @@ export function TogetherButton({
         type="button"
         aria-label={t("chrome.watchTogether")}
         onClick={() => (modalOpen ? closeModal() : openModal())}
-        className={`relative flex items-center transition-colors duration-150 ${modalOpen && !above ? "harbor-wt-tab" : ""} ${sizing} ${chrome}`}
+        className={`relative flex items-center transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 ${modalOpen && !above ? "harbor-wt-tab" : ""} ${sizing} ${chrome}`}
       >
         {live ? (
           <>
@@ -315,7 +317,7 @@ export function TogetherButton({
             </div>
           </>
         ) : (
-          <Users size={16} strokeWidth={1.9} />
+          <Users size={16} strokeWidth={1.9} className="text-ink" />
         )}
       </button>
       {modalOpen && (
@@ -352,11 +354,11 @@ function SearchPill() {
       data-tauri-drag-region="false"
       aria-keyshortcuts={os === "mac" ? "Meta+F" : os === "windows" ? "Control+F" : undefined}
       onClick={() => setOpen(true)}
-      className="flex h-10 w-full items-center gap-3 rounded-full border border-edge-soft/75 bg-surface/85 px-4.5 text-start opacity-95 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-[opacity,background-color,border-color] duration-200 hover:border-edge hover:bg-elevated hover:opacity-100"
+      className="flex h-10 w-full items-center gap-3 rounded-full border border-edge/70 bg-white/[0.08] px-4.5 text-start opacity-95 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-[opacity,background-color,border-color] duration-200 hover:border-edge hover:bg-white/[0.14] hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <Search size={15} strokeWidth={1.85} className="text-ink-subtle" />
-      <span className="flex-1 truncate text-[13.5px] text-ink-subtle">{t("search.placeholder")}</span>
-      <kbd className="hidden shrink-0 rounded-md border border-edge-soft bg-canvas/50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-ink-subtle sm:inline">
+      <Search size={15} strokeWidth={1.9} className="text-ink" />
+      <span className="flex-1 truncate text-[13.5px] font-normal text-ink-muted">{t("search.placeholder")}</span>
+      <kbd className="hidden shrink-0 rounded-md border border-edge/70 bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-ink-muted sm:inline">
         {os === "mac" ? "⌘ F" : os === "windows" ? "Ctrl F" : formatBindingForDisplay(binding)}
       </kbd>
     </button>
@@ -383,7 +385,7 @@ function Control({
       aria-keyshortcuts={shortcut}
       title={label}
       onClick={onClick}
-      className={`flex h-8 w-9 items-center justify-center rounded-full text-ink-muted transition-[color,background-color] duration-150 ${
+      className={`flex h-8 w-9 items-center justify-center rounded-full text-ink-muted transition-[color,background-color] duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         danger ? "hover:bg-danger hover:text-white" : "hover:bg-elevated hover:text-ink"
       }`}
     >

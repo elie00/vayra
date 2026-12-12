@@ -29,7 +29,7 @@ export function BackChrome() {
     <button
       type="button"
       onClick={goBack}
-      className="vayra-chrome-pill h-9 min-w-0 max-w-[20rem] shrink-0 gap-2 ps-3 pe-4 text-[13px] font-medium"
+      className="vayra-chrome-pill h-9 min-w-0 max-w-[20rem] shrink-0 gap-2 ps-3 pe-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon shrink-0" />
       <span className="truncate">{label}</span>

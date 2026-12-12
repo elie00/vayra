@@ -46,7 +46,7 @@ export function FloatingTop() {
           type="button"
           onClick={onBack}
           aria-label={t("common.back")}
-          className="pointer-events-auto flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge-soft bg-surface ps-2.5 pe-4 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.16)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)]"
+          className="pointer-events-auto flex h-10 shrink-0 items-center gap-2 rounded-full border border-edge/70 bg-elevated/85 ps-2.5 pe-4 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.16)] backdrop-blur-xl transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)] focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <ArrowLeft size={15} strokeWidth={2.2} className="dir-icon" />
           {t("common.back")}
@@ -82,7 +82,7 @@ function PillBtn({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-surface px-3.5 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.18)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)]"
+      className="flex h-10 items-center gap-2 rounded-full border border-edge/70 bg-elevated/85 px-3.5 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.18)] backdrop-blur-xl transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)] focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {children}
     </button>
@@ -123,7 +123,7 @@ function ProfilePill({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-surface ps-1.5 pe-3 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.18)] transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)]"
+        className="flex h-10 items-center gap-2 rounded-full border border-edge/70 bg-elevated/85 ps-1.5 pe-3 text-[13px] font-semibold text-ink-muted shadow-[0_2px_8px_-4px_rgba(15,15,18,0.18)] backdrop-blur-xl transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:-translate-y-px hover:border-edge hover:text-ink hover:shadow-[0_4px_12px_-4px_rgba(15,15,18,0.22)] focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span
           className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-2"
@@ -138,8 +138,8 @@ function ProfilePill({
         <span className="hidden max-w-[9rem] truncate sm:inline">{name}</span>
       </button>
       {open && (
-        <div className="absolute end-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-edge bg-surface shadow-[0_24px_60px_-20px_rgba(15,15,18,0.35)]">
-          <div className="border-b border-edge-soft px-4 py-3">
+        <div className="absolute end-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_60px_-20px_rgba(15,15,18,0.35)] backdrop-blur-2xl">
+          <div className="border-b border-edge/70 px-4 py-3">
             <div className="text-[13.5px] font-semibold text-ink">{name}</div>
             {user?.email && (
               <div className="truncate text-[11.5px] text-ink-subtle">{user.email}</div>
@@ -201,7 +201,7 @@ function MenuRow({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13.5px] font-medium transition-colors hover:bg-raised ${active ? "text-ink" : "text-ink-muted hover:text-ink"} ${separator ? "border-t border-edge-soft" : ""}`}
+      className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13.5px] font-medium transition-colors hover:bg-accent/12 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:text-ink"} ${separator ? "border-t border-edge/70" : ""}`}
     >
       {icon} {children}
     </button>

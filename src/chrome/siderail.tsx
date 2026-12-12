@@ -29,7 +29,7 @@ export function SideRail() {
     <>
       <aside
         aria-hidden={chromeHidden}
-        className={`relative z-[60] flex shrink-0 flex-col border-e border-edge-soft bg-canvas/40 transition-[opacity,width] duration-300 ${
+        className={`relative z-[60] flex shrink-0 flex-col bg-surface/60 transition-[opacity,width] duration-300 ${
           collapsed ? "w-[68px]" : "w-[200px]"
         } ${chromeHidden ? "pointer-events-none opacity-0" : "opacity-100"}`}
       >
@@ -95,7 +95,7 @@ export function SideRail() {
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label={t("common.search")}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated/50 hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated/50 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Search size={15} strokeWidth={1.8} />
             </button>
@@ -134,7 +134,7 @@ function RailItem({
       aria-current={active ? "page" : undefined}
       aria-label={translated}
       title={collapsed ? translated : undefined}
-      className={`group relative flex h-10 items-center text-[16px] tracking-tight transition-colors ${
+      className={`group relative flex h-10 items-center text-[16px] tracking-tight transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         collapsed ? "justify-center px-2" : "ps-7 pe-3 text-start"
       } ${active ? "text-accent" : "text-ink-muted hover:text-ink"}`}
       style={{ fontFamily: "var(--font-display)" }}

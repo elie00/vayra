@@ -148,7 +148,7 @@ function Station({
       aria-current={active ? "page" : undefined}
       aria-label={gated ? t("chrome.lockedRequiresPin", { label }) : label}
       title={gated ? t("chrome.lockedShort", { label }) : label}
-      className="group relative z-10 flex h-[52px] w-full items-center"
+      className="group relative z-10 flex h-[52px] w-full items-center focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span className="flex w-[78px] shrink-0 items-center justify-center">
         <span

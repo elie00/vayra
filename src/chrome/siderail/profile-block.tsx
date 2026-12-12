@@ -35,10 +35,10 @@ export function ProfileBlock({ onOpenSettings }: { onOpenSettings: () => void })
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-elevated/50"
+        className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-start transition-colors hover:bg-elevated/50 focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-edge-soft"
+          className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-edge/70"
           style={{ background: color }}
         >
           {avatar ? (
@@ -55,8 +55,8 @@ export function ProfileBlock({ onOpenSettings }: { onOpenSettings: () => void })
         <span className="truncate text-[13px] text-ink">{name}</span>
       </button>
       {open && (
-        <div className="absolute bottom-full start-0 end-0 mb-2 overflow-hidden rounded-xl border border-edge bg-[#1a1d28] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)]">
-          <div className="border-b border-white/10 px-4 py-3">
+        <div className="absolute bottom-full start-0 end-0 mb-2 overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
+          <div className="border-b border-edge/70 px-4 py-3">
             <div className="text-[13px] font-semibold text-ink">{name}</div>
             {user?.email && (
               <div className="truncate text-[11.5px] text-ink-subtle">{user.email}</div>
@@ -69,7 +69,7 @@ export function ProfileBlock({ onOpenSettings }: { onOpenSettings: () => void })
                 openSettings("account");
                 setOpen(false);
               }}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Pencil size={13} strokeWidth={2.2} /> {t("Edit profile")}
             </button>
@@ -79,7 +79,7 @@ export function ProfileBlock({ onOpenSettings }: { onOpenSettings: () => void })
                 onOpenSettings();
                 setOpen(false);
               }}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <SettingsIcon size={13} strokeWidth={2.2} /> {t("nav.settings")}
             </button>
@@ -90,7 +90,7 @@ export function ProfileBlock({ onOpenSettings }: { onOpenSettings: () => void })
                   void signOut();
                   setOpen(false);
                 }}
-                className="flex items-center gap-2.5 border-t border-white/10 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+                className="flex items-center gap-2.5 border-t border-edge/70 px-4 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <LogOut size={13} strokeWidth={2.2} /> {t("Sign out")}
               </button>

@@ -187,7 +187,7 @@ function RoyalProfileMenu({
 
   const name =
     activeProfile?.name ?? user?.email?.split("@")[0] ?? t("profile.fallback");
-  const color = activeProfile?.color ?? "#a8aaad";
+  const color = activeProfile?.color ?? "#ffffff";
   const avatarSrc = activeProfile?.avatar ?? settings.harborAvatar ?? null;
   const dismiss = (run: () => void) => {
     setOpen(false);
@@ -201,7 +201,7 @@ function RoyalProfileMenu({
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-md border border-transparent ps-1 pe-2.5 text-[13px] font-medium text-ink-muted transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--color-accent)_30%,transparent)] hover:text-ink"
+        className="flex h-9 items-center gap-2 rounded-md border border-transparent ps-1 pe-2.5 text-[13px] font-medium text-ink-muted transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--color-accent)_30%,transparent)] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span
           className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[color-mix(in_srgb,var(--color-accent)_40%,transparent)]"
@@ -216,8 +216,8 @@ function RoyalProfileMenu({
         <span className="hidden max-w-[8rem] truncate md:inline">{name}</span>
       </button>
       {open && (
-        <div className="harbor-royal-menu absolute end-0 top-[calc(100%+10px)] z-40 w-60 overflow-hidden rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_24%,var(--color-edge))] bg-canvas/95 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-          <div className="border-b border-edge-soft px-4 py-3">
+        <div className="harbor-royal-menu absolute end-0 top-[calc(100%+10px)] z-40 w-60 overflow-hidden rounded-[10px] border border-[color-mix(in_srgb,var(--color-accent)_24%,var(--color-edge))] bg-elevated/95 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
+          <div className="border-b border-edge/70 px-4 py-3">
             <div
               className="text-[14px] leading-tight text-ink"
               style={{ fontFamily: "var(--font-display)" }}
@@ -267,9 +267,9 @@ function MenuItem({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] transition-colors hover:bg-elevated hover:text-ink ${
-        bordered ? "mt-1 border-t border-edge-soft pt-3" : ""
-      } ${active ? "text-accent" : "text-ink-muted"}`}
+      className={`flex items-center gap-2.5 px-4 py-2.5 text-start text-[13px] transition-colors hover:bg-accent/14 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        bordered ? "mt-1 border-t border-edge/70 pt-3" : ""
+      } ${active ? "bg-accent/10 font-semibold text-accent" : "text-ink-muted"}`}
     >
       {children}
     </button>
