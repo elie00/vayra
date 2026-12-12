@@ -382,9 +382,9 @@ function LeagueChip({
         onClick();
       }}
       aria-pressed={active}
-      className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full border ps-2 pe-4 type-footnote font-medium transition-colors active:scale-95 ${
+      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border ps-2 pe-4 type-footnote font-medium transition-colors active:scale-95 ${
         active
-          ? "border-transparent bg-ink text-canvas"
+          ? "border-accent/45 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
           : "border-edge-soft/60 bg-elevated text-ink-muted"
       }`}
     >

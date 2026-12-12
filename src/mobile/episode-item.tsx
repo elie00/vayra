@@ -48,18 +48,18 @@ export function MobileEpisodeItem({
         >
           <Poster src={still} seed={seed} ratio="landscape" lazy onError={onStillError} />
           <span aria-hidden className="absolute inset-0 flex items-center justify-center">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/25 backdrop-blur-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-md">
               <Play size={15} fill="currentColor" className="ms-0.5" />
             </span>
           </span>
           {watched && (
-            <span className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/65 text-white ring-1 ring-white/20">
+            <span className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white ring-1 ring-white/20 backdrop-blur-sm">
               <Check size={11} strokeWidth={3} />
             </span>
           )}
           {progress > 0.01 && (
-            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-black/55">
-              <span className="block h-full bg-accent" style={{ width: `${Math.max(2, progress * 100)}%` }} />
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-black/55">
+              <span className="block h-full rounded-e-full bg-white" style={{ width: `${Math.max(2, progress * 100)}%` }} />
             </span>
           )}
         </button>

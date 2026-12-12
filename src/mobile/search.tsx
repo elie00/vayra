@@ -53,10 +53,10 @@ export function MobileSearch() {
   const nothing = outcome === "no-match" && titles.length === 0 && people.length === 0;
 
   return createPortal(
-    <div role="region" aria-label={t("Search")} className="vayra-search fixed inset-0 z-[200] flex flex-col bg-canvas">
+    <div role="region" aria-label={t("Search")} className="vayra-search fixed inset-0 z-[200] flex flex-col [background:var(--vayra-canvas-bg,var(--color-canvas))]">
       <div className="shrink-0 pt-[var(--harbor-status-bar,1.75rem)]">
         <div className="flex h-[72px] items-center px-4">
-          <label data-search-field className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-raised ps-4 pe-2">
+          <label data-search-field className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full border border-edge-soft/70 bg-ink/[0.08] ps-4 pe-2 backdrop-blur-md transition-colors focus-within:border-accent/60">
             <Search size={18} strokeWidth={2} className="shrink-0 text-ink-subtle" />
             <input
               ref={inputRef}
@@ -114,7 +114,7 @@ export function MobileSearch() {
                         haptic("tick");
                         clearRecent();
                       }}
-                      className="-me-2 flex min-h-10 shrink-0 items-center rounded-full px-2 whitespace-nowrap type-caption font-medium text-ink-subtle active:bg-elevated active:text-ink"
+                      className="-me-2 flex min-h-11 shrink-0 items-center rounded-full px-2 whitespace-nowrap type-caption font-medium text-ink-subtle active:bg-elevated active:text-ink"
                     >
                       {t("Clear history")}
                     </button>
@@ -178,7 +178,7 @@ export function MobileSearch() {
                     retry();
                     inputRef.current?.focus();
                   }}
-                  className="h-12 rounded-full bg-raised px-5 type-callout font-medium text-ink active:bg-elevated"
+                  className="h-12 rounded-full bg-ink/[0.10] px-5 type-callout font-medium text-ink active:bg-elevated"
                 >
                   {t("Retry search")}
                 </button>
@@ -281,7 +281,7 @@ function PosterRail({ title, items, onPick }: { title: string; items: Meta[]; on
             type="button"
             onClick={() => onPick(m)}
             aria-label={m.name}
-            className="relative aspect-[2/3] w-[44%] shrink-0 snap-start overflow-hidden rounded-lg bg-elevated transition-transform active:scale-[0.97]"
+            className="relative aspect-[2/3] w-[44%] shrink-0 snap-start overflow-hidden rounded-lg bg-elevated ring-1 ring-[var(--cinema-rule)] transition-transform active:scale-[0.97]"
           >
             <img src={m.poster} alt="" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
           </button>
@@ -294,7 +294,7 @@ function PosterRail({ title, items, onPick }: { title: string; items: Meta[]; on
 function PosterTile({ meta, onPick }: { meta: Meta; onPick: (meta: Meta) => void }) {
   return (
     <button type="button" onClick={() => onPick(meta)} className="flex min-w-0 flex-col gap-1.5 text-start transition-transform active:scale-[0.97]">
-      <span className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-elevated">
+      <span className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-elevated ring-1 ring-[var(--cinema-rule)]">
         {meta.poster ? (
           <img src={meta.poster} alt="" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : (

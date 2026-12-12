@@ -25,8 +25,10 @@ export function MobileTogetherButton() {
       type="button"
       onClick={openModal}
       aria-label={t("chrome.watchTogether")}
-      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge-soft/60 transition-colors ${
-        live ? "bg-elevated text-ink" : "bg-elevated/80 text-ink-muted opacity-80"
+      className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+        live
+          ? "border-accent/45 bg-accent/16 text-accent"
+          : "border-edge-soft/60 bg-ink/[0.08] text-ink-muted opacity-80"
       }`}
     >
       <Users size={17} strokeWidth={1.9} />
@@ -109,14 +111,14 @@ export function MobileTogetherSheet() {
         role="dialog"
         aria-modal="true"
         aria-label={t("Rooms")}
-        className="vayra-sheet harbor-together-surface absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-3rem)] min-h-[55dvh] flex-col rounded-t-3xl ring-1 ring-edge-soft/70 shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)]"
+        className="vayra-sheet harbor-together-surface absolute inset-x-0 bottom-0 flex max-h-[calc(100dvh-3rem)] min-h-[55dvh] flex-col rounded-t-3xl bg-elevated/95 ring-1 ring-[var(--cinema-rule)] shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
       >
         {/* Drag handle */}
         <button
           type="button"
           onClick={closeModal}
           aria-label={t("Drag down to close")}
-          className="flex shrink-0 justify-center pb-1 pt-3"
+          className="flex min-h-11 shrink-0 items-center justify-center pb-1 pt-3"
         >
           <span className="h-1.5 w-11 rounded-full bg-ink-subtle/40" />
         </button>

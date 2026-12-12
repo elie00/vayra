@@ -65,7 +65,7 @@ export function MetaPreviewSheet() {
         role="dialog"
         aria-modal="true"
         aria-label={meta.name}
-        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-[1.75rem] bg-elevated shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgb(255_255_255/0.06)]"
+        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[80dvh] flex-col rounded-t-[1.75rem] bg-elevated/95 ring-1 ring-[var(--cinema-rule)] shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
       >
         <div aria-hidden className="flex shrink-0 justify-center pb-1 pt-2.5">
           <span className="h-1 w-8 rounded-full bg-ink-subtle/40" />
@@ -78,7 +78,7 @@ export function MetaPreviewSheet() {
               <img
                 src={meta.poster}
                 alt=""
-                className="aspect-[2/3] w-[5.5rem] shrink-0 rounded-lg object-cover ring-1 ring-white/8"
+                className="aspect-[2/3] w-[5.5rem] shrink-0 rounded-lg object-cover ring-1 ring-[var(--cinema-rule)]"
               />
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-0.5">
@@ -95,7 +95,7 @@ export function MetaPreviewSheet() {
               aria-label={t("common.close")}
               className="group absolute end-2 top-3 flex h-12 w-12 items-center justify-center"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-ink-muted transition-transform duration-150 group-active:scale-90">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink/[0.10] text-ink-muted transition-transform duration-150 group-active:scale-90">
                 <X size={16} strokeWidth={2.4} />
               </span>
             </button>
@@ -133,7 +133,7 @@ export function MetaPreviewSheet() {
           <button
             type="button"
             onClick={details}
-            className="mt-5 flex w-full items-center gap-3 border-t border-white/8 py-3.5 text-start type-callout font-medium text-ink transition-opacity active:opacity-60"
+            className="mt-5 flex min-h-11 w-full items-center gap-3 border-t border-[var(--cinema-rule)] py-3.5 text-start type-callout font-medium text-ink transition-opacity active:opacity-60"
           >
             <Info size={18} strokeWidth={2} className="text-ink-muted" />
             <span className="flex-1">{t("Details & more")}</span>
@@ -200,7 +200,11 @@ function RoundAction({
     >
       <span
         className={`flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-150 ease-out group-active:scale-90 ${
-          primary ? "bg-ink text-canvas" : "bg-raised text-ink"
+          primary
+            ? "bg-ink text-canvas"
+            : pressed
+              ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/40"
+              : "bg-ink/[0.10] text-ink"
         }`}
       >
         {children}

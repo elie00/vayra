@@ -1,10 +1,13 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import "@/styles/mobile.css";
-import { Bookmark, Home, Menu, Search, X } from "lucide-react";
-import { ProfileChip } from "@/chrome/sidebar/profile-chip";
+import { Home, Menu, Search, X } from "lucide-react";
+import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
+import { useActiveDownloadCount } from "@/lib/download/downloads-store";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
+import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
+import { useSettings } from "@/lib/settings";
 import { useView, type View } from "@/lib/view";
 import { haptic } from "@/mobile/haptics";
 import { MacNowPlayingBar, MacRemoteSheet } from "@/mobile/mac-now-playing";
@@ -38,7 +41,7 @@ export function usePlusOpen(): boolean {
   );
 }
 
-type TabId = "home" | "mylist" | "search" | "menu";
+type TabId = "home" | "profile" | "search" | "menu";
 
 // Material 3 hides the navigation bar while content scrolls down and brings it
 // back on the way up, so the screen stays free. Scroll events don't bubble, so
@@ -69,10 +72,21 @@ export function MobileShell() {
   const t = useT();
   const { topKind, setView, player } = useView();
   const { open: searchOpen, setOpen: setSearchOpen } = useSearch();
+  const { activeProfile } = useProfiles();
+  const { settings } = useSettings();
+  const activeDownloads = useActiveDownloadCount();
   const menuOpen = usePlusOpen();
   // The tab bar shows everywhere except the fullscreen playback contexts.
   const hidden = !!player || topKind === "picker";
-  const active: TabId | null = menuOpen ? "menu" : searchOpen ? "search" : topKind === "library" ? "mylist" : topKind === "home" ? "home" : null;
+  const active: TabId | null = menuOpen
+    ? "menu"
+    : searchOpen
+      ? "search"
+      : topKind === "library" || topKind === "stats"
+        ? "profile"
+        : topKind === "home"
+          ? "home"
+          : null;
   const scrolledAway = useHideOnScroll(`${topKind}:${searchOpen}`) && !menuOpen;
 
   const go = (tab: TabId) => {
@@ -94,7 +108,31 @@ export function MobileShell() {
 
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
     { id: "home", label: t("nav.home"), icon: <Home size={23} strokeWidth={active === "home" ? 2.4 : 1.8} fill={active === "home" ? "currentColor" : "none"} /> },
-    { id: "mylist", label: t("My list"), icon: <Bookmark size={22} strokeWidth={active === "mylist" ? 2.4 : 1.8} fill={active === "mylist" ? "currentColor" : "none"} /> },
+    {
+      id: "profile",
+      label: t("Profile"),
+      icon: (
+        <span className="relative inline-flex items-center justify-center">
+          <span
+            className={`rounded-full ${
+              active === "profile" ? "ring-2 ring-accent" : "ring-1 ring-[var(--cinema-rule)]"
+            }`}
+          >
+            <ProfileAvatar
+              profile={activeProfile}
+              fallbackAvatar={settings.harborAvatar}
+              size="xs"
+            />
+          </span>
+          {activeDownloads > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-canvas animate-pulse motion-reduce:animate-none"
+            />
+          )}
+        </span>
+      ),
+    },
     { id: "search", label: t("Search"), icon: <Search size={23} strokeWidth={active === "search" ? 2.6 : 1.8} /> },
     { id: "menu", label: t("Menu"), icon: <Menu size={23} strokeWidth={active === "menu" ? 2.6 : 1.8} /> },
   ];
@@ -129,8 +167,8 @@ export function MobileShell() {
                   }`}
                 >
                   <span
-                    className={`flex h-8 w-16 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out group-active:scale-90 ${
-                      isActive ? "bg-ink/12" : "bg-transparent"
+                    className={`flex h-8 w-16 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200 ease-out group-active:scale-90 ${
+                      isActive ? "bg-ink/[0.10] text-ink ring-1 ring-inset ring-ink/15" : "bg-transparent"
                     }`}
                   >
                     {tab.icon}
@@ -164,11 +202,9 @@ function MenuScreen() {
     { label: "nav.discover", onGo: to("discover") },
   ];
   const more: { label: string; onGo: () => void }[] = [
-    { label: "nav.downloads", onGo: to("downloads") },
     { label: "Collections", onGo: () => view.openCollections() },
     { label: "nav.calendar", onGo: to("calendar") },
     { label: "nav.playlists", onGo: to("vod") },
-    { label: "Stats", onGo: () => view.openStats() },
     { label: "nav.addons", onGo: to("addons") },
     { label: "nav.settings", onGo: () => view.openSettings() },
   ];
@@ -179,7 +215,7 @@ function MenuScreen() {
   // Close and the status bar's band stay above that child, so the list never
   // scrolls Close away or slides under the clock.
   return (
-    <div data-vayra-plus role="region" aria-label={t("Menu")} className="fixed inset-0 z-[200] isolate flex transform-gpu flex-col bg-canvas/90 backdrop-blur-2xl">
+    <div data-vayra-plus role="region" aria-label={t("Menu")} className="fixed inset-0 z-[200] isolate flex transform-gpu flex-col bg-canvas/92 backdrop-blur-2xl">
       <div className="shrink-0 px-6 pt-[var(--harbor-status-bar,1.75rem)]">
         <div className="-ms-3 flex h-14 items-center">
           <button
@@ -193,17 +229,14 @@ function MenuScreen() {
         </div>
       </div>
       <div className="flex min-h-0 grow basis-0 flex-col overflow-y-auto overscroll-contain px-6 pb-[calc(5rem+var(--vayra-safe-bottom))]">
-        <div className="mt-2">
-          <ProfileChip menuPlacement="below" />
-        </div>
-        <nav className="mt-4 flex flex-col">
+        <nav className="mt-2 flex flex-col">
           {sections.map((s) => (
             <MenuLink key={s.label} big onClick={() => go(s.onGo)}>
               {t(s.label)}
             </MenuLink>
           ))}
         </nav>
-        <hr className="my-4 w-2/3 border-white/15" />
+        <hr className="my-4 w-2/3 border-[var(--cinema-rule)]" />
         <nav className="flex flex-col">
           {more.map((s) => (
             <MenuLink key={s.label} muted onClick={() => go(s.onGo)}>
@@ -211,7 +244,7 @@ function MenuScreen() {
             </MenuLink>
           ))}
         </nav>
-        <hr className="my-4 w-2/3 border-white/15" />
+        <hr className="my-4 w-2/3 border-[var(--cinema-rule)]" />
         <p className="pb-1 type-caption font-semibold uppercase tracking-[0.18em] text-ink-subtle">{t("Categories")}</p>
         <nav className="flex flex-col">
           {Object.entries(MOVIE_GENRES).map(([name, id]) => (

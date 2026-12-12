@@ -37,6 +37,11 @@ html[data-os="android"][data-exo-active="1"] #root {
   background: transparent !important;
 }
 
+html[data-os="android"] :is(main.bg-canvas, [data-settings-root].bg-canvas):not([data-kids]) {
+  background: var(--vayra-canvas-bg, var(--color-canvas));
+  background-attachment: fixed;
+}
+
 html[data-os="android"] .flex-1.overflow-y-auto {
   padding-bottom: var(--harbor-tabbar);
 }
@@ -48,10 +53,10 @@ html[data-os="android"] .flex-1.overflow-y-auto {
 }
 
 .vayra-tabbar {
-  background: color-mix(in srgb, var(--color-canvas) 76%, transparent);
+  background: color-mix(in srgb, var(--color-canvas) 84%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   backdrop-filter: blur(24px) saturate(160%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 1px 0 var(--cinema-rule);
   transition: transform 260ms var(--ease-out);
 }
 .vayra-tabbar[data-hidden] {
@@ -76,6 +81,7 @@ html[data-os="android"] .flex-1.overflow-y-auto {
 }
 
 .vayra-sheet {
+  box-shadow: inset 0 1px 0 var(--cinema-rule);
   transition: transform 420ms var(--ease-drawer);
 }
 .vayra-sheet[data-dragging] {
@@ -172,14 +178,19 @@ html[data-os="android"] .flex-1.overflow-y-auto {
 }
 
 .vayra-topbar-scrolled {
-  background: color-mix(in srgb, var(--color-canvas) 84%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  backdrop-filter: blur(20px) saturate(140%);
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.05);
+  background: linear-gradient(
+    to bottom,
+    var(--vayra-top-bg, var(--color-canvas)) 0%,
+    color-mix(in srgb, var(--vayra-top-bg, var(--color-canvas)) 86%, transparent) 62%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: none;
 }
 @media (prefers-reduced-transparency: reduce) {
   .vayra-topbar-scrolled {
-    background: var(--color-canvas);
+    background: var(--vayra-top-bg, var(--color-canvas));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

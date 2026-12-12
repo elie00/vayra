@@ -52,8 +52,10 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
                 setLastSeason(meta.id, s.season);
               }}
               aria-pressed={s.season === current.season}
-              className={`shrink-0 rounded-full px-4 py-2 type-footnote font-medium transition-colors ${
-                s.season === current.season ? "bg-ink text-canvas" : "bg-elevated/60 text-ink-muted"
+              className={`min-h-11 shrink-0 rounded-full px-4 py-2 type-footnote font-medium transition-colors ${
+                s.season === current.season
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                  : "bg-elevated/60 text-ink-muted"
               }`}
             >
               {t("Season {n}", { n: s.season })}

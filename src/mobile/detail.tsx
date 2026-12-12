@@ -176,7 +176,7 @@ export function MobileDetail({
           <button
             type="button"
             onClick={onPlay}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98]"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98]"
           >
             <Play size={18} fill="currentColor" />
             {playLabel}
@@ -229,7 +229,7 @@ export function MobileDetail({
                   className={`relative shrink-0 py-3 type-callout font-semibold transition-colors ${tab === id ? "text-ink" : "text-ink-subtle"}`}
                 >
                   {/* Like streaming apps, the active tab is marked along its top edge. */}
-                  {tab === id && <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-b-full bg-ink" />}
+                  {tab === id && <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-b-full bg-accent" />}
                   {t(TAB_LABELS[id])}
                 </button>
               ))}
@@ -318,7 +318,11 @@ function RoundAction({
       aria-pressed={pressed}
       className="group flex w-16 flex-col items-center gap-1.5 type-caption font-medium text-ink-muted"
     >
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-elevated text-ink transition-transform duration-150 ease-out group-active:scale-90">
+      <span
+        className={`flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-150 ease-out group-active:scale-90 ${
+          pressed ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/40" : "bg-ink/[0.10] text-ink"
+        }`}
+      >
         {children}
       </span>
       {label}
@@ -383,8 +387,10 @@ function MobileEpisodes({
                   setActive(s.seasonNumber);
                 }}
                 aria-pressed={on}
-                className={`flex h-10 shrink-0 items-center rounded-full px-4 type-footnote font-medium transition-colors active:scale-95 ${
-                  on ? "bg-ink text-canvas" : "bg-elevated/60 text-ink-muted"
+                className={`flex h-11 shrink-0 items-center rounded-full px-4 type-footnote font-medium transition-colors active:scale-95 ${
+                  on
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                    : "bg-ink/[0.08] text-ink-muted"
                 }`}
               >
                 {t("Season {n}", { n: s.seasonNumber })}

@@ -35,7 +35,7 @@ export function OfflineMark({ className = "end-1.5 top-1.5" }: { className?: str
     <span
       role="img"
       aria-label={t("Available offline")}
-      className={`pointer-events-none absolute z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white ring-1 ring-white/15 backdrop-blur-sm ${className}`}
+      className={`pointer-events-none absolute z-10 flex h-6 w-6 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white ring-1 ring-white/20 backdrop-blur-sm ${className}`}
     >
       <ArrowDownToLine size={13} strokeWidth={2.6} />
     </span>

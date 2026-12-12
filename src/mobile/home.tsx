@@ -115,7 +115,7 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
 
   return (
     <div
-      className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl bg-elevated ring-1 ring-edge-soft/40 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.8)]"
+      className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl bg-[#0e1a26] ring-1 ring-white/12 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.8)]"
     >
       <button
         type="button"
@@ -126,11 +126,11 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
       {bg && (
         <img src={bg} alt="" decoding="async" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/40 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c141b] via-[#0c141b]/45 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-5 pb-5 text-center [&_button]:pointer-events-auto">
         {label && (
-          <span className="flex items-center gap-1.5 type-micro font-semibold uppercase tracking-[0.28em] text-ink-muted">
-            <HarborMark className="h-3.5 w-3.5" />
+          <span className="flex items-center gap-1.5 type-micro font-semibold uppercase tracking-[0.28em] text-[#bfd0df]">
+            <HarborMark className="h-3.5 w-3.5 text-white" />
             {t(label)}
           </span>
         )}
@@ -142,15 +142,15 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
             className="max-h-20 w-auto max-w-[78%] object-contain drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)]"
           />
         ) : (
-          <h2 className="font-display type-display font-medium leading-[1.05] tracking-tight text-ink" dir="auto">
+          <h2 className="font-display type-display font-semibold leading-[1.05] tracking-tight text-white" dir="auto">
             {meta.name}
           </h2>
         )}
         {tags.length > 0 && (
-          <p className="flex flex-wrap items-center justify-center gap-x-2 type-footnote text-ink-muted">
+          <p className="flex flex-wrap items-center justify-center gap-x-2 type-footnote text-[#bfd0df]">
             {tags.map((tag, i) => (
               <span key={`${tag}-${i}`} className="flex items-center gap-2">
-                {i > 0 && <span aria-hidden className="h-1 w-1 rounded-full bg-ink-subtle" />}
+                {i > 0 && <span aria-hidden className="h-1 w-1 rounded-full bg-[#a4b8ca]" />}
                 {tag}
               </span>
             ))}
@@ -164,7 +164,7 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
               if (meta.type === "movie") openPicker(meta, undefined, { autoPlay: true, resume: true });
               else openMeta(meta);
             }}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ink type-callout font-semibold text-canvas transition-transform active:scale-95"
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white type-callout font-semibold text-[#0c141b] shadow-sm transition-transform active:scale-95"
           >
             <Play size={18} fill="currentColor" />
             {t("Play")}
@@ -183,7 +183,7 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
             }}
             aria-label={inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}
             aria-pressed={inWatchlist}
-            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-edge-soft/70 bg-elevated/75 type-callout font-semibold text-ink backdrop-blur-md transition-transform active:scale-95"
+            className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.12] type-callout font-semibold text-white backdrop-blur-md transition-transform active:scale-95"
           >
             {inWatchlist ? <Check size={18} strokeWidth={2.4} /> : <Plus size={18} strokeWidth={2.2} />}
             {t("To watch")}
@@ -274,7 +274,7 @@ function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-2 px-4">
         {label && (
           <span className="flex items-center gap-1.5 type-caption font-semibold uppercase tracking-[0.24em] text-ink-muted">
-            <HarborMark className="h-3.5 w-3.5" />
+            <HarborMark className="h-3.5 w-3.5 text-accent" />
             {t(label)}
           </span>
         )}
@@ -336,7 +336,7 @@ export function MobileContinueWatching({
   void signedIn;
   const resumes =
     withLuma && luma.document.preferences.rememberActivity
-      ? [...luma.document.resumes].sort((a, b) => b.updatedAt - a.updatedAt)
+      ? [...luma.document.resumes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12)
       : [];
   const lumaIds = new Set(resumes.map((r) => (r.ref.kind === "catalog" ? r.ref.metaId : null)).filter(Boolean));
   const rest = items.filter((i) => !lumaIds.has(i._id)).slice(0, Math.max(0, 12 - resumes.length));
@@ -440,7 +440,7 @@ function ResumeCard({
         type="button"
         onClick={onOpen}
         aria-label={label ? `${title} · ${label}` : title}
-        className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-elevated transition-transform active:scale-[0.97]"
+        className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-elevated ring-1 ring-white/10 transition-transform active:scale-[0.97]"
       >
         {still ? (
           <img src={still} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -449,15 +449,18 @@ function ResumeCard({
             <Play size={22} fill="currentColor" />
           </span>
         )}
-        <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/20">
-          <span className="block h-full bg-accent" style={{ width: `${progress * 100}%` }} />
-        </span>
         {offline && <OfflineMark />}
       </button>
+      <div className="mx-auto h-[3px] w-[68%] overflow-hidden rounded-full bg-ink/20" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+          style={{ width: `${progress * 100}%` }}
+        />
+      </div>
       <div className="flex min-w-0 items-start gap-1">
         <div className="min-w-0 flex-1">
-          <p className="truncate type-footnote font-medium text-ink">{title}</p>
-          {label && <p className="type-caption text-ink-subtle">{label}</p>}
+          <p className="truncate type-footnote font-semibold text-ink">{title}</p>
+          {label && <p className="type-caption tabular-nums text-ink-subtle">{label}</p>}
         </div>
         <button
           type="button"

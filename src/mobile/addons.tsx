@@ -88,7 +88,7 @@ export function MobileAddons({
           <p className="type-callout leading-snug text-ink-muted">{t("Addons tell VAYRA where to find what you play, subtitles and catalogs.")}</p>
         </div>
 
-        <div role="tablist" className="flex gap-1 rounded-full bg-elevated p-1">
+        <div role="tablist" className="flex gap-1 rounded-full bg-ink/[0.08] p-1">
           {(["recommended", "installed"] as const).map((id) => (
             <button
               key={id}
@@ -100,7 +100,9 @@ export function MobileAddons({
                 setTab(id);
               }}
               className={`flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full type-callout font-semibold transition-colors ${
-                tab === id ? "bg-ink text-canvas" : "text-ink-muted"
+                tab === id
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                  : "text-ink-muted"
               }`}
             >
               {id === "recommended" ? t("Recommendations") : t("Installed addons")}
@@ -111,7 +113,7 @@ export function MobileAddons({
 
         <MacAddonsImport />
 
-        <label data-search-field className="flex h-12 items-center gap-2.5 rounded-full bg-raised ps-4 pe-1.5">
+        <label data-search-field className="flex h-12 items-center gap-2.5 rounded-full border border-edge-soft/60 bg-ink/[0.08] ps-4 pe-1.5">
           {link ? <Link2 size={18} className="shrink-0 text-ink-subtle" /> : <Search size={18} className="shrink-0 text-ink-subtle" />}
           <input
             type="search"
@@ -132,7 +134,7 @@ export function MobileAddons({
               type="button"
               onClick={() => setQuery("")}
               aria-label={t("Clear")}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-subtle active:bg-elevated"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-subtle active:bg-elevated"
             >
               <X size={16} strokeWidth={2.4} />
             </button>
@@ -179,7 +181,7 @@ function ReadyCard({ sources, loading }: { sources: number; loading: boolean }) 
   if (sources > 0) {
     return (
       <p className="flex items-center gap-2 type-footnote font-medium text-ink-muted">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-success/20 text-success">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/18 text-accent">
           <Check size={12} strokeWidth={3} />
         </span>
         {sources === 1 ? t("1 playback source ready") : t("{count} playback sources ready", { count: sources })}
@@ -251,7 +253,7 @@ function AddonRow({ r, onOpen, action }: { r: ResolvedAddon; onOpen: (id: string
           {tags.length > 0 && (
             <span className="flex flex-wrap gap-1">
               {tags.map((tag) => (
-                <span key={tag} className="rounded-full bg-raised px-2 py-0.5 type-micro font-semibold text-ink-muted">
+                <span key={tag} className="rounded-full bg-ink/[0.08] px-2 py-0.5 type-micro font-semibold text-ink-muted">
                   {t(tag)}
                 </span>
               ))}
@@ -288,7 +290,7 @@ function InstallAction({ r, onInstall }: { r: ResolvedAddon; onInstall: (r: Reso
           setBusy(false);
         }
       }}
-      className="flex h-10 min-w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-ink px-4 type-footnote font-semibold text-canvas transition-transform active:scale-95 disabled:opacity-60"
+      className="flex h-11 min-w-[4.75rem] shrink-0 items-center justify-center rounded-full bg-ink px-4 type-footnote font-semibold text-canvas transition-transform active:scale-95 disabled:opacity-60"
     >
       {busy ? <Loader2 size={15} className="animate-spin" /> : t("Install")}
     </button>
@@ -323,13 +325,18 @@ function InstalledActions({ r, onManage }: { r: ResolvedAddon; onManage: (r: Res
           setAddonEnabled(r.transportUrl, next);
           window.dispatchEvent(new CustomEvent("vayra:addons-changed", { detail: { id: idOf(r), enabled: next } }));
         }}
-        className={`relative h-7 w-12 rounded-full transition-colors duration-200 ${enabled ? "bg-accent" : "bg-raised"}`}
+        className="flex min-h-11 items-center justify-center"
       >
         <span
-          className={`absolute start-0 top-0.5 h-6 w-6 rounded-full bg-ink shadow transition-transform duration-200 ease-out ${
-            enabled ? "translate-x-[22px]" : "translate-x-0.5"
-          }`}
-        />
+          aria-hidden="true"
+          className={`relative block h-7 w-12 rounded-full transition-colors duration-200 ${enabled ? "bg-accent" : "bg-raised"}`}
+        >
+          <span
+            className={`absolute start-0 top-0.5 h-6 w-6 rounded-full shadow transition-transform duration-200 ease-out ${
+              enabled ? "translate-x-[22px] bg-canvas" : "translate-x-0.5 bg-ink/85"
+            }`}
+          />
+        </span>
       </button>
     </div>
   );

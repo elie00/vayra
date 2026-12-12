@@ -48,7 +48,7 @@ export function MacNowPlayingBar() {
   const progress = state.durationSec > 0 ? Math.min(1, position / state.durationSec) : 0;
 
   return (
-    <div className="fixed inset-x-2 bottom-[calc(4.5rem+var(--vayra-safe-bottom))] z-[89] overflow-hidden rounded-2xl border border-edge-soft/60 bg-elevated/95 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+    <div className="fixed inset-x-2 bottom-[calc(4.5rem+var(--vayra-safe-bottom))] z-[89] overflow-hidden rounded-2xl border border-[var(--cinema-rule)] bg-elevated/92 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl">
       <div className="flex items-center gap-1 p-2">
         <button
           type="button"
@@ -64,8 +64,8 @@ export function MacNowPlayingBar() {
             </span>
           )}
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate type-footnote font-medium text-ink" dir="auto">{state.title}</span>
-            <span className="flex min-w-0 items-center gap-1 type-caption text-ink-subtle">
+            <span className="truncate type-footnote font-semibold text-ink" dir="auto">{state.title}</span>
+            <span className="flex min-w-0 items-center gap-1 type-caption text-ink-muted">
               <Laptop size={11} strokeWidth={2.4} className="shrink-0" />
               <span className="truncate">{mac.name}</span>
             </span>
@@ -75,13 +75,13 @@ export function MacNowPlayingBar() {
           type="button"
           onClick={() => send({ type: "command", action: playing ? "pause" : "play" })}
           aria-label={playing ? t("Pause") : t("Play")}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink transition-transform active:scale-90"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-canvas shadow-sm transition-transform active:scale-90"
         >
-          {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+          {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ms-0.5" />}
         </button>
       </div>
       <div aria-hidden className="h-0.5 bg-edge-soft">
-        <div className="h-full bg-ink" style={{ width: `${progress * 100}%` }} />
+        <div className="h-full bg-accent" style={{ width: `${progress * 100}%` }} />
       </div>
     </div>
   );
@@ -127,7 +127,7 @@ function CommitRange({
       aria-label={label}
       aria-valuetext={valueText}
       onChange={(e) => onMove(Number(e.target.value))}
-      className="h-1.5 w-full appearance-none rounded-full bg-edge-soft accent-ink"
+      className="h-1.5 w-full appearance-none rounded-full bg-edge-soft accent-accent"
     />
   );
 }
@@ -176,7 +176,7 @@ export function MacRemoteSheet() {
         role="dialog"
         aria-modal="true"
         aria-label={t("Remote for {name}", { name: mac.name })}
-        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-3xl bg-canvas ring-1 ring-edge-soft/70 shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)]"
+        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-3xl bg-canvas ring-1 ring-[var(--cinema-rule)] shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7)]"
       >
         <div aria-hidden className="flex shrink-0 justify-center pb-1 pt-3">
           <span className="h-1.5 w-11 rounded-full bg-ink-subtle/40" />
@@ -188,7 +188,7 @@ export function MacRemoteSheet() {
             )}
             <div className="flex min-w-0 flex-col gap-1">
               <h2 className="type-title-3 font-semibold leading-tight text-ink" dir="auto">{state.title}</h2>
-              <p className="flex min-w-0 items-center gap-1.5 type-footnote text-ink-subtle">
+              <p className="flex min-w-0 items-center gap-1.5 type-footnote text-ink-muted">
                 <Laptop size={13} strokeWidth={2.2} className="shrink-0" />
                 <span className="truncate">
                   {macStatusLabel(state.status, t)} · {mac.name}

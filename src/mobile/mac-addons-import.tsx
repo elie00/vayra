@@ -53,9 +53,9 @@ export function MacAddonsImport() {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-elevated p-4 ring-1 ring-edge-soft/50">
+    <section className="flex flex-col gap-3 rounded-2xl border border-edge-soft/70 bg-elevated p-4">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/16 text-accent ring-1 ring-inset ring-accent/35">
           <Laptop size={19} strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">

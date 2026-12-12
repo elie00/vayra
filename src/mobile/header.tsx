@@ -1,30 +1,26 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import { BackChrome } from "@/chrome/back-chrome";
 import { HarborMark } from "@/components/icons/harbor-mark";
-import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import { useT } from "@/lib/i18n";
-import { useActiveKid, useProfiles } from "@/lib/profiles";
-import { useSettings } from "@/lib/settings";
+import { useActiveKid } from "@/lib/profiles";
 import { useView } from "@/lib/view";
 import { MobileTogetherButton } from "@/mobile/together-sheet";
 
 // Streaming-app header for the mobile tab-level views: a small VAYRA mark on
-// the left, Watch Together and the profile, which opens the settings, on the
-// right. Search and the menu are tabs, under the thumb; the header turns solid
-// once the page scrolls under it.
+// the left, Watch Together and Settings on the right. Search, Profile and the
+// menu are tabs, under the thumb; the header turns solid once the page scrolls
+// under it.
 export function MobileHeader({ raised = false }: { raised?: boolean }) {
   const t = useT();
   const { topKind, setView, openSettings } = useView();
-  const { activeProfile } = useProfiles();
-  const { settings } = useSettings();
   const scrolled = useScrolledPast(8, topKind);
 
   return (
     <header
       data-vayra-topbar
       className={`fixed inset-x-0 top-0 ${raised ? "z-[130]" : "z-[55]"} transition-[background-color,backdrop-filter] duration-300 ${
-        scrolled ? "bg-canvas/92 backdrop-blur-xl" : "bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
+        scrolled ? "vayra-topbar-scrolled" : "bg-gradient-to-b from-[var(--vayra-top-bg,var(--color-canvas))]/80 via-[var(--vayra-top-bg,var(--color-canvas))]/30 to-transparent"
       }`}
     >
       <div className="flex h-16 items-center gap-1 ps-5 pe-2">
@@ -34,21 +30,17 @@ export function MobileHeader({ raised = false }: { raised?: boolean }) {
           aria-label={t("chrome.harborHome")}
           className="me-auto flex items-center gap-1.5 text-ink"
         >
-          <HarborMark className="h-[18px] w-[18px] shrink-0" />
+          <HarborMark className="h-[18px] w-[18px] shrink-0 text-accent" />
           <span className="font-display text-[17px] font-semibold leading-none tracking-[0.06em]">VAYRA</span>
         </button>
         <MobileTogetherButton />
-        {/* The profile, far right as in streaming apps; it opens the settings. */}
         <button
           type="button"
           onClick={() => openSettings()}
           aria-label={t("nav.settings")}
-          className="flex h-12 w-12 items-center justify-center rounded-full transition-transform active:scale-90"
+          className="flex h-12 w-12 items-center justify-center rounded-full text-ink transition-transform active:scale-90"
         >
-          {/* No profile-colour ring: a coloured circle round the icon read as Stremio. */}
-          <span className="scale-[0.8] rounded-full ring-1 ring-white/15">
-            <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} compact />
-          </span>
+          <Settings size={21} strokeWidth={1.9} />
         </button>
       </div>
     </header>
@@ -79,15 +71,15 @@ export function MobileBackBar() {
   return (
     <header
       data-vayra-topbar
-      className={`pointer-events-none fixed inset-x-0 top-0 z-[55] transition-[background-color] duration-300 ${scrolled ? "bg-canvas/92 backdrop-blur-xl" : ""}`}
+      className={`pointer-events-none fixed inset-x-0 top-0 z-[55] transition-[background-color] duration-300 ${scrolled ? "vayra-topbar-scrolled" : ""}`}
     >
       <div className="flex h-16 items-center px-2">
         <button
           type="button"
           onClick={goBack}
           aria-label={label}
-          className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full text-ink transition-[transform,background-color] active:scale-90 ${
-            scrolled ? "" : "bg-black/45 backdrop-blur-md"
+          className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full transition-[transform,background-color] active:scale-90 ${
+            scrolled ? "text-ink" : "bg-[#0e1a26]/80 text-white ring-1 ring-white/15 backdrop-blur-md"
           }`}
         >
           <ArrowLeft size={22} strokeWidth={2.2} className="dir-icon" />

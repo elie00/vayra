@@ -85,8 +85,10 @@ export function MobileDiscover({
                     setSelected(r.key);
                   }}
                   aria-pressed={on}
-                  className={`flex h-10 shrink-0 items-center rounded-full px-4 type-footnote font-medium transition-colors active:scale-95 ${
-                    on ? "bg-ink text-canvas" : "bg-elevated/60 text-ink-muted"
+                  className={`flex h-11 shrink-0 items-center rounded-full px-4 type-footnote font-medium transition-colors active:scale-95 ${
+                    on
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                      : "bg-ink/[0.08] text-ink-muted"
                   }`}
                 >
                   {t(r.title)}

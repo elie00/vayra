@@ -91,7 +91,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
 
   return (
     <div className="flex flex-col gap-6 pb-6">
-      <div className="flex h-12 items-center gap-2.5 rounded-2xl bg-elevated ps-4 pe-1.5 text-ink-subtle">
+      <div className="flex h-12 items-center gap-2.5 rounded-full border border-edge-soft/60 bg-ink/[0.08] ps-4 pe-1.5 text-ink-subtle">
         <Search size={17} className="shrink-0" aria-hidden="true" />
         <input
           type="search"
@@ -106,7 +106,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
             type="button"
             onClick={() => setQuery("")}
             aria-label={t("Clear")}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-subtle active:bg-raised"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-subtle active:bg-raised"
           >
             <X size={16} strokeWidth={2.2} />
           </button>
@@ -116,7 +116,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
         <button
           type="button"
           onClick={() => pick(MOBILE_ACCOUNT_ENTRY)}
-          className="flex items-center gap-4 rounded-2xl bg-elevated p-4 text-start active:bg-raised"
+          className="flex items-center gap-4 rounded-2xl border border-edge-soft/60 bg-elevated p-4 text-start active:bg-raised"
         >
           <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} />
           <span className="flex min-w-0 flex-1 flex-col">
@@ -129,7 +129,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
       {filteredGroups.map((group) => (
         <section key={group.heading} className="flex flex-col gap-1">
           <h2 className="px-2 pb-1 type-caption font-semibold uppercase tracking-[0.14em] text-ink-subtle">{t(group.heading)}</h2>
-          <ul className="flex flex-col overflow-hidden rounded-2xl bg-elevated">
+          <ul className="flex flex-col divide-y divide-edge-soft/45 overflow-hidden rounded-2xl border border-edge-soft/60 bg-elevated">
             {group.entries.map((entry) => (
               <li key={entry.id}>
                 <button
@@ -154,7 +154,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="flex h-10 items-center justify-center rounded-full bg-raised px-5 type-footnote font-semibold text-ink active:opacity-80"
+            className="flex h-11 items-center justify-center rounded-full bg-raised px-5 type-footnote font-semibold text-ink active:opacity-80"
           >
             {t("Clear")}
           </button>
@@ -173,7 +173,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
 export function MobileSettingsBar({ title, onBack }: { title: string; onBack: () => void }) {
   const t = useT();
   return (
-    <header className="fixed inset-x-0 top-0 z-[60] bg-canvas pt-[var(--harbor-status-bar,1.75rem)]">
+    <header className="fixed inset-x-0 top-0 z-[60] bg-[var(--vayra-top-bg,var(--color-canvas))] pt-[var(--harbor-status-bar,1.75rem)]">
       <div className="flex h-16 items-center gap-1 px-2">
         <button
           type="button"

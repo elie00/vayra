@@ -1,49 +1,132 @@
-import { useEffect, useRef, useState } from "react";
-import { Bookmark, MoreVertical, Play } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Bookmark, MoreVertical, Pencil, Play } from "lucide-react";
+import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import type { Meta } from "@/lib/cinemeta";
+import { useCira } from "@/lib/cira/provider";
 import { useContinueWatching } from "@/lib/continue-watching";
+import { useDownloads } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
+import { useProfiles } from "@/lib/profiles";
+import { useSettings } from "@/lib/settings";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import { useVayraAccount } from "@/lib/vayra-account";
 import { useView } from "@/lib/view";
 import { removeFromWatchlist } from "@/lib/watchlist";
 import type { WatchlistMerged } from "@/lib/watchlist-merge";
+import { tabAvailable } from "@/views/library/tab-availability";
 import { useWatchlistData } from "@/views/library/use-watchlist-data";
 import { haptic } from "./haptics";
 import { useSheetClose } from "./sheet-presence";
 import { useSheetDrag } from "./use-sheet-drag";
 
-// The My list tab, after HBO Max: two tabs — the watchlist (saved on this
-// device, Stremio and Trakt, merged) and Continue watching — each a list of
-// landscape stills with the title, a year or an episode, and a menu.
+const DownloadsView = lazy(() => import("@/views/downloads").then((m) => ({ default: m.DownloadsView })));
+const StatsView = lazy(() => import("@/views/stats").then((m) => ({ default: m.StatsView })));
 
-type Tab = "list" | "resume";
+// The unified mobile Profile + Library tab: compact profile header on top, then
+// horizontal tabs for My list, Continue watching, Downloads, and Stats.
+
+type Tab = "list" | "resume" | "downloads" | "stats";
 
 export function MobileMyList() {
   const t = useT();
+  const { openSettings } = useView();
+  const { activeProfile } = useProfiles();
+  const { settings } = useSettings();
+  const { user: vayraUser } = useVayraAccount();
+  const cira = useCira();
+  const downloads = useDownloads();
+  const capabilities = currentPlatformCapabilities();
+  const hasDownloadsTab = tabAvailable("downloads", capabilities);
   const [tab, setTab] = useState<Tab>("list");
 
+  const displayName =
+    activeProfile?.name ?? vayraUser?.email?.split("@")[0] ?? t("profile.fallback");
+  const subtitle = cira.me?.handle
+    ? `@${cira.me.handle}`
+    : vayraUser
+      ? t("VAYRA account")
+      : t("Local profile");
+
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "list", label: t("My list") },
+    { id: "resume", label: t("Continue Watching") },
+    ...(hasDownloadsTab
+      ? [{ id: "downloads" as const, label: t("Downloads"), count: downloads.length }]
+      : []),
+    { id: "stats", label: t("Stats") },
+  ];
+
   return (
-    <main className="flex-1 overflow-y-auto px-4 pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]">
-      <h1 className="pt-1 text-center type-title-2 font-semibold text-ink">{t("My list")}</h1>
-      <div role="tablist" className="relative mt-4 flex gap-6 border-b border-white/12">
-        {(["list", "resume"] as Tab[]).map((id) => (
+    <main className="flex-1 overflow-y-auto px-4 pb-[calc(5.5rem+var(--vayra-safe-bottom))] pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]">
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="shrink-0 rounded-full ring-1 ring-white/15">
+            <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} size="md" />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <h1 className="truncate type-title-2 font-semibold text-ink">{displayName}</h1>
+            <p className="truncate type-footnote text-ink-muted">{subtitle}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => openSettings("account")}
+          aria-label={t("Edit profile")}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink/[0.10] text-ink-muted active:bg-raised active:text-ink"
+        >
+          <Pencil size={18} strokeWidth={2} />
+        </button>
+      </div>
+      <div
+        role="tablist"
+        aria-label={t("Profile")}
+        className="relative mt-4 flex gap-5 overflow-x-auto border-b border-white/12 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.map((item) => (
           <button
-            key={id}
+            key={item.id}
             type="button"
             role="tab"
-            aria-selected={tab === id}
+            aria-selected={tab === item.id}
             onClick={() => {
               haptic("tick");
-              setTab(id);
+              setTab(item.id);
             }}
-            className={`relative pb-3 pt-1 type-callout font-semibold transition-colors ${tab === id ? "text-ink" : "text-ink-subtle"}`}
+            className={`relative inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap type-callout font-semibold transition-colors ${
+              tab === item.id ? "text-ink" : "text-ink-subtle"
+            }`}
           >
-            {id === "list" ? t("My list") : t("Continue Watching")}
-            {tab === id && <span aria-hidden className="absolute inset-x-0 -bottom-px h-[3px] rounded-t-full bg-ink" />}
+            <span>{item.label}</span>
+            {item.count != null && item.count > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 type-micro font-semibold leading-none tabular-nums ${
+                  tab === item.id ? "bg-accent/18 text-accent" : "bg-ink/[0.08] text-ink-muted"
+                }`}
+              >
+                {item.count}
+              </span>
+            )}
+            {tab === item.id && (
+              <span aria-hidden className="absolute inset-x-0 -bottom-px h-[3px] rounded-t-full bg-accent" />
+            )}
           </button>
         ))}
       </div>
-      <div className="pt-4">{tab === "list" ? <WatchlistRows /> : <ResumeRows />}</div>
+      <div className="pt-4">
+        {tab === "list" && <WatchlistRows />}
+        {tab === "resume" && <ResumeRows />}
+        {tab === "downloads" && hasDownloadsTab && (
+          <Suspense fallback={null}>
+            <DownloadsView embedded />
+          </Suspense>
+        )}
+        {tab === "stats" && (
+          <Suspense fallback={null}>
+            <StatsView active embedded />
+          </Suspense>
+        )}
+      </div>
     </main>
   );
 }
@@ -149,8 +232,8 @@ function Row({
         <span className="relative aspect-video w-[44%] shrink-0 overflow-hidden rounded-md bg-elevated">
           {still && <img src={downscale(still)} alt="" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
           {progress != null && progress > 0 && (
-            <span className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/20">
-              <span className="block h-full bg-accent" style={{ width: `${Math.min(1, progress) * 100}%` }} />
+            <span className="absolute inset-x-0 bottom-0 h-1 bg-black/55">
+              <span className="block h-full rounded-e-full bg-white" style={{ width: `${Math.min(1, progress) * 100}%` }} />
             </span>
           )}
         </span>
@@ -206,7 +289,7 @@ function ActionSheet({ title, onClose, children }: { title: string; onClose: () 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="vayra-sheet absolute inset-x-0 bottom-0 flex flex-col gap-1 rounded-t-[1.75rem] bg-elevated px-4 pb-[calc(1rem+var(--vayra-safe-bottom))] pt-2.5"
+        className="vayra-sheet absolute inset-x-0 bottom-0 flex flex-col gap-1 rounded-t-[1.75rem] bg-elevated/95 px-4 pb-[calc(1rem+var(--vayra-safe-bottom))] pt-2.5 ring-1 ring-[var(--cinema-rule)] backdrop-blur-2xl"
       >
         <div aria-hidden className="flex shrink-0 justify-center pb-2">
           <span className="h-1 w-8 rounded-full bg-ink-subtle/40" />

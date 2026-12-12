@@ -101,7 +101,7 @@ export function MobilePlayPicker({
       <section
         data-dragging={drag.offset > 0 ? "" : undefined}
         style={drag.offset > 0 ? { transform: `translateY(${drag.offset}px)` } : undefined}
-        className="vayra-sheet absolute inset-x-0 bottom-0 top-[10vh] flex flex-col rounded-t-[1.75rem] bg-canvas shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgb(255_255_255/0.06)]"
+        className="vayra-sheet absolute inset-x-0 bottom-0 top-[10vh] flex flex-col rounded-t-[1.75rem] bg-canvas/95 shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-2xl"
       >
         <div {...drag.handlers} className="flex shrink-0 touch-none justify-center pb-1 pt-2.5">
           <span className="h-1 w-8 rounded-full bg-ink-subtle/40" />
@@ -117,7 +117,7 @@ export function MobilePlayPicker({
             onClick={onRefresh}
             disabled={refreshing}
             aria-label={t("Refresh sources")}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted transition-transform active:scale-95 disabled:opacity-60"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink/[0.10] text-ink-muted transition-transform active:scale-95 disabled:opacity-60"
           >
             <RefreshCw size={17} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
           </button>
@@ -149,7 +149,7 @@ export function MobilePlayPicker({
                   type="button"
                   onClick={() => onPlay(best)}
                   disabled={resolving === best}
-                  className="flex h-12 items-center justify-center gap-2 rounded-xl bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98] disabled:opacity-70"
+                  className="flex h-12 items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98] disabled:opacity-70"
                 >
                   {resolving === best ? (
                     <Loader2 size={18} className="animate-spin" />
@@ -287,7 +287,9 @@ function QualityBadge({ quality, large = false }: { quality: SourceQuality; larg
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-lg font-bold tracking-tight ${
-        large ? "h-12 w-14 bg-ink type-callout text-canvas" : "h-10 w-12 bg-raised type-footnote text-ink"
+        large
+          ? "h-12 w-14 bg-accent/16 text-accent ring-1 ring-inset ring-accent/35 type-callout"
+          : "h-10 w-12 bg-raised type-footnote text-ink"
       }`}
     >
       {quality}
@@ -304,8 +306,10 @@ function Chip({ on, onClick, label, count }: { on: boolean; onClick: () => void;
         onClick();
       }}
       aria-pressed={on}
-      className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 type-footnote font-semibold transition-colors active:scale-95 ${
-        on ? "bg-ink text-canvas" : "border border-ink/20 text-ink"
+      className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 type-footnote font-semibold transition-colors active:scale-95 ${
+        on
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "border border-edge-soft bg-ink/[0.06] text-ink-muted"
       }`}
     >
       {label}
