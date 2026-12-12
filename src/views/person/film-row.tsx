@@ -40,7 +40,7 @@ function FilmCard({ credit, showRole }: { credit: PersonCredit; showRole: boolea
     <button
       onClick={() => openMeta(meta)}
       onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
-      className="group flex w-full min-w-0 flex-col gap-2.5 text-start"
+      className="group flex w-full min-w-0 flex-col gap-2.5 rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <Poster
         src={poster.src}

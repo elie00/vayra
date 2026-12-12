@@ -94,14 +94,14 @@ export function PlaylistForm({
                 key={k.id}
                 type="button"
                 onClick={() => setKind(k.id)}
-                className={`flex flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-start transition-colors ${
+                className={`flex flex-col items-start gap-0.5 rounded-lg border px-2.5 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   selected
-                    ? "border-ink bg-elevated text-ink"
-                    : "border-edge-soft/60 bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
+                    ? "border-accent/60 bg-accent/10 text-ink"
+                    : "border-edge/70 bg-surface/75 text-ink-muted hover:border-edge hover:text-ink"
                 }`}
               >
-                <span className="flex items-center gap-1.5 text-[11.5px] font-semibold">
-                  {k.icon}
+                <span className={`flex items-center gap-1.5 text-[11.5px] font-semibold ${selected ? "text-ink" : ""}`}>
+                  <span className={selected ? "text-accent" : ""}>{k.icon}</span>
                   {t(k.label)}
                 </span>
                 <span className="text-[10px] text-ink-subtle">{t(k.sub)}</span>
@@ -118,7 +118,7 @@ export function PlaylistForm({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t("My provider")}
-          className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 text-[13px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+          className="h-10 rounded-lg border border-edge/70 bg-surface px-3 text-[13px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         />
       </Field>
 
@@ -131,7 +131,7 @@ export function PlaylistForm({
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://...get.php?username=...&password=..."
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
           <Field label={t("EPG URL (optional)")}>
@@ -141,7 +141,7 @@ export function PlaylistForm({
               onChange={(e) => setEpgUrl(e.target.value)}
               placeholder="https://...xmltv.php?username=...&password=..."
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
         </>
@@ -156,7 +156,7 @@ export function PlaylistForm({
               onChange={(e) => setXtream((x) => ({ ...x, server: e.target.value }))}
               placeholder="https://example-iptv.com:8080"
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
           <Field label={t("Username")}>
@@ -167,7 +167,7 @@ export function PlaylistForm({
               placeholder="user12345"
               autoComplete="off"
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
           <Field label={t("Password")}>
@@ -178,7 +178,7 @@ export function PlaylistForm({
               placeholder="••••••••"
               autoComplete="new-password"
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
           <Field label={t("EPG URL (optional)")}>
@@ -188,7 +188,7 @@ export function PlaylistForm({
               onChange={(e) => setEpgUrl(e.target.value)}
               placeholder="https://...xmltv.php?username=...&password=..."
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
         </>
@@ -203,7 +203,7 @@ export function PlaylistForm({
               onChange={(e) => setEpgUrl(e.target.value)}
               placeholder="https://example.com/epg.xml"
               spellCheck={false}
-              className="h-10 rounded-lg border border-edge-soft/70 bg-canvas px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-edge focus:outline-none"
+              className="h-10 rounded-lg border border-edge/70 bg-surface px-3 font-mono text-[11.5px] text-ink placeholder:text-ink-subtle focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
           <p className="text-[11px] leading-snug text-ink-subtle">
@@ -217,14 +217,14 @@ export function PlaylistForm({
       <div className="flex items-center justify-end gap-2 pt-1">
         <button
           onClick={onCancel}
-          className="h-9 rounded-lg px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:text-ink"
+          className="mac-secondary-button h-9 rounded-lg px-3 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Cancel")}
         </button>
         <button
           disabled={!canSave}
           onClick={submit}
-          className="h-9 rounded-lg bg-ink px-3 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="mac-primary-button h-9 rounded-lg px-3 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
         >
           {submitLabel}
         </button>

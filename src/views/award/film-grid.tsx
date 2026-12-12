@@ -54,7 +54,7 @@ export function FilmGrid({
           <button
             type="button"
             onClick={onViewAll}
-            className="group flex items-center gap-2 rounded-full border border-edge-soft bg-elevated/50 px-5 py-2.5 text-[13.5px] font-semibold text-ink transition-colors hover:bg-elevated"
+            className="mac-secondary-button group rounded-full px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("View all {n} winners", { n: total })}
             <ChevronDown
@@ -98,7 +98,7 @@ function LoadMoreSentinel({
 }
 
 function PosterSkeleton() {
-  return <div className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/40" />;
+  return <div className="aspect-[2/3] animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70" />;
 }
 
 export function Header({

@@ -7,7 +7,7 @@ export type ViewMode = "home" | "grid" | "guide" | "multiview";
 export function ViewModeToggle({ mode, onChange }: { mode: ViewMode; onChange: (m: ViewMode) => void }) {
   const t = useT();
   return (
-    <div className="flex h-11 shrink-0 items-center gap-0.5 rounded-xl border border-edge-soft/55 bg-elevated p-1">
+    <div className="flex h-11 shrink-0 items-center gap-0.5 rounded-xl border border-edge/70 bg-surface/90 p-1">
       <ToggleButton
         active={mode === "home"}
         onClick={() => onChange("home")}
@@ -51,12 +51,15 @@ function ToggleButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex h-full items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors ${
-        active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
+      className={`flex h-full items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+          : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
     >
-      {icon}
+      <span className={active ? "text-accent" : undefined}>{icon}</span>
       {label}
     </button>
   );

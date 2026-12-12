@@ -56,18 +56,18 @@ export function SidePanel({
       : [];
 
   return (
-    <aside className="vayra-surface flex flex-col gap-4 self-stretch p-4 sm:p-5">
-      <div className="flex flex-col gap-2.5 border-b border-edge-soft/65 pb-3.5">
+    <aside className="vayra-surface flex flex-col gap-4 self-stretch border-edge/70 p-4 sm:p-5">
+      <div className="flex flex-col gap-2.5 border-b border-edge/60 pb-3.5">
         <div className="flex items-start justify-between gap-2.5">
           <h4 className="line-clamp-2 font-display text-[18px] font-semibold leading-tight tracking-[-0.015em] text-ink">
             {meta.name}
           </h4>
           {live.value && (
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-edge-soft/75 bg-canvas/65 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-edge/70 bg-elevated/85 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink">
               {live.isImdb ? (
                 <ImdbIcon className="h-[11px] w-auto rounded-[2px]" />
               ) : (
-                <Star className="h-[11px] w-[11px] text-info" fill="currentColor" strokeWidth={0} />
+                <Star className="h-[11px] w-[11px] text-accent" fill="currentColor" strokeWidth={0} />
               )}
               <span>{live.value}</span>
             </div>
@@ -84,7 +84,7 @@ export function SidePanel({
           <button
             type="button"
             onClick={() => onOpenLightbox({ images: lightboxImages, startIndex: 0, title: meta.name })}
-            className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border border-edge-soft/75 bg-canvas/50 px-3 py-1 text-[11.5px] font-medium text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
+            className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border border-edge/70 bg-elevated/70 px-3 py-1 text-[11.5px] font-medium text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Images size={12} strokeWidth={2} aria-hidden="true" />
             <span>{t("View stills")}</span>
@@ -110,10 +110,10 @@ export function SidePanel({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelect(idx)}
-                className={`group flex w-full items-center gap-2.5 rounded-xl border p-1.5 text-start transition-[border-color,background-color,color] duration-150 ${
+                className={`group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-start transition-[border-color,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   isActive
-                    ? "border-accent/55 bg-elevated/95 text-ink shadow-[0_6px_18px_-14px_rgba(0,0,0,0.75)]"
-                    : "border-transparent bg-transparent text-ink-muted hover:border-edge-soft/75 hover:bg-elevated/55 hover:text-ink"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                    : "border border-transparent bg-transparent text-ink-muted hover:border-edge-soft/75 hover:bg-elevated/60 hover:text-ink"
                 }`}
               >
                 <div className="relative h-10 w-[72px] shrink-0 overflow-hidden rounded-lg bg-canvas">

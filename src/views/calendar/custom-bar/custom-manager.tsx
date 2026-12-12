@@ -87,7 +87,7 @@ export function CustomManager({
   ];
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-canvas/85 p-6 backdrop-blur-md">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#0c141b]/68 p-6 backdrop-blur-md">
       <button
         type="button"
         aria-label={t("Close")}
@@ -99,9 +99,9 @@ export function CustomManager({
         role="dialog"
         aria-modal="true"
         aria-label={t("Custom calendar")}
-        className="relative z-10 flex max-h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-3xl border border-edge-soft bg-elevated shadow-[0_40px_100px_-24px_rgba(0,0,0,0.75)]"
+        className="relative z-10 flex max-h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-3xl border border-edge/70 bg-elevated shadow-[0_40px_100px_-24px_rgba(0,0,0,0.75)]"
       >
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-edge-soft px-8 py-6">
+        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-edge/60 px-8 py-6">
           <div className="flex flex-col gap-1.5">
             <h2 className="font-display text-[24px] font-medium leading-none tracking-tight text-ink">
               {t("Custom calendar")}
@@ -218,7 +218,7 @@ export function CustomManager({
           </div>
 
           <Section title={t("Track people")} count={value.trackedPeople.length}>
-            <div className="flex h-12 items-center gap-2.5 rounded-xl border border-edge bg-canvas px-4">
+            <div className="flex h-12 items-center gap-2.5 rounded-xl border border-edge/70 bg-surface px-4 focus-within:border-accent/60">
               <Search size={15} className="text-ink-subtle" strokeWidth={2} />
               <input
                 type="text"
@@ -323,7 +323,7 @@ export function CustomManager({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-11 items-center rounded-full bg-ink px-8 text-[14px] font-semibold text-canvas transition-colors hover:bg-ink/90"
+            className="mac-primary-button h-11 rounded-full px-8 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Done")}
           </button>

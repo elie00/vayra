@@ -351,7 +351,7 @@ export function HoverPreview() {
           onPointerDown={onPanelPointerDown}
           onClick={onPanelClick}
           onContextMenu={onPanelContextMenu}
-          className={`group relative cursor-pointer overflow-hidden rounded-xl bg-elevated shadow-[0_24px_60px_-20px_rgba(0,0,0,0.78)] ring-1 ring-edge-soft ${
+          className={`group relative cursor-pointer overflow-hidden rounded-xl bg-elevated shadow-[0_24px_60px_-20px_rgba(0,0,0,0.78)] ring-1 ring-edge/70 ${
             revealed && !reduced ? "animate-preview-in" : ""
           }`}
           style={{

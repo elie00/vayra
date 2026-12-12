@@ -16,9 +16,9 @@ export function streamDubSub(languages: string[] | undefined, isAnime: boolean):
 }
 
 const STYLE: Record<DubSub, string> = {
-  sub: "bg-canvas/70 text-ink-subtle ring-1 ring-edge-soft",
-  dub: "bg-accent/15 text-accent ring-1 ring-accent/35",
-  dual: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30",
+  sub: "bg-surface/85 text-ink-muted ring-1 ring-edge/70",
+  dub: "bg-accent/16 text-accent ring-1 ring-accent/35",
+  dual: "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35",
 };
 
 const LABEL: Record<DubSub, string> = { sub: "SUB", dub: "DUB", dual: "DUAL" };

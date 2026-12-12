@@ -57,9 +57,9 @@ function Pick({
       data-art={hydrated?.background || hydrated?.poster || channel.logo || ""}
       onClick={() => onPlay(channel)}
       title={channel.name}
-      className="group/p flex w-[164px] shrink-0 flex-col gap-2 text-start"
+      className="group/p flex w-[164px] shrink-0 flex-col gap-2 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div className="relative overflow-hidden rounded-lg ring-1 ring-edge-soft/40 transition-shadow duration-200 group-hover/p:ring-edge group-hover/p:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.6)]">
+      <div className="relative overflow-hidden rounded-lg ring-1 ring-edge/70 transition-shadow duration-200 group-hover/p:ring-accent/55 group-hover/p:shadow-[0_8px_24px_-10px_rgba(0,0,0,0.6)]">
         <Poster
           src={poster.src}
           onError={poster.onError}
@@ -67,8 +67,8 @@ function Pick({
           ratio="portrait"
           className="harbor-card-ring rounded-lg shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4)]"
         />
-        <div className="absolute inset-0 flex items-center justify-center bg-canvas/0 opacity-0 transition-[background-color,border-color,color,opacity,box-shadow] duration-200 group-hover/p:bg-canvas/35 group-hover/p:opacity-100">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-canvas shadow-[0_4px_14px_rgba(0,0,0,0.4)]">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#0c141b]/0 opacity-0 transition-[background-color,border-color,color,opacity,box-shadow] duration-200 group-hover/p:bg-[#0c141b]/45 group-hover/p:opacity-100">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
             <Play size={17} fill="currentColor" />
           </span>
         </div>

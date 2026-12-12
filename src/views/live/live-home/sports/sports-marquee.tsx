@@ -56,9 +56,10 @@ export function SportsMarquee({
             )}
           </div>
           <button
+            type="button"
             onClick={() => setShowCustomize(true)}
             title={t("sports.customize")}
-            className="flex items-center gap-1.5 rounded-full border border-edge-soft/50 bg-elevated px-2.5 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+            className="flex items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-2.5 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Settings2 size={13} />
             <span>{t("sports.customize")}</span>
@@ -88,7 +89,7 @@ export function SportsMarquee({
             ))}
           </div>
         ) : (
-          <div className="flex h-[60px] items-center rounded-xl border border-edge-soft/45 bg-elevated/40 px-5 text-[13px] text-ink-subtle">
+          <div className="flex h-[60px] items-center rounded-xl border border-edge/70 bg-surface/60 px-5 text-[13px] text-ink-subtle">
             {t("No live or upcoming games right now.")}
           </div>
         )}
@@ -120,11 +121,12 @@ function LeagueChip({
   const [err, setErr] = useState(false);
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border ps-1.5 pe-3.5 text-[12.5px] font-medium transition-colors ${
+      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "border-transparent bg-ink text-canvas"
-          : "border-edge-soft/60 bg-elevated text-ink-muted hover:border-edge hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+          : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
       }`}
     >
       {logo && !err ? (

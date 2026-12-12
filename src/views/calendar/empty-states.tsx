@@ -16,8 +16,10 @@ function EmptyShell({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge-soft bg-canvas/30 px-8 py-16 text-center">
-      <CalendarIcon size={28} strokeWidth={1.6} className="text-ink-subtle" />
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge/70 bg-surface/60 px-8 py-16 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/25 bg-accent/12 text-accent">
+        <CalendarIcon size={24} strokeWidth={1.7} />
+      </span>
       <h2 className="text-[16px] font-semibold text-ink">{heading}</h2>
       <p className="max-w-md text-[13.5px] leading-relaxed text-ink-muted">{body}</p>
       {action}
@@ -28,8 +30,9 @@ function EmptyShell({
 function ActionButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="mt-1 rounded-full bg-ink px-5 py-2 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90"
+      className="mac-primary-button mt-1 rounded-full px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {children}
     </button>
@@ -122,9 +125,9 @@ export function EmptyState({
 export function ErrorState({ message }: { message: string }) {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-rose-300/30 bg-rose-400/[0.06] px-8 py-14 text-center">
-      <p className="text-[14px] font-semibold text-rose-100">{t("Couldn't load the calendar")}</p>
-      <p className="text-[12.5px] text-rose-100/85">{message}</p>
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-danger/35 bg-danger/10 px-8 py-14 text-center">
+      <p className="text-[14px] font-semibold text-danger">{t("Couldn't load the calendar")}</p>
+      <p className="text-[12.5px] text-ink-muted">{message}</p>
     </div>
   );
 }

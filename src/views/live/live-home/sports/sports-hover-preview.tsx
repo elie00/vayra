@@ -90,7 +90,7 @@ function PreviewPortal({
 
   return createPortal(
     <div
-      className="pointer-events-none fixed z-[9999] flex w-[300px] -translate-x-1/2 -translate-y-[calc(100%+12px)] flex-col gap-3 overflow-hidden rounded-xl bg-elevated p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.78)] ring-1 ring-edge-soft animate-preview-in"
+      className="pointer-events-none fixed z-[9999] flex w-[300px] -translate-x-1/2 -translate-y-[calc(100%+12px)] flex-col gap-3 overflow-hidden rounded-xl bg-elevated p-4 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.78)] ring-1 ring-edge/70 animate-preview-in"
       style={{ top: pos.top, left: pos.left, transformOrigin: "bottom" }}
     >
       <div className="flex items-center justify-between">
@@ -114,7 +114,7 @@ function PreviewPortal({
 
       {loading && (
         <div className="flex h-12 items-center justify-center">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink-subtle border-t-transparent" />
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
         </div>
       )}
 

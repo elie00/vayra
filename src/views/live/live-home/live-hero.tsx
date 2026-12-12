@@ -61,7 +61,7 @@ export function LiveHero({
   return (
     <section
       onClick={() => onPlay(channel)}
-      className="group relative h-[420px] min-w-0 flex-1 cursor-pointer overflow-hidden rounded-lg bg-canvas"
+      className="group relative h-[420px] min-w-0 flex-1 cursor-pointer overflow-hidden rounded-lg bg-[#0c141b] ring-1 ring-edge/50"
       style={{ isolation: "isolate" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -89,8 +89,8 @@ export function LiveHero({
           />
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-canvas/65 via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/92 via-[#0c141b]/40 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0c141b]/70 via-transparent to-transparent" />
 
       {channel.logo && <ChannelBug logo={channel.logo} />}
 
@@ -104,20 +104,20 @@ export function LiveHero({
             {t("Live")}
           </span>
           {left && (
-            <span className="flex items-center gap-1.5 text-ink">
+            <span className="flex items-center gap-1.5 text-white/90">
               <RotateCcw size={14} strokeWidth={2.4} />
               {left}
             </span>
           )}
         </div>
-        <h2 className="max-w-[88%] font-display text-[40px] font-semibold leading-[1.04] tracking-tight text-ink line-clamp-2">
+        <h2 className="max-w-[88%] font-display text-[40px] font-semibold leading-[1.04] tracking-tight text-white line-clamp-2">
           {title}
         </h2>
-        {meta && <div className="text-[14px] font-medium text-ink-muted">{meta}</div>}
+        {meta && <div className="text-[14px] font-medium text-white/75">{meta}</div>}
       </div>
 
       {progress != null && (
-        <div className="absolute inset-x-0 bottom-0 h-[5px] bg-black/35">
+        <div className="absolute inset-x-0 bottom-0 h-[5px] bg-black/55">
           <div className="h-full bg-danger" style={{ width: `${progress * 100}%` }} />
         </div>
       )}
@@ -132,8 +132,8 @@ export function LiveHero({
                 setIdx(i);
               }}
               aria-label={t("Spotlight {n}", { n: i + 1 })}
-              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-300 ${
-                i === activeIdx ? "w-8 bg-ink" : "w-4 bg-ink-muted/60 hover:bg-ink-muted"
+              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                i === activeIdx ? "w-8 bg-white" : "w-4 bg-white/40 hover:bg-white/70"
               }`}
             />
           ))}
@@ -147,7 +147,7 @@ function ChannelBug({ logo }: { logo: string }) {
   const [err, setErr] = useState(false);
   if (err) return null;
   return (
-    <div className="absolute start-6 top-6 z-10 flex h-12 items-center rounded-lg bg-canvas/85 px-3 backdrop-blur">
+    <div className="absolute start-6 top-6 z-10 flex h-12 items-center rounded-lg border border-white/12 bg-[#0e1a26]/88 px-3 backdrop-blur-md">
       <img
         src={logo}
         alt=""

@@ -29,7 +29,7 @@ export function SportsCard({ game, onSelect }: { game: SportsGame; onSelect: (g:
     <SportsHoverPreview game={game} onSelect={() => onSelect(game)}>
       <button
         type="button"
-        className="flex h-24 w-[260px] shrink-0 flex-col justify-between rounded-xl border border-edge-soft/55 bg-elevated p-3 text-start transition-colors duration-150 hover:border-edge"
+        className="flex h-24 w-[260px] shrink-0 flex-col justify-between rounded-xl border border-edge/70 bg-surface/90 p-3 text-start transition-colors duration-150 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <div className="flex items-center justify-between">
           <Status game={game} />
@@ -62,7 +62,7 @@ function SideRow({ side, active, dim, showWinner }: { side: SportsSide; active: 
           className="h-5 w-5 shrink-0 object-contain"
         />
       ) : (
-        <span className="h-5 w-5 shrink-0 rounded-full bg-canvas/60" />
+        <span className="h-5 w-5 shrink-0 rounded-full bg-elevated" />
       )}
       <span className={`flex-1 truncate text-[13px] font-bold uppercase tracking-[0.02em] ${dim ? "text-ink-subtle" : "text-ink"}`}>
         {side.abbr || side.name}
@@ -110,7 +110,7 @@ function Status({ game }: { game: SportsGame }) {
   const label = game.startMs ? startLabel(game.startMs, locale, t) : (game.detail || t("Upcoming"));
 
   return (
-    <span className="flex h-[18px] items-center gap-1.5 rounded border border-edge-soft/60 px-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-ink-subtle">
+    <span className="flex h-[18px] items-center gap-1.5 rounded border border-edge/70 px-1.5 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-ink-subtle">
       <span className="h-1.5 w-1.5 rounded-full bg-ink-subtle/60" />
       {label}
     </span>

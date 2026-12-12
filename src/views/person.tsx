@@ -152,7 +152,7 @@ export function PersonView({ personId }: { personId: number }) {
                 <button
                   type="button"
                   onClick={() => openTopRank((person?.knownForDepartment as TopRankDept) ?? "Acting")}
-                  className="flex items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-accent transition-[transform,opacity,background-color,border-color,color] hover:scale-105 hover:border-accent/60 hover:bg-accent/20"
+                  className="flex items-center gap-1 rounded-md border border-accent/35 bg-accent/14 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-accent transition-[transform,opacity,background-color,border-color,color] hover:scale-105 hover:border-accent/60 hover:bg-accent/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   title={t("Open Top 100 {dept}", { dept: t(person?.knownForDepartment ?? "Actors") })}
                 >
                   {t("Top {n}", { n: personRank })}
@@ -191,7 +191,7 @@ export function PersonView({ personId }: { personId: number }) {
 
       <div className="relative z-10 flex flex-col gap-14 px-12 pb-24 pt-6">
         {loading && (
-          <div className="h-[260px] animate-pulse rounded-2xl border border-edge-soft bg-elevated/30" />
+          <div className="h-[260px] animate-pulse rounded-2xl border border-edge/60 bg-elevated/65" />
         )}
 
         {knownFor.length > 0 && (
@@ -207,7 +207,7 @@ export function PersonView({ personId }: { personId: number }) {
         )}
 
         {!loading && person && sortedCast.length === 0 && sortedCrew.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-edge px-6 py-12 text-center text-[14px] text-ink-muted">
+          <div className="rounded-2xl border border-dashed border-edge/70 bg-surface/50 px-6 py-12 text-center text-[14px] text-ink-muted">
             {t("No filmography on record.")}
           </div>
         )}

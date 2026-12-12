@@ -158,8 +158,8 @@ export function GuideView({
   return (
     <div className="-mx-6 flex flex-col">
       {!epg && (
-        <div className="mx-6 mb-3 flex items-center gap-2 rounded-xl border border-edge-soft/55 bg-elevated/70 px-4 py-2 text-[12.5px] text-ink-muted">
-          <Loader2 size={13} className="animate-spin text-ink-subtle" />
+        <div className="mx-6 mb-3 flex items-center gap-2 rounded-xl border border-edge/70 bg-surface/85 px-4 py-2 text-[12.5px] text-ink-muted">
+          <Loader2 size={13} className="animate-spin text-accent" />
           {t("Loading program listings… channels are ready to play in the meantime.")}
         </div>
       )}
@@ -233,7 +233,7 @@ export function GuideView({
                       {epg && epg.byChannel.size > 0 && (
                         <button
                           onClick={() => setMatchTarget(ch)}
-                          className="flex items-center gap-1.5 rounded-md border border-edge-soft/55 bg-elevated/70 px-2 py-1 font-medium text-ink-muted transition-colors hover:text-ink"
+                          className="flex items-center gap-1.5 rounded-md border border-edge/70 bg-elevated px-2 py-1 font-medium text-ink-muted transition-colors hover:border-accent/45 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                         >
                           <Link2 size={11} strokeWidth={2.2} />
                           {t("Match EPG")}
@@ -278,7 +278,7 @@ export function GuideView({
               />
               <div
                 aria-hidden
-                className="pointer-events-none absolute z-[10] flex h-5 items-center rounded-md bg-danger px-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-canvas"
+                className="pointer-events-none absolute z-[10] flex h-5 items-center rounded-md bg-danger px-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white"
                 style={{
                   left: nowPillLeft,
                   top: RULER_HEIGHT_PX + 4,

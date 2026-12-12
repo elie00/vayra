@@ -200,7 +200,7 @@ export function CollectionCard({
       onClick={() => {
         if (playable) openCollection(resolvedId);
       }}
-      className={`group/card relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-edge-soft/80 bg-surface text-start shadow-[0_14px_34px_-22px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] transition-[border-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none ${
+      className={`group/card relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-edge/70 bg-surface text-start shadow-[0_14px_34px_-22px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] transition-[border-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none ${
         playable
           ? "cursor-pointer hover:-translate-y-0.5 hover:border-white/22 hover:shadow-[0_22px_48px_-22px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.12)] motion-reduce:hover:translate-y-0"
           : "cursor-default opacity-80"
@@ -253,7 +253,7 @@ export function CollectionCard({
 
       {/* Top metadata pills */}
       <div className="absolute start-3.5 top-3 z-10 flex flex-wrap items-center gap-1.5 max-sm:start-2.5 max-sm:top-2.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0a0b0d]/65 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-md max-sm:px-2 max-sm:py-0.5 max-sm:text-[9.5px]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0e1a26]/75 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-md max-sm:px-2 max-sm:py-0.5 max-sm:text-[9.5px]">
           <Layers size={10.5} strokeWidth={2.3} className="text-white/75" />
           <span className="tabular-nums">{countLabel}</span>
         </span>
@@ -261,8 +261,8 @@ export function CollectionCard({
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold tabular-nums backdrop-blur-md max-sm:hidden ${
               progress.complete
-                ? "border-emerald-400/35 bg-emerald-500/20 text-emerald-200"
-                : "border-white/15 bg-white/12 text-white/92"
+                ? "border-white/40 bg-white text-[#0c141b]"
+                : "border-white/15 bg-[#0e1a26]/88 text-white/92"
             }`}
           >
             <Check size={10.5} strokeWidth={2.6} />
@@ -306,12 +306,10 @@ export function CollectionCard({
       {progress.watchedCount > 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] bg-white/12"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-1 bg-black/55"
         >
           <div
-            className={`h-full transition-[width] duration-300 ${
-              progress.complete ? "bg-emerald-400/90" : "bg-ink/90"
-            }`}
+            className="h-full rounded-e-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
             style={{ width: `${Math.round(progress.ratio * 100)}%` }}
           />
         </div>

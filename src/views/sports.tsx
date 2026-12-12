@@ -71,11 +71,11 @@ export function SportsHome({ active }: { active: boolean }) {
     );
 
   return (
-    <main ref={scrollCb} className="flex-1 overflow-y-auto px-12 pt-28 pb-14">
+    <main ref={scrollCb} className="flex-1 overflow-y-auto px-12 pt-20 pb-14">
       <ScrollRootContext.Provider value={scrollEl}>
         <div data-tauri-drag-region className="flex flex-col gap-10">
           <div className="flex items-baseline gap-2.5 ps-[9px]">
-            <h1 className="font-display text-[30px] font-medium leading-none tracking-tight text-ink">
+            <h1 className="mac-page-title">
               {t("Sports")}
             </h1>
           </div>
@@ -105,7 +105,7 @@ export function SportsHome({ active }: { active: boolean }) {
               </div>
             </div>
           ) : (
-            <div className="ps-[9px] text-[13px] text-ink-subtle">
+            <div className="ms-[9px] rounded-2xl border border-dashed border-edge/70 bg-surface/60 px-6 py-10 text-center text-[13.5px] text-ink-muted">
               {t("No live or upcoming games right now.")}
             </div>
           )}

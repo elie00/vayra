@@ -48,7 +48,7 @@ export function HeroCarousel({ slides, full = false, fullQuality = false }: { sl
 
   if (slides.length === 0) {
     return (
-      <div className={`animate-pulse border border-edge-soft bg-elevated/30 ${full ? "min-h-[clamp(560px,82vh,920px)] rounded-none" : "min-h-[560px] rounded-[28px]"}`} />
+      <div className={`animate-pulse border border-edge/60 bg-elevated/65 ${full ? "min-h-[clamp(560px,82vh,920px)] rounded-none" : "min-h-[560px] rounded-[28px]"}`} />
     );
   }
 
@@ -193,8 +193,8 @@ export function HeroCarousel({ slides, full = false, fullQuality = false }: { sl
               key={i}
               onClick={() => setActive(i)}
               aria-label={t("Slide {n}", { n: i + 1 })}
-              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-300 ${
-                i === active ? "w-12 bg-ink" : "w-6 bg-ink-muted/70 hover:bg-ink-muted"
+              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                i === active ? "w-12 bg-accent" : "w-6 bg-ink-muted/55 hover:bg-ink-muted"
               }`}
             />
           ))}

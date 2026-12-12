@@ -95,10 +95,10 @@ export function GuideProgramBlock({
   const stateClass = isLive
     ? "border-danger/45 bg-danger/15 hover:bg-danger/25"
     : canReplay
-      ? "border-accent/35 bg-elevated/70 hover:border-accent hover:bg-raised"
+      ? "border-accent/40 bg-elevated/80 hover:border-accent hover:bg-raised"
       : isPast
-        ? "border-edge-soft/30 bg-elevated/35 opacity-50 hover:opacity-70"
-        : "border-edge-soft/55 bg-elevated/85 hover:border-edge hover:bg-raised";
+        ? "border-edge/40 bg-surface/50 opacity-55 hover:opacity-75"
+        : "border-edge/70 bg-elevated/85 hover:border-accent/45 hover:bg-raised";
 
   return (
     <>
@@ -109,7 +109,7 @@ export function GuideProgramBlock({
         onMouseLeave={onLeave}
         onFocus={onEnter}
         onBlur={onLeave}
-        className={`group absolute overflow-hidden rounded-lg border text-start transition-colors duration-150 ${stateClass}`}
+        className={`group absolute overflow-hidden rounded-lg border text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${stateClass}`}
         style={{
           top: rowTop + 4,
           height: rowHeight - 8,
@@ -131,7 +131,7 @@ export function GuideProgramBlock({
               <span>{formatTimeLabel(program.startMs)}</span>
               <span>{formatTimeLabel(program.endMs)}</span>
               {isLive && (
-                <span className="ms-auto rounded-full bg-danger/80 px-1.5 py-px text-[8.5px] font-semibold uppercase tracking-[0.16em] text-canvas">
+                <span className="ms-auto rounded-full bg-danger/85 px-1.5 py-px text-[8.5px] font-semibold uppercase tracking-[0.16em] text-white">
                   {t("Live")}
                 </span>
               )}
@@ -142,7 +142,7 @@ export function GuideProgramBlock({
                 </span>
               ) : (
                 isPast && !isLive && (
-                  <span className="ms-auto rounded-full bg-canvas/55 px-1.5 py-px text-[8.5px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
+                  <span className="ms-auto rounded-full bg-surface/85 px-1.5 py-px text-[8.5px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
                     {t("Ended")}
                   </span>
                 )
@@ -189,7 +189,7 @@ function ProgramTooltip({
       role="tooltip"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className="pointer-events-auto fixed z-[200] w-[320px] rounded-xl border border-edge-soft bg-elevated text-start text-ink shadow-[0_22px_60px_-12px_rgba(0,0,0,0.75)]"
+      className="pointer-events-auto fixed z-[200] w-[320px] rounded-xl border border-edge/70 bg-elevated/95 backdrop-blur-xl text-start text-ink shadow-[0_22px_60px_-12px_rgba(0,0,0,0.75)]"
       style={{
         left: pos.left,
         top: pos.top,
@@ -199,13 +199,13 @@ function ProgramTooltip({
       <div className="flex flex-col gap-1.5 px-3.5 py-3">
         <div className="flex items-center gap-1.5">
           {isLive && (
-            <span className="flex h-4 items-center gap-1 rounded-full bg-danger px-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-canvas">
-              <span className="h-1 w-1 rounded-full bg-canvas" />
+            <span className="flex h-4 items-center gap-1 rounded-full bg-danger px-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-white">
+              <span className="h-1 w-1 rounded-full bg-white" />
               {t("Live")}
             </span>
           )}
           {isPast && !isLive && (
-            <span className="flex h-4 items-center rounded-full bg-canvas/55 px-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+            <span className="flex h-4 items-center rounded-full bg-surface/85 px-1.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
               {t("Ended")}
             </span>
           )}
@@ -232,8 +232,8 @@ function ProgramTooltip({
         </div>
       )}
       {program.category && (
-        <div className="border-t border-edge-soft/40 px-3.5 py-2">
-          <span className="rounded-full bg-canvas/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
+        <div className="border-t border-edge/60 px-3.5 py-2">
+          <span className="rounded-full border border-edge/60 bg-surface/85 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
             {program.category}
           </span>
         </div>

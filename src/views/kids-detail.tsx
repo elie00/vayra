@@ -95,7 +95,7 @@ export function KidsDetailView({
           <button
             type="button"
             onClick={onPlay}
-            className="group inline-flex h-16 items-center gap-3 rounded-full bg-[#1f8f88] ps-6 pe-9 text-white shadow-[0_18px_40px_-14px_rgba(20,90,90,0.7)] transition-transform duration-200 hover:scale-[1.05] active:scale-[0.97]"
+            className="group inline-flex h-16 items-center gap-3 rounded-full bg-[#1f8f88] ps-6 pe-9 text-white shadow-[0_18px_40px_-14px_rgba(20,90,90,0.7)] transition-transform duration-200 hover:scale-[1.05] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/25 transition-transform duration-200 group-hover:rotate-6">
               <Play size={26} strokeWidth={0} fill="currentColor" className="ms-0.5" />

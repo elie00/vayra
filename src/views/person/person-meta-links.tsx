@@ -19,7 +19,7 @@ export function BirthdayLink({ birthday, age }: { birthday: string; age: number 
   return (
     <button
       onClick={handle}
-      className="group inline-flex items-center gap-1 text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
+      className="group inline-flex items-center gap-1 rounded text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       title={t("See others born this day")}
     >
       {t("Born {date}", { date: fmtDate(birthday) })}
@@ -37,7 +37,7 @@ export function PlaceLink({ place }: { place: string }) {
   return (
     <button
       onClick={handle}
-      className="inline-flex items-center text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent"
+      className="inline-flex items-center rounded text-ink-muted underline decoration-edge underline-offset-4 transition-colors hover:text-ink hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       title={t("See others from this place")}
     >
       {place}

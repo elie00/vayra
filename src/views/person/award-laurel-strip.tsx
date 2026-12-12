@@ -96,7 +96,7 @@ export function AwardLaurelStrip({
         type="button"
         onClick={() => scrollBy(-1)}
         aria-label={tr("Scroll awards left")}
-        className={`absolute start-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-edge-soft/40 bg-canvas/70 text-ink-muted backdrop-blur-md transition-opacity duration-200 hover:bg-canvas hover:text-ink ${
+        className={`absolute start-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink-muted backdrop-blur-md transition-opacity duration-200 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
           atStart ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
       >
@@ -106,7 +106,7 @@ export function AwardLaurelStrip({
         type="button"
         onClick={() => scrollBy(1)}
         aria-label={tr("Scroll awards right")}
-        className={`absolute end-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-edge-soft/40 bg-canvas/70 text-ink-muted backdrop-blur-md transition-opacity duration-200 hover:bg-canvas hover:text-ink ${
+        className={`absolute end-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink-muted backdrop-blur-md transition-opacity duration-200 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
           atEnd ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
       >
@@ -134,7 +134,7 @@ function AwardChip({
       type="button"
       onClick={(e) => onClick(e.currentTarget.getBoundingClientRect())}
       title={tr("{label} details", { label: labelFor(type) })}
-      className="group relative flex h-14 shrink-0 items-center gap-2.5 rounded-full border border-edge-soft bg-canvas/50 ps-1.5 pe-4 transition-[transform,opacity,background-color,border-color,color] hover:border-edge hover:bg-canvas/80 hover:scale-[1.03]"
+      className="group relative flex h-14 shrink-0 items-center gap-2.5 rounded-full border border-edge/70 bg-surface/85 ps-1.5 pe-4 transition-[transform,opacity,background-color,border-color,color] hover:scale-[1.03] hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span className="text-ink-muted" style={tint ? { color: tint } : undefined}>
         <Laurel size={48}>

@@ -116,7 +116,7 @@ function LanguageTile({ lang }: { lang: Lang }) {
       onClick={() =>
         openFilter({ kind: "language", mediaType: "movie", name: lang.name, iso: lang.iso })
       }
-      className="group relative aspect-[5/4] w-full cursor-pointer overflow-hidden rounded-2xl border border-edge-soft text-start shadow-[0_4px_18px_-10px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-white/0 transition-[border-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] hover:-translate-y-0.5 hover:border-edge hover:ring-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      className="group relative aspect-[5/4] w-full cursor-pointer overflow-hidden rounded-2xl border border-edge/70 text-start shadow-[0_4px_18px_-10px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-white/0 transition-[border-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] hover:-translate-y-0.5 hover:border-accent/50 hover:ring-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       style={{ background: `linear-gradient(150deg, ${from}, ${to})` }}
     >
       {backdrop && (

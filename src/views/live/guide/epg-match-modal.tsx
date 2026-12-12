@@ -49,15 +49,15 @@ export function EpgMatchModal({
         tabIndex={-1}
         aria-label={t("common.close")}
         onClick={onClose}
-        className="absolute inset-0 bg-canvas/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-[#0c141b]/68 backdrop-blur-sm"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("Match EPG channel")}
-        className="relative z-10 flex max-h-[70vh] w-[520px] flex-col overflow-hidden rounded-2xl border border-edge bg-surface shadow-2xl"
+        className="relative z-10 flex max-h-[70vh] w-[520px] flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-2xl"
       >
-        <div className="flex items-center gap-3 border-b border-edge-soft/55 px-5 py-4">
+        <div className="flex items-center gap-3 border-b border-edge/60 px-5 py-4">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[15px] font-semibold text-ink">{t("Match EPG channel")}</span>
             <span className="truncate text-[12px] text-ink-muted">{channel.name}</span>
@@ -65,7 +65,7 @@ export function EpgMatchModal({
           {current && (
             <button
               onClick={() => assign(null)}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-edge-soft/60 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:text-ink"
+              className="mac-secondary-button flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Unlink size={13} strokeWidth={2} />
               {t("Clear match")}
@@ -74,12 +74,12 @@ export function EpgMatchModal({
           <button
             onClick={onClose}
             aria-label={t("Close")}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={16} strokeWidth={2.2} />
           </button>
         </div>
-        <div className="flex items-center gap-2.5 border-b border-edge-soft/55 px-5 py-3">
+        <div className="flex items-center gap-2.5 border-b border-edge/60 px-5 py-3">
           <Search size={14} strokeWidth={2} className="text-ink-subtle" />
           <input
             type="text"
@@ -95,11 +95,15 @@ export function EpgMatchModal({
             <button
               key={e.id}
               onClick={() => assign(e.id)}
-              className={`flex w-full items-center gap-2.5 px-5 py-2 text-start transition-colors hover:bg-elevated/70 ${
-                current === e.id ? "bg-elevated text-ink" : "text-ink-muted"
+              className={`flex w-full items-center gap-2.5 px-5 py-2 text-start transition-colors hover:bg-surface/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+                current === e.id ? "bg-accent/16 font-semibold text-ink" : "text-ink-muted"
               }`}
             >
-              <Link2 size={13} strokeWidth={2} className="shrink-0 text-ink-subtle" />
+              <Link2
+                size={13}
+                strokeWidth={2}
+                className={`shrink-0 ${current === e.id ? "text-accent" : "text-ink-subtle"}`}
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-ink">{e.id}</span>
                 {e.sample && (

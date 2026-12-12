@@ -87,29 +87,29 @@ export function TopRankModal() {
         tabIndex={-1}
         aria-label={t("common.close")}
         onClick={close}
-        className="absolute inset-0 bg-canvas/85 backdrop-blur-sm"
+        className="absolute inset-0 bg-canvas/80 backdrop-blur-md"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t(meta.title)}
-        className="relative z-10 m-6 flex max-h-[calc(100vh-3rem)] w-full max-w-[1240px] flex-col overflow-hidden rounded-3xl border border-edge-soft bg-surface shadow-[0_30px_120px_-30px_rgba(0,0,0,0.85)] animate-popover-in"
+        className="relative z-10 m-6 flex max-h-[calc(100vh-3rem)] w-full max-w-[1240px] flex-col overflow-hidden rounded-3xl border border-edge/70 bg-elevated/95 shadow-[0_30px_120px_-30px_rgba(0,0,0,0.85)] backdrop-blur-2xl animate-popover-in"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-7 py-5">
+        <header className="flex items-center justify-between gap-4 border-b border-edge/70 px-7 py-5">
           <div>
             <h2 className="font-display text-[24px] font-medium leading-tight tracking-tight text-ink">
               {t(meta.title)}
             </h2>
             <p className="flex items-center gap-1.5 text-[12.5px] text-ink-muted">
               {t("{subtitle} · ranked by current popularity", { subtitle: t(meta.subtitle) })}
-              <span className="ms-1 inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-canvas ring-1 ring-edge-soft">
+              <span className="ms-1 inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface ring-1 ring-edge/70">
                 <img src={tmdbLogo} alt="" className="h-3.5 w-3.5 object-contain" />
               </span>
               TMDB
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex h-10 items-center gap-2 rounded-full border border-edge bg-canvas/60 px-3 transition-colors focus-within:border-ink-subtle">
+            <div className="flex h-10 items-center gap-2 rounded-full border border-edge/70 bg-canvas/70 px-3 transition-colors focus-within:border-accent">
               <Search size={14} className="text-ink-subtle" strokeWidth={2} />
               <input
                 value={query}
@@ -122,7 +122,7 @@ export function TopRankModal() {
             <button
               onClick={close}
               aria-label={t("Close")}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-edge text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-edge/70 text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X size={16} strokeWidth={2} />
             </button>
@@ -159,7 +159,7 @@ export function TopRankModal() {
         <button
           onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label={t("Back to top")}
-          className={`absolute bottom-5 end-5 z-10 flex h-8 w-8 items-center justify-center rounded-md border border-edge-soft/40 bg-canvas/90 text-ink-muted transition-[transform,opacity,background-color,color] duration-300 hover:bg-canvas hover:text-ink ${
+          className={`absolute bottom-5 end-5 z-10 flex h-8 w-8 items-center justify-center rounded-md border border-edge/70 bg-elevated/90 text-ink-muted backdrop-blur-xl transition-[transform,opacity,background-color,color] duration-300 hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 ${
             showTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
           }`}
         >
@@ -188,10 +188,10 @@ function PersonRow({
   const handleImdb = useImdbOpener(person.id, tmdbKey);
 
   return (
-    <div className="group flex h-full gap-4 rounded-2xl border border-edge-soft bg-canvas/40 p-4 transition-colors hover:border-edge hover:bg-canvas/65">
+    <div className="group flex h-full gap-4 rounded-2xl border border-edge/70 bg-surface/75 p-4 transition-colors hover:border-edge hover:bg-surface">
       <button
         onClick={() => onOpenPerson(person.id)}
-        className="relative h-full w-[120px] shrink-0 overflow-hidden rounded-xl bg-elevated/60 ring-1 ring-edge-soft/60"
+        className="relative h-full w-[120px] shrink-0 overflow-hidden rounded-xl bg-elevated/60 ring-1 ring-edge/70 focus-visible:ring-2 focus-visible:ring-accent/60"
         aria-label={t("Open {name}", { name: person.name })}
       >
         {photo ? (
@@ -199,8 +199,8 @@ function PersonRow({
         ) : (
           <Poster src={undefined} seed={String(person.id)} ratio="portrait" className="absolute inset-0" />
         )}
-        <span className="absolute start-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[10px] font-bold">
-          <span className="text-[8.5px] uppercase tracking-[0.18em] text-ink-subtle">#</span>
+        <span className="absolute start-1.5 top-1.5 flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold backdrop-blur-sm">
+          <span className="text-[8.5px] uppercase tracking-[0.18em] text-white/70">#</span>
           <span className="text-accent">{person.rank}</span>
         </span>
       </button>
@@ -208,7 +208,7 @@ function PersonRow({
       <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
         <button
           onClick={() => onOpenPerson(person.id)}
-          className="truncate text-start text-[15px] font-semibold leading-tight text-ink transition-colors hover:text-accent"
+          className="truncate rounded text-start text-[15px] font-semibold leading-tight text-ink transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {person.name}
         </button>
@@ -222,7 +222,7 @@ function PersonRow({
         <div className="mt-auto flex items-center gap-2 pt-1">
           <button
             onClick={() => onOpenPerson(person.id)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-3 text-[12px] font-semibold text-canvas transition-transform hover:scale-[1.04]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-[12px] font-semibold text-canvas transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("View profile")}
             <ExternalLink size={11} strokeWidth={2.4} />
@@ -230,7 +230,7 @@ function PersonRow({
           <button
             onClick={handleImdb.open}
             disabled={handleImdb.loading}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-edge px-3 text-[12px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-edge/70 px-3 text-[12px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
             aria-label={t("Open on IMDb")}
           >
             <ImdbIcon className="h-[12px] w-auto rounded-[2px]" />
@@ -254,7 +254,7 @@ function KnownChip({ entry, onClick }: { entry: KnownForEntry; onClick: () => vo
   return (
     <button
       onClick={onClick}
-      className="group/chip inline-flex max-w-[170px] items-center gap-1.5 rounded-full border border-edge-soft bg-elevated/40 py-0.5 ps-0.5 pe-2.5 transition-colors hover:border-edge hover:bg-elevated"
+      className="group/chip inline-flex max-w-[170px] items-center gap-1.5 rounded-full border border-edge/70 bg-elevated/60 py-0.5 ps-0.5 pe-2.5 transition-colors hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       title={entry.title}
     >
       <span className="h-7 w-5 shrink-0 overflow-hidden rounded-full bg-canvas">

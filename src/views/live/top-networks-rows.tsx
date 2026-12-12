@@ -247,7 +247,7 @@ function Row({
           <button
             aria-label={t("Scroll left")}
             onClick={() => scrollPage(-1)}
-            className="absolute start-0 top-1/2 z-10 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-edge-soft/55 bg-canvas/90 text-ink opacity-0 backdrop-blur transition-opacity duration-150 hover:bg-canvas group-hover/row:opacity-100 focus-visible:opacity-100 rtl:translate-x-1/2"
+            className="absolute start-0 top-1/2 z-10 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/90 text-ink opacity-0 backdrop-blur-md transition-opacity duration-150 hover:border-accent/45 hover:bg-elevated group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 rtl:translate-x-1/2"
           >
             <ChevronLeft size={18} strokeWidth={2.2} className="dir-icon" />
           </button>
@@ -256,7 +256,7 @@ function Row({
           <button
             aria-label={t("Scroll right")}
             onClick={() => scrollPage(1)}
-            className="absolute end-0 top-1/2 z-10 flex h-11 w-11 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-edge-soft/55 bg-canvas/90 text-ink opacity-0 backdrop-blur transition-opacity duration-150 hover:bg-canvas group-hover/row:opacity-100 focus-visible:opacity-100 rtl:-translate-x-1/2"
+            className="absolute end-0 top-1/2 z-10 flex h-11 w-11 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/90 text-ink opacity-0 backdrop-blur-md transition-opacity duration-150 hover:border-accent/45 hover:bg-elevated group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 rtl:-translate-x-1/2"
           >
             <ChevronRight size={18} strokeWidth={2.2} className="dir-icon" />
           </button>
@@ -282,7 +282,7 @@ function NetworkCard({
       onClick={onClick}
       title={resolved.def.displayName}
       style={{ width, height: CARD_HEIGHT, flex: `0 0 ${width}px` }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-edge-soft/55 bg-elevated text-start transition-colors duration-150 hover:border-edge hover:bg-raised"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-edge/70 bg-surface/90 text-start transition-colors duration-150 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <div
         className="flex shrink-0 items-center justify-center bg-surface/70 p-3"

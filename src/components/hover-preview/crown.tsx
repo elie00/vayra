@@ -88,13 +88,13 @@ export function PreviewCrown({ data, height }: { data: PreviewData; height: numb
         className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%]"
         style={{
           background:
-            "linear-gradient(to top, color-mix(in oklab, var(--color-canvas) 92%, transparent) 0%, color-mix(in oklab, var(--color-canvas) 40%, transparent) 50%, transparent 100%)",
+            "linear-gradient(to top, color-mix(in oklab, var(--color-elevated) 95%, transparent) 0%, color-mix(in oklab, var(--color-elevated) 45%, transparent) 50%, transparent 100%)",
         }}
       />
       {data.chip && (
         <span
           data-stagger="0"
-          className="absolute start-3 top-3 rounded-md border border-edge-soft bg-canvas/85 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink backdrop-blur-sm"
+          className="absolute start-3 top-3 rounded-md border border-white/15 bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-sm"
         >
           {data.chip}
         </span>
@@ -111,9 +111,9 @@ export function PreviewCrown({ data, height }: { data: PreviewData; height: numb
         {resume && <StateLine resume={resume} />}
       </div>
       {showBar && (
-        <div data-stagger="1" className="absolute inset-x-0 bottom-0 h-[3px] bg-canvas/40">
+        <div data-stagger="1" className="absolute inset-x-0 bottom-0 h-1 bg-black/55">
           <div
-            className="h-full bg-accent"
+            className="h-full rounded-e-full bg-accent"
             style={{ width: `${Math.max(BAR_MIN_FRACTION, resume.fraction ?? 0) * 100}%` }}
           />
         </div>

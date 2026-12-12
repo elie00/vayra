@@ -94,12 +94,12 @@ export function SourcePicker({
       <div ref={wrapRef} className="relative">
         <button
           onClick={() => setOpen((v) => !v)}
-          className="flex h-11 items-center gap-2.5 rounded-xl border border-edge-soft/55 bg-elevated px-3.5 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-raised"
+          className="flex h-11 items-center gap-2.5 rounded-xl border border-edge/70 bg-elevated px-3.5 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <span className="flex h-2 w-2 shrink-0 rounded-full bg-danger" />
           <span className="max-w-[200px] truncate">{active?.name ?? t("No playlist")}</span>
           {channelCount != null && (
-            <span className="rounded-full bg-canvas/70 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-muted">
+            <span className="rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-muted">
               {channelCount.toLocaleString()}
             </span>
           )}
@@ -110,7 +110,7 @@ export function SourcePicker({
           />
         </button>
         {open && (
-          <div className="absolute start-0 top-[calc(100%+8px)] z-[100] w-[340px] overflow-hidden rounded-2xl border border-edge-soft bg-elevated shadow-[0_18px_50px_-15px_rgba(0,0,0,0.6)]">
+          <div className="absolute start-0 top-[calc(100%+8px)] z-[100] w-[340px] overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 backdrop-blur-xl shadow-[0_18px_50px_-15px_rgba(0,0,0,0.6)]">
             {mode === "list" && (
               <>
                 <div className="max-h-[280px] overflow-y-auto py-1.5">
@@ -158,7 +158,7 @@ export function SourcePicker({
                   })}
                 </div>
                 {addonSources.length > 0 && (
-                  <div className="border-t border-edge-soft/55 py-1.5">
+                  <div className="border-t border-edge/60 py-1.5">
                     <p className="px-3.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
                       {t("From addons")}
                     </p>
@@ -169,20 +169,22 @@ export function SourcePicker({
                           onSelect(s.id);
                           close();
                         }}
-                        className={`flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
-                          s.id === activeId ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+                        className={`flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+                          s.id === activeId
+                            ? "bg-accent/14 font-semibold text-ink"
+                            : "text-ink-muted hover:bg-raised hover:text-ink"
                         }`}
                       >
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${s.id === activeId ? "bg-danger" : "bg-ink-subtle/45"}`} />
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${s.id === activeId ? "bg-accent" : "bg-ink-subtle/45"}`} />
                         <span className="truncate">{s.name}</span>
                       </button>
                     ))}
                   </div>
                 )}
-                <div className="border-t border-edge-soft/55 p-1.5">
+                <div className="border-t border-edge/60 p-1.5">
                   <button
                     onClick={() => setMode("add")}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-[13px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-start text-[13px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     <Plus size={15} strokeWidth={2} />
                     {t("Add another playlist")}
@@ -229,7 +231,7 @@ export function SourcePicker({
         onClick={onRefresh}
         disabled={loading || !activeId}
         title={ago ? t("Last updated {ago}", { ago }) : t("Refresh playlist")}
-        className="flex h-11 w-11 items-center justify-center rounded-xl border border-edge-soft/55 bg-elevated text-ink-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-40"
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-edge/70 bg-elevated text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
       >
         <RefreshCw size={15} strokeWidth={2} className={loading ? "animate-spin" : ""} />
       </button>
@@ -278,16 +280,18 @@ function SourceRow({
     <>
       <div
         className={`group flex items-center pe-1.5 transition-colors ${
-          isActive ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+          isActive
+            ? "bg-accent/14 font-semibold text-ink"
+            : "text-ink-muted hover:bg-raised hover:text-ink"
         }`}
       >
         <button
           onClick={onSelect}
-          className="flex flex-1 items-center gap-2.5 px-3.5 py-2.5 text-start text-[13.5px]"
+          className="flex flex-1 items-center gap-2.5 px-3.5 py-2.5 text-start text-[13.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60"
         >
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
-              isActive ? "bg-danger" : "bg-ink-subtle/45"
+              isActive ? "bg-accent" : "bg-ink-subtle/45"
             }`}
           />
           <span className="truncate">{source.name}</span>
@@ -427,7 +431,7 @@ function PortalMenu({
   return createPortal(
     <div
       ref={menuRef}
-      className="fixed z-[9999] w-[220px] overflow-hidden rounded-xl border border-edge-soft bg-canvas shadow-[0_14px_40px_-10px_rgba(0,0,0,0.7)]"
+      className="fixed z-[9999] w-[220px] overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 backdrop-blur-xl shadow-[0_14px_40px_-10px_rgba(0,0,0,0.7)]"
       style={{
         left: pos?.left ?? -9999,
         top: pos?.top ?? -9999,

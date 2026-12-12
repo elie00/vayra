@@ -94,9 +94,9 @@ export function AwardDetailModal({
       role="dialog"
       aria-label={TYPE_TITLE[type]}
       style={{ top: pos.top, left: pos.left, width: TOOLTIP_WIDTH, maxHeight: TOOLTIP_MAX_HEIGHT }}
-      className="fixed z-[135] flex flex-col overflow-hidden rounded-2xl border border-edge bg-elevated/97 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
+      className="fixed z-[135] flex flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl animate-popover-in"
     >
-      <header className="flex items-center gap-2.5 border-b border-edge-soft px-3.5 py-2.5">
+      <header className="flex items-center gap-2.5 border-b border-edge/70 px-3.5 py-2.5">
         <span className="text-ink-muted" style={tint ? { color: tint } : undefined}>
           <Laurel size={32}>
             <AwardLogo type={type} size={14} />
@@ -115,7 +115,7 @@ export function AwardDetailModal({
         <button
           onClick={onClose}
           aria-label={t("Close")}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas/60 hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-accent/12 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={13} strokeWidth={2.2} />
         </button>
@@ -206,11 +206,11 @@ function AwardRow({
       type="button"
       onClick={handleOpen}
       disabled={!interactive}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-start transition-colors ${
-        interactive ? "hover:bg-canvas/60" : "cursor-default"
+      className={`flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-start transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        interactive ? "hover:bg-accent/12" : "cursor-default"
       }`}
     >
-      <span className="relative h-[48px] w-[34px] shrink-0 overflow-hidden rounded-md bg-canvas/60 ring-1 ring-edge-soft/60">
+      <span className="relative h-[48px] w-[34px] shrink-0 overflow-hidden rounded-md bg-canvas/60 ring-1 ring-edge/70">
         {poster ? (
           <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
@@ -230,7 +230,7 @@ function AwardRow({
           {group.year && <span className="font-mono text-[10px] tabular-nums text-ink-subtle">{group.year}</span>}
           <span
             className={`rounded-full px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.16em] ${
-              won ? "bg-accent/15 text-accent" : "bg-canvas/60 text-ink-muted"
+              won ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/30" : "bg-surface text-ink-muted"
             }`}
           >
             {won ? t("Won") : t("Nom")}

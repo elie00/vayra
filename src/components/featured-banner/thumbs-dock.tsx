@@ -79,7 +79,7 @@ function ThumbsHint({ onDismiss }: { onDismiss: () => void }) {
   const t = useT();
   return (
     <div className="pointer-events-none absolute bottom-full end-0 z-30 mb-3 flex w-[300px] justify-end">
-      <div className="pointer-events-auto animate-nudge-in relative flex w-full items-start gap-3 rounded-2xl border border-edge-soft bg-elevated/95 px-4 py-3.5 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)]">
+      <div className="pointer-events-auto animate-nudge-in relative flex w-full items-start gap-3 rounded-2xl border border-edge/70 bg-elevated/95 px-4 py-3.5 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)]">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="text-[13px] font-semibold text-ink">{t("Tune your recommendations")}</p>
           <p className="text-[12px] leading-snug text-ink-subtle">
@@ -96,7 +96,7 @@ function ThumbsHint({ onDismiss }: { onDismiss: () => void }) {
         >
           <X size={13} />
         </button>
-        <div className="absolute bottom-0 end-6 -mb-1.5 h-3 w-3 rotate-45 border-b border-e border-edge-soft bg-elevated/95" />
+        <div className="absolute bottom-0 end-6 -mb-1.5 h-3 w-3 rotate-45 border-b border-e border-edge/70 bg-elevated/95" />
       </div>
     </div>
   );
@@ -117,8 +117,8 @@ function ThumbButton({
 }) {
   const activeClass =
     accent === "positive"
-      ? "border-emerald-400/60 bg-emerald-400/15 text-emerald-300"
-      : "border-rose-400/60 bg-rose-400/15 text-rose-300";
+      ? "border-white/45 bg-white/20 text-white"
+      : "border-rose-400/65 bg-rose-500/25 text-rose-300";
   return (
     <button
       type="button"
@@ -126,10 +126,10 @@ function ThumbButton({
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={ariaLabel}
       aria-pressed={active}
-      className={`flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-200 ${
+      className={`flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
           ? activeClass
-          : "border-edge-soft/70 bg-canvas/55 text-ink/85 hover:bg-canvas/80 hover:text-ink"
+          : "border-white/12 bg-[#0e1a26]/88 text-white/85 hover:border-white/30 hover:bg-[#182b3e] hover:text-white"
       }`}
     >
       {children}

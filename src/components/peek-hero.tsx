@@ -53,7 +53,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
 
   if (slides.length === 0) {
     return (
-      <div className="flex h-[440px] animate-pulse items-center justify-center rounded-[24px] border border-edge-soft bg-elevated/20" />
+      <div className="flex h-[440px] animate-pulse items-center justify-center rounded-[24px] border border-edge/60 bg-elevated/65" />
     );
   }
 
@@ -156,8 +156,8 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
               key={i}
               onClick={() => setActive(i)}
               aria-label={t("Slide {n}", { n: i + 1 })}
-              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-500 ${
-                i === active ? "w-8 bg-ink" : "w-1.5 bg-ink-muted/55 hover:bg-ink-muted"
+              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                i === active ? "w-8 bg-accent" : "w-1.5 bg-ink-muted/55 hover:bg-ink-muted"
               }`}
             />
           ))}
@@ -299,7 +299,7 @@ function PeekSlide({
                   e.stopPropagation();
                   openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay });
                 }}
-                className="flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-black transition-transform hover:scale-[1.04] active:scale-[0.97]"
+                className="flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#0c141b] transition-transform hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
               >
                 <Play size={14} fill="currentColor" />
                 {t("Play")}
@@ -309,7 +309,7 @@ function PeekSlide({
                   e.stopPropagation();
                   openMeta(meta);
                 }}
-                className="flex h-10 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20"
+                className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.10] px-5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t("Episodes")}
               </button>

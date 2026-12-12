@@ -36,16 +36,16 @@ export function DayModal({
         tabIndex={-1}
         aria-label={t("common.close")}
         onClick={onClose}
-        className="absolute inset-0 bg-canvas/80 backdrop-blur-md"
+        className="absolute inset-0 bg-[#0c141b]/68 backdrop-blur-md"
       />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="day-modal-title"
-        className="relative z-10 flex max-h-[80vh] w-[min(92vw,560px)] animate-modal-in flex-col overflow-hidden rounded-2xl border border-edge bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
+        className="relative z-10 flex max-h-[80vh] w-[min(92vw,560px)] animate-modal-in flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-edge-soft px-6 py-5">
+        <header className="flex items-center justify-between gap-4 border-b border-edge/60 px-6 py-5">
           <div className="flex flex-col">
             <span className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-ink-subtle">
               {t("Releases")}
@@ -60,9 +60,10 @@ export function DayModal({
             </span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label={t("Close")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={16} />
           </button>
@@ -94,16 +95,17 @@ function DayModalRow({
   );
   const tag = item.isAnime ? t("Anime") : item.type === "movie" ? t("Movie") : t("TV");
   const tagClass = item.isAnime
-    ? "bg-rose-400/20 text-rose-200"
+    ? "bg-rose-500/15 text-rose-500"
     : item.type === "movie"
-      ? "bg-info/20 text-info"
-      : "bg-blue-400/20 text-blue-200";
+      ? "bg-elevated text-ink-muted ring-1 ring-edge/60"
+      : "bg-accent/16 text-accent";
   return (
     <button
+      type="button"
       onClick={() => onOpen(item)}
-      className="flex items-start gap-3 rounded-xl border border-edge-soft bg-canvas/40 p-3 text-start transition-colors hover:border-edge hover:bg-canvas/65"
+      className="flex items-start gap-3 rounded-xl border border-edge/60 bg-surface/80 p-3 text-start transition-colors hover:border-accent/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div className="h-[78px] w-[52px] shrink-0 overflow-hidden rounded-md bg-elevated/50 ring-1 ring-edge-soft">
+      <div className="h-[78px] w-[52px] shrink-0 overflow-hidden rounded-md bg-elevated ring-1 ring-edge/60">
         {item.poster ? (
           <Poster
             src={poster.src}
@@ -123,7 +125,7 @@ function DayModalRow({
           </span>
           {item.voteAverage > 0 && (
             <span className="text-[11px] text-ink-muted">
-              <span className="text-info">★</span> {item.voteAverage.toFixed(1)}
+              <span className="text-accent">★</span> {item.voteAverage.toFixed(1)}
             </span>
           )}
         </div>

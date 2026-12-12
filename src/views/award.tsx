@@ -112,7 +112,7 @@ export function AwardView({ awardType }: { awardType: AwardType }) {
     loadMore();
   }, [loadMore]);
 
-  const tint = laurelColorFor(awardType) ?? "#A8AAAD";
+  const tint = laurelColorFor(awardType) ?? "#ffffff";
   const hasKey = !!settings.tmdbKey;
   const isEmpty =
     !loadingFilms &&
@@ -185,27 +185,35 @@ function ModeToggle({
 }) {
   const t = useT();
   return (
-    <div className="flex w-fit items-center gap-1 self-start rounded-full border border-edge-soft bg-elevated/40 p-1">
+    <div className="flex w-fit items-center gap-1 self-start rounded-full border border-edge/70 bg-surface/90 p-1">
       <button
         type="button"
         onClick={() => onSelect("gallery")}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-          mode === "gallery" ? "text-canvas" : "text-ink-muted hover:text-ink"
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          mode === "gallery" ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
         }`}
-        style={mode === "gallery" ? { backgroundColor: tint } : undefined}
+        style={
+          mode === "gallery"
+            ? { backgroundColor: `${tint}26`, boxShadow: `inset 0 0 0 1px ${tint}59` }
+            : undefined
+        }
       >
-        <LayoutGrid size={15} strokeWidth={2.2} />
+        <LayoutGrid size={15} strokeWidth={2.2} style={mode === "gallery" ? { color: tint } : undefined} />
         {t("Gallery")}
       </button>
       <button
         type="button"
         onClick={() => onSelect("list")}
-        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-          mode === "list" ? "text-canvas" : "text-ink-muted hover:text-ink"
+        className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          mode === "list" ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
         }`}
-        style={mode === "list" ? { backgroundColor: tint } : undefined}
+        style={
+          mode === "list"
+            ? { backgroundColor: `${tint}26`, boxShadow: `inset 0 0 0 1px ${tint}59` }
+            : undefined
+        }
       >
-        <List size={15} strokeWidth={2.2} />
+        <List size={15} strokeWidth={2.2} style={mode === "list" ? { color: tint } : undefined} />
         {t("Full list")}
       </button>
     </div>

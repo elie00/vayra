@@ -47,7 +47,7 @@ export function CatalogManageList({
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="rounded-2xl border border-edge-soft bg-elevated/25 px-5 py-3.5 text-[13px] leading-relaxed text-ink-muted">
+      <p className="rounded-2xl border border-edge/70 bg-surface/80 px-5 py-3.5 text-[13px] leading-relaxed text-ink-muted">
         {t("Pin the catalogs you want up top, hide the ones you never open, and reorder your pinned rails. Your browse view updates instantly.")}
       </p>
 
@@ -128,14 +128,14 @@ function ManageRow({
     });
   return (
     <div
-      className={`flex items-center gap-3 rounded-xl border border-edge-soft bg-elevated/25 py-2.5 pe-2.5 ps-3.5 transition-opacity ${
+      className={`flex items-center gap-3 rounded-xl border border-edge/70 bg-surface/85 py-2.5 pe-2.5 ps-3.5 transition-opacity ${
         hidden ? "opacity-45" : ""
       }`}
     >
       {catalog.addonLogo ? (
         <img src={catalog.addonLogo} alt="" draggable={false} className="h-7 w-7 shrink-0 rounded-[6px] object-contain" />
       ) : (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-canvas text-[11px] font-bold text-ink-subtle ring-1 ring-edge-soft">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-elevated text-[11px] font-bold text-ink-subtle ring-1 ring-edge/70">
           {catalog.addonName.charAt(0).toUpperCase()}
         </span>
       )}
@@ -194,8 +194,8 @@ function IconBtn({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors disabled:opacity-25 ${
-        active ? "text-accent hover:bg-canvas/60" : "text-ink-subtle hover:bg-canvas/60 hover:text-ink"
+      className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-25 ${
+        active ? "bg-accent/14 text-accent hover:bg-accent/22" : "text-ink-subtle hover:bg-elevated hover:text-ink"
       }`}
     >
       {children}

@@ -16,7 +16,7 @@ function DecisionLine({ data }: { data: PreviewData }) {
         {data.rating.kind === "mal" ? (
           <MalLogo className="h-[11px] w-auto text-ink-muted" />
         ) : data.rating.kind === "tmdb" ? (
-          <Star className="h-[11px] w-[11px] text-info" fill="currentColor" strokeWidth={0} />
+          <Star className="h-[11px] w-[11px] text-accent" fill="currentColor" strokeWidth={0} />
         ) : (
           <ImdbIcon className="h-[11px] w-auto rounded-[2px]" />
         )}
@@ -64,7 +64,7 @@ function WatchlistToggle({ data }: { data: PreviewData }) {
       className="flex h-7 w-7 items-center justify-center rounded-md text-ink-subtle transition-colors duration-150 hover:bg-raised hover:text-ink"
     >
       {active ? (
-        <BookmarkCheck size={14} strokeWidth={2.6} fill="currentColor" className="text-ink" />
+        <BookmarkCheck size={14} strokeWidth={2.6} fill="currentColor" className="text-accent" />
       ) : (
         <Bookmark size={14} strokeWidth={2.6} />
       )}

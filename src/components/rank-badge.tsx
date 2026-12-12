@@ -29,10 +29,10 @@ export function RankBadge({ rank, dept = "Acting" }: { rank: number; dept?: TopR
         }
       }}
       title={`${label} · #${rank}`}
-      className="absolute start-2 top-2 flex cursor-pointer items-center gap-0.5 rounded-md border border-edge-soft/60 bg-canvas/95 px-1.5 py-0.5 text-[10.5px] font-bold text-ink transition-[transform,opacity,background-color,border-color,color] hover:scale-105 hover:border-accent/60 hover:bg-canvas"
+      className="absolute start-2 top-2 flex cursor-pointer items-center gap-0.5 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[10.5px] font-bold text-white backdrop-blur-sm transition-[transform,opacity,background-color,border-color,color] hover:scale-105 hover:border-white/40 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <span className="text-[8.5px] uppercase tracking-[0.18em] text-ink-subtle">{t("Top")}</span>
-      <span className="text-accent">{rank}</span>
+      <span className="text-[8.5px] uppercase tracking-[0.18em] text-white/75">{t("Top")}</span>
+      <span className="text-white">{rank}</span>
     </span>
   );
 }

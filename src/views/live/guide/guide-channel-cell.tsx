@@ -39,7 +39,7 @@ export function GuideChannelCell({
   return (
     <div
       ref={rowRef}
-      className="sticky start-0 z-20 flex items-center gap-2.5 overflow-hidden border-b border-e border-edge-soft/55 bg-surface pe-2 ps-3"
+      className="sticky start-0 z-20 flex items-center gap-2.5 overflow-hidden border-b border-e border-edge/60 bg-surface pe-2 ps-3"
       style={{ width, height: ROW_HEIGHT_PX, flex: `0 0 ${width}px` }}
     >
       {current && <span className="pointer-events-none absolute inset-0 bg-accent/[0.08]" />}
@@ -51,7 +51,7 @@ export function GuideChannelCell({
       >
         <button
           onClick={() => onPlay(channel)}
-          className="flex w-full min-w-0 items-center gap-2.5 py-2 text-start transition-opacity hover:opacity-85"
+          className="flex w-full min-w-0 items-center gap-2.5 rounded-md py-2 text-start transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <span
             className={`font-channel text-[11px] font-semibold tabular-nums tracking-[0.02em] ${
@@ -119,7 +119,7 @@ export function GuideChannelCell({
         <button
           onClick={() => onInfo(hydrated)}
           aria-label={t("Open details")}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Info size={13} strokeWidth={2.2} />
         </button>

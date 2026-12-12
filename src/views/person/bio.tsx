@@ -32,7 +32,7 @@ export function Bio({
           key={i}
           type="button"
           onClick={() => onOpenCredit(credit)}
-          className="font-semibold text-ink transition-colors hover:text-accent"
+          className="rounded font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {part}
         </button>

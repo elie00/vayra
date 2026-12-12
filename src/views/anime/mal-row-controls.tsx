@@ -29,10 +29,10 @@ export function MalRowControls() {
             type="button"
             onClick={() => toggle(r.key)}
             aria-pressed={on}
-            className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
+            className={`h-9 rounded-full px-3.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               on
-                ? "border-accent/50 bg-accent/15 text-accent"
-                : "border-edge-soft bg-canvas/40 text-ink-subtle hover:border-edge hover:text-ink-muted"
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                : "border border-edge/70 bg-surface/80 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
             }`}
           >
             {t(r.label)}

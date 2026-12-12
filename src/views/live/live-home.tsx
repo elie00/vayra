@@ -197,7 +197,7 @@ function RailRow({
   const title = rail.group ? (
     <button
       onClick={() => onOpenCategory(rail.group!)}
-      className="group/see inline-flex items-center gap-2 text-ink transition-colors hover:text-ink-muted"
+      className="group/see inline-flex items-center gap-2 rounded-md text-ink transition-colors hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {rail.flagCode && <RailFlag code={rail.flagCode} />}
       <span dir="auto">{rail.title}</span>

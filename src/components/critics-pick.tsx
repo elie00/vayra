@@ -198,7 +198,7 @@ export function CriticsPick({ meta }: { meta: Meta }) {
         <button
           type="button"
           onClick={() => openMeta({ ...meta, logo: logo ?? meta.logo })}
-          className="group relative min-h-[520px] overflow-hidden rounded-2xl border border-edge-soft bg-canvas text-start transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] hover:-translate-y-1"
+          className="group relative min-h-[520px] overflow-hidden rounded-2xl border border-edge/70 bg-[#0c141b] text-start transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           style={{ isolation: "isolate" }}
         >
           {(() => {
@@ -224,10 +224,10 @@ export function CriticsPick({ meta }: { meta: Meta }) {
             className="absolute inset-[2px] rounded-[14px]"
             style={{
               background:
-                "linear-gradient(to top, oklch(0.10 0.02 260 / 0.92) 0%, oklch(0.10 0.02 260 / 0.30) 40%, transparent 70%)",
+                "linear-gradient(to top, rgb(12 20 27 / 0.92) 0%, rgb(12 20 27 / 0.30) 40%, transparent 70%)",
             }}
           />
-          <div className="absolute end-7 top-6 flex h-11 w-11 items-center justify-center rounded-full bg-ink/95 text-canvas opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <div className="absolute end-7 top-6 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0c141b] opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100">
             <Play size={18} fill="currentColor" />
           </div>
           <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
@@ -247,18 +247,18 @@ export function CriticsPick({ meta }: { meta: Meta }) {
                   }}
                 />
               ) : (
-                <h3 className="font-display text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.55)]">
+                <h3 className="font-display text-[36px] font-semibold leading-[1.08] tracking-[-0.025em] text-white drop-shadow-[0_2px_22px_rgba(0,0,0,0.55)]">
                   {meta.name}
                 </h3>
               )}
             </div>
-            <div className="flex items-center gap-2.5 text-[13px] text-ink/80">
+            <div className="flex items-center gap-2.5 text-[13px] text-white/80">
               {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
               {meta.imdbRating && (
                 <>
-                  <span aria-hidden className="text-ink/40">·</span>
+                  <span aria-hidden className="text-white/40">·</span>
                   <span className="inline-flex items-center gap-1.5">
-                    {meta.id.startsWith("tt") ? <ImdbIcon className="h-[12px] w-auto rounded-[2px]" /> : <Star className="h-[12px] w-[12px] text-info" fill="currentColor" strokeWidth={0} />}
+                    {meta.id.startsWith("tt") ? <ImdbIcon className="h-[12px] w-auto rounded-[2px]" /> : <Star className="h-[12px] w-[12px] text-white" fill="currentColor" strokeWidth={0} />}
                     {meta.imdbRating}
                   </span>
                 </>
@@ -266,7 +266,7 @@ export function CriticsPick({ meta }: { meta: Meta }) {
             </div>
           </div>
         </button>
-        <aside className="flex min-h-0 flex-col gap-4 overflow-hidden rounded-2xl border border-edge-soft bg-elevated/35 p-5">
+        <aside className="flex min-h-0 flex-col gap-4 overflow-hidden rounded-2xl border border-edge/70 bg-surface/85 p-5">
           <div className="flex flex-col gap-2">
             <Quote size={22} className="shrink-0 text-accent" />
             <p className="font-display text-[15px] italic leading-[1.5] text-ink/90 line-clamp-[5]">
@@ -447,7 +447,7 @@ export function CriticsPick({ meta }: { meta: Meta }) {
                 e.stopPropagation();
                 openPicker(meta);
               }}
-              className="rounded-full bg-ink px-6 py-2 text-[13px] font-semibold text-canvas transition-colors duration-200 hover:bg-ink/90"
+              className="mac-primary-button rounded-full px-6 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Play")}
             </button>

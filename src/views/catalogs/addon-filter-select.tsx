@@ -17,7 +17,7 @@ function AddonMark({ addon, size = 20 }: { addon: AddonRef; size?: number }) {
   return (
     <span
       style={{ width: size, height: size }}
-      className="flex shrink-0 items-center justify-center rounded-[5px] bg-canvas text-[10px] font-bold text-ink-subtle ring-1 ring-edge-soft"
+      className="flex shrink-0 items-center justify-center rounded-[5px] bg-elevated text-[10px] font-bold text-ink-subtle ring-1 ring-edge/70"
     >
       {addon.name.charAt(0).toUpperCase()}
     </span>
@@ -49,23 +49,24 @@ export function AddonFilterSelect({
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-11 items-center gap-2.5 rounded-full border ps-3 pe-3.5 text-[13.5px] font-semibold transition-colors ${
+        className={`flex h-10 items-center gap-2.5 rounded-full ps-3 pe-3.5 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
           open || value !== "all"
-            ? "border-edge bg-elevated text-ink"
-            : "border-edge-soft bg-elevated/40 text-ink-muted hover:bg-elevated hover:text-ink"
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
         }`}
       >
         {selected ? (
           <AddonMark addon={selected} size={20} />
         ) : (
-          <Layers size={17} className="text-ink-subtle" />
+          <Layers size={17} className={open || value !== "all" ? "text-accent" : "text-ink-subtle"} />
         )}
         <span className="max-w-[180px] truncate">{selected ? selected.name : t("All addons")}</span>
         <ChevronDown size={15} className={`shrink-0 text-ink-subtle transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute start-0 top-[calc(100%+6px)] z-40 flex max-h-[380px] w-[280px] flex-col overflow-y-auto rounded-2xl border border-edge bg-canvas p-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+        <div className="absolute start-0 top-[calc(100%+6px)] z-40 flex max-h-[380px] w-[280px] flex-col overflow-y-auto rounded-2xl border border-edge/70 bg-elevated/95 p-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-xl">
           <Row
             active={value === "all"}
             onClick={() => {
@@ -110,9 +111,10 @@ function Row({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-[13.5px] font-medium transition-colors ${
-        active ? "bg-elevated" : "hover:bg-elevated/60"
+      className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active ? "bg-accent/14 font-semibold text-ink" : "font-medium hover:bg-surface/80"
       }`}
     >
       {children}

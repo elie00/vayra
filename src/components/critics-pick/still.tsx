@@ -20,7 +20,7 @@ export function Still({
       type="button"
       onClick={onClick}
       aria-label={`Expand ${alt} image`}
-      className="group/still relative aspect-[16/9] overflow-hidden rounded-md border border-edge-soft transition-colors duration-200 hover:border-ink"
+      className="group/still relative aspect-[16/9] overflow-hidden rounded-md border border-edge/70 transition-colors duration-200 hover:border-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <img
         src={src}
@@ -30,7 +30,7 @@ export function Still({
       />
       <div
         aria-hidden
-        className="absolute inset-0 bg-canvas/0 transition-colors duration-200 group-hover/still:bg-canvas/20"
+        className="absolute inset-0 bg-black/0 transition-colors duration-200 group-hover/still:bg-black/20"
       />
     </button>
   );

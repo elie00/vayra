@@ -82,19 +82,19 @@ export function AnimeGenrePicker({
       <button
         aria-label={t("Close")}
         onClick={onClose}
-        className="absolute inset-0 -z-10 cursor-default bg-canvas/88"
+        className="absolute inset-0 -z-10 cursor-default bg-black/65 backdrop-blur-sm"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="anime-genre-picker-title"
-        className="relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-[26px] border border-edge-soft/70 bg-elevated shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)]"
+        className="relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-[26px] border border-edge/70 bg-elevated shadow-[0_40px_120px_-30px_rgba(0,0,0,0.85)]"
       >
         <button
           type="button"
           aria-label={t("Close")}
           onClick={onClose}
-          className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="absolute end-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={16} strokeWidth={2.2} />
         </button>
@@ -125,10 +125,10 @@ export function AnimeGenrePicker({
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(opt.id)}
-                    className={`h-11 rounded-full px-5 text-[14px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.97] motion-reduce:transition-none ${
+                    className={`h-11 rounded-full px-5 text-[14px] transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97] motion-reduce:transition-none ${
                       on
-                        ? "bg-ink text-canvas shadow-[0_6px_18px_-8px_rgba(0,0,0,0.55)]"
-                        : "bg-canvas/50 text-ink-muted ring-1 ring-edge-soft hover:text-ink hover:ring-edge"
+                        ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                        : "bg-surface/80 font-medium text-ink-muted ring-1 ring-edge/70 hover:bg-elevated hover:text-ink"
                     }`}
                   >
                     {t(opt.label)}
@@ -150,10 +150,10 @@ export function AnimeGenrePicker({
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleOrigin(opt.code)}
-                    className={`h-11 rounded-full px-5 text-[14px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink active:scale-[0.97] motion-reduce:transition-none ${
+                    className={`h-11 rounded-full px-5 text-[14px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97] motion-reduce:transition-none ${
                       on
                         ? "bg-danger text-white shadow-[0_6px_18px_-8px_rgba(0,0,0,0.55)]"
-                        : "bg-canvas/50 text-ink-muted ring-1 ring-edge-soft hover:text-ink hover:ring-edge"
+                        : "bg-surface/80 font-medium text-ink-muted ring-1 ring-edge/70 hover:bg-elevated hover:text-ink"
                     }`}
                   >
                     {t(opt.label)}
@@ -166,7 +166,7 @@ export function AnimeGenrePicker({
               role="checkbox"
               aria-checked={hideWatched}
               onClick={() => setHideWatched((v) => !v)}
-              className="mt-1 flex items-center gap-3 self-start rounded-xl py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="mt-1 flex items-center gap-3 self-start rounded-xl py-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
@@ -199,7 +199,7 @@ export function AnimeGenrePicker({
             <button
               type="button"
               onClick={save}
-              className="h-11 rounded-full bg-ink px-7 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              className="mac-primary-button h-11 rounded-full px-7 text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Done")}
             </button>

@@ -171,7 +171,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
                 type="button"
                 onClick={goBack}
                 aria-label={t("Back")}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/14 bg-[#0a0b0d]/55 text-white/85 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-[#0a0b0d]/80 hover:text-white"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink backdrop-blur-md transition-colors hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <ArrowLeft size={16} strokeWidth={2.2} className="dir-icon" />
               </button>
@@ -179,12 +179,12 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
             <button
               type="button"
               onClick={openCollections}
-              className="rounded-full border border-white/12 bg-[#0a0b0d]/50 px-3 py-1 text-[12px] font-medium text-white/75 backdrop-blur-md transition-colors hover:border-white/25 hover:text-white"
+              className="rounded-full border border-edge/70 bg-surface/85 px-3 py-1 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:border-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Collections")}
             </button>
-            <ChevronRight size={13} className="dir-icon text-white/35" aria-hidden="true" />
-            <span className="truncate text-[12px] font-medium text-white/60">{displayName}</span>
+            <ChevronRight size={13} className="dir-icon text-ink-subtle" aria-hidden="true" />
+            <span className="truncate text-[12px] font-medium text-ink-muted">{displayName}</span>
           </nav>
 
           {/* Hero body */}
@@ -222,7 +222,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
               )}
 
               <div className="min-w-0 max-w-3xl flex-1">
-                <p className="vayra-kicker text-white/65">{t("VAYRA Collection")}</p>
+                <p className="vayra-kicker">{t("VAYRA Collection")}</p>
                 <h1 className="mt-2 font-display text-[clamp(32px,4.4vw,54px)] font-semibold leading-[1.03] tracking-[-0.03em] text-ink">
                   {displayName}
                 </h1>
@@ -253,10 +253,10 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
                       <>
                         <span aria-hidden="true" className="h-1 w-1 rounded-full bg-ink-subtle/60" />
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ring-1 ring-inset ${
                             progress.complete
-                              ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
-                              : "border-edge-soft bg-surface/80 text-ink"
+                              ? "bg-accent/16 text-accent ring-accent/40"
+                              : "bg-surface/85 text-ink ring-edge/70"
                           }`}
                         >
                           <Check size={12} strokeWidth={2.6} />
@@ -280,12 +280,10 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
                       aria-valuemin={0}
                       aria-valuemax={progress.releasedCount}
                       aria-label={t("Saga progress")}
-                      className="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+                      className="h-1.5 w-full overflow-hidden rounded-full bg-edge/60"
                     >
                       <div
-                        className={`h-full rounded-full transition-[width] duration-300 ${
-                          progress.complete ? "bg-emerald-400" : "bg-ink"
-                        }`}
+                        className="h-full rounded-full bg-accent transition-[width] duration-300"
                         style={{ width: `${Math.round(progress.ratio * 100)}%` }}
                       />
                     </div>
@@ -345,7 +343,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
               <h2 className="font-display text-[20px] font-semibold tracking-tight text-ink">
                 {t("Films")}
               </h2>
-              <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+              <span className="rounded-full bg-accent/14 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent ring-1 ring-inset ring-accent/30">
                 {data.parts.length}
               </span>
             </div>
@@ -365,10 +363,10 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
                     type="button"
                     aria-pressed={sort === opt.id}
                     onClick={() => setSort(opt.id)}
-                    className={`rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                    className={`rounded-lg px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                       sort === opt.id
-                        ? "bg-elevated text-ink shadow-sm"
-                        : "text-ink-muted hover:text-ink"
+                        ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                        : "font-medium text-ink-muted hover:text-ink"
                     }`}
                   >
                     {opt.label}
@@ -382,26 +380,26 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
                   type="button"
                   aria-pressed={layout === "grid"}
                   onClick={() => setLayout("grid")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     layout === "grid"
-                      ? "bg-elevated text-ink shadow-sm"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                      : "font-medium text-ink-muted hover:text-ink"
                   }`}
                 >
-                  <LayoutGrid size={13} />
+                  <LayoutGrid size={13} className={layout === "grid" ? "text-accent" : undefined} />
                   <span>{t("Grid")}</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={layout === "timeline"}
                   onClick={() => setLayout("timeline")}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     layout === "timeline"
-                      ? "bg-elevated text-ink shadow-sm"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                      : "font-medium text-ink-muted hover:text-ink"
                   }`}
                 >
-                  <List size={13} />
+                  <List size={13} className={layout === "timeline" ? "text-accent" : undefined} />
                   <span>{t("Timeline")}</span>
                 </button>
               </div>
@@ -413,8 +411,8 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
           <div className={gridClass}>
             {Array.from({ length: 7 }).map((_, i) => (
               <div key={i} className="flex flex-col gap-2">
-                <div className="h-3.5 w-16 animate-pulse rounded bg-elevated/45" />
-                <div className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/40" />
+                <div className="h-3.5 w-16 animate-pulse rounded bg-ink/[0.08]" />
+                <div className="aspect-[2/3] animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70" />
               </div>
             ))}
           </div>
@@ -505,7 +503,7 @@ function TimelineFilmCard({
     <button
       type="button"
       onClick={onOpen}
-      className="group vayra-surface relative flex w-full items-center gap-4 overflow-hidden p-4 text-start transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-edge hover:bg-elevated/90 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:gap-5 sm:p-5"
+      className="group vayra-surface relative flex w-full items-center gap-4 overflow-hidden border-edge/70 p-4 text-start transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-accent/45 hover:bg-elevated/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:gap-5 sm:p-5"
     >
       {/* Subtle backdrop atmosphere on trailing edge */}
       {meta.background && (
@@ -525,7 +523,7 @@ function TimelineFilmCard({
       </span>
 
       {/* Poster */}
-      <span className="relative h-[102px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-raised ring-1 ring-white/12 sm:h-[116px] sm:w-[78px]">
+      <span className="relative h-[102px] w-[68px] shrink-0 overflow-hidden rounded-xl bg-raised ring-1 ring-edge/60 sm:h-[116px] sm:w-[78px]">
         {meta.poster ? (
           <img
             src={meta.poster}
@@ -552,7 +550,7 @@ function TimelineFilmCard({
             {meta.name}
           </span>
           {watched && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent/14 px-2 py-0.5 text-[10.5px] font-semibold text-accent ring-1 ring-inset ring-accent/35">
               <Check size={10.5} strokeWidth={2.8} />
               {t("Watched")}
             </span>

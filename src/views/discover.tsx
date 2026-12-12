@@ -328,11 +328,11 @@ export function Discover({ active = true }: { active?: boolean }) {
                     key={id}
                     type="button"
                     onClick={onClick}
-                    className="group inline-flex min-h-10 items-center gap-2 rounded-xl border border-edge-soft/75 bg-surface/85 px-3.5 py-2 text-[13px] font-medium text-ink-muted transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-edge hover:bg-elevated hover:text-ink motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group inline-flex min-h-10 items-center gap-2 rounded-xl border border-edge/70 bg-surface/85 px-3.5 py-2 text-[13px] font-medium text-ink-muted transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/45 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <Icon size={14} strokeWidth={2} className="text-ink-subtle transition-colors group-hover:text-ink" />
+                    <Icon size={14} strokeWidth={2} className="text-ink-subtle transition-colors group-hover:text-accent" />
                     <span>{t(label)}</span>
-                    <ArrowUpRight size={12} strokeWidth={2} className="text-ink-subtle/70 opacity-60 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0" />
+                    <ArrowUpRight size={12} strokeWidth={2} className="text-ink-subtle/70 opacity-60 transition-[opacity,transform,color] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0" />
                   </button>
                 ))}
               </nav>
@@ -342,9 +342,9 @@ export function Discover({ active = true }: { active?: boolean }) {
 
           <AskHarbor />
           {Object.values(failedRails).some(Boolean) && (
-            <div className="vayra-surface flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div className="vayra-surface flex flex-wrap items-center justify-between gap-4 border-edge/70 px-5 py-4">
               <div className="flex min-w-0 items-center gap-3">
-                <AlertCircle size={17} strokeWidth={2} className="shrink-0 text-ink-subtle" aria-hidden="true" />
+                <AlertCircle size={17} strokeWidth={2} className="shrink-0 text-accent" aria-hidden="true" />
                 <p role="alert" className="text-[13.5px] text-ink-muted">
                   {t("Some recommendations could not be loaded. Check your connection and try again.")}
                 </p>

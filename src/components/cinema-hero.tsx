@@ -183,8 +183,8 @@ export function CinemaHero({
               key={i}
               onClick={() => setActive(i)}
               aria-label={t("Slide {n}", { n: i + 1 })}
-              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-500 ${
-                i === active ? "w-10 bg-ink" : "w-1.5 bg-ink-muted/55 hover:bg-ink-muted"
+              className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                i === active ? "w-10 bg-accent" : "w-1.5 bg-ink-muted/55 hover:bg-ink-muted"
               }`}
             />
           ))}
@@ -387,7 +387,7 @@ function CinemaSlide({
             <button
               type="button"
               onClick={() => openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay })}
-              className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98]"
+              className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
             >
               <Play size={16} fill="currentColor" />
               {t("Play")}
@@ -395,7 +395,7 @@ function CinemaSlide({
             <button
               type="button"
               onClick={() => openMeta(meta)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-edge-soft/80 bg-surface/80 px-5 text-[14px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated"
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-edge/70 bg-surface/85 px-5 text-[14px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Info size={15} strokeWidth={2} />
               {t("More info")}

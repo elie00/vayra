@@ -111,7 +111,7 @@ function FilterBar({
 }) {
   const t = useT();
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-edge-soft bg-elevated/40 p-5">
+    <section className="flex flex-col gap-4 rounded-2xl border border-edge/70 bg-surface/85 p-5">
       <div className="flex items-center gap-3">
         <Search size={15} strokeWidth={2} className="shrink-0 text-ink-subtle" />
         <input
@@ -126,7 +126,7 @@ function FilterBar({
             type="button"
             onClick={() => onQuery("")}
             aria-label={t("Clear search")}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={13} strokeWidth={2.4} />
           </button>
@@ -157,10 +157,14 @@ function DecadePill({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold tabular-nums transition-colors ${
-        active ? "text-canvas" : "text-ink-muted hover:bg-canvas/60 hover:text-ink"
+      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
-      style={active ? { backgroundColor: tint } : undefined}
+      style={
+        active
+          ? { backgroundColor: `${tint}26`, boxShadow: `inset 0 0 0 1px ${tint}59` }
+          : undefined
+      }
     >
       {label}
     </button>

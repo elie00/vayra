@@ -22,7 +22,7 @@ function AwardDot({ name, year }: { name: string; year?: number }) {
   const src = awardSourceMeta(win.source);
   return (
     <span
-      className="pointer-events-none absolute start-1.5 top-1.5 flex h-6 items-center gap-1 rounded-md bg-canvas/90 px-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-ink ring-1 ring-edge-soft/60 backdrop-blur-sm"
+      className="pointer-events-none absolute start-1.5 top-1.5 flex h-6 items-center gap-1 rounded-md bg-black/75 px-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white ring-1 ring-white/15 backdrop-blur-sm"
       title={`${src.name} · ${win.categoryName} (${win.year})`}
     >
       <img
@@ -42,7 +42,7 @@ function WatchlistDot() {
   const t = useT();
   return (
     <span
-      className="pointer-events-none absolute end-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-canvas/85 text-ink ring-1 ring-edge-soft/70 backdrop-blur-sm"
+      className="pointer-events-none absolute end-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/15 backdrop-blur-sm"
       title={t("In your watchlist")}
       aria-label={t("In watchlist")}
     >
@@ -70,7 +70,7 @@ export const TopRankCard = memo(function TopRankCard({ meta, rank }: { meta: Met
       onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
       onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
-      className="group relative w-full min-w-0"
+      className="group relative w-full min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       style={{ aspectRatio: "228 / 268", containerType: "inline-size" }}
     >
       <span
@@ -127,7 +127,7 @@ export const AnimeRankCard = memo(function AnimeRankCard({ meta, rank }: { meta:
       onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
       onFocus={(e) => hoverPreviewFocus(meta, e.currentTarget)}
       onBlur={(e) => hoverPreviewBlur(e.currentTarget)}
-      className="group relative w-full min-w-0"
+      className="group relative w-full min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       style={{ aspectRatio: "228 / 268", containerType: "inline-size" }}
     >
       <span

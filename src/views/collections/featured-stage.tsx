@@ -226,7 +226,7 @@ export function FeaturedCollectionStage({ tmdbKey }: { tmdbKey: string }) {
             <button
               type="button"
               onClick={() => openCollection(collection.id)}
-              className="mac-primary-button"
+              className="inline-flex min-h-10 w-fit items-center justify-center gap-2 rounded-full bg-white px-5 py-2 text-[13.5px] font-semibold leading-none tracking-[-0.01em] text-[#0c141b] transition-[background-color,transform] duration-150 hover:bg-white/92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] motion-reduce:transition-none"
             >
               <span>{t("Explore saga")}</span>
               <ArrowUpRight size={14} strokeWidth={2.2} />
@@ -235,7 +235,7 @@ export function FeaturedCollectionStage({ tmdbKey }: { tmdbKey: string }) {
               <button
                 type="button"
                 onClick={() => openMeta(nextPart)}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 bg-[#0a0b0d]/55 px-3.5 py-2 text-[13px] font-medium text-white/90 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-[#0a0b0d]/78 hover:text-white"
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0e1a26]/70 px-4 py-2 text-[13px] font-medium text-white/90 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-[#182b3e] hover:text-white"
               >
                 <Play size={12.5} fill="currentColor" />
                 <span className="max-w-[220px] truncate">
@@ -276,13 +276,13 @@ export function FeaturedCollectionStage({ tmdbKey }: { tmdbKey: string }) {
                       {part.name}
                     </span>
                   )}
-                  <span className="absolute start-1.5 top-1.5 rounded bg-[#0a0b0d]/78 px-1.5 py-0.5 text-[9.5px] font-semibold tabular-nums text-white/85 backdrop-blur-sm">
+                  <span className="absolute start-1.5 top-1.5 rounded bg-[#0e1a26]/82 px-1.5 py-0.5 text-[9.5px] font-semibold tabular-nums text-white/85 backdrop-blur-sm">
                     {String(idx + 1).padStart(2, "0")}
                   </span>
                   {watched && (
                     <span
                       aria-hidden="true"
-                      className="absolute bottom-1.5 end-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/90 text-canvas shadow"
+                      className="absolute bottom-1.5 end-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0c141b] shadow"
                     >
                       <Check size={11} strokeWidth={3} />
                     </span>
@@ -294,7 +294,7 @@ export function FeaturedCollectionStage({ tmdbKey }: { tmdbKey: string }) {
               <button
                 type="button"
                 onClick={() => openCollection(collection.id)}
-                className="flex aspect-[2/3] w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-[#0a0b0d]/60 text-white/80 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-[#0a0b0d]/85 hover:text-white"
+                className="flex aspect-[2/3] w-[62px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-[#0e1a26]/70 text-white/80 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-[#182b3e] hover:text-white"
                 aria-label={t("See all {count} films", { count: collection.parts.length })}
               >
                 <span className="text-[14px] font-semibold tabular-nums">
@@ -318,10 +318,10 @@ export function FeaturedCollectionStage({ tmdbKey }: { tmdbKey: string }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setActive(idx)}
-                className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-[11.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   on
-                    ? "bg-white text-[#0a0b0d]"
-                    : "bg-[#0a0b0d]/50 text-white/68 ring-1 ring-white/12 hover:bg-[#0a0b0d]/80 hover:text-white"
+                    ? "bg-white/16 font-semibold text-white ring-1 ring-inset ring-white/40"
+                    : "bg-[#0e1a26]/70 font-medium text-white/70 ring-1 ring-white/14 hover:bg-[#182b3e] hover:text-white"
                 }`}
               >
                 {entry.collection.displayName}

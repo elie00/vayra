@@ -43,15 +43,15 @@ export function MonthGrid({
               className={`flex min-h-[112px] flex-col gap-1.5 rounded-xl border p-2 transition-colors ${
                 cell.inMonth
                   ? isToday
-                    ? "border-ink/60 bg-elevated/40"
-                    : "border-edge-soft bg-elevated/15"
-                  : "border-edge-soft/40 bg-canvas/30 opacity-50"
+                    ? "border-accent/60 bg-accent/10"
+                    : "border-edge/60 bg-surface/75"
+                  : "border-edge-soft/40 bg-surface/30 opacity-55"
               }`}
             >
               <div className="flex items-baseline justify-between">
                 <span
                   className={`text-[12.5px] font-semibold tabular-nums ${
-                    isToday ? "text-ink" : cell.inMonth ? "text-ink-muted" : "text-ink-subtle"
+                    isToday ? "font-bold text-accent" : cell.inMonth ? "text-ink-muted" : "text-ink-subtle"
                   }`}
                 >
                   {cell.date.getDate()}
@@ -68,8 +68,9 @@ export function MonthGrid({
                 ))}
                 {events.length > 3 && (
                   <button
+                    type="button"
                     onClick={() => onOpenDay(cell.iso)}
-                    className="self-start rounded px-1 text-start text-[11px] text-ink-subtle transition-colors hover:text-ink"
+                    className="self-start rounded px-1 text-start text-[11px] font-medium text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t("+{n} more", { n: events.length - 3 })}
                   </button>

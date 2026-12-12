@@ -217,7 +217,7 @@ export const Hero = memo(function Hero({
       <div className={`relative flex h-full flex-col justify-center p-14 ${full ? "pt-28 lg:pt-32" : ""}`}>
         <div className="max-w-2xl">
           {rank && (
-            <div className="mb-5 inline-flex items-center gap-1.5 self-start rounded-md bg-canvas/85 px-2.5 py-1 text-[12px] font-semibold text-ink">
+            <div className="mb-5 inline-flex items-center gap-1.5 self-start rounded-md border border-edge/70 bg-surface/85 px-2.5 py-1 text-[12px] font-semibold text-ink backdrop-blur-sm">
               <TrendingUp size={12} className="text-accent" />
               <span>
                 {t("#{position} in {label} Today", { position: rank.position, label: t(rank.label) })}
@@ -256,7 +256,7 @@ export const Hero = memo(function Hero({
                 e.stopPropagation();
                 openMeta({ ...meta, logo: logo ?? meta.logo });
               }}
-              className="flex h-12 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-canvas shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.65),inset_0_-1px_0_rgba(0,0,0,0.18)] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
+              className="flex h-12 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-canvas shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.65),inset_0_-1px_0_rgba(0,0,0,0.18)] transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
             >
               <Play size={18} fill="currentColor" />
               {t("Play")}
@@ -272,7 +272,7 @@ export const Hero = memo(function Hero({
                   imdbId: resolvedImdb,
                 });
               }}
-              className="flex h-12 items-center gap-2.5 rounded-full border border-edge bg-canvas/55 px-6 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors duration-200 hover:border-ink-subtle hover:bg-canvas/75"
+              className="flex h-12 items-center gap-2.5 rounded-full border border-edge/70 bg-surface/80 px-6 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-md transition-colors duration-200 hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {inWatchlist ? <Check size={18} strokeWidth={2.4} /> : <Plus size={18} strokeWidth={2} />}
               {inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}

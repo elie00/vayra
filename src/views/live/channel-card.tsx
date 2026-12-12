@@ -63,21 +63,21 @@ export function ChannelCard({
         contentVisibility: "auto",
         containIntrinsicSize: posterUrl ? "200px 240px" : "200px 170px",
       }}
-      className={`group relative flex w-full flex-col items-stretch overflow-hidden rounded-2xl border bg-elevated transition-colors duration-150 ${
+      className={`group relative flex w-full flex-col items-stretch overflow-hidden rounded-2xl border bg-surface/90 transition-colors duration-150 ${
         active
-          ? "border-ink/45 bg-raised"
-          : "border-edge-soft/55 hover:border-edge/85 hover:bg-raised"
+          ? "border-accent/60 bg-elevated ring-1 ring-inset ring-accent/30"
+          : "border-edge/70 hover:border-accent/45 hover:bg-elevated"
       }`}
     >
       <button
         type="button"
         onClick={() => onPlay(channel)}
         aria-label={t("Play {name}", { name: displayName })}
-        className="flex w-full flex-col items-stretch text-start"
+        className="flex w-full flex-col items-stretch rounded-2xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <div
           className={`relative flex items-center justify-center p-3 ${
-            posterUrl ? "h-[160px] bg-canvas" : "h-[90px] bg-surface/70"
+            posterUrl ? "h-[160px] bg-[#0c141b]" : "h-[90px] bg-elevated/65"
           }`}
         >
           {posterUrl ? (
@@ -94,11 +94,11 @@ export function ChannelCard({
                   loaded ? "opacity-100" : "opacity-0"
                 }`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-canvas/85 via-canvas/0 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/88 via-transparent to-transparent" />
             </>
           ) : logoUrl ? (
             <>
-              {!loaded && <div className="absolute inset-0 m-3 rounded-lg bg-canvas/60" />}
+              {!loaded && <div className="absolute inset-0 m-3 rounded-lg bg-surface/70" />}
               <img
                 src={logoUrl}
                 alt=""
@@ -117,7 +117,7 @@ export function ChannelCard({
               <span className="text-[10.5px] font-medium uppercase tracking-[0.18em]">{t("Live")}</span>
             </div>
           )}
-          <span className="absolute start-2.5 top-2.5 flex h-5 items-center gap-1 rounded-full bg-canvas/90 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-danger">
+          <span className="absolute start-2.5 top-2.5 flex h-5 items-center gap-1 rounded-full bg-[#0e1a26]/88 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-white ring-1 ring-white/15 backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-danger" />
             {t("Live")}
           </span>
@@ -141,7 +141,7 @@ export function ChannelCard({
                 )}
               </div>
               {progress != null && (
-                <div className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-canvas/55">
+                <div className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-edge/60">
                   <div
                     className="h-full rounded-full bg-danger transition-[width] duration-500"
                     style={{ width: `${progress * 100}%` }}
@@ -168,7 +168,7 @@ export function ChannelCard({
             type="button"
             onClick={() => onInfo(hydrated ?? channelMeta(channel))}
             aria-label={t("Open details")}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-canvas/85 text-ink opacity-0 transition-opacity duration-150 hover:bg-canvas group-hover:opacity-100"
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white ring-1 ring-white/15 backdrop-blur-sm opacity-0 transition-opacity duration-150 hover:bg-[#182b3e] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
           >
             <Info size={13} strokeWidth={2.2} />
           </button>
@@ -177,10 +177,10 @@ export function ChannelCard({
           type="button"
           onClick={() => togglePin(channel.id)}
           aria-label={isChannelPinned ? t("Unpin channel") : t("Pin to top")}
-          className={`flex h-7 w-7 items-center justify-center rounded-full transition-opacity duration-150 ${
+          className={`flex h-7 w-7 items-center justify-center rounded-full transition-opacity duration-150 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             isChannelPinned
-              ? "bg-accent text-canvas opacity-100"
-              : "bg-canvas/85 text-ink opacity-0 hover:bg-canvas group-hover:opacity-100"
+              ? "bg-white text-[#0c141b] opacity-100"
+              : "bg-[#0e1a26]/88 text-white ring-1 ring-white/15 backdrop-blur-sm opacity-0 hover:bg-[#182b3e] group-hover:opacity-100"
           }`}
         >
           <Pin size={13} strokeWidth={2.2} className={isChannelPinned ? "fill-current" : ""} />

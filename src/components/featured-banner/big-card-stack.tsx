@@ -134,7 +134,7 @@ export function BigCardStack({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      className={`vayra-stage group relative block h-full min-h-[420px] w-full min-w-0 text-start transition-[border-color] duration-200 hover:border-edge ${
+      className={`vayra-stage group relative block h-full min-h-[420px] w-full min-w-0 text-start transition-[border-color] duration-200 hover:border-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         dragging ? "cursor-grabbing select-none" : "cursor-pointer"
       }`}
       style={{ isolation: "isolate", touchAction: "pan-y" }}
@@ -173,16 +173,16 @@ export function BigCardStack({
         className="absolute inset-[2px] rounded-[14px]"
         style={{
           background:
-            "linear-gradient(to top, oklch(0.10 0.02 260 / 0.92) 0%, oklch(0.10 0.02 260 / 0.20) 38%, transparent 60%)",
+            "linear-gradient(to top, rgb(12 20 27 / 0.92) 0%, rgb(12 20 27 / 0.20) 38%, transparent 60%)",
         }}
       />
-      <div className="absolute start-7 top-6 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-accent">
+      <div className="absolute start-7 top-6 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white">
         {current.providerBadge ? (
           <span
-            className="flex items-center gap-2 rounded-full bg-canvas/65 py-1 pe-1 ps-2.5 normal-case tracking-normal text-ink/90"
+            className="flex items-center gap-2 rounded-full bg-[#0e1a26]/88 py-1 pe-1 ps-2.5 normal-case tracking-normal text-white/90 backdrop-blur-md"
             style={{ boxShadow: `inset 0 0 0 1px ${current.providerBadge.tint}66` }}
           >
-            <span className="text-[10px] font-semibold text-ink/80">{t("Popular on")}</span>
+            <span className="text-[10px] font-semibold text-white/80">{t("Popular on")}</span>
             <span className="flex h-[18px] items-center rounded-full bg-white px-1.5">
               <img
                 src={current.providerBadge.logo}
@@ -193,7 +193,7 @@ export function BigCardStack({
             </span>
           </span>
         ) : (
-          <span className="rounded-full bg-canvas/55 px-2.5 py-1">{t("Featured")}</span>
+          <span className="rounded-full border border-white/12 bg-[#0e1a26]/88 px-2.5 py-1 text-white/95 backdrop-blur-md">{t("Featured")}</span>
         )}
       </div>
       <div
@@ -201,7 +201,7 @@ export function BigCardStack({
         style={{ transition: `opacity ${FADE_MS}ms ease-out` }}
       >
         <TitlePlate title={current.name} logo={logo} />
-        <div className="flex items-center gap-2.5 text-[13px] text-ink/80">
+        <div className="flex items-center gap-2.5 text-[13px] text-white/80">
           {current.releaseInfo && <span>{current.releaseInfo}</span>}
         </div>
       </div>
@@ -219,7 +219,7 @@ export function BigCardStack({
             onPrev();
           }}
           style={{ position: "absolute", insetInlineStart: 12, top: "50%", transform: "translateY(-50%)", zIndex: 10 }}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas/65 text-ink opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:bg-canvas/85 hover:scale-105 group-hover:opacity-100"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
         >
           <ChevronLeft size={22} strokeWidth={2.2} className="dir-icon" />
         </button>
@@ -235,7 +235,7 @@ export function BigCardStack({
             onNext();
           }}
           style={{ position: "absolute", insetInlineEnd: 12, top: "50%", transform: "translateY(-50%)", zIndex: 10 }}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas/65 text-ink opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:bg-canvas/85 hover:scale-105 group-hover:opacity-100"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
         >
           <ChevronRight size={22} strokeWidth={2.2} className="dir-icon" />
         </button>
@@ -269,7 +269,7 @@ function TitlePlate({ title, logo }: { title: string; logo?: string }) {
           }}
         />
       ) : (
-        <h3 className="font-display text-[42px] font-medium leading-[1.0] tracking-tight text-ink drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]">
+        <h3 className="font-display text-[42px] font-medium leading-[1.0] tracking-tight text-white drop-shadow-[0_2px_22px_rgba(0,0,0,0.6)]">
           {title}
         </h3>
       )}

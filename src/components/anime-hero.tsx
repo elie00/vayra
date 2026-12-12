@@ -130,7 +130,7 @@ export function AnimeHero({
             <button
               type="button"
               onClick={() => openMeta(current)}
-              className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-[13px] font-bold uppercase tracking-[0.08em] text-canvas transition-colors duration-150 hover:bg-accent/90"
+              className="inline-flex items-center gap-2 rounded-md bg-accent px-5 py-3 text-[13px] font-bold uppercase tracking-[0.08em] text-canvas transition-colors duration-150 hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Play size={17} fill="currentColor" />
               {t("Start Watching")}
@@ -143,7 +143,7 @@ export function AnimeHero({
               }}
               aria-label={saved ? t("Remove from saved") : t("Save for later")}
               aria-pressed={saved}
-              className="flex h-12 w-12 items-center justify-center rounded-md border border-edge bg-elevated/45 text-ink transition-colors duration-150 hover:bg-elevated"
+              className="flex h-12 w-12 items-center justify-center rounded-md border border-edge/70 bg-surface/85 text-ink backdrop-blur-md transition-colors duration-150 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {saved ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
             </button>
@@ -165,7 +165,7 @@ export function AnimeHero({
             type="button"
             onClick={prev}
             aria-label={t("Previous")}
-            className="absolute start-3 top-[260px] z-20 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/35 text-ink-muted transition-colors duration-150 hover:bg-canvas/65 hover:text-ink"
+            className="absolute start-3 top-[260px] z-20 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink-muted backdrop-blur-md transition-colors duration-150 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ChevronLeft size={26} className="dir-icon" />
           </button>
@@ -173,7 +173,7 @@ export function AnimeHero({
             type="button"
             onClick={next}
             aria-label={t("Next")}
-            className="absolute end-3 top-[260px] z-20 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/35 text-ink-muted transition-colors duration-150 hover:bg-canvas/65 hover:text-ink"
+            className="absolute end-3 top-[260px] z-20 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink-muted backdrop-blur-md transition-colors duration-150 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ChevronRight size={26} className="dir-icon" />
           </button>
@@ -191,7 +191,7 @@ export function AnimeHero({
                   type="button"
                   onClick={() => setActive(i)}
                   aria-label={t("Slide {n}", { n: i + 1 })}
-                  className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-200 ${
+                  className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     i === active ? "w-10 bg-accent" : "w-6 bg-ink-subtle/35 hover:bg-ink-subtle/60"
                   }`}
                 />
@@ -210,7 +210,7 @@ export function AnimeHero({
             {Array.from({ length: 7 }).map((_, i) => (
               <div
                 key={i}
-                className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35"
+                className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70"
               />
             ))}
           </div>
@@ -254,7 +254,7 @@ export function AnimeHeroSkeleton() {
         <div className="h-5 w-44 animate-pulse rounded-full bg-elevated/45" />
         <div className="flex gap-4 overflow-hidden">
           {Array.from({ length: 7 }).map((_, i) => (
-            <div key={i} className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl bg-elevated/35" />
+            <div key={i} className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70" />
           ))}
         </div>
       </div>

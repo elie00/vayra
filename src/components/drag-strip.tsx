@@ -95,13 +95,13 @@ export function DragStrip({
       {bar.left && <StripArrow dir={-1} offset={arrowOffset} onClick={() => page(-1)} />}
       {bar.right && <StripArrow dir={1} offset={arrowOffset} onClick={() => page(1)} />}
       {bar.show && (
-        <div ref={barTrackRef} className="relative mt-3.5 h-3 w-full rounded-full bg-edge-soft/25">
+        <div ref={barTrackRef} className="relative mt-3.5 h-3 w-full rounded-full bg-edge/40">
           <div
             onPointerDown={onBarDown}
             onPointerMove={onBarMove}
             onPointerUp={onBarUp}
             onPointerCancel={onBarUp}
-            className="absolute top-0 h-full cursor-grab touch-none rounded-full bg-ink-subtle/55 transition-colors hover:bg-ink-subtle/80 active:cursor-grabbing active:bg-ink-subtle/95"
+            className="absolute top-0 h-full cursor-grab touch-none rounded-full bg-ink-subtle/55 transition-colors hover:bg-accent/70 active:cursor-grabbing active:bg-accent"
             style={{ width: bar.thumb, left: bar.pos }}
           />
         </div>
@@ -125,7 +125,7 @@ function StripArrow({
       onClick={onClick}
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={t(dir === -1 ? "Previous episodes" : "More episodes")}
-      className={`absolute ${offset} z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/85 text-ink opacity-0 shadow-[0_4px_18px_-4px_rgba(0,0,0,0.55)] backdrop-blur-md transition-opacity duration-200 group-hover/eps:opacity-100 ${
+      className={`absolute ${offset} z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-edge/70 bg-elevated/90 text-ink opacity-0 shadow-[0_4px_18px_-4px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-opacity duration-200 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/60 group-hover/eps:opacity-100 ${
         dir === -1 ? "start-1.5" : "end-1.5"
       }`}
     >

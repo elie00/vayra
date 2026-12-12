@@ -32,19 +32,20 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
     <div className="flex h-full flex-col bg-canvas pb-8">
       {/* Header */}
       <div className="relative shrink-0 pb-10 pt-24 max-sm:pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]">
-        <div className="absolute inset-x-0 top-0 h-full bg-gradient-to-b from-brand/10 via-brand/5 to-transparent opacity-80" />
+        <div className="absolute inset-x-0 top-0 h-full bg-gradient-to-b from-accent/10 via-accent/5 to-transparent opacity-80" />
         <button
+          type="button"
           onClick={goBack}
-          className="absolute start-6 top-24 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-elevated/80 text-ink shadow-lg ring-1 ring-edge-soft/50 transition-colors hover:bg-elevated hover:text-ink-muted md:top-20 max-sm:top-[calc(5rem+var(--harbor-status-bar,1.75rem))]"
+          className="absolute start-6 top-24 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink shadow-lg backdrop-blur-md transition-colors hover:bg-elevated hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 md:top-20 max-sm:top-[calc(5rem+var(--harbor-status-bar,1.75rem))]"
         >
           <ArrowLeft size={20} className="dir-icon" />
         </button>
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-8 px-6 pt-4">
-          <div className="flex items-center gap-2 rounded-full border border-brand/20 bg-brand/10 px-4 py-1.5 text-[12px] font-bold uppercase tracking-widest text-brand">
+          <div className="flex items-center gap-2 rounded-full border border-accent/30 bg-accent/12 px-4 py-1.5 text-[12px] font-bold uppercase tracking-widest text-accent">
             {game.state === "in" && (
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75"></span>
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-brand"></span>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent opacity-75"></span>
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent"></span>
               </span>
             )}
             {game.league}
@@ -70,7 +71,11 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
                 <span className="text-3xl font-black text-ink-subtle md:text-5xl max-sm:text-2xl">-</span>
                 <span className="text-5xl font-black tabular-nums tracking-tighter text-ink drop-shadow-sm md:text-7xl max-sm:text-4xl">{game.away.score || "0"}</span>
               </div>
-              <div className="rounded-full bg-ink px-4 py-1.5 text-[13px] font-bold tracking-wide text-canvas shadow-md">
+              <div className={`rounded-full px-4 py-1.5 text-[13px] font-bold tracking-wide shadow-sm ${
+                game.state === "in"
+                  ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/35"
+                  : "border border-edge/70 bg-surface/90 text-ink"
+              }`}>
                 {game.detail || (game.state === "in" ? t("Live") : game.state === "post" ? t("Final") : t("Upcoming"))}
               </div>
             </div>
@@ -96,13 +101,14 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
       <div className="mx-auto mt-8 flex w-full max-w-4xl shrink-0 gap-6 border-b border-edge-soft/50 px-6">
         {(isCombat ? ["summary", "profile", "stats"] as const : ["summary", "lineups", "stats"] as const).map((tId) => (
           <button
+            type="button"
             key={tId}
             onClick={() => setTab(tId)}
-            className={`relative pb-3 text-sm font-semibold capitalize transition-colors ${tab === tId ? "text-ink" : "text-ink-subtle hover:text-ink-muted"}`}
+            className={`relative pb-3 text-sm font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${tab === tId ? "text-ink" : "text-ink-subtle hover:text-ink-muted"}`}
           >
             {t(tId)}
             {tab === tId && (
-              <div className="absolute inset-x-0 bottom-0 h-0.5 rounded-t-full bg-brand" />
+              <div className="absolute inset-x-0 bottom-0 h-0.5 rounded-t-full bg-accent" />
             )}
           </button>
         ))}
@@ -112,7 +118,7 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
       <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-y-auto px-6 py-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {loading ? (
           <div className="flex flex-1 items-center justify-center">
-            <span className="h-6 w-6 animate-spin rounded-full border-2 border-ink-subtle border-t-transparent" />
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-accent border-t-transparent" />
           </div>
         ) : !detail ? (
           <div className="flex flex-1 items-center justify-center text-ink-subtle">
@@ -241,7 +247,7 @@ function LineupsTab({ detail }: { detail: SportsMatchDetail }) {
               <div key={p.id} className="flex items-center gap-3 text-sm">
                 <span className="flex w-6 items-center justify-center text-xs font-bold text-ink-subtle">{p.jersey || "-"}</span>
                 <span className={`flex-1 ${p.starter ? "font-bold text-ink" : "font-medium text-ink-muted"}`}>{p.name}</span>
-                <span className="w-8 text-end text-[11px] font-semibold uppercase text-brand/80">{p.position}</span>
+                <span className="w-8 text-end text-[11px] font-semibold uppercase text-accent/85">{p.position}</span>
               </div>
             ))}
           </div>
@@ -253,7 +259,7 @@ function LineupsTab({ detail }: { detail: SportsMatchDetail }) {
               <div key={p.id} className="flex items-center gap-3 text-sm">
                 <span className="flex w-6 items-center justify-center text-xs font-bold text-ink-subtle">{p.jersey || "-"}</span>
                 <span className={`flex-1 ${p.starter ? "font-bold text-ink" : "font-medium text-ink-muted"}`}>{p.name}</span>
-                <span className="w-8 text-end text-[11px] font-semibold uppercase text-brand/80">{p.position}</span>
+                <span className="w-8 text-end text-[11px] font-semibold uppercase text-accent/85">{p.position}</span>
               </div>
             ))}
           </div>
@@ -270,7 +276,7 @@ function PitchPlayerNode({ player, isHome }: { player: any; isHome: boolean }) {
         {player.image ? (
           <img src={player.image} className="h-full w-full rounded-full object-cover" alt="" />
         ) : (
-          <div className={`flex h-full w-full items-center justify-center rounded-full ${isHome ? "bg-brand text-brand-foreground" : "bg-white text-black"}`}>
+          <div className={`flex h-full w-full items-center justify-center rounded-full ${isHome ? "bg-accent text-canvas" : "bg-white text-black"}`}>
             {player.jersey || "-"}
           </div>
         )}
@@ -420,9 +426,9 @@ function StatsTab({ detail }: { detail: SportsMatchDetail }) {
     
     return (
       <div className="flex items-center justify-between border-b border-edge-soft/50 py-3 text-sm last:border-0">
-        <span className={`w-12 font-bold ${hIsGreater ? "text-green-500" : "text-ink"}`}>{hVal || "0"}</span>
+        <span className={`w-12 font-bold ${hIsGreater ? "text-accent" : "text-ink"}`}>{hVal || "0"}</span>
         <span className="text-ink-subtle">{t(label)}</span>
-        <span className={`w-12 text-end font-bold ${aIsGreater ? "text-green-500" : "text-ink"}`}>{aVal || "0"}</span>
+        <span className={`w-12 text-end font-bold ${aIsGreater ? "text-accent" : "text-ink"}`}>{aVal || "0"}</span>
       </div>
     );
   };

@@ -67,12 +67,12 @@ export function SportsCustomizeModal({ selected, onSave, onClose }: SportsCustom
         role="dialog"
         aria-modal="true"
         aria-labelledby="sports-customize-title"
-        className="relative z-10 flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge-soft/40 bg-canvas shadow-2xl"
+        className="relative z-10 flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-2xl"
       >
-        <div className="flex items-center justify-between border-b border-edge-soft/30 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-edge/60 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink/10">
-              <Settings2 size={18} className="text-ink" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/14 text-accent">
+              <Settings2 size={18} />
             </div>
             <div>
               <h2 id="sports-customize-title" className="text-[15px] font-semibold text-ink">{t("sports.customize.title")}</h2>
@@ -80,14 +80,15 @@ export function SportsCustomizeModal({ selected, onSave, onClose }: SportsCustom
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto border-b border-edge-soft/30 px-4 py-2.5 [scrollbar-width:none]">
+        <div className="flex gap-1.5 overflow-x-auto border-b border-edge/60 px-4 py-2.5 [scrollbar-width:none]">
           <GroupTab
             active={activeGroup === "all"}
             label={t("sports.customize.all")}
@@ -159,31 +160,35 @@ export function SportsCustomizeModal({ selected, onSave, onClose }: SportsCustom
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-edge-soft/30 px-6 py-3.5">
+        <div className="flex items-center justify-between border-t border-edge/60 px-6 py-3.5">
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={selectAll}
-              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("sports.customize.selectAll")}
             </button>
             <button
+              type="button"
               onClick={clearAll}
-              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("sports.customize.clearAll")}
             </button>
           </div>
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-xl border border-edge-soft/50 px-4 py-2 text-[13px] font-medium text-ink-muted transition-colors hover:bg-elevated"
+              className="mac-secondary-button focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("sports.customize.cancel")}
             </button>
             <button
+              type="button"
               onClick={() => { onSave([...draft]); onClose(); }}
-              className="rounded-xl bg-ink px-5 py-2 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-80"
+              className="mac-primary-button px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("sports.customize.save")}
             </button>
@@ -205,18 +210,19 @@ function GroupTab({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`relative flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+      className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "border-transparent bg-ink text-canvas"
-          : "border-edge-soft/50 bg-elevated text-ink-muted hover:border-edge hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+          : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-surface hover:text-ink"
       }`}
     >
       <span>{icon}</span>
       <span>{label}</span>
       {badge !== undefined && (
         <span className={`flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
-          active ? "bg-white/20 text-white" : "bg-ink/15 text-ink"
+          active ? "bg-accent text-canvas" : "bg-ink/10 text-ink-muted"
         }`}>
           {badge}
         </span>
@@ -235,11 +241,12 @@ function LeagueCard({
   const [imgErr, setImgErr] = useState(false);
   return (
     <button
+      type="button"
       onClick={onToggle}
-      className={`relative flex items-center gap-2.5 rounded-xl border p-2.5 text-start transition-[background-color,border-color,color,opacity,box-shadow] ${
+      className={`relative flex items-center gap-2.5 rounded-xl border p-2.5 text-start transition-[background-color,border-color,color,opacity,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         selected
-          ? "border-ink/40 bg-ink/8 ring-1 ring-ink/20"
-          : "border-edge-soft/40 bg-elevated/50 hover:border-edge hover:bg-elevated"
+          ? "border-accent/60 bg-accent/10"
+          : "border-edge/70 bg-surface/75 hover:border-edge hover:bg-surface"
       }`}
     >
       {!imgErr ? (
@@ -259,7 +266,7 @@ function LeagueCard({
         {getLeagueLabel(league)}
       </span>
       {selected && (
-        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink">
+        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent">
           <Check size={11} strokeWidth={3} className="text-canvas" />
         </div>
       )}

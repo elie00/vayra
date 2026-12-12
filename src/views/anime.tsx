@@ -629,7 +629,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
               <button
                 type="button"
                 onClick={() => setShowPicker(true)}
-                className="flex h-9 items-center gap-2 self-start rounded-full border border-edge px-4 type-footnote font-medium text-ink-muted transition-transform active:scale-95"
+                className="flex h-9 items-center gap-2 self-start rounded-full border border-edge/70 bg-surface/85 px-4 type-footnote font-medium text-ink-muted transition-transform hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95"
               >
                 <SlidersHorizontal size={15} strokeWidth={2} />
                 {t("Tune anime")}
@@ -648,7 +648,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 onClick={() => setShowPicker(true)}
                 title={t("Tune anime")}
                 aria-label={t("Tune anime")}
-                className="group absolute end-[-3rem] top-[34%] z-10 flex flex-col items-center gap-2.5 rounded-s-xl border border-e-0 border-edge-soft/40 bg-canvas/55 py-4 pe-2 ps-2 text-ink-subtle opacity-45 backdrop-blur-md transition-[background-color,border-color,color,opacity] duration-300 hover:bg-canvas/85 hover:text-ink hover:opacity-100 hover:ps-3"
+                className="group absolute end-[-3rem] top-[34%] z-10 flex flex-col items-center gap-2.5 rounded-s-xl border border-e-0 border-edge/70 bg-surface/85 py-4 pe-2 ps-2 text-ink-subtle opacity-65 backdrop-blur-md transition-[background-color,border-color,color,opacity] duration-300 hover:border-accent/45 hover:bg-elevated hover:text-ink hover:opacity-100 hover:ps-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <SlidersHorizontal
                   size={15}

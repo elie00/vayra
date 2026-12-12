@@ -25,20 +25,21 @@ export function CalendarChip({
   const ref = useRef<HTMLButtonElement>(null);
   const tag = item.isAnime ? t("Anime") : item.type === "movie" ? t("Movie") : t("TV");
   const tagClass = item.isAnime
-    ? "bg-rose-400/20 text-rose-200"
+    ? "bg-rose-500/15 text-rose-500"
     : item.type === "movie"
-      ? "bg-info/20 text-info"
-      : "bg-blue-400/20 text-blue-200";
+      ? "bg-elevated text-ink-muted ring-1 ring-edge/60"
+      : "bg-accent/16 text-accent";
   return (
     <button
       ref={ref}
+      type="button"
       onClick={(e) => {
         e.stopPropagation();
         onOpen(item);
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group relative flex min-w-0 items-center gap-2 rounded-md bg-canvas/50 p-1 pe-2 text-start transition-colors hover:bg-canvas/85"
+      className="group relative flex min-w-0 items-center gap-2 rounded-md border border-edge-soft/50 bg-elevated/75 p-1 pe-2 text-start transition-colors hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <div className="h-7 w-5 shrink-0 overflow-hidden rounded-[3px] bg-elevated/50">
         {item.poster ? (
@@ -108,10 +109,10 @@ function ChipTooltip({
       ref={tipRef}
       onClick={(e) => e.stopPropagation()}
       style={{ left: pos.left, top: pos.top, opacity: pos.ready ? 1 : 0 }}
-      className="pointer-events-none fixed z-[200] flex w-[320px] flex-col gap-3 rounded-2xl border border-edge bg-elevated/95 p-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md transition-opacity duration-100"
+      className="pointer-events-none fixed z-[200] flex w-[320px] flex-col gap-3 rounded-2xl border border-edge/70 bg-elevated/95 p-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md transition-opacity duration-100"
     >
       <div className="flex items-start gap-3">
-        <div className="h-[120px] w-[80px] shrink-0 overflow-hidden rounded-lg bg-canvas/40 ring-1 ring-edge-soft">
+        <div className="h-[120px] w-[80px] shrink-0 overflow-hidden rounded-lg bg-surface ring-1 ring-edge/60">
           {item.poster ? (
             <Poster
               src={poster.src}
@@ -130,7 +131,7 @@ function ChipTooltip({
           <p className="text-[12px] text-ink-muted">{dateLabel}</p>
           {item.voteAverage > 0 && (
             <p className="text-[11.5px] text-ink-muted">
-              <span className="text-info">★</span> {item.voteAverage.toFixed(1)}
+              <span className="text-accent">★</span> {item.voteAverage.toFixed(1)}
             </p>
           )}
         </div>

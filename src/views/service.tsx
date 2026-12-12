@@ -337,7 +337,7 @@ function CategoryPills({
                 onClick={() => onChange(c)}
                 className={`shrink-0 rounded-full px-4 py-1.5 text-[13.5px] font-medium transition-colors [scroll-snap-align:start] ${
                   isActive
-                    ? "bg-ink text-canvas"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
                     : "border border-edge-soft bg-canvas/40 text-ink-muted hover:bg-elevated hover:text-ink"
                 }`}
               >
@@ -434,7 +434,7 @@ function CategoryFab({
               }}
               className={`block w-full px-4 py-2 text-start text-[13.5px] transition-colors ${
                 c.id === active.id
-                  ? "bg-ink/10 text-ink"
+                  ? "bg-accent/14 text-ink font-semibold"
                   : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
             >

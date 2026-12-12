@@ -90,7 +90,7 @@ function KidsHeroCard({
       type="button"
       onClick={onOpen}
       style={{ animationDelay: `${index * 70}ms` }}
-      className="kids-card group relative h-[120px] min-w-0 max-w-[212px] flex-1 basis-[212px] overflow-hidden rounded-[22px] bg-surface shadow-[0_16px_40px_-14px_rgba(20,40,60,0.45)] ring-2 ring-white transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-14px_rgba(20,40,60,0.55)] active:scale-[0.98]"
+      className="kids-card group relative h-[120px] min-w-0 max-w-[212px] flex-1 basis-[212px] overflow-hidden rounded-[22px] bg-surface shadow-[0_16px_40px_-14px_rgba(20,40,60,0.45)] ring-2 ring-white transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-14px_rgba(20,40,60,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
     >
       {art && (
         <img

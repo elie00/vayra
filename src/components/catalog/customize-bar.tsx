@@ -26,7 +26,7 @@ function BarButtons({ editMode, hasChanges, onToggleEdit, onReset, kids }: Props
           <button
             type="button"
             onClick={onReset}
-            className="flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft/75 bg-surface/90 px-3 text-[12.5px] font-medium text-ink-muted backdrop-blur-md transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-edge/70 bg-surface/90 px-3 text-[12.5px] font-medium text-ink-muted backdrop-blur-md transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <RotateCcw size={12} strokeWidth={2.2} />
             {t("Reset")}
@@ -63,13 +63,13 @@ function BarButtons({ editMode, hasChanges, onToggleEdit, onReset, kids }: Props
         <button
           type="button"
           onClick={onToggleEdit}
-          className={`flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-medium backdrop-blur-md transition-[color,background-color,border-color,opacity] duration-150 ${
+          className={`flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] backdrop-blur-md transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             editMode
-              ? "border-ink bg-ink text-canvas hover:opacity-90"
-              : "border-edge-soft/75 bg-surface/90 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "border border-edge/70 bg-surface/90 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
           }`}
         >
-          <Pencil size={12} strokeWidth={2.4} />
+          <Pencil size={12} strokeWidth={2.4} className={editMode ? "text-accent" : undefined} />
           {editMode ? t("Done editing") : t("Customize page")}
         </button>
       )}
@@ -85,7 +85,7 @@ export function CatalogCustomizeBar(props: Props) {
       </div>
       {props.editMode && (
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-edge/70 bg-elevated/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
             <BarButtons {...props} />
           </div>
         </div>

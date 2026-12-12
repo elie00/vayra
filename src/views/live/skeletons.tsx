@@ -14,7 +14,7 @@ export function GridSkeleton() {
       {Array.from({ length: 18 }).map((_, i) => (
         <div
           key={i}
-          className="h-[160px] animate-pulse rounded-2xl border border-edge-soft/40 bg-elevated/50"
+          className="h-[160px] animate-pulse rounded-2xl border border-edge/50 bg-ink/[0.06]"
           style={{ animationDelay: `${(i % 6) * 90}ms` }}
         />
       ))}
@@ -37,9 +37,9 @@ export function GuideSkeleton() {
             minHeight: RULER_HEIGHT_PX + rows * ROW_HEIGHT_PX,
           }}
         >
-          <div className="flex bg-canvas">
+          <div className="flex bg-surface">
             <div
-              className="flex shrink-0 items-center gap-2 border-b border-e border-edge-soft/60 px-3"
+              className="flex shrink-0 items-center gap-2 border-b border-e border-edge/60 px-3"
               style={{ width: CHANNEL_COL_PX, height: RULER_HEIGHT_PX }}
             >
               <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
@@ -47,7 +47,7 @@ export function GuideSkeleton() {
               </span>
             </div>
             <div
-              className="flex border-b border-edge-soft/60"
+              className="flex border-b border-edge/60"
               style={{ height: RULER_HEIGHT_PX }}
             >
               {Array.from({ length: slots }).map((_, i) => (
@@ -57,7 +57,7 @@ export function GuideSkeleton() {
                   style={{ width: slotMin * PX_PER_MIN }}
                 >
                   <div
-                    className="h-3 w-12 animate-pulse rounded bg-elevated/60"
+                    className="h-3 w-12 animate-pulse rounded bg-ink/[0.08]"
                     style={{ animationDelay: `${i * 70}ms` }}
                   />
                 </div>
@@ -67,24 +67,24 @@ export function GuideSkeleton() {
           {Array.from({ length: rows }).map((_, r) => (
             <div
               key={r}
-              className="relative flex border-b border-edge-soft/30"
+              className="relative flex border-b border-edge/40"
               style={{ height: ROW_HEIGHT_PX }}
             >
               <div
-                className="flex shrink-0 items-center gap-3 border-e border-edge-soft/40 px-3"
+                className="flex shrink-0 items-center gap-3 border-e border-edge/50 px-3"
                 style={{ width: CHANNEL_COL_PX }}
               >
                 <div
-                  className="h-8 w-8 shrink-0 animate-pulse rounded-md bg-elevated/60"
+                  className="h-8 w-8 shrink-0 animate-pulse rounded-md bg-ink/[0.08]"
                   style={{ animationDelay: `${r * 110}ms` }}
                 />
                 <div className="flex flex-1 flex-col gap-1.5">
                   <div
-                    className="h-3 w-3/4 animate-pulse rounded bg-elevated/55"
+                    className="h-3 w-3/4 animate-pulse rounded bg-ink/[0.08]"
                     style={{ animationDelay: `${r * 110 + 40}ms` }}
                   />
                   <div
-                    className="h-2 w-1/2 animate-pulse rounded bg-elevated/40"
+                    className="h-2 w-1/2 animate-pulse rounded bg-ink/[0.06]"
                     style={{ animationDelay: `${r * 110 + 80}ms` }}
                   />
                 </div>
@@ -109,7 +109,7 @@ function ProgramBlocksRow({ seed }: { seed: number }) {
         return (
           <div
             key={i}
-            className="absolute top-2 bottom-2 animate-pulse rounded-lg bg-elevated/50"
+            className="absolute top-2 bottom-2 animate-pulse rounded-lg bg-ink/[0.06]"
             style={{
               left,
               width: w,

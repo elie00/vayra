@@ -157,7 +157,7 @@ export function CollectionsView() {
                 type="button"
                 onClick={goBack}
                 aria-label={t("Back")}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-surface/85 text-ink transition-colors hover:border-edge hover:bg-elevated max-sm:hidden"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink transition-colors hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 max-sm:hidden"
               >
                 <ArrowLeft size={19} strokeWidth={2.2} className="dir-icon" />
               </button>
@@ -187,10 +187,10 @@ export function CollectionsView() {
                   type="button"
                   aria-pressed={sortMode === option.id}
                   onClick={() => setSortMode(option.id)}
-                  className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                  className={`rounded-lg px-3 py-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     sortMode === option.id
-                      ? "bg-elevated text-ink shadow-sm"
-                      : "text-ink-muted hover:text-ink"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                      : "font-medium text-ink-muted hover:text-ink"
                   }`}
                 >
                   {option.label}
@@ -229,7 +229,7 @@ export function CollectionsView() {
               <div
                 className={`flex flex-col gap-3 transition-[background-color,border-color,box-shadow,padding] duration-300 ${
                   stuck
-                    ? "rounded-2xl border border-edge-soft/80 bg-canvas/88 px-5 py-3.5 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+                    ? "rounded-2xl border border-edge/70 bg-elevated/92 px-5 py-3.5 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.65)] backdrop-blur-xl"
                     : "rounded-2xl border border-transparent px-0 py-0"
                 }`}
               >
@@ -252,14 +252,14 @@ export function CollectionsView() {
                       aria-label={t("Search sagas and collections")}
                       placeholder={t("Search a saga, franchise or universe...")}
                       spellCheck={false}
-                      className="h-11 w-full rounded-full border border-edge-soft bg-surface/85 ps-11 pe-10 text-[14px] text-ink placeholder:text-ink-subtle transition-colors focus:border-ink-subtle focus:outline-none max-sm:h-12 max-sm:text-[16px]"
+                      className="h-11 w-full rounded-full border border-edge/70 bg-surface/90 ps-11 pe-10 text-[14px] text-ink placeholder:text-ink-subtle transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 max-sm:h-12 max-sm:text-[16px]"
                     />
                     {query && (
                       <button
                         type="button"
                         onClick={() => setQuery("")}
                         aria-label={t("Clear search")}
-                        className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+                        className="absolute end-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                       >
                         <X size={14} strokeWidth={2.2} />
                       </button>
@@ -269,7 +269,7 @@ export function CollectionsView() {
                     <button
                       type="button"
                       onClick={resetFilters}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-edge-soft bg-surface/75 px-3 text-[12px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-3 text-[12px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                     >
                       <RotateCcw size={12.5} />
                       <span>{t("Reset")}</span>
@@ -285,10 +285,10 @@ export function CollectionsView() {
                         type="button"
                         aria-pressed={category === c}
                         onClick={() => setCategory(c)}
-                        className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent max-sm:h-8 max-sm:shrink-0 max-sm:whitespace-nowrap max-sm:py-0 max-sm:text-[14px] ${
+                        className={`rounded-full px-3.5 py-1.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 max-sm:h-8 max-sm:shrink-0 max-sm:whitespace-nowrap max-sm:py-0 max-sm:text-[14px] ${
                           category === c
-                            ? "bg-ink text-canvas"
-                            : "bg-surface/85 text-ink-muted ring-1 ring-edge-soft/75 hover:bg-elevated hover:text-ink"
+                            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                            : "bg-surface/85 font-medium text-ink-muted ring-1 ring-edge/70 hover:bg-elevated hover:text-ink"
                         }`}
                       >
                         {t(c)}
@@ -308,7 +308,7 @@ export function CollectionsView() {
                       <h2 className="font-display text-[20px] font-semibold tracking-tight text-ink">
                         {category === "All" ? t("VAYRA Selection") : t(category)}
                       </h2>
-                      <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+                      <span className="rounded-full bg-accent/14 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent ring-1 ring-inset ring-accent/30">
                         {curated.length}
                       </span>
                     </div>
@@ -333,7 +333,7 @@ export function CollectionsView() {
                       {t("More {category}", { category: t(category) })}
                     </h2>
                     {catFeed.hits.length > 0 && (
-                      <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+                      <span className="rounded-full bg-accent/14 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent ring-1 ring-inset ring-accent/30">
                         {catFeed.hits.length}
                       </span>
                     )}
@@ -386,7 +386,7 @@ export function CollectionsView() {
                           : t("Explore more sagas")}
                       </h2>
                       {hits.length > 0 && (
-                        <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+                        <span className="rounded-full bg-accent/14 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent ring-1 ring-inset ring-accent/30">
                           {hits.length}
                         </span>
                       )}

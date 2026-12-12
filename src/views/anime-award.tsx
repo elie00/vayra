@@ -31,7 +31,7 @@ export function AnimeAwardView({ sourceId }: { sourceId: AwardSourceId }) {
     setQuery("");
   }, [sourceId]);
 
-  const tint = SOURCE_TINTS[sourceId] ?? "#A8AAAD";
+  const tint = SOURCE_TINTS[sourceId] ?? "#ffffff";
   const totalWins = data.categories.reduce((n, c) => n + c.winners.length, 0);
 
   const filteredCategories = useMemo(() => {
@@ -182,8 +182,8 @@ function FilterBar({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-edge-soft bg-elevated/15 p-3">
-      <div className="flex flex-1 items-center gap-2 rounded-xl bg-canvas/40 px-3.5 py-2.5">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-edge/70 bg-surface/85 p-3">
+      <div className="flex flex-1 items-center gap-2 rounded-xl border border-edge-soft/75 bg-elevated/70 px-3.5 py-2.5">
         <Search size={15} strokeWidth={2.2} className="text-ink-subtle" />
         <input
           type="text"
@@ -232,12 +232,12 @@ function YearChip({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-8 items-center rounded-full px-3 text-[12px] font-semibold transition-colors ${
-        active ? "text-canvas" : "text-ink-muted hover:text-ink"
+      className={`flex h-8 items-center rounded-full px-3 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active ? "font-semibold text-ink" : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
       style={{
-        background: active ? tint : "transparent",
-        border: active ? `1px solid ${tint}` : "1px solid var(--color-edge-soft)",
+        background: active ? `${tint}26` : "transparent",
+        border: active ? `1px solid ${tint}66` : "1px solid var(--color-edge-soft)",
       }}
     >
       {children}

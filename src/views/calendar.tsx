@@ -187,8 +187,8 @@ export function CalendarView() {
             >
               {t("Today")}
             </button>
-            <div className="flex h-9 min-w-[148px] items-center justify-center gap-2 rounded-full border border-edge-soft/75 bg-surface/85 px-4 text-[13.5px] font-semibold text-ink max-sm:min-w-0 max-sm:flex-1 max-sm:px-3">
-              <CalendarIcon size={13} strokeWidth={2} className="text-ink-subtle" />
+            <div className="flex h-9 min-w-[148px] items-center justify-center gap-2 rounded-full border border-edge/70 bg-surface/90 px-4 text-[13.5px] font-semibold text-ink max-sm:min-w-0 max-sm:flex-1 max-sm:px-3">
+              <CalendarIcon size={13} strokeWidth={2} className="text-accent" />
               {t(MONTH_NAMES[month])} {year}
             </div>
             <button
@@ -212,10 +212,10 @@ export function CalendarView() {
             type="button"
             aria-pressed={settings.weekStartsMonday}
             onClick={() => update({ weekStartsMonday: !settings.weekStartsMonday })}
-            className={`h-8.5 rounded-xl px-3.5 text-[12.5px] font-semibold transition-colors ${
+            className={`h-8.5 rounded-xl px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               settings.weekStartsMonday
-                ? "bg-ink text-canvas"
-                : "border border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:text-ink"
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
             }`}
           >
             {t("Start week on Monday")}
@@ -244,16 +244,16 @@ export function CalendarView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(f.id)}
-                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
+                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                         active
-                          ? "bg-ink text-canvas"
-                          : "text-ink-muted hover:bg-elevated hover:text-ink"
+                          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                          : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
                       }`}
                     >
                       {t(f.label)}
                       <span
                         className={`text-[11px] tabular-nums ${
-                          active ? "text-canvas/65" : "text-ink-subtle"
+                          active ? "text-accent" : "text-ink-subtle"
                         }`}
                       >
                         {count}
@@ -267,16 +267,16 @@ export function CalendarView() {
                   onClick={() => authKey && setWatchlistOnly((v) => !v)}
                   disabled={!authKey}
                   title={!authKey ? t("Sign in to filter by your library") : undefined}
-                  className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50 ${
                     watchlistOnly
-                      ? "bg-ink text-canvas"
-                      : "text-ink-muted hover:bg-elevated hover:text-ink"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                      : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
                   }`}
                 >
                   <Star
                     size={11}
                     strokeWidth={2.4}
-                    className={watchlistOnly ? "fill-canvas" : ""}
+                    className={watchlistOnly ? "fill-accent text-accent" : ""}
                   />
                   {t("Watchlist only")}
                 </button>
@@ -297,16 +297,16 @@ export function CalendarView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(f.id)}
-                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
+                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                         active
-                          ? "bg-ink text-canvas"
-                          : "text-ink-muted hover:bg-elevated hover:text-ink"
+                          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                          : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
                       }`}
                     >
                       {t(f.label)}
                       <span
                         className={`text-[11px] tabular-nums ${
-                          active ? "text-canvas/65" : "text-ink-subtle"
+                          active ? "text-accent" : "text-ink-subtle"
                         }`}
                       >
                         {count}

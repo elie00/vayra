@@ -273,7 +273,7 @@ export function LiveView({ active }: { active: boolean }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {!immersive && (
         <header
-          className="relative z-[40] flex shrink-0 flex-wrap items-center gap-2.5 border-b border-edge-soft/40 bg-surface px-6 py-2.5"
+          className="relative z-[40] flex shrink-0 flex-wrap items-center gap-2.5 bg-surface/90 px-6 py-2.5 backdrop-blur-md"
         >
           <SourcePicker
             sources={managedSources}
@@ -303,7 +303,7 @@ export function LiveView({ active }: { active: boolean }) {
               {t("Pick channels into the grid below. Audio follows the highlighted tile.")}
             </div>
           ) : (
-            <div className="flex h-11 flex-1 min-w-[220px] items-center gap-2.5 rounded-xl border border-edge-soft/55 bg-elevated px-3.5 max-sm:min-w-0">
+            <div className="flex h-11 flex-1 min-w-[220px] items-center gap-2.5 rounded-xl border border-edge/70 bg-elevated px-3.5 focus-within:border-accent/60 max-sm:min-w-0">
               <Search size={15} strokeWidth={2} className="text-ink-subtle" />
               <input
                 type="text"
@@ -317,8 +317,9 @@ export function LiveView({ active }: { active: boolean }) {
               />
               {query && (
                 <button
+                  type="button"
                   onClick={() => setQuery("")}
-                  className="text-[12.5px] font-medium text-ink-subtle transition-colors hover:text-ink"
+                  className="rounded px-1.5 py-0.5 text-[12.5px] font-medium text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   {t("Clear")}
                 </button>

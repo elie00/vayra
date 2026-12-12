@@ -86,21 +86,22 @@ export function SourceSwitcher({
       (o.id !== "simkl-anticipated" || simklConnected),
   );
   return (
-    <div className="flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/30 p-1">
+    <div className="flex items-center gap-1 rounded-full border border-edge/70 bg-surface/90 p-1">
       {visible.map((opt) => {
         const active = value === opt.id;
         return (
           <button
             key={opt.id}
+            type="button"
             onClick={() => onChange(opt.id)}
             title={t(opt.hint)}
-            className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
+            className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               active
-                ? "bg-ink text-canvas"
-                : "text-ink-muted hover:bg-raised/60 hover:text-ink"
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
             }`}
           >
-            {opt.icon()}
+            <span className={active ? "text-accent" : undefined}>{opt.icon()}</span>
             {t(opt.label)}
           </button>
         );

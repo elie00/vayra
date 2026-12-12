@@ -196,7 +196,7 @@ function EpisodeCard({
           <img src={still} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-        <span className="absolute start-2 top-2 rounded-full bg-black/75 px-2.5 py-1 text-[12px] font-extrabold text-white">
+        <span className="absolute start-2 top-2 rounded-full border border-white/12 bg-black/75 px-2.5 py-1 text-[12px] font-extrabold text-white backdrop-blur-sm">
           {t("Ep {n}", { n: ep.episodeNumber })}
         </span>
         {rating && (

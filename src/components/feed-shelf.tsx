@@ -27,7 +27,7 @@ export function FeedShelf({
     return (
       <Row title={<ShelfTitle shelf={shelf} />} scrollKey={scrollKey} alwaysActive>
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-[2/3] rounded-xl bg-elevated/35" />
+          <div key={i} className="aspect-[2/3] animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70" />
         ))}
       </Row>
     );

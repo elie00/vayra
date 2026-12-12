@@ -80,11 +80,11 @@ export function CategorySidebar({
     <aside
       role="listbox"
       aria-label={t("Channel categories")}
-      className="flex w-[220px] max-sm:w-[150px] shrink-0 flex-col border-e border-s border-edge-soft/40 bg-surface/45"
+      className="flex w-[220px] max-sm:w-[150px] shrink-0 flex-col bg-surface/65"
       onKeyDown={handleKey}
     >
-      <div className="border-b border-edge-soft/40 px-3 py-2">
-        <div className="flex h-9 items-center gap-2 rounded-lg border border-edge-soft/55 bg-canvas px-2.5">
+      <div className="border-b border-edge/60 px-3 py-2">
+        <div className="flex h-9 items-center gap-2 rounded-lg border border-edge/70 bg-elevated px-2.5 transition-colors focus-within:border-accent/60">
           <Search size={13} strokeWidth={2} className="text-ink-subtle" />
           <input
             type="text"
@@ -97,7 +97,7 @@ export function CategorySidebar({
             <button
               onClick={() => setFilter("")}
               aria-label={t("Clear filter")}
-              className="text-ink-subtle transition-colors hover:text-ink"
+              className="rounded text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X size={13} strokeWidth={2} />
             </button>
@@ -220,13 +220,15 @@ function CategoryItem({
         aria-selected={active}
         tabIndex={active ? 0 : -1}
         onClick={onClick}
-        className={`flex w-full items-center gap-2.5 px-3 py-2 text-start transition-colors duration-150 ${
-          active ? "bg-elevated text-ink" : "text-ink-muted hover:bg-elevated/65 hover:text-ink"
+        className={`flex w-full items-center gap-2.5 px-3 py-2 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 ${
+          active
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/70 hover:text-ink"
         }`}
       >
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md ${
-            active ? "bg-canvas" : "bg-elevated/70"
+            active ? "bg-surface" : "bg-elevated/70"
           }`}
         >
           {showLogo ? (
@@ -241,7 +243,7 @@ function CategoryItem({
           ) : icon ? (
             icon
           ) : (
-            <Tv size={15} strokeWidth={1.9} className="text-ink-subtle" />
+            <Tv size={15} strokeWidth={1.9} className={active ? "text-accent" : "text-ink-subtle"} />
           )}
         </span>
         <span className="flex flex-1 items-center gap-1.5 truncate text-[13px] font-medium">
@@ -250,14 +252,14 @@ function CategoryItem({
         </span>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums transition-opacity ${
-            active ? "bg-canvas text-ink-muted" : "bg-canvas/55 text-ink-subtle"
+            active ? "bg-accent/18 text-accent" : "bg-elevated text-ink-subtle"
           } ${hasActions ? "group-hover/cat:opacity-0" : ""}`}
         >
           {count.toLocaleString()}
         </span>
       </button>
       {hasActions && (
-        <div className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1 opacity-0 transition-opacity group-hover/cat:opacity-100">
+        <div className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1 opacity-0 transition-opacity group-hover/cat:opacity-100 focus-within:opacity-100">
           <button
             type="button"
             onClick={(e) => {
@@ -266,8 +268,10 @@ function CategoryItem({
             }}
             title={pinned ? t("Unpin from top") : t("Pin category to top")}
             aria-label={pinned ? t("Unpin category") : t("Pin category to top")}
-            className={`flex h-6 w-6 items-center justify-center rounded-md ${
-              pinned ? "bg-accent text-canvas" : "bg-canvas/90 text-ink-muted hover:text-ink"
+            className={`flex h-6 w-6 items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              pinned
+                ? "border-accent bg-accent text-canvas"
+                : "border-edge/70 bg-elevated/90 text-ink-muted hover:text-ink"
             }`}
           >
             <Pin size={12} strokeWidth={2.2} className={pinned ? "fill-current" : ""} />
@@ -280,7 +284,7 @@ function CategoryItem({
             }}
             title={t("Hide category")}
             aria-label={t("Hide category")}
-            className="flex h-6 w-6 items-center justify-center rounded-md bg-canvas/90 text-ink-muted hover:text-ink"
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-edge/70 bg-elevated/90 text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <EyeOff size={12} strokeWidth={2.2} />
           </button>

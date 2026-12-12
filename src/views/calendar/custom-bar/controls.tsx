@@ -42,13 +42,13 @@ export function PillToggle({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-12 items-center gap-2 rounded-full border px-5 text-[14px] font-semibold transition-colors ${
+      className={`flex h-12 items-center gap-2 rounded-full px-5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         on
-          ? "border-ink bg-ink text-canvas"
-          : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+          : "border border-edge/70 bg-surface/80 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
       }`}
     >
-      {icon}
+      <span className={on ? "text-accent" : undefined}>{icon}</span>
       {label}
     </button>
   );
@@ -72,10 +72,10 @@ export function ChipMultiselect({
           key={item.key}
           type="button"
           onClick={item.onToggle}
-          className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-[13.5px] font-medium transition-colors ${
+          className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             item.selected
-              ? "border-accent/55 bg-accent/15 text-accent"
-              : "border-edge-soft/70 bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "border border-edge/70 bg-surface/80 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
           }`}
         >
           {item.leading}
@@ -106,10 +106,10 @@ export function ToggleRow({
       type="button"
       onClick={onToggle}
       disabled={disabled}
-      className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors ${
+      className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         disabled
-          ? "cursor-not-allowed border-edge-soft/40 opacity-60"
-          : "border-edge-soft hover:border-edge"
+          ? "cursor-not-allowed border-edge-soft/40 bg-surface/40 opacity-60"
+          : "border-edge/70 bg-surface/75 hover:border-edge hover:bg-surface"
       }`}
     >
       {icon && <span className="text-ink-muted">{icon}</span>}
@@ -122,7 +122,7 @@ export function ToggleRow({
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-edge"}`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-canvas transition-transform ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-canvas shadow-sm transition-transform ${
             on ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-0.5 rtl:-translate-x-0.5"
           }`}
         />

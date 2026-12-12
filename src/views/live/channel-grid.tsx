@@ -75,7 +75,7 @@ export function ChannelGrid({
           </div>
         </div>
       ) : channels.length > visible.length ? (
-        <div className="mx-auto max-w-[460px] rounded-xl border border-edge-soft/55 bg-elevated/60 px-4 py-2.5 text-center text-[12px] text-ink-subtle">
+        <div className="mx-auto max-w-[460px] rounded-xl border border-edge/70 bg-surface/80 px-4 py-2.5 text-center text-[12px] text-ink-subtle">
           {t("Showing first {shown} of {total} channels. Use search or a category to narrow down.", {
             shown: visible.length.toLocaleString(),
             total: channels.length.toLocaleString(),
@@ -83,7 +83,7 @@ export function ChannelGrid({
         </div>
       ) : (
         channels.length > 60 && (
-          <div className="mx-auto rounded-xl border border-edge-soft/55 bg-elevated/60 px-4 py-2 text-[12px] text-ink-subtle">
+          <div className="mx-auto rounded-xl border border-edge/70 bg-surface/80 px-4 py-2 text-[12px] text-ink-subtle">
             {t("All {total} channels loaded", { total: channels.length.toLocaleString() })}
           </div>
         )
@@ -105,7 +105,7 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry: () 
   };
 
   return (
-    <div className="mx-auto mt-6 flex max-w-[560px] flex-col gap-5 rounded-2xl border border-danger/30 bg-elevated p-7">
+    <div className="mx-auto mt-6 flex max-w-[560px] flex-col gap-5 rounded-2xl border border-danger/35 bg-elevated p-7">
       <div className="flex items-start gap-3.5">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/15 text-danger">
           <AlertTriangle size={20} strokeWidth={1.9} />
@@ -118,28 +118,28 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry: () 
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={onRetry}
-          className="flex h-10 items-center rounded-xl bg-ink px-4 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90"
+          className="mac-primary-button h-10 rounded-xl px-4 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Try again")}
         </button>
         <button
           onClick={copy}
-          className="flex h-10 items-center gap-1.5 rounded-xl border border-edge-soft/55 bg-canvas/40 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className="mac-secondary-button flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {copied ? <Check size={13} strokeWidth={2.2} /> : <Copy size={13} strokeWidth={1.9} />}
           {copied ? t("Copied") : t("Copy error")}
         </button>
       </div>
-      <div className="border-t border-edge-soft/50 pt-3">
+      <div className="border-t border-edge/60 pt-3">
         <button
           onClick={() => setExpanded((v) => !v)}
-          className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:text-ink-muted"
+          className="flex items-center gap-1.5 rounded text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {expanded ? <ChevronUp size={12} strokeWidth={2.2} /> : <ChevronDown size={12} strokeWidth={2.2} />}
           {t("Technical details")}
         </button>
         {expanded && (
-          <pre className="mt-2.5 max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-canvas/70 p-3 font-mono text-[10.5px] leading-relaxed text-ink-subtle">
+          <pre className="mt-2.5 max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-edge/60 bg-surface p-3 font-mono text-[10.5px] leading-relaxed text-ink-subtle">
             {classified.raw}
           </pre>
         )}
@@ -290,7 +290,7 @@ export function EmptyResult({ onClear }: { onClear: () => void }) {
       <p className="text-[13.5px] text-ink-muted">{t("Try a different category or clear your filters.")}</p>
       <button
         onClick={onClear}
-        className="mt-1 flex h-10 items-center rounded-xl border border-edge-soft bg-elevated px-3.5 text-[12.5px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+        className="mac-secondary-button mt-1 flex h-10 items-center rounded-xl px-3.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {t("Reset filters")}
       </button>

@@ -287,7 +287,7 @@ export function Movies({ active = true }: { active?: boolean }) {
               title={
                 <>
                   {t(row.name)}
-                  <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-info/80">
+                  <span className="ms-2 inline-flex items-center gap-1 rounded-full bg-accent/14 px-2 py-[2px] text-[10px] font-semibold uppercase tracking-wider text-accent ring-1 ring-inset ring-accent/30">
                     Letterboxd
                   </span>
                 </>

@@ -58,11 +58,12 @@ function Chip({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex h-10 shrink-0 items-center gap-2.5 rounded-full border ps-2 pe-4 text-[13.5px] font-medium transition-colors ${
+      className={`flex h-10 shrink-0 items-center gap-2.5 rounded-full ps-2 pe-4 text-[13.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "border-transparent bg-ink text-canvas"
-          : "border-edge-soft/60 bg-elevated text-ink-muted hover:border-edge hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+          : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
       }`}
     >
       {code ? (
@@ -70,7 +71,7 @@ function Chip({
       ) : (
         <span
           className={`flex h-6 w-6 items-center justify-center rounded-full ${
-            active ? "bg-canvas/20 text-canvas" : "bg-canvas/70 text-ink-subtle"
+            active ? "bg-accent/20 text-accent" : "bg-elevated text-ink-subtle"
           }`}
         >
           <Globe size={13} strokeWidth={2.2} />
@@ -78,7 +79,7 @@ function Chip({
       )}
       <span className="max-w-[150px] truncate">{label}</span>
       {count != null && (
-        <span className={`text-[11.5px] tabular-nums ${active ? "text-canvas/65" : "text-ink-subtle"}`}>
+        <span className={`text-[11.5px] tabular-nums ${active ? "text-accent" : "text-ink-subtle"}`}>
           {count.toLocaleString()}
         </span>
       )}
@@ -103,7 +104,7 @@ function FlagMark({ code, short, active }: { code: string; short: string; active
   return (
     <span
       className={`flex h-6 min-w-[28px] items-center justify-center rounded-full px-1 text-[10.5px] font-bold tracking-[0.04em] ${
-        active ? "bg-canvas/20 text-canvas" : "bg-canvas/70 text-ink-subtle"
+        active ? "bg-accent/20 text-accent" : "bg-elevated text-ink-subtle"
       }`}
     >
       {short}

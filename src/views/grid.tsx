@@ -121,15 +121,15 @@ export function GridView({ grid }: { grid: GridSpec }) {
               <button
                 onClick={goBack}
                 aria-label={t("Back")}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-elevated text-ink-muted transition-colors hover:text-ink max-sm:hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-edge/70 bg-elevated/85 text-ink-muted transition-colors hover:border-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 max-sm:hidden"
               >
                 <ArrowLeft size={18} strokeWidth={2.2} />
               </button>
             )}
-            <h1 className="font-display text-[30px] font-medium leading-none tracking-tight text-ink">
+            <h1 className="mac-page-title text-[30px] leading-none">
               {grid.title}
             </h1>
-            <span className="text-[14px] text-ink-subtle">{metas.length} {t("titles")}</span>
+            <span className="rounded-full border border-edge/70 bg-surface/85 px-2.5 py-0.5 text-[12px] font-medium tabular-nums text-ink-muted">{metas.length} {t("titles")}</span>
           </div>
           {body}
         </div>

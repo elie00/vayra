@@ -17,10 +17,10 @@ export function GuideCard({ item, onPlay }: { item: NowItem; onPlay: (ch: IptvCh
       data-art={current?.iconUrl || channel.logo || ""}
       onClick={() => onPlay(channel)}
       title={channel.name}
-      className="group/g flex h-[132px] w-full flex-col justify-between rounded-lg border border-edge-soft/55 bg-elevated p-3.5 text-start transition-colors duration-150 hover:border-edge hover:bg-raised"
+      className="group/g flex h-[132px] w-full flex-col justify-between rounded-lg border border-edge/70 bg-surface/90 p-3.5 text-start transition-colors duration-150 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <div className="flex items-center gap-2">
-        <span className="flex h-7 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-canvas/60">
+        <span className="flex h-7 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-edge/50 bg-elevated/80">
           {logo ? (
             <img
               src={logo}
@@ -48,7 +48,7 @@ export function GuideCard({ item, onPlay }: { item: NowItem; onPlay: (ch: IptvCh
           {current?.title || channel.name}
         </div>
         {progress != null && (
-          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-canvas/55">
+          <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-edge/60">
             <div className="h-full rounded-full bg-danger" style={{ width: `${progress * 100}%` }} />
           </div>
         )}

@@ -72,19 +72,19 @@ export function OverviewModal({
         tabIndex={-1}
         aria-label={t("Close overview")}
         onClick={onClose}
-        className="absolute inset-0 bg-canvas/85 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/65 backdrop-blur-sm"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("{title} overview", { title })}
-        className="relative z-10 flex max-h-[80vh] w-full max-w-[640px] flex-col gap-5 overflow-hidden rounded-2xl border border-edge-soft bg-surface p-8"
+        className="relative z-10 flex max-h-[80vh] w-full max-w-[640px] flex-col gap-5 overflow-hidden rounded-2xl border border-edge/70 bg-elevated p-8 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.75)]"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label={t("Close overview")}
-          className="absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-edge-soft text-ink-muted transition-colors duration-150 hover:bg-elevated hover:text-ink"
+          className="absolute end-5 top-5 flex h-9 w-9 items-center justify-center rounded-full border border-edge/70 text-ink-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={18} />
         </button>

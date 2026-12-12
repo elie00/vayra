@@ -53,7 +53,7 @@ function Intro({ onContinue }: { onContinue: () => void }) {
           <div className="pt-2">
             <button
               onClick={onContinue}
-              className="group inline-flex h-12 items-center gap-2.5 rounded-full bg-ink ps-6 pe-5 text-[14.5px] font-semibold text-canvas transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out hover:opacity-90 active:scale-[0.97]"
+              className="mac-primary-button group inline-flex h-12 items-center gap-2.5 rounded-full ps-6 pe-5 text-[14.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Connect a provider")}
               <ArrowRight
@@ -205,7 +205,7 @@ function Form({
       <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center gap-8 max-sm:justify-start max-sm:gap-6">
         <button
           onClick={onBack}
-          className="group inline-flex h-11 items-center gap-2 self-start rounded-full border border-edge-soft bg-elevated/60 ps-3.5 pe-5 text-[14px] font-semibold text-ink-muted transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out hover:border-edge hover:bg-elevated hover:text-ink active:scale-[0.97]"
+          className="mac-secondary-button group inline-flex h-11 items-center gap-2 self-start rounded-full ps-3.5 pe-5 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <ArrowLeft
             size={16}
@@ -234,15 +234,15 @@ function Form({
                 key={k.id}
                 type="button"
                 onClick={() => setKind(k.id)}
-                className={`group flex items-center gap-4 rounded-2xl border px-5 py-4 text-start transition-colors duration-150 ${
+                className={`group flex items-center gap-4 rounded-2xl border px-5 py-4 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   selected
-                    ? "border-ink/40 bg-elevated"
-                    : "border-edge-soft/60 bg-elevated/30 hover:border-edge hover:bg-elevated/55"
+                    ? "border-accent/60 bg-accent/10"
+                    : "border-edge/70 bg-surface/65 hover:border-edge hover:bg-elevated/70"
                 }`}
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                    selected ? "bg-ink text-canvas" : "bg-canvas/60 text-ink-muted"
+                    selected ? "bg-accent text-canvas" : "bg-elevated text-ink-muted"
                   }`}
                 >
                   {k.icon}
@@ -253,7 +253,7 @@ function Form({
                 </div>
                 <span
                   className={`h-4 w-4 shrink-0 rounded-full border transition-colors ${
-                    selected ? "border-ink bg-ink" : "border-edge"
+                    selected ? "border-accent bg-accent" : "border-edge"
                   }`}
                   aria-hidden
                 >
@@ -266,7 +266,7 @@ function Form({
           })}
         </div>
 
-        <div className="flex flex-col gap-5 border-t border-edge-soft/40 pt-7">
+        <div className="flex flex-col gap-5 border-t border-edge/60 pt-7">
           <Field label={t("Display name")} hint={t("Optional")}>
             <input
               type="text"
@@ -274,7 +274,7 @@ function Form({
               onChange={(e) => setName(e.target.value)}
               placeholder={t(defaultName(kind))}
               onKeyDown={(e) => e.key === "Enter" && submit()}
-              className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 text-[14.5px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+              className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 text-[14.5px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
           </Field>
 
@@ -289,7 +289,7 @@ function Form({
                   placeholder="https://example.com/get.php?username=…&password=…&type=m3u_plus"
                   spellCheck={false}
                   onKeyDown={(e) => e.key === "Enter" && submit()}
-                  className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                  className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 />
               </Field>
               <Field label={t("EPG URL")} hint={t("Optional")}>
@@ -300,7 +300,7 @@ function Form({
                   placeholder="https://example.com/xmltv.php?username=…&password=…"
                   spellCheck={false}
                   onKeyDown={(e) => e.key === "Enter" && submit()}
-                  className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                  className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 />
               </Field>
             </>
@@ -317,7 +317,7 @@ function Form({
                   placeholder="https://example-iptv.com:8080"
                   spellCheck={false}
                   onKeyDown={(e) => e.key === "Enter" && submit()}
-                  className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                  className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 />
               </Field>
               <div className="grid grid-cols-2 gap-4">
@@ -330,7 +330,7 @@ function Form({
                     autoComplete="off"
                     spellCheck={false}
                     onKeyDown={(e) => e.key === "Enter" && submit()}
-                    className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                    className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   />
                 </Field>
                 <Field label={t("Password")}>
@@ -342,7 +342,7 @@ function Form({
                     autoComplete="new-password"
                     spellCheck={false}
                     onKeyDown={(e) => e.key === "Enter" && submit()}
-                    className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                    className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   />
                 </Field>
               </div>
@@ -359,7 +359,7 @@ function Form({
                 placeholder="https://example.com/epg.xml"
                 spellCheck={false}
                 onKeyDown={(e) => e.key === "Enter" && submit()}
-                className="h-12 w-full rounded-xl border border-edge-soft/70 bg-canvas/70 px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-edge focus:outline-none"
+                className="h-12 w-full rounded-xl border border-edge/70 bg-surface px-4 font-mono text-[13px] text-ink placeholder:text-ink-subtle/70 transition-colors focus:border-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               />
             </Field>
           )}
@@ -367,14 +367,14 @@ function Form({
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               onClick={onBack}
-              className="h-12 rounded-full px-5 text-[13.5px] font-medium text-ink-muted transition-colors hover:text-ink"
+              className="h-12 rounded-full px-5 text-[13.5px] font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Cancel")}
             </button>
             <button
               disabled={!canSave}
               onClick={submit}
-              className="flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-canvas transition-[transform,opacity,background-color,border-color,color] duration-150 ease-out hover:opacity-90 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
+              className="mac-primary-button flex h-12 items-center gap-2 rounded-full px-6 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:pointer-events-none disabled:opacity-35"
             >
               {t("Save and continue")}
               <ArrowRight size={15} strokeWidth={2.4} className="dir-icon" />

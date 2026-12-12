@@ -100,9 +100,9 @@ function MediaTypeToggle({
           type="button"
           aria-pressed={filter.mediaType === m}
           onClick={() => set(m)}
-          className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             filter.mediaType === m
-              ? "bg-ink text-canvas"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
               : "text-ink-muted hover:bg-raised hover:text-ink"
           }`}
         >
@@ -134,9 +134,9 @@ function LanguageScopeToggle({
           type="button"
           aria-pressed={scope === item.id}
           onClick={() => onChange(item.id)}
-          className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`rounded-full px-5 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             scope === item.id
-              ? "bg-ink text-canvas"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
               : "text-ink-muted hover:bg-raised hover:text-ink"
           }`}
         >
@@ -182,7 +182,7 @@ function GenreSwitcher({
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((v) => !v)}
-        className="group inline-flex items-center gap-3 rounded-xl text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-4 focus-visible:ring-offset-canvas"
+        className="group inline-flex items-center gap-3 rounded-xl text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-canvas"
       >
         <span className="font-display text-[60px] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
           {t(activeName)}
@@ -213,9 +213,9 @@ function GenreSwitcher({
                   setOpen(false);
                   openFilter({ kind: "genre", mediaType, name, id: genreMap[name] });
                 }}
-                className={`rounded-xl px-3.5 py-2.5 text-start text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                className={`rounded-xl px-3.5 py-2.5 text-start text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isActive
-                    ? "bg-accent/15 text-accent"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
                     : "text-ink-muted hover:bg-elevated hover:text-ink"
                 }`}
               >
