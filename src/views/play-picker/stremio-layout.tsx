@@ -149,16 +149,16 @@ export function StremioLayout({
       />
 
       {advancedOpen && (
-        <div className="flex flex-col gap-2.5 rounded-xl border border-edge-soft/60 bg-elevated/45 p-3">
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-elevated/45 p-3">
           {addonOptions.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFilter("all")}
-                className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   filter === "all"
-                    ? "bg-ink text-canvas"
-                    : "bg-canvas/60 text-ink-muted ring-1 ring-edge-soft/60 hover:text-ink"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                    : "bg-surface/75 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
                 }`}
               >
                 {t("All addons")} ({streams.length})
@@ -168,10 +168,10 @@ export function StremioLayout({
                   type="button"
                   key={opt.id}
                   onClick={() => setFilter(filter === opt.id ? "all" : opt.id)}
-                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     filter === opt.id
-                      ? "bg-ink text-canvas"
-                      : "bg-canvas/60 text-ink-muted ring-1 ring-edge-soft/60 hover:text-ink"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                      : "bg-surface/75 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
                   }`}
                 >
                   {opt.name} ({opt.count})
@@ -239,7 +239,7 @@ export function StremioLayout({
                   <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
                     {group.streams.length}
                   </span>
-                  <span aria-hidden className="h-px flex-1 bg-edge-soft/35" />
+                  <span aria-hidden className="h-px flex-1 bg-[var(--cinema-rule,var(--color-edge-soft))]" />
                 </header>
                 <div className="flex flex-col gap-1.5">
                   {displayedStreams.map((s, i) => (
@@ -261,7 +261,7 @@ export function StremioLayout({
                     onClick={() =>
                       setExpandedGroups((prev) => ({ ...prev, [group.key]: !isExpanded }))
                     }
-                    className="mt-0.5 flex h-8 w-full items-center justify-center rounded-lg border border-edge-soft/45 bg-canvas/40 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/45 hover:text-ink"
+                    className="mt-0.5 flex h-8 w-full items-center justify-center rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/55 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {isExpanded
                       ? t("Show less")
@@ -345,7 +345,7 @@ function PendingAddonsPill({
     <div className="pointer-events-none sticky bottom-3 z-10 mt-3 flex justify-center">
       <div
         key={current?.manifest?.id ?? "fallback"}
-        className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-edge-soft bg-elevated/95 px-3 py-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md animate-in fade-in slide-in-from-bottom-1 duration-200"
+        className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 px-3 py-1.5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-in fade-in slide-in-from-bottom-1 duration-200"
       >
         <Spinner />
         {current ? (
@@ -368,7 +368,7 @@ function Spinner() {
   return (
     <span className="relative inline-block h-3 w-3">
       <span className="absolute inset-0 rounded-full border-[1.5px] border-edge" />
-      <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-ink" />
+      <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-accent" />
     </span>
   );
 }

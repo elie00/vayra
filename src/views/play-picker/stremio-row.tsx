@@ -53,14 +53,14 @@ export function StremioRow({
       className={`group rounded-xl ring-1 transition-colors ${
         failure != null
           ? "bg-danger/5 ring-danger/45"
-          : "bg-elevated/35 ring-edge-soft/45 hover:bg-elevated/70 hover:ring-edge-soft focus-within:ring-edge"
+          : "bg-elevated/35 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated/70 hover:ring-edge-soft focus-within:ring-accent/60"
       }`}
     >
       <div className="flex min-h-[56px] items-center gap-1.5 px-3 py-2">
         <button
           type="button"
           onClick={onPlay}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:outline-none"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -108,7 +108,7 @@ export function StremioRow({
 
           <span
             aria-hidden
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised/70 text-ink-muted transition-colors group-hover:bg-ink group-hover:text-canvas group-focus-within:bg-ink group-focus-within:text-canvas"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised/70 text-ink-muted transition-colors group-hover:bg-accent group-hover:text-canvas group-focus-within:bg-accent group-focus-within:text-canvas"
           >
             {download ? (
               <ArrowDownToLine size={13} strokeWidth={2.4} />

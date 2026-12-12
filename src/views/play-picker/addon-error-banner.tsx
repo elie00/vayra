@@ -40,7 +40,7 @@ export function AddonErrorBanner({ errors }: { errors: AddonErrorItem[] }) {
       <button
         type="button"
         onClick={() => setView("addons")}
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 self-start rounded-lg bg-elevated/80 px-2.5 text-[12px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised sm:self-center"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 self-start rounded-lg bg-elevated/80 px-2.5 text-[12px] font-medium text-ink ring-1 ring-edge/70 transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60 sm:self-center"
       >
         <SlidersHorizontal size={12} strokeWidth={2.2} aria-hidden />
         {t("Manage addons")}

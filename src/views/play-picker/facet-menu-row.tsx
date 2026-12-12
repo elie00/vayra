@@ -108,10 +108,10 @@ function FacetMenu({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+        className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
           active
-            ? "bg-ink text-canvas"
-            : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+            : "bg-elevated/50 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
         }`}
       >
         {active ? entry.value : t(entry.dim.label)}
@@ -119,7 +119,7 @@ function FacetMenu({
           size={12}
           strokeWidth={2.4}
           className={`transition-transform duration-150 ${open ? "rotate-180" : ""} ${
-            active ? "text-canvas/70" : "text-ink-subtle"
+            active ? "text-accent" : "text-ink-subtle"
           }`}
         />
       </button>
@@ -131,7 +131,7 @@ function FacetMenu({
             onClick={onClose}
             className="fixed inset-0 z-10 cursor-default"
           />
-          <div className="absolute start-0 top-full z-20 mt-1 min-w-[176px] rounded-xl bg-elevated p-1 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
+          <div className="absolute start-0 top-full z-20 mt-1 min-w-[176px] rounded-xl bg-surface/95 p-1 ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
             <MenuItem
               label={t("All")}
               count={entry.total}
@@ -191,7 +191,7 @@ function MenuItem({
       <Check
         size={13}
         strokeWidth={2.6}
-        className={selected ? "text-ink" : "invisible"}
+        className={selected ? "text-accent" : "invisible"}
       />
     </button>
   );
@@ -213,8 +213,8 @@ function SavedChip({
     <span
       className={`group flex items-center rounded-full text-[12.5px] font-semibold transition-colors ${
         active
-          ? "bg-ink text-canvas"
-          : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "bg-elevated/50 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
       }`}
     >
       <button
@@ -231,7 +231,7 @@ function SavedChip({
         onClick={onEdit}
         aria-label={t("Edit {name}", { name: filter.name })}
         className={`flex h-[26px] w-6 items-center justify-center rounded-full pe-1 transition-colors ${
-          active ? "text-canvas/70 hover:text-canvas" : "text-ink-subtle hover:text-ink"
+          active ? "text-accent hover:text-ink" : "text-ink-subtle hover:text-ink"
         }`}
       >
         <Pencil size={12} strokeWidth={2.2} />

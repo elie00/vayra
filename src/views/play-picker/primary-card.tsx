@@ -69,12 +69,12 @@ export function PrimaryCard({
   const isLandscape = Boolean(landscapeImage);
 
   return (
-    <section className="vayra-stage bg-surface/88 backdrop-blur-xl">
+    <section className="vayra-stage border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 backdrop-blur-xl">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
 
       <div className={`grid gap-7 p-6 sm:p-7 ${isLandscape ? "md:grid-cols-[308px_1fr] items-center" : "sm:grid-cols-[208px_1fr]"}`}>
         <div
-          className={`relative overflow-hidden rounded-2xl bg-canvas/60 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.75)] ring-1 ring-white/10 ${
+          className={`relative overflow-hidden rounded-2xl bg-[#0c141b] shadow-[0_18px_44px_-16px_rgba(0,0,0,0.75)] ring-1 ring-white/12 ${
             isLandscape ? "aspect-video self-center" : "aspect-[2/3]"
           }`}
         >
@@ -94,7 +94,7 @@ export function PrimaryCard({
             <>
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/75 via-black/30 to-transparent"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0c141b]/82 via-[#0c141b]/35 to-transparent"
               />
               <img
                 src={meta.logo}
@@ -196,7 +196,7 @@ export function PrimaryCard({
                     {t("Cached")}
                   </span>
                 ) : queued ? (
-                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold tracking-[0.04em] text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold tracking-[0.04em] text-success">
                     <Check size={13} strokeWidth={2.5} />
                     {t("Queued on {name}", { name: queueTarget?.name ?? t("debrid") })}
                   </span>
@@ -236,7 +236,7 @@ export function PrimaryCard({
                 type="button"
                 onClick={onPlay}
                 disabled={resolving}
-                className="group inline-flex h-11 items-center gap-2.5 rounded-xl bg-ink px-7 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+                className="group inline-flex h-11 items-center gap-2.5 rounded-full bg-ink px-7 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
               >
                 {resolving ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -253,7 +253,7 @@ export function PrimaryCard({
               <button
                 type="button"
                 disabled
-                className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-emerald-400/15 px-6 text-[13.5px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40"
+                className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-success/15 px-6 text-[13.5px] font-semibold text-success ring-1 ring-success/35"
               >
                 <Check size={16} strokeWidth={2.4} />
                 {t("Queued on {name}", { name: queueTarget?.name ?? t("debrid") })}
@@ -263,12 +263,12 @@ export function PrimaryCard({
                 type="button"
                 onClick={onCache}
                 disabled={resolving}
-                className="group inline-flex h-11 items-center gap-2.5 rounded-xl border border-accent/50 bg-accent/12 px-6 text-[14px] font-semibold text-accent transition-[background-color,border-color,transform,opacity] duration-150 hover:border-accent/70 hover:bg-accent/18 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+                className="group inline-flex h-11 items-center gap-2.5 rounded-full border border-accent/55 bg-accent/14 px-6 text-[14px] font-semibold text-ink transition-[background-color,border-color,transform,opacity] duration-150 hover:border-accent/70 hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
               >
                 {resolving ? (
-                  <Loader2 size={16} className="animate-spin" />
+                  <Loader2 size={16} className="animate-spin text-accent" />
                 ) : (
-                  <Download size={16} strokeWidth={2.2} />
+                  <Download size={16} strokeWidth={2.2} className="text-accent" />
                 )}
                 {resolving ? t("Sending to TorBox") : t("Cache on {name}", { name: queueTarget.name })}
               </button>
@@ -277,7 +277,7 @@ export function PrimaryCard({
                 type="button"
                 onClick={onPlay}
                 disabled={resolving}
-                className="group inline-flex h-11 items-center gap-2.5 rounded-xl bg-ink px-7 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+                className="group inline-flex h-11 items-center gap-2.5 rounded-full bg-ink px-7 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
               >
                 {resolving ? (
                   <Loader2 size={18} className="animate-spin" />
@@ -294,7 +294,7 @@ export function PrimaryCard({
               <button
                 type="button"
                 disabled
-                className="inline-flex h-11 items-center gap-2.5 rounded-xl border border-edge-soft/75 bg-canvas/60 px-6 text-[13.5px] font-semibold text-ink-subtle"
+                className="inline-flex h-11 items-center gap-2.5 rounded-full border border-edge-soft/75 bg-canvas/60 px-6 text-[13.5px] font-semibold text-ink-subtle"
               >
                 {t("Not cached")}
               </button>

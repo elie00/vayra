@@ -72,10 +72,10 @@ export function QuickFilterBar({
               type="button"
               aria-pressed={active}
               onClick={() => onQuickFilter(active && p.key !== "all" ? "all" : p.key)}
-              className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors ${
+              className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 active
-                  ? "bg-ink text-canvas"
-                  : "bg-elevated/60 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                  : "bg-elevated/60 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
               }`}
             >
               {p.label}
@@ -90,15 +90,15 @@ export function QuickFilterBar({
           aria-expanded={advancedOpen}
           aria-label={t("Filters & addons")}
           title={t("Filters & addons")}
-          className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors ${
+          className={`relative flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             advancedOpen || advancedActiveCount > 0
-              ? "bg-ink/15 text-ink ring-1 ring-edge"
-              : "bg-elevated/55 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+              : "bg-elevated/55 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
           }`}
         >
-          <SlidersHorizontal size={12} strokeWidth={2.2} aria-hidden />
+          <SlidersHorizontal size={12} strokeWidth={2.2} className={advancedOpen || advancedActiveCount > 0 ? "text-accent" : undefined} aria-hidden />
           {advancedActiveCount > 0 && (
-            <span className="rounded-full bg-ink px-1.5 text-[10px] font-bold leading-tight text-canvas tabular-nums">
+            <span className="rounded-full bg-accent px-1.5 text-[10px] font-bold leading-tight text-canvas tabular-nums">
               {advancedActiveCount}
             </span>
           )}

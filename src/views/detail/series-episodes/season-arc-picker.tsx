@@ -89,7 +89,7 @@ export function SeasonArcPicker({
           setMenu(null);
         }}
         className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors ${
-          isActive ? "bg-ink/10 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+          isActive ? "bg-accent/14 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
         }`}
       >
         <div className="flex min-w-0 flex-col">
@@ -114,7 +114,7 @@ export function SeasonArcPicker({
         ref={btnRef}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => (menu ? setMenu(null) : openMenu())}
-        className="relative flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-canvas/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-canvas/100"
+        className="relative flex h-10 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="max-w-[220px] truncate">{current?.name ?? t("Seasons")}</span>
         {current?.isNew && <NewBadge />}
@@ -135,16 +135,18 @@ export function SeasonArcPicker({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-2xl border border-edge-soft bg-canvas py-1.5 shadow-2xl"
+            className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl"
           >
             {mode && onModeChange && (
-              <div className="flex items-center gap-1 border-b border-edge-soft/60 px-2 pb-2 pt-1">
+              <div className="flex items-center gap-1 border-b border-[var(--cinema-rule,var(--color-edge-soft))] px-2 pb-2 pt-1">
                 {(["seasons", "arcs"] as const).map((m) => (
                   <button
                     key={m}
                     onClick={() => onModeChange(m)}
-                    className={`h-8 flex-1 rounded-full px-3 text-[13px] font-medium transition-colors ${
-                      mode === m ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
+                    className={`h-8 flex-1 rounded-full px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      mode === m
+                        ? "bg-accent/16 font-semibold text-ink ring-1 ring-inset ring-accent/35"
+                        : "text-ink-muted hover:text-ink"
                     }`}
                   >
                     {m === "seasons" ? t("Seasons") : t("Arcs")}

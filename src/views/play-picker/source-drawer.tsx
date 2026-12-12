@@ -65,7 +65,7 @@ export function SourceDrawer({
     <div className="flex flex-col gap-4">
       <button
         onClick={onToggle}
-        className="group flex w-fit items-center gap-3 rounded-full border border-edge-soft/70 bg-canvas/70 px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.22em] text-ink-muted transition-colors hover:border-edge hover:bg-canvas/90 hover:text-ink"
+        className="group flex w-fit items-center gap-3 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/80 px-4 py-2 text-[11.5px] font-semibold uppercase tracking-[0.22em] text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <ChevronDown
           size={14}
@@ -99,7 +99,7 @@ export function SourceDrawer({
         </div>
       )}
       {open && (
-        <ul className="overflow-hidden rounded-2xl border border-edge-soft/60 bg-canvas/80">
+        <ul className="overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/80">
           {shown.slice(0, 80).map((s, i) => (
             <SourceRow
               key={`${s.addonId}-${s.infoHash ?? s.url ?? i}`}
@@ -139,14 +139,14 @@ function AddonPill({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-ink text-canvas"
-          : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "bg-elevated/50 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
       }`}
     >
       <span className="max-w-[180px] truncate">{label}</span>
-      <span className={active ? "text-canvas/70" : "text-ink-subtle/80"}>{count}</span>
+      <span className={active ? "text-accent" : "text-ink-subtle/80"}>{count}</span>
     </button>
   );
 }
@@ -266,7 +266,7 @@ function SourceRow({
               size={15}
               fill="currentColor"
               strokeWidth={0}
-              className="text-ink-muted/50 transition-[transform,opacity,background-color,border-color,color] group-hover:translate-x-0.5 group-hover:text-ink"
+              className="text-ink-muted/50 transition-[transform,opacity,background-color,border-color,color] group-hover:translate-x-0.5 group-hover:text-accent"
             />
           )}
         </div>

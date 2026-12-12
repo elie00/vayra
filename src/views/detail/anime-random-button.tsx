@@ -43,7 +43,7 @@ export function AnimeRandomButton({
       onClick={onClick}
       aria-label={t("Play a random episode")}
       title={t("Play a random episode")}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+      className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <Shuffle size={17} strokeWidth={2} />
     </button>

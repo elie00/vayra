@@ -17,7 +17,7 @@ export function ExternalLinksStrip({
   return (
     <section
       aria-label={t("Open elsewhere")}
-      className="mt-2 flex flex-col gap-2 border-t border-edge-soft/45 pt-3"
+      className="mt-2 flex flex-col gap-2 border-t border-edge/70 pt-3"
     >
       <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
         {t("Open elsewhere")}
@@ -33,7 +33,7 @@ export function ExternalLinksStrip({
               type="button"
               onClick={() => onOpen(item.stream)}
               title={item.url}
-              className="inline-flex max-w-full items-center gap-2 rounded-xl bg-elevated/45 px-3 py-2 text-start text-[12.5px] text-ink-muted ring-1 ring-edge-soft/60 transition-colors hover:bg-elevated hover:text-ink"
+              className="inline-flex max-w-full items-center gap-2 rounded-xl bg-elevated/80 px-3 py-2 text-start text-[12.5px] text-ink-muted ring-1 ring-edge/70 transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="truncate font-medium text-ink">{item.addonName}</span>
               {showLabel && (

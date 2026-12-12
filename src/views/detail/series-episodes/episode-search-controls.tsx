@@ -26,10 +26,10 @@ export function EpisodeSearchToggle({
         onClick={onSearch}
         aria-label={t("Search episodes")}
         title={t("Search episodes")}
-        className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
+        className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
           searchActive
-            ? "border-accent/50 bg-accent/15 text-accent"
-            : "border-edge-soft bg-canvas/90 text-ink-muted hover:text-ink"
+            ? "border-accent/45 bg-accent/16 text-accent ring-1 ring-inset ring-accent/35"
+            : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 text-ink-muted hover:bg-elevated hover:text-ink"
         }`}
       >
         <Search size={16} />
@@ -40,10 +40,10 @@ export function EpisodeSearchToggle({
           onClick={onAskAi}
           aria-label={t("Ask AI")}
           title={t("Ask AI")}
-          className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors ${
+          className={`flex h-10 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
             aiMode
-              ? "border-accent/50 bg-accent/15 text-accent"
-              : "border-edge-soft bg-canvas/90 text-ink-muted hover:text-ink"
+              ? "border-accent/45 bg-accent/16 text-accent ring-1 ring-inset ring-accent/35"
+              : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 text-ink-muted hover:bg-elevated hover:text-ink"
           }`}
         >
           <ProviderLogo provider={aiProvider} size={16} />

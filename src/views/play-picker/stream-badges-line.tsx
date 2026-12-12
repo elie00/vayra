@@ -13,7 +13,7 @@ function qualityTone(stream: ScoredStream): string {
     return "bg-danger/15 text-danger ring-1 ring-danger/30";
   }
   if (stream.resolution === "4K") {
-    return "bg-ink/12 text-ink ring-1 ring-edge";
+    return "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35";
   }
   if (stream.resolution === "1080p") {
     return "bg-raised text-ink ring-1 ring-edge-soft";
@@ -116,7 +116,7 @@ export function LanguageBadges({
       aria-label={t("Languages: {list}", { list: formatted.all.join(", ") })}
       className={`inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[10.5px] font-semibold leading-none tracking-[0.04em] tabular-nums ${
         formatted.matchesPreferred
-          ? "bg-ink/10 text-ink ring-1 ring-edge"
+          ? "bg-accent/14 text-ink ring-1 ring-inset ring-accent/35"
           : "bg-canvas/55 text-ink-muted ring-1 ring-edge-soft/60"
       }`}
     >

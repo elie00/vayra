@@ -84,7 +84,7 @@ export function EpisodeGridCard({
           <div className={thumbDim}>
             <Poster src={still} seed={g.key} ratio="landscape" lazy onError={() => setImgIdx((i) => i + 1)} />
           </div>
-          <span className="absolute start-2 top-2 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+          <span className="absolute start-2 top-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
             {g.number}
           </span>
           {g.upcoming && (
@@ -94,7 +94,7 @@ export function EpisodeGridCard({
           )}
           <StatusTag watched={watched} minsLeft={minsLeft} runtime={g.runtime} t={t} />
           {settings.showEpisodeRating && g.rating && g.rating > 0 && (
-            <div className="pointer-events-none absolute bottom-2 start-2 z-[5] flex items-center gap-1.5 rounded-md bg-black/55 px-1.5 py-0.5 drop-shadow-md backdrop-blur-sm">
+            <div className="pointer-events-none absolute bottom-2 start-2 z-[5] flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 drop-shadow-md backdrop-blur-sm">
               <EpisodeRatingBadge value={g.rating} isImdb={!!g.ratingIsImdb} />
             </div>
           )}
@@ -153,20 +153,20 @@ function StatusTag({
 }) {
   if (watched)
     return (
-      <span className="absolute bottom-2 end-2 flex items-center gap-1 rounded-md bg-canvas/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-300">
+      <span className="absolute bottom-2 end-2 flex items-center gap-1 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
         <Check size={11} strokeWidth={3} />
         {t("Watched")}
       </span>
     );
   if (minsLeft > 0)
     return (
-      <span className="absolute bottom-2 end-2 rounded-md bg-canvas/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-accent">
+      <span className="absolute bottom-2 end-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
         {t("{n}m left", { n: minsLeft })}
       </span>
     );
   if (runtime)
     return (
-      <span className="absolute bottom-2 end-2 rounded-md bg-canvas/85 px-1.5 py-0.5 text-[10.5px] font-medium text-ink-muted">
+      <span className="absolute bottom-2 end-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[10.5px] font-medium text-white/90 backdrop-blur-sm">
         {t("{n}m", { n: runtime })}
       </span>
     );
@@ -194,17 +194,17 @@ function EpisodePreview({
 }) {
   const { openEpisodeDetail } = useView();
   return (
-    <div className="animate-popover-in absolute -inset-x-2 -top-2 z-30 overflow-hidden rounded-2xl border border-edge bg-elevated shadow-[0_24px_60px_-18px_rgba(0,0,0,0.8)]">
+    <div className="animate-popover-in absolute -inset-x-2 -top-2 z-30 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge))] bg-surface/95 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.8)] backdrop-blur-2xl">
       <button onClick={g.play} onContextMenu={onContext} className="block w-full text-start">
         <div className="relative aspect-video overflow-hidden">
           <Poster src={still} seed={g.key} ratio="landscape" />
-          {watched && <div className="absolute inset-0 bg-canvas/45" />}
-          <span className="absolute start-2 top-2 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+          {watched && <div className="absolute inset-0 bg-black/45" />}
+          <span className="absolute start-2 top-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
             {g.number}
           </span>
           {minsLeft > 0 && (
             <>
-              <span className="absolute bottom-2 end-2 rounded-md bg-canvas/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-accent">
+              <span className="absolute bottom-2 end-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
                 {t("{n}m left", { n: minsLeft })}
               </span>
               <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/55">

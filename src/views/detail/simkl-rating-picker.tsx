@@ -100,13 +100,13 @@ export function SimklRatingPicker({
 
               {isHalf && (
                 <div className="absolute inset-0 w-[50%] overflow-hidden pointer-events-none">
-                  <Star size={20} className="fill-info text-info" />
+                  <Star size={20} className="fill-accent text-accent" />
                 </div>
               )}
 
               {isFilled && (
                 <div className="absolute inset-0 pointer-events-none">
-                  <Star size={20} className="fill-info text-info" />
+                  <Star size={20} className="fill-accent text-accent" />
                 </div>
               )}
 
@@ -130,7 +130,7 @@ export function SimklRatingPicker({
       </div>
       <div className="flex items-center gap-1 text-[13px] font-semibold text-ink-muted">
         {currentRating !== null ? (
-          <span className="font-bold text-info">{currentRating}/10</span>
+          <span className="font-bold text-accent">{currentRating}/10</span>
         ) : (
           <span className="text-ink-subtle">{t("Rate on SIMKL")}</span>
         )}

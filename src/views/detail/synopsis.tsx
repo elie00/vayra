@@ -38,7 +38,7 @@ export function Synopsis({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
-          className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-ink-subtle transition-colors hover:text-ink"
+          className="mt-2.5 inline-flex items-center gap-1 rounded-md text-[12.5px] font-semibold text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {expanded ? t("Show less") : t("Show more")}
           <ChevronDown

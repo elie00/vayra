@@ -25,7 +25,7 @@ export function P2pConfirmModal({
   const title = stream.parsedTitle || stream.title || stream.name || t("This source");
   const summary = streamSummaryParts(stream).filter((p) => !/seed/i.test(p));
   return (
-    <main className="fixed inset-0 z-[120] overflow-hidden bg-black">
+    <main className="fixed inset-0 z-[120] overflow-hidden bg-[#0c141b]">
       {backdrop && (
         <img
           src={backdrop}
@@ -34,7 +34,7 @@ export function P2pConfirmModal({
           className="absolute inset-0 h-full w-full object-cover opacity-30 blur-[28px] saturate-150"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/85" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0c141b]/75 via-[#111f2c]/65 to-[#0c141b]/90" />
       <div
         ref={dialogRef}
         role="dialog"
@@ -50,7 +50,7 @@ export function P2pConfirmModal({
             "This source isn't cached on your debrid, so VAYRA would pull it directly from peers. It can take a moment to start and may buffer on low-seed torrents.",
           )}
         </p>
-        <div className="flex max-w-xl flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-3.5">
+        <div className="flex max-w-xl flex-col items-center gap-2 rounded-2xl border border-white/12 bg-[#0e1a26]/88 px-5 py-3.5 backdrop-blur-md">
           <span className="line-clamp-2 font-mono text-[13px] text-white/90">{title}</span>
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] text-white/60">
             {stream.seeders != null && (
@@ -76,7 +76,7 @@ export function P2pConfirmModal({
           <button
             type="button"
             onClick={() => onConfirm(remember)}
-            className="flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.97]"
+            className="flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[14px] font-semibold text-[#0c141b] transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
           >
             <Radio size={15} strokeWidth={2.4} />
             {t("Stream via P2P")}
@@ -84,7 +84,7 @@ export function P2pConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 text-[14px] font-medium text-white/75 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+            className="flex h-12 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[14px] font-medium text-white/85 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-[#182b3e] hover:text-white focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={15} strokeWidth={2.2} />
             {t("Back to sources")}

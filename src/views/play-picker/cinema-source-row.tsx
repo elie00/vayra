@@ -150,10 +150,10 @@ export function CinemaSourceRow({
       } ${
         inspectOpen
           ? hero
-            ? "border-edge bg-ink/15 text-ink"
-            : "bg-ink/15 text-ink ring-1 ring-edge"
+            ? "border-accent/50 bg-accent/16 text-ink"
+            : "bg-accent/16 text-ink ring-1 ring-accent/35"
           : hero
-            ? "border-edge-soft/70 bg-canvas/50 text-ink-muted hover:border-edge hover:bg-raised hover:text-ink"
+            ? "border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/65 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
             : "text-ink-subtle hover:bg-raised hover:text-ink"
       }`}
     >
@@ -167,7 +167,7 @@ export function CinemaSourceRow({
 
   const detailsPanel = inspectOpen && (
     <div
-      className={`space-y-2 rounded-lg border border-edge-soft/60 bg-canvas/60 px-3 py-2.5 text-[11.5px] ${
+      className={`space-y-2 rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-canvas/60 px-3 py-2.5 text-[11.5px] ${
         featured ? "mt-3" : "mx-3 mb-3"
       }`}
     >
@@ -240,7 +240,7 @@ export function CinemaSourceRow({
             ? "border-danger/45 bg-danger/5"
             : isCurrent
               ? "border-success/45 bg-elevated/90 shadow-[0_14px_34px_-18px_rgba(0,0,0,0.85)]"
-              : "border-ink/20 bg-gradient-to-b from-raised/90 via-elevated/95 to-surface/95 shadow-[0_18px_42px_-20px_rgba(0,0,0,0.9)] ring-1 ring-inset ring-white/[0.06]"
+              : "border-accent/60 bg-accent/10 shadow-[0_18px_42px_-20px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-accent/25"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -251,7 +251,7 @@ export function CinemaSourceRow({
                 {t("Current source")}
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-full bg-ink/10 px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink ring-1 ring-ink/15">
+              <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-canvas">
                 {t("Best choice")}
               </span>
             )}
@@ -294,7 +294,7 @@ export function CinemaSourceRow({
           type="button"
           disabled={resolving}
           onClick={onPick}
-          className="mt-3 flex w-full flex-col gap-2 rounded-lg text-start focus-visible:outline-none disabled:opacity-65"
+          className="mt-3 flex w-full flex-col gap-2 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-65"
         >
           <div className="flex flex-wrap items-baseline gap-2">
             <span
@@ -344,7 +344,7 @@ export function CinemaSourceRow({
             type="button"
             disabled={resolving}
             onClick={onPick}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[13px] font-semibold text-canvas shadow-[0_8px_22px_-12px_rgba(0,0,0,0.75)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-ink px-4 text-[13px] font-semibold text-canvas shadow-[0_8px_22px_-12px_rgba(0,0,0,0.75)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:opacity-60"
           >
             {actionIcon}
             <span>{primaryCtaLabel}</span>
@@ -370,8 +370,8 @@ export function CinemaSourceRow({
       : rough
         ? "border-danger/35 bg-danger/[0.03] hover:border-danger/50 hover:bg-danger/[0.06]"
         : isCurrent
-          ? "border-ink/45 bg-elevated/90 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.65)]"
-          : "border-edge-soft/55 bg-elevated/30 hover:border-edge-soft hover:bg-elevated/60";
+          ? "border-accent/60 bg-accent/10 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.45)]"
+          : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-elevated/30 hover:border-edge-soft hover:bg-elevated/60";
 
   return (
     <div className={`group rounded-xl border transition-colors ${surfaceClass}`}>
@@ -400,7 +400,7 @@ export function CinemaSourceRow({
           type="button"
           disabled={resolving}
           onClick={onPick}
-          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg text-start focus-visible:outline-none disabled:opacity-65"
+          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-65"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-baseline gap-1.5">
@@ -468,10 +468,10 @@ export function CinemaSourceRow({
             onClick={onPick}
             aria-label={primaryCtaLabel}
             title={primaryCtaLabel}
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-60 ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60 ${
               isCurrent
                 ? "bg-success/20 text-success ring-1 ring-success/40"
-                : "bg-raised/85 text-ink group-hover:bg-ink group-hover:text-canvas"
+                : "bg-raised/85 text-ink group-hover:bg-accent group-hover:text-canvas"
             }`}
           >
             {actionIcon}

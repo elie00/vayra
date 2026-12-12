@@ -31,7 +31,7 @@ export function PickerHeader({
           <button
             type="button"
             onClick={onBack}
-            className="vayra-chrome-pill h-9 gap-2 ps-3 pe-4 text-[13px] font-medium"
+            className="vayra-chrome-pill h-9 gap-2 ps-3 pe-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ArrowLeft size={15} strokeWidth={2.1} className="dir-icon" />
             {t("Back")}
@@ -43,7 +43,7 @@ export function PickerHeader({
               disabled={refreshing}
               title={t("Refresh sources")}
               aria-label={t("Refresh sources")}
-              className="vayra-chrome-pill h-9 shrink-0 gap-2 ps-3.5 pe-4 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-55"
+              className="vayra-chrome-pill h-9 shrink-0 gap-2 ps-3.5 pe-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-55"
             >
               <RefreshCw size={14} strokeWidth={2.1} className={refreshing ? "animate-spin" : ""} />
               {t("Refresh")}
@@ -104,7 +104,7 @@ function CollapsibleOverview({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-ink-subtle transition-colors hover:text-ink"
+          className="mt-1.5 inline-flex items-center gap-1 rounded-md text-[13px] font-semibold text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {expanded ? t("Show less") : t("View more")}
           <ChevronDown

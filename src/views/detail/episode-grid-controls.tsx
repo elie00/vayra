@@ -34,7 +34,7 @@ function DownloadSeasonButton({ onClick }: { onClick: () => void }) {
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-10 w-10 items-center justify-center rounded-full border border-edge-soft bg-canvas/90 text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <ArrowDownToLine size={16} strokeWidth={2.2} />
     </button>
@@ -66,7 +66,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-canvas/90 ps-3.5 pe-3 text-[13px] font-medium text-ink transition-colors hover:bg-canvas"
+        className="flex h-10 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 ps-3.5 pe-3 text-[13px] font-medium text-ink transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <ArrowDownUp size={14} className="text-ink-muted" />
         <span>{sort === "newest" ? t("Newest") : t("Oldest")}</span>
@@ -76,7 +76,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
         />
       </button>
       {open && (
-        <div className="animate-fade-in absolute end-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-2xl border border-edge-soft bg-canvas py-1.5 shadow-2xl">
+        <div className="animate-fade-in absolute end-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl">
           {(["oldest", "newest"] as const).map((s) => (
             <button
               key={s}
@@ -85,11 +85,11 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
                 setOpen(false);
               }}
               className={`flex w-full items-center justify-between px-4 py-2.5 text-start text-[13px] transition-colors ${
-                sort === s ? "bg-ink/10 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                sort === s ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
             >
               {s === "newest" ? t("Newest") : t("Oldest")}
-              {sort === s && <Check size={14} strokeWidth={2.5} className="text-ink" />}
+              {sort === s && <Check size={14} strokeWidth={2.5} className="text-accent" />}
             </button>
           ))}
         </div>
@@ -112,7 +112,7 @@ function OptionsMenu({
       aria-label={label}
       title={label}
       onClick={() => onMarkSeason(!allWatched)}
-      className={`flex h-10 w-10 items-center justify-center rounded-full border border-edge-soft bg-canvas/90 transition-colors hover:bg-canvas ${
+      className={`flex h-10 w-10 items-center justify-center rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 ${
         allWatched ? "text-accent" : "text-ink-muted hover:text-ink"
       }`}
     >

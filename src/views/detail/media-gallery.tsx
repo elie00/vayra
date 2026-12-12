@@ -106,14 +106,16 @@ export function MediaGallery({
               key={tab.id}
               type="button"
               onClick={() => setActive(tab.id)}
-              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors ${
+              className={`flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 current === tab.id
-                  ? "bg-elevated text-ink ring-1 ring-edge"
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                   : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
             >
               {tab.label}
-              <span className="text-[11px] tabular-nums text-ink-subtle">{tab.count}</span>
+              <span className={`text-[11px] tabular-nums ${current === tab.id ? "text-accent" : "text-ink-subtle"}`}>
+                {tab.count}
+              </span>
             </button>
           ))}
         </div>
@@ -192,7 +194,7 @@ export function MediaGallery({
       {toast &&
         createPortal(
           <div className="pointer-events-none fixed bottom-6 left-1/2 z-[160] -translate-x-1/2 animate-popover-in">
-            <div className="flex items-center gap-2.5 rounded-full border border-edge-soft bg-elevated/95 py-1.5 ps-1.5 pe-4 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.7)] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 ps-1.5 pe-4 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/15 text-accent">
                 <Check size={13} strokeWidth={2.6} />
               </span>

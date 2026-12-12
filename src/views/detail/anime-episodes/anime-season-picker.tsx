@@ -77,7 +77,7 @@ export function AnimeSeasonPicker({
           setMenu(null);
         }}
         className={`flex w-full items-start gap-3 px-4 py-3 text-start transition-colors ${
-          isActive ? "bg-ink/10 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+          isActive ? "bg-accent/14 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
         }`}
       >
         <span className="mt-0.5 font-mono text-[11px] text-ink-subtle">{tags[i]?.short ?? `S${i + 1}`}</span>
@@ -106,7 +106,7 @@ export function AnimeSeasonPicker({
         ref={btnRef}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => (menu ? setMenu(null) : openMenu())}
-        className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-elevated/70 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-elevated"
+        className="flex h-10 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="font-mono text-[11.5px] text-ink-subtle">{positionLabel}</span>
         <span className="max-w-[280px] truncate">{current.meta.name}</span>
@@ -122,7 +122,7 @@ export function AnimeSeasonPicker({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-[360px] max-w-[min(360px,calc(100vw-3rem))] overflow-hidden rounded-2xl border border-edge-soft bg-canvas py-1.5 shadow-2xl"
+            className="animate-fade-in fixed z-[200] w-[360px] max-w-[min(360px,calc(100vw-3rem))] overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl"
           >
             <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
               {seasonIdxs.map(renderEntry)}

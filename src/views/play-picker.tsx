@@ -938,7 +938,7 @@ export function PlayPicker({
         tabIndex={-1}
         aria-label={t("Close")}
         onClick={backToDetail}
-        className="absolute inset-0 cursor-default bg-black/58 backdrop-blur-[3px] transition-opacity animate-in fade-in duration-200"
+        className="absolute inset-0 cursor-default bg-[#0c141b]/64 backdrop-blur-[3px] transition-opacity animate-in fade-in duration-200"
       />
 
       <div
@@ -953,10 +953,10 @@ export function PlayPicker({
         role="dialog"
         aria-modal="true"
         aria-label={isDownload ? t("Download") : t("Choose a source")}
-        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col border-s border-edge/60 bg-canvas/92 shadow-[-24px_0_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-200"
+        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col border-s border-[var(--cinema-rule,var(--color-edge))] bg-surface/94 shadow-[-24px_0_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-200"
       >
         <header
-          className={`flex shrink-0 items-start justify-between gap-3 border-b border-edge-soft/60 px-5 pb-3.5 ${
+          className={`flex shrink-0 items-start justify-between gap-3 border-b border-[var(--cinema-rule,var(--color-edge-soft))] px-5 pb-3.5 ${
             !fs && !isMacDesktop() ? "pt-12" : "pt-5"
           }`}
         >
@@ -985,7 +985,7 @@ export function PlayPicker({
               disabled={loading}
               title={t("Refresh sources")}
               aria-label={t("Refresh sources")}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-55"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-55"
             >
               <RefreshCw size={14} strokeWidth={2.1} className={loading ? "animate-spin" : ""} />
             </button>
@@ -994,7 +994,7 @@ export function PlayPicker({
               onClick={backToDetail}
               title={t("Close")}
               aria-label={t("Close")}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X size={15} strokeWidth={2.2} />
             </button>
@@ -1040,7 +1040,7 @@ export function PlayPicker({
             {!isOnline && (
               <div
                 role="status"
-                className="rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-3 text-[12.5px] text-amber-200"
+                className="rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-3 text-[12.5px] text-ink"
               >
                 {t("You are offline. Showing only locally available files.")}
               </div>
@@ -1056,7 +1056,7 @@ export function PlayPicker({
               <div className="flex items-center justify-center gap-2.5 rounded-2xl bg-elevated/40 px-4 py-3.5 text-[12.5px] text-ink-muted ring-1 ring-edge-soft">
                 <span className="relative inline-block h-3 w-3">
                   <span className="absolute inset-0 rounded-full border-[1.5px] border-edge" />
-                  <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-ink" />
+                  <span className="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-accent" />
                 </span>
                 {t("Still searching slower sources…")}
               </div>
@@ -1178,12 +1178,12 @@ export function PlayPicker({
           <PickerScrollTop scrollRef={mainRef} />
         )}
 
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-edge-soft/60 px-5 py-2.5 text-[11.5px] text-ink-subtle">
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--cinema-rule,var(--color-edge-soft))] px-5 py-2.5 text-[11.5px] text-ink-subtle">
           <span className="font-medium tabular-nums">
             {loading ? t("Looking for sources…") : t("{n} sources", { n: allCount })}
           </span>
           <span className="flex items-center gap-1.5">
-            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10px] font-semibold tracking-normal text-ink-muted">
+            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-[var(--cinema-rule,var(--color-edge))] bg-elevated px-1.5 font-sans text-[10px] font-semibold tracking-normal text-ink-muted">
               Esc
             </kbd>
             {t("to close")}

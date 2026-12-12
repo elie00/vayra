@@ -88,7 +88,7 @@ export function EpisodeDownloadButton({
   const stroke = dim >= 38 ? 2.5 : 2.2;
 
   const stateTone = done
-    ? "text-emerald-300"
+    ? "text-accent"
     : cached
       ? isBar
         ? "text-accent"
@@ -101,8 +101,8 @@ export function EpisodeDownloadButton({
         ? "text-ink"
         : "text-ink-subtle hover:bg-elevated hover:text-ink active:scale-90";
   const wrapperClass = isBar
-    ? `group/dl relative flex shrink-0 items-center justify-center rounded-xl border border-edge-soft/80 bg-surface/82 backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated active:scale-[0.96] ${stateTone}`
-    : `group/dl relative flex shrink-0 items-center justify-center self-start rounded-full transition-[opacity,background-color,transform] duration-200 ease-out ${
+    ? `group/dl relative flex shrink-0 items-center justify-center rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/82 backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.96] ${stateTone}`
+    : `group/dl relative flex shrink-0 items-center justify-center self-start rounded-full transition-[opacity,background-color,transform] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-accent/60 ${
         persistent ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
       } ${stateTone}`;
 

@@ -193,18 +193,18 @@ export function CinemetaEpisodeRow({
             ratio="landscape"
             lazy
           />
-          <div className="absolute inset-0 flex items-center justify-center bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0c141b]/45 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <Play size={18} fill="currentColor" />
             </div>
           </div>
           {ep.season != null && (
-            <span className="absolute start-2 top-2 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+            <span className="absolute start-2 top-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
               {epNumber}
             </span>
           )}
           {watched && (
-            <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_2px_8px_rgba(0,0,0,0.4)]">
+            <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] backdrop-blur-sm">
               <Check size={13} strokeWidth={3} />
             </span>
           )}
@@ -284,7 +284,7 @@ function SeasonDropdown({
         ref={btnRef}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => (menu ? setMenu(null) : openMenu())}
-        className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-canvas/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-canvas"
+        className="flex h-10 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span>{seasonLabel(t, active)}</span>
         <ChevronDown
@@ -298,7 +298,7 @@ function SeasonDropdown({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-44 overflow-hidden rounded-2xl border border-edge-soft bg-canvas py-1.5 shadow-2xl"
+            className="animate-fade-in fixed z-[200] w-44 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl"
           >
             <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
               {seasons.map((s) => {
@@ -312,7 +312,7 @@ function SeasonDropdown({
                     }}
                     className={`flex w-full items-center px-4 py-2.5 text-start text-[13.5px] transition-colors ${
                       isActive
-                        ? "bg-ink/10 text-ink"
+                        ? "bg-accent/14 font-semibold text-ink"
                         : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
                     }`}
                   >

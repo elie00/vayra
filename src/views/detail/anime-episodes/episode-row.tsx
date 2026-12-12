@@ -70,21 +70,21 @@ export function AnimeEpisodeRow({
           <div className={spoiler?.thumb ? `overflow-hidden rounded-lg ${SPOILER_THUMB_CLASS}` : undefined}>
             <Poster src={ep.thumbnail ?? undefined} seed={String(ep.id)} ratio="landscape" className="rounded-lg" lazy fallbacks={[ep.thumbnailFallback, meta.background]} />
           </div>
-          <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-canvas/40 opacity-0 transition-opacity group-hover:opacity-100">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
+          <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-[#0c141b]/45 opacity-0 transition-opacity group-hover:opacity-100">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <Play size={18} fill="currentColor" />
             </div>
           </div>
-          <span className="absolute start-2 top-2 rounded-md bg-canvas/95 px-1.5 py-0.5 text-[11px] font-semibold text-ink">
+          <span className="absolute start-2 top-2 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
             {ep.number}
           </span>
           {settings.showEpisodeRating && ep.rating != null && ep.rating > 0 && (
-            <span className="absolute bottom-2 start-2 z-[6] drop-shadow-md">
+            <span className="pointer-events-none absolute bottom-2 start-2 z-[6] flex items-center gap-1.5 rounded-md border border-white/12 bg-[#0e1a26]/88 px-1.5 py-0.5 drop-shadow-md backdrop-blur-sm">
               <EpisodeRatingBadge value={ep.rating} isImdb={!!ep.ratingIsImdb} />
             </span>
           )}
           {progress.watched && (
-            <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400/22 text-emerald-200 ring-1 ring-emerald-400/40 backdrop-blur-sm">
+            <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white backdrop-blur-sm">
               <Check size={12} strokeWidth={3} />
             </span>
           )}
@@ -116,10 +116,10 @@ export function AnimeEpisodeRow({
                 .join("  ·  ")}
             </span>
             {progress.watched && watchedAgo && (
-              <span className="text-emerald-300/85">· {t("Watched {ago}", { ago: watchedAgo })}</span>
+              <span className="text-accent">· {t("Watched {ago}", { ago: watchedAgo })}</span>
             )}
             {!progress.watched && progress.ratio > 0.01 && watchedAgo && (
-              <span className="text-accent/85">
+              <span className="text-accent">
                 · {t("{pct}% watched", { pct: Math.round(progress.ratio * 100) })} · {watchedAgo}
               </span>
             )}

@@ -11,7 +11,7 @@ export function EditionChip({ stream }: { stream: ScoredStream }) {
   const t = useT();
   if (!stream.edition) return null;
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-accent/15 px-2 py-1 text-[10px] font-bold uppercase leading-none tracking-[0.12em] text-accent ring-1 ring-accent/30">
+    <span className="inline-flex shrink-0 items-center rounded-full bg-accent/16 px-2 py-1 text-[10px] font-bold uppercase leading-none tracking-[0.12em] text-ink ring-1 ring-inset ring-accent/35">
       {t(editionKey(stream.edition))}
     </span>
   );

@@ -36,7 +36,7 @@ function ScoreItem({
         <button
           type="button"
           onClick={onClick}
-          className="flex items-center rounded-full transition-colors hover:bg-canvas/90"
+          className="flex items-center rounded-full transition-colors hover:bg-elevated/80 focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {inner}
         </button>
@@ -48,7 +48,7 @@ function ScoreItem({
 }
 
 function Divider() {
-  return <span className="h-3.5 w-px bg-edge-soft/60" aria-hidden />;
+  return <span className="h-3.5 w-px bg-edge/70" aria-hidden />;
 }
 
 function metacriticBand(value: number): string {
@@ -261,7 +261,7 @@ export function HeroRatings({
   }
 
   return (
-    <div className="inline-flex items-center rounded-full border border-edge-soft bg-canvas/70 px-1 py-0.5">
+    <div className="inline-flex items-center rounded-full border border-edge/70 bg-elevated/80 px-1 py-0.5 backdrop-blur-md">
       {items.map((item, i) => (
         <span key={i} className="flex items-center">
           {i > 0 && <Divider />}

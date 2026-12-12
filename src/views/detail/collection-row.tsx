@@ -55,7 +55,7 @@ export function CollectionRow({
       title={displayName}
       titleExtra={
         totalParts > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-edge-soft/70 bg-surface/85 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+          <span className="inline-flex items-center gap-1 rounded-full border border-edge/70 bg-elevated/80 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
             <Layers size={10.5} />
             {totalParts === 1
               ? t("{n} film", { n: totalParts })
@@ -67,7 +67,7 @@ export function CollectionRow({
         <button
           type="button"
           onClick={() => openCollection(collection.id)}
-          className="mac-secondary-button"
+          className="mac-secondary-button focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <span>{t("Explore saga")}</span>
           <ArrowUpRight size={13} strokeWidth={2} className="text-ink-subtle" />

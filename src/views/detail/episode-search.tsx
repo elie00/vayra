@@ -23,7 +23,7 @@ export function EpisodeSearch({
         value={query}
         onChange={(e) => onQuery(e.target.value)}
         placeholder={t("Search by episode number or title")}
-        className="h-11 w-full rounded-2xl border border-edge-soft bg-canvas/70 ps-10 pe-24 text-[14px] text-ink outline-none transition-colors duration-150 placeholder:text-ink-subtle focus:border-ink-subtle focus:bg-canvas"
+        className="h-11 w-full rounded-2xl border border-edge/70 bg-elevated/80 ps-10 pe-24 text-[14px] text-ink outline-none transition-colors duration-150 placeholder:text-ink-subtle focus:border-accent/70 focus:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       />
       {query.trim() !== "" && (
         <div className="absolute end-2.5 flex items-center gap-2">
@@ -32,7 +32,7 @@ export function EpisodeSearch({
             type="button"
             onClick={() => onQuery("")}
             aria-label={t("Clear")}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-elevated/60 hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={15} strokeWidth={2.4} />
           </button>

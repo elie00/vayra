@@ -37,7 +37,7 @@ export function AutoPlayTransition({
     return () => window.clearTimeout(timer);
   }, [t]);
   return (
-    <main className={`fixed inset-0 z-[120] overflow-hidden ${kid ? "bg-[#0c4a6e]" : "bg-black"}`}>
+    <main className={`fixed inset-0 z-[120] overflow-hidden ${kid ? "bg-[#0c4a6e]" : "bg-[#0c141b]"}`}>
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-16" />
       {backdrop && (
         <img
@@ -53,7 +53,7 @@ export function AutoPlayTransition({
         className={`absolute inset-0 ${
           kid
             ? "bg-gradient-to-b from-[#3aa6c4]/85 via-[#1c789f]/88 to-[#0a3d5c]/94"
-            : "bg-gradient-to-b from-black/65 via-black/55 to-black/85"
+            : "bg-gradient-to-b from-[#0c141b]/75 via-[#111f2c]/65 to-[#0c141b]/90"
         }`}
       />
       {kid && (
@@ -132,7 +132,7 @@ export function AutoPlayTransition({
       </div>
       <button
         onClick={onCancel}
-        className="absolute bottom-10 left-1/2 z-10 flex h-11 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/45 px-6 text-[13.5px] font-medium text-white/75 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-black/60 hover:text-white"
+        className="absolute bottom-10 left-1/2 z-10 flex h-11 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[13.5px] font-medium text-white/85 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-[#182b3e] hover:text-white focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
           <path

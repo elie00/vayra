@@ -378,7 +378,7 @@ function LetterboxdPanelInner({ meta, imdbId }: { meta: Meta; imdbId: string | n
                     <button
                       onClick={() => performRate("remove")}
                       disabled={!!actionBusy}
-                      className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:text-red-300 disabled:opacity-50"
+                      className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-subtle transition-colors hover:text-danger disabled:opacity-50"
                     >
                       {t("Remove rating")}
                     </button>
@@ -386,7 +386,7 @@ function LetterboxdPanelInner({ meta, imdbId }: { meta: Meta; imdbId: string | n
                   <button
                     onClick={() => pendingRating != null && performRate(pendingRating)}
                     disabled={!!actionBusy || pendingRating == null}
-                    className="flex items-center gap-1.5 rounded-lg bg-info/90 px-4 py-2 text-[12.5px] font-semibold text-canvas transition-[transform,opacity,background-color,border-color,color] hover:bg-info active:scale-95 disabled:opacity-40"
+                    className="flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[12.5px] font-semibold text-canvas transition-[transform,opacity,background-color,border-color,color] hover:opacity-90 active:scale-95 disabled:opacity-40"
                   >
                     {actionBusy === "rate" ? <Loader2 size={13} className="animate-spin" /> : <Star size={13} fill="currentColor" />}
                     {t("Submit")}
@@ -412,11 +412,11 @@ function Badge({
 }) {
   const toneClass =
     tone === "active"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      ? "border-success/35 bg-success/12 text-success"
       : tone === "liked"
-        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
+        ? "border-danger/35 bg-danger/12 text-danger"
         : tone === "rated"
-          ? "border-info/30 bg-info/10 text-info"
+          ? "border-accent/35 bg-accent/12 text-accent"
           : "border-edge-soft bg-canvas/40 text-ink-muted";
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium ${toneClass}`}>
@@ -441,11 +441,11 @@ function ActionButton({
 }) {
   const toneClass =
     tone === "active"
-      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20"
+      ? "border-success/35 bg-success/12 text-success hover:bg-success/20"
       : tone === "liked"
-        ? "border-rose-400/30 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20"
+        ? "border-danger/35 bg-danger/12 text-danger hover:bg-danger/20"
         : tone === "rated"
-          ? "border-info/30 bg-info/10 text-info hover:bg-info/20"
+          ? "border-accent/35 bg-accent/12 text-accent hover:bg-accent/20"
           : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink";
   return (
     <button

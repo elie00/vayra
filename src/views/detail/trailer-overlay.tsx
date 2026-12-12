@@ -105,7 +105,7 @@ export function TrailerOverlay({
             type="button"
             onClick={dismiss}
             aria-label={t("Close trailer")}
-            className="relative flex h-11 w-11 items-center justify-center rounded-full bg-canvas/90 text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-colors duration-200 before:absolute before:-inset-3 before:content-[''] hover:bg-canvas active:scale-[0.94]"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors duration-200 before:absolute before:-inset-3 before:content-[''] hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.94]"
           >
             <X size={18} strokeWidth={2.4} />
           </button>
@@ -136,7 +136,7 @@ export function TrailerOverlay({
         )}
       </div>
       <span
-        className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 select-none text-[11px] font-medium uppercase tracking-[0.18em] text-ink/45"
+        className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 select-none text-[11px] font-medium uppercase tracking-[0.18em] text-white/55"
         style={{
           opacity: open ? 1 : 0,
           transition: "opacity 320ms ease 220ms",
@@ -179,7 +179,7 @@ function YouTubeEmbed({ id, title }: { id: string; title: string }) {
           e.stopPropagation();
           openUrl(`https://www.youtube.com/watch?v=${id}`);
         }}
-        className="absolute bottom-4 end-4 z-10 flex items-center gap-1.5 rounded-full bg-canvas/90 px-3.5 py-2 text-[12.5px] font-semibold text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] backdrop-blur-sm transition-colors hover:bg-canvas"
+        className="absolute bottom-4 end-4 z-10 flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0e1a26]/88 px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {t("Watch on YouTube")}
       </button>
@@ -211,7 +211,7 @@ function ExternalTrailerFallback({ id, title, logo }: { id: string; title: strin
           e.stopPropagation();
           openUrl(`https://www.youtube.com/watch?v=${id}`);
         }}
-        className="flex h-11 items-center rounded-full bg-white px-6 text-[14px] font-semibold text-black shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-transform active:scale-[0.97]"
+        className="flex h-11 items-center rounded-full bg-white px-6 text-[14px] font-semibold text-[#0c141b] shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-transform active:scale-[0.97]"
       >
         {t("Watch on YouTube")}
       </button>
@@ -290,7 +290,7 @@ function CastButton({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement |
           v.remote.prompt().catch(() => {});
         }}
         aria-label={t("Cast")}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas/90 text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-colors duration-200 hover:bg-canvas active:scale-[0.94]"
+        className="flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors duration-200 hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.94]"
       >
         <Cast size={20} strokeWidth={2} />
       </button>

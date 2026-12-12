@@ -9,7 +9,7 @@ export function LocalStreamCard({ entry, onPlay }: { entry: LocalEntry; onPlay: 
   return (
     <button
       onClick={onPlay}
-      className="group flex items-center gap-4 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4 text-start transition-colors hover:bg-accent/15"
+      className="group flex items-center gap-4 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4 text-start transition-colors hover:bg-accent/15 focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/20 text-accent">
         <HardDrive size={19} strokeWidth={2} />

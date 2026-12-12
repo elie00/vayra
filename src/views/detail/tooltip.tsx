@@ -93,7 +93,7 @@ export function Tooltip({
           <span
             ref={tipRef}
             aria-hidden
-            className="pointer-events-none fixed z-[9999] max-w-[280px] rounded-lg bg-canvas/95 px-3 py-2 text-[12px] font-medium leading-snug text-ink shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md ring-1 ring-edge-soft/40"
+            className="pointer-events-none fixed z-[9999] max-w-[280px] rounded-lg bg-surface/95 px-3 py-2 text-[12px] font-medium leading-snug text-ink shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-xl ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))]"
             style={{
               left: coords?.left ?? -9999,
               top: coords?.top ?? -9999,

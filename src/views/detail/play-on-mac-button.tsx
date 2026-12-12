@@ -35,7 +35,7 @@ export function PlayOnMacButton({ meta, episode }: { meta: Meta; episode?: Episo
       type="button"
       onClick={play}
       aria-label={t("Play on {name}", { name: mac.name })}
-      className="flex h-12 items-center gap-2.5 whitespace-nowrap rounded-full border border-edge bg-canvas/80 px-6 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-200 hover:border-ink-subtle hover:bg-canvas/95 active:scale-[0.98]"
+      className="flex h-11 items-center gap-2.5 whitespace-nowrap rounded-full border border-edge/70 bg-surface/85 px-5 text-[13.5px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl transition-[transform,background-color,border-color] duration-200 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
     >
       <Laptop size={18} strokeWidth={2} />
       {t("Play on Mac")}

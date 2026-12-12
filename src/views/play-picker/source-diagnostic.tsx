@@ -37,7 +37,7 @@ export function SourceDiagnostic({
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex items-center gap-2 self-start text-[12px] text-ink-subtle/80 transition-colors hover:text-ink-muted"
+        className="flex items-center gap-2 self-start rounded-md text-[12px] text-ink-subtle/80 transition-colors hover:text-ink-muted focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="font-semibold text-ink-muted">{t("{count} cached", { count: cachedTotal })}</span>
         <span className="text-ink-subtle/40">·</span>

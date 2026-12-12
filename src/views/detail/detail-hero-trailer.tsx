@@ -90,7 +90,7 @@ export function DetailHeroTrailer({
           onClick={() => setMuted((m) => !m)}
           aria-label={muted ? t("Unmute trailer") : t("Mute trailer")}
           title={muted ? t("Unmute trailer") : t("Mute trailer")}
-          className="absolute bottom-8 end-8 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-canvas/55 text-ink backdrop-blur-md transition-colors hover:bg-canvas/80"
+          className="absolute bottom-8 end-8 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>

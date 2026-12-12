@@ -40,13 +40,13 @@ export function AutoExhaustedModal({
     body,
   }).toString()}`;
   return (
-    <main className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-black px-6">
+    <main className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[#0c141b]/92 px-6 backdrop-blur-xl">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auto-exhausted-title"
-        className="w-full max-w-md rounded-2xl bg-elevated p-8 ring-1 ring-edge-soft"
+        className="w-full max-w-md rounded-2xl bg-surface/96 p-8 ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-ink-subtle">
           VAYRA

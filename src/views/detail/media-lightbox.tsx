@@ -47,7 +47,7 @@ export function MediaLightbox({
       aria-label={t("Close")}
       className="fixed inset-0 z-[120] flex items-center justify-center"
       style={{
-        backgroundColor: open ? "rgba(0,0,0,0.85)" : "rgba(0,0,0,0)",
+        backgroundColor: open ? "rgba(12,20,27,0.88)" : "rgba(12,20,27,0)",
         backdropFilter: open ? "blur(28px) saturate(1.15)" : "blur(0px)",
         WebkitBackdropFilter: open ? "blur(28px) saturate(1.15)" : "blur(0px)",
         transition:
@@ -65,7 +65,7 @@ export function MediaLightbox({
         type="button"
         onClick={onClose}
         aria-label={t("Close")}
-        className="absolute end-7 top-16 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-canvas/90 text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-colors hover:bg-canvas active:scale-[0.94]"
+        className="absolute end-7 top-16 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.94]"
       >
         <X size={18} strokeWidth={2.4} />
       </button>
@@ -81,7 +81,7 @@ export function MediaLightbox({
               }}
               aria-label={t("Set as theme backdrop")}
               title={t("Set as theme backdrop")}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas/90 text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-colors hover:bg-canvas active:scale-[0.94]"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.94]"
             >
               <ImagePlus size={18} strokeWidth={2.2} />
             </button>
@@ -95,7 +95,7 @@ export function MediaLightbox({
               }}
               aria-label={t("Download")}
               title={t("Download")}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas/90 text-ink shadow-[0_8px_22px_rgba(0,0,0,0.4)] transition-colors hover:bg-canvas active:scale-[0.94]"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.94]"
             >
               <Download size={18} strokeWidth={2.2} />
             </button>
@@ -111,7 +111,7 @@ export function MediaLightbox({
             go(-1);
           }}
           aria-label={t("Previous")}
-          className="absolute start-7 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/85 text-ink backdrop-blur-md transition-transform hover:scale-105 active:scale-95"
+          className="absolute start-7 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white backdrop-blur-md transition-transform hover:scale-105 hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95"
         >
           <ChevronLeft size={24} strokeWidth={2.2} className="dir-icon" />
         </button>
@@ -121,7 +121,7 @@ export function MediaLightbox({
         key={i}
         src={images[i]}
         alt=""
-        className="relative z-10 max-h-[82vh] max-w-[88vw] cursor-default rounded-2xl object-contain shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
+        className="relative z-10 max-h-[82vh] max-w-[88vw] cursor-default rounded-2xl border border-white/12 object-contain shadow-[0_30px_80px_rgba(0,0,0,0.55)]"
         style={{
           opacity: open ? 1 : 0,
           transform: open ? "scale(1)" : "scale(0.94)",
@@ -137,14 +137,14 @@ export function MediaLightbox({
             go(1);
           }}
           aria-label={t("Next")}
-          className="absolute end-7 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/85 text-ink backdrop-blur-md transition-transform hover:scale-105 active:scale-95"
+          className="absolute end-7 top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white backdrop-blur-md transition-transform hover:scale-105 hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95"
         >
           <ChevronRight size={24} strokeWidth={2.2} className="dir-icon" />
         </button>
       )}
 
       {multi && (
-        <span className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 select-none text-[11px] font-medium uppercase tracking-[0.18em] text-ink/45">
+        <span className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 select-none text-[11px] font-medium uppercase tracking-[0.18em] text-white/60">
           {i + 1} / {images.length}
         </span>
       )}

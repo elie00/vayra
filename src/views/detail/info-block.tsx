@@ -137,7 +137,7 @@ export function InfoBlock({ detail, isAnime = false }: { detail: TmdbDetail; isA
                       <button
                         type="button"
                         onClick={c.onClick}
-                        className="rounded-md text-ink underline-offset-4 transition-colors hover:text-accent hover:underline"
+                        className="rounded-md text-ink underline-offset-4 transition-colors hover:text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
                       >
                         {c.label}
                       </button>

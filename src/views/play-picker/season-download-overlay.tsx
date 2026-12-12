@@ -29,7 +29,7 @@ export function SeasonDownloadOverlay({
           </span>
         </div>
 
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-edge/60">
           <div
             className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
             style={{ width: `${Math.max(2, pct)}%` }}
@@ -54,7 +54,7 @@ export function SeasonDownloadOverlay({
         <button
           type="button"
           onClick={onCancel}
-          className="flex h-10 w-fit items-center gap-2 rounded-full border border-edge-soft px-4 text-[13px] font-medium text-ink-muted transition-colors hover:bg-elevated/60 hover:text-ink"
+          className="flex h-10 w-fit items-center gap-2 rounded-full border border-edge/70 bg-elevated/80 px-4 text-[13px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={15} strokeWidth={2.2} />
           {t("Stop")}

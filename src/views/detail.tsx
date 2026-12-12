@@ -1125,7 +1125,7 @@ export function DetailView({
         </Pill>
       )}
       {meta.addonOrigin ? (
-        <span className="inline-flex h-7 items-center gap-2 rounded-lg border border-edge-soft/75 bg-surface/80 ps-1.5 pe-2.5 text-[12.5px] font-medium text-ink-muted backdrop-blur-md">
+        <span className="inline-flex h-7 items-center gap-2 rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/80 ps-1.5 pe-2.5 text-[12.5px] font-medium text-ink-muted backdrop-blur-md">
           {meta.addonOrigin.logo ? (
             <img
               src={meta.addonOrigin.logo}
@@ -1314,7 +1314,7 @@ export function DetailView({
                       e.preventDefault();
                       void smartPlay(true);
                     }}
-                    className="inline-flex h-11 items-center gap-2.5 rounded-xl bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98]"
+                    className="inline-flex h-11 items-center gap-2.5 rounded-full bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
                   >
                     <Play size={17} fill="currentColor" />
                     {smartPlayLabel}
@@ -1331,7 +1331,7 @@ export function DetailView({
                   <button
                     type="button"
                     onClick={() => void smartPlay(true)}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-edge-soft/80 bg-surface/82 px-4.5 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated active:scale-[0.98]"
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 px-4.5 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
                   >
                     {t("Choose another source")}
                   </button>
@@ -1341,15 +1341,15 @@ export function DetailView({
                     type="button"
                     onClick={handleToggleWatchlist}
                     title={traktConnected ? t("Synced to Trakt") : t("Saved locally. Connect Trakt in Settings to sync.")}
-                    className={`inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-4.5 text-[13.5px] font-medium backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] ${
+                    className={`inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4.5 text-[13.5px] font-medium backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] ${
                       inWatchlist
-                        ? "border-ink/40 bg-ink/12 text-ink hover:bg-ink/18"
-                        : "border-edge-soft/80 bg-surface/82 text-ink hover:border-edge hover:bg-elevated"
+                        ? "border-accent/45 bg-accent/16 text-ink hover:bg-accent/22"
+                        : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 text-ink hover:border-edge hover:bg-elevated"
                     }`}
                   >
                     {inWatchlist ? (
                       <>
-                        <Check size={16} strokeWidth={2.4} />
+                        <Check size={16} strokeWidth={2.4} className="text-accent" />
                         {t("In Watchlist")}
                       </>
                     ) : (
@@ -1391,7 +1391,7 @@ export function DetailView({
                   <button
                     type="button"
                     onClick={promoteMetaToRoot}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-edge-soft/80 bg-surface/82 px-4.5 text-[13.5px] font-medium text-ink-muted backdrop-blur-xl transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 px-4.5 text-[13.5px] font-medium text-ink-muted backdrop-blur-xl transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {meta.type === "series" || meta.type === "tv"
                       ? t("Open in TV Shows")
@@ -1680,7 +1680,7 @@ export function DetailView({
                 {layoutEdit && hasChanges && (
                   <button
                     onClick={() => persist(resetDetailCustomization())}
-                    className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/80 px-2.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+                    className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 px-3 text-[12px] font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     <RotateCcw size={12} strokeWidth={2.2} />
                     {t("Reset")}
@@ -1688,13 +1688,13 @@ export function DetailView({
                 )}
                 <button
                   onClick={() => setLayoutEdit((v) => !v)}
-                  className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium transition-colors ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                     layoutEdit
-                      ? "border-ink bg-ink text-canvas hover:opacity-90"
-                      : "border-edge-soft/40 bg-canvas/80 text-ink-muted hover:bg-canvas hover:text-ink"
+                      ? "border-accent/45 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 hover:bg-accent/22"
+                      : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/80 text-ink-muted hover:bg-elevated hover:text-ink"
                   }`}
                 >
-                  <Pencil size={12} strokeWidth={2.4} />
+                  <Pencil size={12} strokeWidth={2.4} className={layoutEdit ? "text-accent" : undefined} />
                   {layoutEdit ? t("Done editing") : t("Customize layout")}
                 </button>
               </div>

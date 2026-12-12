@@ -25,7 +25,7 @@ function TileButton({
         e.stopPropagation();
         onClick();
       }}
-      className={`flex h-8 w-8 items-center justify-center rounded-full bg-canvas/80 text-ink shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:scale-110 active:scale-90 ${className}`}
+      className={`flex h-8 w-8 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-transform hover:scale-110 hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-90 ${className}`}
     >
       {icon}
     </button>
@@ -47,8 +47,8 @@ export function VideoTile({ v, onPlay, onDownload }: { v: GalleryVideo; onPlay: 
             loading="lazy"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
-          <span className="absolute inset-0 flex items-center justify-center bg-canvas/30 opacity-0 transition-opacity group-hover:opacity-100">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas">
+          <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <Play size={18} fill="currentColor" />
             </span>
           </span>
@@ -126,7 +126,7 @@ export function LogoTile({
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full cursor-zoom-in items-center justify-center rounded-xl border border-edge-soft bg-canvas/30 p-5"
+        className="flex w-full cursor-zoom-in items-center justify-center rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-[#0e1a26]/88 p-5"
       >
         <img
           src={src}

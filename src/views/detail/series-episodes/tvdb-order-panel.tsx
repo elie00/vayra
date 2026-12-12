@@ -117,7 +117,7 @@ export function TvdbOrderPanel({
         ref={btnRef}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => (menu ? setMenu(null) : openMenu())}
-        className="relative flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-canvas/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-canvas/100"
+        className="relative flex h-10 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 ps-4 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="max-w-[220px] truncate">{current?.name ?? t("Seasons")}</span>
         <ChevronDown
@@ -131,10 +131,10 @@ export function TvdbOrderPanel({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ left: menu.left, right: menu.right, top: menu.top, bottom: menu.bottom, maxHeight: menu.maxH }}
-            className="animate-fade-in fixed z-[200] flex w-[340px] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-canvas shadow-2xl"
+            className="animate-fade-in fixed z-[200] flex w-[340px] flex-col overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 shadow-2xl backdrop-blur-2xl"
           >
             {orderTypes.length > 1 && (
-              <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-edge-soft/60 p-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-[var(--cinema-rule,var(--color-edge-soft))] p-2">
                 {orderTypes.map((o) => {
                   const on =
                     o.value === activeType || (activeType === "official" && o.value === "aired");
@@ -142,8 +142,10 @@ export function TvdbOrderPanel({
                     <button
                       key={o.value}
                       onClick={() => onSelectType(o.value)}
-                      className={`h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors ${
-                        on ? "bg-ink text-canvas" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                      className={`h-8 rounded-full px-3 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                        on
+                          ? "bg-accent/16 font-semibold text-ink ring-1 ring-inset ring-accent/35"
+                          : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
                       }`}
                     >
                       {o.label}
@@ -232,7 +234,7 @@ function OrderRow({
     <button
       onClick={onClick}
       className={`grid w-full grid-cols-[1fr_auto] items-center gap-x-3 px-4 py-2.5 text-start transition-colors ${
-        active ? "bg-ink/10 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+        active ? "bg-accent/14 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
       }`}
     >
       <span className="flex min-w-0 flex-col">

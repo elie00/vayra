@@ -17,7 +17,7 @@ export function DebridDownModal({
   useFocusTrap(dialogRef, true);
   const backdrop = meta.background || meta.poster;
   return (
-    <main className="fixed inset-0 z-[120] overflow-hidden bg-black">
+    <main className="fixed inset-0 z-[120] overflow-hidden bg-[#0c141b]">
       {backdrop && (
         <img
           src={backdrop}
@@ -26,7 +26,7 @@ export function DebridDownModal({
           className="absolute inset-0 h-full w-full object-cover opacity-30 blur-[28px] saturate-150"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black/85" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0c141b]/75 via-[#111f2c]/65 to-[#0c141b]/90" />
       <div
         ref={dialogRef}
         role="dialog"
@@ -49,14 +49,14 @@ export function DebridDownModal({
           <button
             type="button"
             onClick={onTryAgain}
-            className="flex h-12 items-center gap-2 rounded-xl bg-white px-6 text-[14px] font-semibold text-black transition-colors hover:bg-white/90"
+            className="flex h-12 items-center gap-2 rounded-full bg-white px-6 text-[14px] font-semibold text-[#0c141b] transition-colors hover:bg-white/92 focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Try again")}
           </button>
           <button
             type="button"
             onClick={onBack}
-            className="flex h-12 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 text-[14px] font-medium text-white/75 backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/10 hover:text-white"
+            className="flex h-12 items-center gap-2 rounded-full border border-white/12 bg-white/[0.09] px-6 text-[14px] font-medium text-white/85 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-white/[0.16] hover:text-white"
           >
             {t("Back")}
           </button>

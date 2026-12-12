@@ -45,8 +45,10 @@ export function EpisodePager({
             <button
               key={p}
               onClick={() => onChange(p - 1)}
-              className={`h-8 min-w-8 rounded-lg px-2 text-[12.5px] font-medium tabular-nums transition-colors ${
-                p - 1 === page ? "bg-ink text-canvas" : "text-ink-muted hover:bg-elevated hover:text-ink"
+              className={`h-8 min-w-8 rounded-lg px-2 text-[12.5px] font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                p - 1 === page
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                  : "text-ink-muted hover:bg-elevated hover:text-ink"
               }`}
             >
               {p}
@@ -125,7 +127,7 @@ function GoToEpisode({ max, onGo }: { max: number; onGo: (n: number) => void }) 
         onChange={(e) => setV(e.target.value)}
         placeholder={t("Go to ep")}
         aria-label={t("Go to episode")}
-        className="h-8 w-[104px] rounded-lg border border-edge-soft bg-canvas px-2.5 text-[12px] text-ink outline-none transition-colors focus:border-ink-subtle"
+        className="h-8 w-[104px] rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 px-2.5 text-[12px] text-ink outline-none transition-colors focus:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/60"
       />
     </form>
   );

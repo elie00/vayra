@@ -120,7 +120,7 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
         type="button"
         disabled={busy}
         onClick={() => setMenuOpen((v) => !v)}
-        className="flex h-12 items-center gap-2.5 rounded-full border border-ink bg-ink/10 px-6 text-[15px] font-medium text-ink transition-[transform,background-color,border-color] duration-200 hover:bg-ink/20 active:scale-[0.98] disabled:opacity-60"
+        className="flex h-12 items-center gap-2.5 rounded-full border border-accent/50 bg-accent/14 px-6 text-[15px] font-medium text-ink transition-[transform,background-color,border-color] duration-200 hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:opacity-60"
       >
         <img src={anilistLogo} alt="" className="h-[18px] w-[18px] rounded-[3px] object-contain" />
         {t(STATUS_LABELS[status])}
@@ -130,18 +130,18 @@ export function AddToAnilistButton({ harborId, title }: { harborId: string; titl
         />
       </button>
       <AnchoredMenu anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)} width={224}>
-        <div className="overflow-hidden rounded-2xl border border-edge bg-raised py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)]">
+        <div className="overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge))] bg-surface/95 py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
           {STATUS_ORDER.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => void setTo(s)}
               className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-[13.5px] transition-colors ${
-                s === status ? "text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                s === status ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
             >
               {t(STATUS_LABELS[s])}
-              {s === status && <Check size={15} className="text-ink" />}
+              {s === status && <Check size={15} className="text-accent" />}
             </button>
           ))}
           <div className="my-1 h-px bg-edge-soft" />

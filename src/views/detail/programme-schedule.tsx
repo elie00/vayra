@@ -28,7 +28,7 @@ export function ProgrammeSchedule({ programmes }: { programmes: Programme[] }) {
         <p className="text-[13px] text-ink-subtle">{t("No programme information right now")}</p>
       )}
       {current && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-elevated/40 px-5 py-4">
+        <div className="flex flex-col gap-2 rounded-2xl border border-edge/70 bg-elevated/80 px-5 py-4">
           <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">{t("On now")}</span>
           <h4 className="text-[18px] font-semibold text-ink" dir="auto">{current.title}</h4>
           <p className="text-[12px] text-ink-subtle">

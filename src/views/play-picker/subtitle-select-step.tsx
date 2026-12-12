@@ -100,7 +100,7 @@ export function SubtitleSelectStep({
           </div>
         </header>
 
-        <div className="flex min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge-soft bg-elevated/50 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+        <div className="flex min-h-0 flex-1 overflow-hidden rounded-3xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.75)] backdrop-blur-xl">
           {loading ? (
             <LoadingSkeleton />
           ) : (
@@ -214,8 +214,10 @@ function SidebarItem({
   return (
     <button
       onClick={onClick}
-      className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-start text-[13.5px] transition-colors ${
-        active ? "bg-elevated text-ink ring-1 ring-edge" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+      className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-start text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
       }`}
     >
       {icon}
@@ -285,7 +287,7 @@ function TrackRow({
             </span>
           )}
           {result.forced && (
-            <span className="rounded bg-sky-400/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-sky-200">
+            <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-accent ring-1 ring-accent/30">
               {t("Forced")}
             </span>
           )}

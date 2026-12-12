@@ -12,12 +12,12 @@ export function EmptyState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-edge bg-canvas/70 px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-edge/70 bg-elevated/80 px-6 py-12 text-center">
       <p className="text-[14px] text-ink-muted">{message}</p>
       {action && (
         <button
           onClick={action.onClick}
-          className="flex h-10 items-center gap-1.5 rounded-xl bg-ink px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-5 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
         >
           {action.label}
           <ArrowRight size={14} strokeWidth={2.2} />
@@ -44,7 +44,7 @@ export function NoSourcesState({
       ? t("On the web, VAYRA can only reach addons that allow browser access (Torrentio, TorBox, Cinemeta). For unreleased titles, no source typically exists yet.")
       : t("Try signing in to Stremio so VAYRA can use your addon collection. Older or foreign titles often need Torrentio + a debrid addon to find anything.");
   return (
-    <div className="rounded-[24px] border border-edge-soft/70 bg-canvas/80 px-9 py-11">
+    <div className="rounded-[24px] border border-edge/70 bg-elevated/80 px-9 py-11">
       <div className="flex flex-col items-center gap-5 text-center">
         <p className="text-[10.5px] font-bold uppercase tracking-[0.42em] text-ink-subtle">
           {t("No source returned a stream")}
@@ -78,7 +78,7 @@ export function FilteredOutState({
   const t = useT();
   const groups = groupRejections(rejected);
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-edge-soft/70 bg-canvas/80 px-9 py-11">
+    <div className="relative overflow-hidden rounded-[24px] border border-edge/70 bg-elevated/80 px-9 py-11">
       <div className="flex flex-col items-center gap-5 text-center">
         <p className="text-[10.5px] font-bold uppercase tracking-[0.42em] text-ink-subtle">
           {t("{count} sources · 0 made it through", { count: rawCount })}
@@ -96,7 +96,7 @@ export function FilteredOutState({
             {groups.slice(0, 4).map((g) => (
               <li
                 key={g.label}
-                className="rounded-full border border-edge-soft/60 bg-canvas/60 px-3 py-1 text-[12px] font-semibold tracking-[0.06em] text-ink-muted"
+                className="rounded-full border border-edge/70 bg-surface/80 px-3 py-1 text-[12px] font-semibold tracking-[0.06em] text-ink-muted"
               >
                 {g.count} {t(g.label)}
               </li>
@@ -106,7 +106,7 @@ export function FilteredOutState({
         {strictMode && (
           <button
             onClick={onSearchWider}
-            className="mt-3 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-7 text-[14px] font-semibold tracking-[0.04em] text-canvas shadow-[0_12px_36px_rgba(0,0,0,0.4)] transition-[transform,opacity] duration-200 hover:scale-[1.02] active:scale-[0.98]"
+            className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-7 text-[14px] font-semibold tracking-[0.02em] text-canvas shadow-[0_12px_36px_rgba(0,0,0,0.4)] transition-[transform,opacity] duration-200 hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
           >
             {t("Search wider")}
           </button>
@@ -133,7 +133,7 @@ export function TheatresEmptyState({
   const t = useT();
   const art = meta.background || meta.poster;
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-edge-soft/60 bg-canvas/60">
+    <div className="relative overflow-hidden rounded-[24px] border border-edge/70 bg-elevated/80">
       {art && (
         <img
           src={art}
@@ -159,7 +159,7 @@ export function TheatresEmptyState({
         {onShowAll && !showingAll && (
           <button
             onClick={onShowAll}
-            className="mt-3 inline-flex h-11 items-center gap-2 rounded-full border border-edge bg-canvas/70 px-6 text-[13px] font-semibold tracking-[0.04em] text-ink-muted transition-[transform,background-color,color] duration-200 hover:scale-[1.02] hover:bg-canvas/90 hover:text-ink active:scale-[0.98]"
+            className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl border border-edge/70 bg-surface/85 px-6 text-[13px] font-semibold tracking-[0.02em] text-ink-muted transition-[transform,background-color,color] duration-200 hover:scale-[1.02] hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
           >
             {t("Show everything anyway")}
           </button>

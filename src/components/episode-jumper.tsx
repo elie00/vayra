@@ -65,7 +65,7 @@ export function EpisodeJumper({
   return createPortal(
     <div ref={popoverRef} className="fixed bottom-16 end-5 z-40">
       {open && (
-        <div className="absolute bottom-full end-0 mb-2 flex w-[280px] flex-col gap-2.5 rounded-xl border border-edge-soft/60 bg-canvas/95 p-3 shadow-[0_18px_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md animate-popover-in">
+        <div className="absolute bottom-full end-0 mb-2 flex w-[280px] flex-col gap-2.5 rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 p-3 shadow-[0_18px_50px_-12px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-popover-in">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -82,12 +82,12 @@ export function EpisodeJumper({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={`1 – ${totalEpisodes}`}
-              className="h-9 flex-1 rounded-lg border border-edge-soft bg-canvas px-3 text-[13px] text-ink outline-none transition-colors focus:border-ink-subtle"
+              className="h-9 flex-1 rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-canvas/80 px-3 text-[13px] text-ink outline-none transition-colors focus:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/60"
             />
             <button
               type="submit"
               disabled={!draft.trim()}
-              className="h-9 rounded-lg bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="h-9 rounded-lg bg-accent px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
             >
               {t("Jump")}
             </button>
@@ -98,7 +98,7 @@ export function EpisodeJumper({
                 <button
                   key={start}
                   onClick={() => jumpToEpisode(start)}
-                  className="rounded-md border border-edge-soft/70 bg-elevated/60 px-2 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+                  className="rounded-md border border-[var(--cinema-rule,var(--color-edge-soft))] bg-elevated/60 px-2 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
                 >
                   {start}–{end}
                 </button>
@@ -110,7 +110,7 @@ export function EpisodeJumper({
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label={t("Jump to episode")}
-        className="flex h-8 items-center gap-1.5 rounded-md border border-edge-soft/40 bg-canvas/90 px-2.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink"
+        className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/90 px-2.5 text-[12px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <Hash size={12} strokeWidth={2.2} />
         <span>{t("Jump")}</span>

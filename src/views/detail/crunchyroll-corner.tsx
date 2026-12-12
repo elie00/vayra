@@ -43,12 +43,12 @@ export function CrunchyrollAwardsCorner({
           .getElementById("anime-awards-section")
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
       }}
-      className={`group flex max-w-xs flex-col items-end gap-2 rounded-2xl px-1 py-1 text-end transition-[transform,opacity,background-color,border-color,color] duration-200 hover:-translate-y-0.5 ${
+      className={`group flex max-w-xs flex-col items-end gap-2 rounded-2xl px-1 py-1 text-end transition-[transform,opacity,background-color,border-color,color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent/60 ${
         inline ? "" : "absolute bottom-14 end-12"
       }`}
       title={tooltip}
     >
-      <div className="flex items-center gap-3.5 rounded-2xl px-3 py-2 transition-colors duration-200 group-hover:bg-canvas/45">
+      <div className="flex items-center gap-3.5 rounded-2xl px-3 py-2 transition-colors duration-200 group-hover:bg-elevated/60">
         <img
           src={topSource.icon}
           alt={topSource.name}
@@ -72,7 +72,7 @@ export function CrunchyrollAwardsCorner({
         </div>
       </div>
       {otherGroups.length > 0 && (
-        <div className="flex items-center gap-2 rounded-full bg-canvas/45 px-3 py-1.5 text-[11px] text-ink-subtle">
+        <div className="flex items-center gap-2 rounded-full border border-edge/70 bg-elevated/80 px-3 py-1.5 text-[11px] text-ink-subtle backdrop-blur-md">
           <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45">{t("Also won")}</span>
           {otherGroups.map((g) => {
             const meta = awardSourceMeta(g.source);

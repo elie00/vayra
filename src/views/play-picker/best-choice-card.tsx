@@ -51,12 +51,12 @@ export function BestChoiceCard({
       className={`rounded-2xl px-4 py-3.5 ring-1 transition-colors ${
         failure != null
           ? "bg-danger/5 ring-danger/45"
-          : "bg-elevated/75 ring-edge"
+          : "border border-accent/60 bg-accent/10 ring-accent/25"
       }`}
     >
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
+          <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-canvas">
             {t("Best choice")}
           </span>
           <HostMatchChip match={match} />
@@ -106,7 +106,7 @@ export function BestChoiceCard({
           <button
             type="button"
             onClick={onPlay}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-canvas shadow-[0_8px_22px_-10px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 active:scale-[0.98]"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-ink px-4 text-[13.5px] font-semibold text-canvas shadow-[0_8px_22px_-10px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
           >
             {download ? (
               <ArrowDownToLine size={15} strokeWidth={2.4} aria-hidden />

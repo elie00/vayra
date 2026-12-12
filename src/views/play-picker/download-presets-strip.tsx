@@ -48,8 +48,8 @@ export function DownloadPresetsStrip({
             onClick={() => onPick(stream)}
             className={`group flex min-h-[48px] min-w-[144px] shrink-0 flex-col justify-between gap-1.5 rounded-xl border px-2.5 py-2.5 text-start transition-colors sm:min-w-0 sm:shrink ${
               highlight
-                ? "border-edge bg-elevated/85 hover:bg-elevated"
-                : "border-edge-soft/60 bg-elevated/35 hover:border-edge-soft hover:bg-elevated/65"
+                ? "border-accent/60 bg-accent/10 hover:bg-accent/15"
+                : "border-[var(--cinema-rule,var(--color-edge-soft))] bg-elevated/35 hover:border-edge-soft hover:bg-elevated/65"
             }`}
           >
             <div className="flex w-full items-center justify-between gap-1">

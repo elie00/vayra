@@ -31,10 +31,10 @@ function MultiPill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
+      className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-ink text-canvas"
-          : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "bg-elevated/50 text-ink-muted ring-1 ring-[var(--cinema-rule,var(--color-edge-soft))] hover:bg-elevated hover:text-ink"
       }`}
     >
       {badge && (
@@ -101,7 +101,7 @@ function ToggleSection({
       </div>
       <span
         aria-hidden
-        className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${value ? "bg-ink" : "bg-edge"}`}
+        className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${value ? "bg-accent" : "bg-edge"}`}
       >
         <span
           className={`absolute start-[2px] top-0.5 h-5 w-5 rounded-full bg-canvas transition-transform ${
@@ -147,7 +147,7 @@ function NumberSection({
           const n = Number(raw);
           onChange(Number.isFinite(n) ? n : null);
         }}
-        className="h-10 w-24 shrink-0 rounded-lg border border-edge bg-elevated px-3 text-end text-[14px] tabular-nums text-ink outline-none transition-colors focus:border-ink placeholder:text-ink-subtle/55"
+        className="h-10 w-24 shrink-0 rounded-lg border border-[var(--cinema-rule,var(--color-edge))] bg-elevated px-3 text-end text-[14px] tabular-nums text-ink outline-none transition-colors focus:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/60 placeholder:text-ink-subtle/55"
       />
     </div>
   );
@@ -212,9 +212,9 @@ export function FilterBuilder({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? t("Edit filter") : t("New filter")}
-        className="animate-modal-in relative z-10 flex max-h-[88vh] w-[min(94vw,560px)] flex-col rounded-2xl border border-edge-soft bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 flex max-h-[88vh] w-[min(94vw,560px)] flex-col rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/96 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-edge-soft px-6 pb-4 pt-6">
+        <div className="flex items-start justify-between gap-4 border-b border-[var(--cinema-rule,var(--color-edge-soft))] px-6 pb-4 pt-6">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 className="font-display text-[20px] font-medium tracking-tight text-ink">
               {isEdit ? t("Edit filter") : t("New filter")}
@@ -246,7 +246,7 @@ export function FilterBuilder({
                   save();
                 }
               }}
-              className="h-12 w-full rounded-xl border border-edge bg-canvas px-4 text-[15px] text-ink outline-none transition-colors focus:border-ink placeholder:text-ink-subtle/55"
+              className="h-12 w-full rounded-xl border border-[var(--cinema-rule,var(--color-edge))] bg-canvas/80 px-4 text-[15px] text-ink outline-none transition-colors focus:border-accent/70 focus-visible:ring-2 focus-visible:ring-accent/60 placeholder:text-ink-subtle/55"
             />
           </div>
 
@@ -318,7 +318,7 @@ export function FilterBuilder({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-edge-soft px-6 pb-6 pt-4">
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--cinema-rule,var(--color-edge-soft))] px-6 pb-6 pt-4">
           {isEdit && onDelete ? (
             <button
               type="button"

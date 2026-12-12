@@ -280,14 +280,16 @@ function FilterBtn({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-        active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
+      className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+        active
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "text-ink-muted hover:bg-raised hover:text-ink"
       }`}
     >
       {icon}
       {label}
       {count != null && count > 0 && (
-        <span className={`rounded-full px-1 text-[9px] ${active ? "bg-canvas/20" : "bg-edge-soft/40"}`}>
+        <span className={`rounded-full px-1 text-[9px] ${active ? "bg-accent text-canvas" : "bg-edge-soft/40"}`}>
           {count}
         </span>
       )}

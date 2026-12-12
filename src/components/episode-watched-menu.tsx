@@ -71,7 +71,7 @@ export function EpisodeWatchedMenu({
       role="menu"
       style={{ left, top }}
       onMouseDown={(e) => e.stopPropagation()}
-      className="fixed z-[320] flex w-[224px] flex-col rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
+      className="fixed z-[320] flex w-[224px] flex-col rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl animate-popover-in"
     >
       {target.watched ? (
         <Item

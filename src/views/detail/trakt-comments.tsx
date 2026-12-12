@@ -62,7 +62,7 @@ export function StarRow({ value, interactive, onRate, onHover }: { value: number
               <path d={starPath} fill="#4b5563" opacity="0.3" />
               <path
                 d={starPath}
-                fill="var(--color-info)"
+                fill="var(--color-accent)"
                 clipPath={clipW > 0 && clipW < 16 ? `url(#${cid})` : undefined}
                 opacity={clipW > 0 ? 1 : 0}
               />
@@ -469,9 +469,9 @@ export function TraktComments({ resolution }: { resolution: IdResolution | null 
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMyComments(!myComments)}
-              className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-medium ring-1 transition-colors ${
+              className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-medium ring-1 transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 myComments
-                  ? "bg-ink text-canvas ring-ink"
+                  ? "bg-accent/16 text-ink ring-inset ring-accent/35"
                   : "text-ink-muted ring-edge hover:bg-elevated hover:text-ink"
               }`}
             >

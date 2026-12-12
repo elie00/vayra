@@ -249,7 +249,7 @@ export function EpisodeDetailView({
             <button
               type="button"
               onClick={() => setRevealed(true)}
-              className="absolute end-8 top-8 flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-elevated/85 px-4 text-[13px] font-medium text-ink-muted backdrop-blur-md transition-colors hover:bg-raised hover:text-ink"
+              className="absolute end-8 top-8 flex h-10 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Eye size={15} strokeWidth={2.2} />
               {t("Reveal images")}
@@ -295,7 +295,7 @@ export function EpisodeDetailView({
                 <PlayModeHint>
                   <button
                     onClick={handlePlay}
-                    className="flex h-12 items-center gap-2.5 rounded-full bg-ink px-7 text-[15px] font-semibold text-canvas shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.65),inset_0_-1px_0_rgba(0,0,0,0.18)] transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
+                    className="flex h-11 items-center gap-2.5 rounded-full bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
                   >
                     <Play size={18} fill="currentColor" />
                     {t("Play Episode")}
@@ -338,7 +338,7 @@ export function EpisodeDetailView({
               {episodeData.stills.slice(0, 12).map((still, idx) => (
                 <div
                   key={still.filePath}
-                  className="group relative aspect-video overflow-hidden rounded-xl bg-elevated"
+                  className="group relative aspect-video overflow-hidden rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-[#0c141b]"
                 >
                   <img
                     src={getImageUrl(still.filePath, "w780")}
