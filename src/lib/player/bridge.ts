@@ -1,4 +1,4 @@
-import type { SubCue } from "@/lib/subtitles/parser";
+import type { SubCue, SubPosition, SubTextRun } from "@/lib/subtitles/parser";
 
 export type TrackInfo = {
   id: string;
@@ -41,6 +41,8 @@ export type PlayerSnapshot = {
   subDelaySec: number;
   audioDelaySec: number;
   subText: string;
+  subPosition?: SubPosition;
+  subRuns?: SubTextRun[][];
   subStartSec: number;
   audioNormalize: boolean;
   videoWidth: number;
@@ -142,6 +144,8 @@ export const emptySnapshot: PlayerSnapshot = {
   subDelaySec: 0,
   audioDelaySec: 0,
   subText: "",
+  subPosition: undefined,
+  subRuns: undefined,
   subStartSec: 0,
   audioNormalize: false,
   videoWidth: 0,

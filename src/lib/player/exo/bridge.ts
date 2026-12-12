@@ -215,6 +215,8 @@ export function createExoBridge(): PlayerBridge {
     if (selectedKind !== "js" || !subVisible) {
       if (snap.subText !== "") {
         snap.subText = "";
+        snap.subPosition = undefined;
+        snap.subRuns = undefined;
         snap.subStartSec = 0;
         emit();
       }
@@ -223,10 +225,15 @@ export function createExoBridge(): PlayerBridge {
     const track = jsSubs.find((s) => s.id === activeJsId);
     if (!track || !track.cues) return;
     const cue = findActiveCue(track.cues, interpPosition() - subDelaySec);
-    const cueId = cue ? `${cue.start}|${cue.text}` : "";
+    const runsKey = cue?.runs
+      ? cue.runs.map((l) => l.map((r) => (r.italic ? `*${r.text}*` : r.text)).join("")).join("\n")
+      : "";
+    const cueId = cue ? `${cue.start}|${cue.text}|${cue.position ?? ""}|${runsKey}` : "";
     if (cueId === lastCueId) return;
     lastCueId = cueId;
     snap.subText = cue?.text ?? "";
+    snap.subPosition = cue?.position;
+    snap.subRuns = cue?.runs;
     snap.subStartSec = cue?.start ?? 0;
     emit();
   };
@@ -342,6 +349,8 @@ export function createExoBridge(): PlayerBridge {
     selectedKind = "js";
     activeJsId = id;
     snap.subText = "";
+    snap.subPosition = undefined;
+    snap.subRuns = undefined;
     snap.subStartSec = 0;
     lastSubId = id;
     invokeExo("setSubTrack", "off");
@@ -360,6 +369,8 @@ export function createExoBridge(): PlayerBridge {
     lastSubId = id;
     stopCueLoop();
     snap.subText = "";
+    snap.subPosition = undefined;
+    snap.subRuns = undefined;
     snap.subStartSec = 0;
     invokeExo("setSubTrack", id);
     rebuildSubtitleTracks();
@@ -371,6 +382,8 @@ export function createExoBridge(): PlayerBridge {
     activeJsId = null;
     stopCueLoop();
     snap.subText = "";
+    snap.subPosition = undefined;
+    snap.subRuns = undefined;
     snap.subStartSec = 0;
     invokeExo("setSubTrack", "off");
     rebuildSubtitleTracks();

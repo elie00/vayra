@@ -146,6 +146,7 @@ const OBSERVED_PROPS: &[(&str, u64, PropertyKind)] = &[
     // `cache-pause` makes mpv pause itself when the buffer runs dry, which looks
     // exactly like a pause the viewer asked for unless this says otherwise.
     ("paused-for-cache", 18, PropertyKind::Flag),
+    ("sub-text/ass", 19, PropertyKind::String),
 ];
 
 #[derive(Clone, Copy)]
@@ -357,6 +358,7 @@ fn apply_pre_init(
             opt("target-colorspace-hint", "yes");
         }
     }
+    opt("sub-codepage", "utf8:cp1252");
 
     if let Some(shaders) = &args.anime4k_shaders {
         let cleaned: Vec<&str> = shaders.iter().filter(|s| !s.is_empty()).map(|s| s.as_str()).collect();
@@ -705,6 +707,7 @@ pub async fn mpv_start(
     let _ = mpv.set_property("sub-font-provider", "auto");
     let _ = mpv.set_property("sub-font", "Noto Sans JP");
     let _ = mpv.set_property("embeddedfonts", "yes");
+    let _ = mpv.set_property("sub-codepage", "utf8:cp1252");
 
     if let Some(subs) = &args.subtitles {
         for s in subs {
@@ -1705,6 +1708,7 @@ pub async fn mpv_clip_save(
             cmd.arg(format!("--sid={}", id));
         }
         cmd.arg("--sub-visibility=yes");
+        cmd.arg("--sub-codepage=utf8:cp1252");
     } else {
         cmd.arg("--sid=no").arg("--no-sub");
     }

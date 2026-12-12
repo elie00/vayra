@@ -273,6 +273,13 @@ export function useTrackAutoload(params: {
       if (typeof prefs.subDelaySec === "number" && prefs.subDelaySec !== snap.subDelaySec) {
         bridgeRef.current?.setSubDelay(prefs.subDelaySec);
       }
+      if (
+        engine === "mpv" &&
+        typeof prefs.audioDelaySec === "number" &&
+        prefs.audioDelaySec !== snap.audioDelaySec
+      ) {
+        bridgeRef.current?.setAudioDelay(prefs.audioDelaySec);
+      }
     }
   }, [engine, src.url, src.meta.id, snap.audioTracks, snap.subtitleTracks, snap.rate, snap.subDelaySec, settings, snap, src.meta.genres, bridgeRef, src.subtitlePreselect]);
 

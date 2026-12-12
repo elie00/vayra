@@ -199,6 +199,7 @@ export type Settings = {
   playerAnime4kIndicator: boolean;
   playerMpvEmbed: boolean;
   playerP2pChip: boolean;
+  playerShowClock: boolean;
   showQualityInfo: boolean;
   stremioServerTranscode: boolean;
   directTorrentStream: boolean;
@@ -224,6 +225,7 @@ export type Settings = {
   playerAnime4kFolder: string;
   playerAnime4kOverride: string;
   preferredSubLangs: string[];
+  filterSubtitlesToPreferredLangs: boolean;
   preferredAudioLangs: string[];
   subFontSize: number;
   subFontColor: string;

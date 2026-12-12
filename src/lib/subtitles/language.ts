@@ -124,3 +124,28 @@ export function pickBestTrack<T extends { lang?: string; default?: boolean; forc
   }
   return best;
 }
+
+export function filterToPreferredSubLangs<
+  T extends { id?: string; lang?: string; external?: boolean; title?: string; url?: string },
+>(
+  items: T[],
+  opts: {
+    enabled: boolean;
+    preferredSubLangs?: string[];
+    preferredLanguages?: string[];
+    selectedId?: string | null;
+    isLocal?: (item: T) => boolean;
+  },
+): T[] {
+  if (!opts.enabled) return items;
+  const effective = opts.preferredSubLangs?.length
+    ? opts.preferredSubLangs
+    : (opts.preferredLanguages ?? []);
+  if (effective.length === 0) return items;
+  return items.filter(
+    (item) =>
+      (opts.selectedId != null && item.id === opts.selectedId) ||
+      Boolean(opts.isLocal?.(item)) ||
+      langScore(item.lang ?? "", effective) >= 0,
+  );
+}

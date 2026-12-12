@@ -1,9 +1,15 @@
 import { safeFetch as fetch } from "@/lib/safe-fetch";
 
+export type SubPosition = "top" | "bottom";
+
+export type SubTextRun = { text: string; italic?: boolean };
+
 export type SubCue = {
   start: number;
   end: number;
   text: string;
+  position?: SubPosition;
+  runs?: SubTextRun[][];
 };
 
 export type SubFormat = "srt" | "vtt" | "ass" | "ssa" | "sub";
@@ -54,7 +60,11 @@ function parseSrt(text: string): SubCue[] {
     const end = toSec(m[5], m[6], m[7], m[8]);
     const body = lines.slice(timingIdx + 1).join("\n");
     if (body.length === 0) continue;
-    cues.push({ start, end, text: cleanInline(body) });
+    const parsed = parseInlineCueText(body);
+    const cue: SubCue = { start, end, text: parsed.text };
+    if (parsed.position) cue.position = parsed.position;
+    if (parsed.runs) cue.runs = parsed.runs;
+    cues.push(cue);
   }
   return cues.sort((a, b) => a.start - b.start);
 }
@@ -80,9 +90,14 @@ function parseVtt(text: string): SubCue[] {
     if (!m) continue;
     const start = toSec(m[1] ?? "0", m[2], m[3], m[4]);
     const end = toSec(m[5] ?? "0", m[6], m[7], m[8]);
+    const vttSettings = lines[timingIdx].slice((m.index ?? 0) + m[0].length).trim();
     const body = lines.slice(timingIdx + 1).join("\n");
     if (body.length === 0) continue;
-    cues.push({ start, end, text: cleanInline(body) });
+    const parsed = parseInlineCueText(body, { vttSettings: vttSettings || undefined });
+    const cue: SubCue = { start, end, text: parsed.text };
+    if (parsed.position) cue.position = parsed.position;
+    if (parsed.runs) cue.runs = parsed.runs;
+    cues.push(cue);
   }
   return cues.sort((a, b) => a.start - b.start);
 }
@@ -113,9 +128,12 @@ function parseAss(text: string): SubCue[] {
     const start = parseAssTime(parts[startIdx]);
     const end = parseAssTime(parts[endIdx]);
     if (Number.isNaN(start) || Number.isNaN(end)) continue;
-    const body = stripAssTags(parts[textIdx]);
-    if (body.length === 0) continue;
-    cues.push({ start, end, text: body });
+    const parsed = parseInlineCueText(parts[textIdx], { isAss: true });
+    if (parsed.text.length === 0) continue;
+    const cue: SubCue = { start, end, text: parsed.text };
+    if (parsed.position) cue.position = parsed.position;
+    if (parsed.runs) cue.runs = parsed.runs;
+    cues.push(cue);
   }
   return cues.sort((a, b) => a.start - b.start);
 }
@@ -146,26 +164,151 @@ function parseAssTime(s: string): number {
   return toSec(m[1], m[2], m[3], (m[4] + "00").slice(0, 3));
 }
 
-function stripAssTags(s: string): string {
-  return s
-    .replace(/\{[^}]*\}/g, "")
-    .replace(/\\N/g, "\n")
-    .replace(/\\n/g, " ")
-    .replace(/\\h/g, " ")
-    .trim();
+function isTopVttSettings(settings: string | undefined): boolean {
+  if (!settings) return false;
+  const re = /(?:^|\s)line:(-?\d+(?:\.\d+)?)(%?)(?=\s|,|$)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(settings)) !== null) {
+    const val = parseFloat(m[1]);
+    if (m[2] === "%") {
+      if (val >= 0 && val <= 25) return true;
+    } else if (Number.isInteger(val) && val >= 0 && val <= 3) {
+      return true;
+    }
+  }
+  return false;
 }
 
-function cleanInline(s: string): string {
+function decodeHtmlEntities(s: string): string {
   return s
-    .replace(/<[^>]+>/g, "")
-    .replace(/\{[^}]*\}/g, "")
-    .replace(/\\N/g, "\n")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'");
+}
+
+function trimLineRuns(lines: SubTextRun[][]): void {
+  // Trim leading whitespace (including empty leading lines) to match String.prototype.trim().
+  while (lines.length > 0) {
+    const firstLine = lines[0];
+    while (firstLine.length > 0) {
+      const trimmed = firstLine[0].text.replace(/^\s+/, "");
+      if (trimmed.length === 0) {
+        firstLine.shift();
+      } else {
+        firstLine[0] = firstLine[0].italic ? { text: trimmed, italic: true } : { text: trimmed };
+        break;
+      }
+    }
+    if (firstLine.length === 0 && lines.length > 1) {
+      lines.shift();
+    } else {
+      break;
+    }
+  }
+
+  // Trim trailing whitespace (including empty trailing lines).
+  while (lines.length > 0) {
+    const lastLine = lines[lines.length - 1];
+    while (lastLine.length > 0) {
+      const last = lastLine[lastLine.length - 1];
+      const trimmed = last.text.replace(/\s+$/, "");
+      if (trimmed.length === 0) {
+        lastLine.pop();
+      } else {
+        lastLine[lastLine.length - 1] = last.italic ? { text: trimmed, italic: true } : { text: trimmed };
+        break;
+      }
+    }
+    if (lastLine.length === 0 && lines.length > 1) {
+      lines.pop();
+    } else {
+      break;
+    }
+  }
+}
+
+/**
+ * Parse inline cue markup (ASS override tags, HTML italic tags, entities, and
+ * WebVTT cue settings) into clean plain text, optional top alignment, and
+ * optional per-line italic runs.
+ */
+export function parseInlineCueText(
+  raw: string,
+  opts?: { isAss?: boolean; vttSettings?: string },
+): { text: string; position?: "top"; runs?: SubTextRun[][] } {
+  const isAss = opts?.isAss === true;
+  let isTop = isTopVttSettings(opts?.vttSettings);
+  let italic = false;
+  const lines: SubTextRun[][] = [[]];
+
+  const appendText = (chunk: string) => {
+    let normalized = chunk.replace(/\\N/g, "\n");
+    if (isAss) {
+      normalized = normalized.replace(/\\n/g, " ").replace(/\\h/g, " ");
+    }
+    const decoded = decodeHtmlEntities(normalized);
+    const parts = decoded.split("\n");
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) lines.push([]);
+      const seg = parts[i];
+      if (!seg) continue;
+      const curLine = lines[lines.length - 1];
+      const prev = curLine[curLine.length - 1];
+      if (prev && Boolean(prev.italic) === italic) {
+        prev.text += seg;
+      } else {
+        curLine.push(italic ? { text: seg, italic: true } : { text: seg });
+      }
+    }
+  };
+
+  const tagRe = /\{[^}]*\}|<[^>]+>/g;
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(raw)) !== null) {
+    if (m.index > lastIndex) {
+      appendText(raw.slice(lastIndex, m.index));
+    }
+    const token = m[0];
+    if (token.startsWith("{")) {
+      if (/\\an[789](?!\d)/i.test(token)) {
+        isTop = true;
+      }
+      const inner = token.slice(1, -1);
+      const cmds = inner.split("\\");
+      for (let i = 1; i < cmds.length; i++) {
+        const cmd = cmds[i];
+        if (/^i1(?!\d)/i.test(cmd)) {
+          italic = true;
+        } else if (/^i0(?!\d)/i.test(cmd) || /^r(?![a-z0-9])/i.test(cmd)) {
+          italic = false;
+        }
+      }
+    } else if (/^<\s*(i|em)(?:\s[^>]*)?>$/i.test(token) && !token.endsWith("/>")) {
+      italic = true;
+    } else if (/^<\s*\/\s*(i|em)\s*>$/i.test(token)) {
+      italic = false;
+    }
+    lastIndex = m.index + token.length;
+  }
+  if (lastIndex < raw.length) {
+    appendText(raw.slice(lastIndex));
+  }
+
+  if (isAss) {
+    trimLineRuns(lines);
+  }
+
+  const text = lines.map((line) => line.map((r) => r.text).join("")).join("\n");
+  const hasItalic = lines.some((line) => line.some((r) => r.italic === true && r.text.length > 0));
+
+  const result: { text: string; position?: "top"; runs?: SubTextRun[][] } = { text };
+  if (isTop) result.position = "top";
+  if (hasItalic) result.runs = lines;
+  return result;
 }
 
 function toSec(h: string, m: string, s: string, ms: string): number {

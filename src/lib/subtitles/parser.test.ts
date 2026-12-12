@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findActiveCue, parseSubtitle, type SubCue } from "./parser";
+import { findActiveCue, parseInlineCueText, parseSubtitle, type SubCue } from "./parser";
 
 describe("parseSubtitle — SRT", () => {
   it("reads a plain file", () => {
@@ -36,7 +36,67 @@ second`;
     const srt = `1
 00:00:01,000 --> 00:00:02,000
 <i>He said &quot;go&quot;</i>`;
-    expect(parseSubtitle(srt)[0].text).toBe('He said "go"');
+    const cue = parseSubtitle(srt)[0];
+    expect(cue.text).toBe('He said "go"');
+    expect(cue.runs).toEqual([[{ text: 'He said "go"', italic: true }]]);
+  });
+
+  it("detects top alignment from SRT ASS tags {\\an7}, {\\an8}, {\\an9}", () => {
+    const srt = `1
+00:00:01,000 --> 00:00:02,000
+{\\an7}Top left
+
+2
+00:00:03,000 --> 00:00:04,000
+{\\an8}Top center
+
+3
+00:00:05,000 --> 00:00:06,000
+{\\an9}Top right
+
+4
+00:00:07,000 --> 00:00:08,000
+{\\an2}Bottom center`;
+    const cues = parseSubtitle(srt);
+    expect(cues[0]).toEqual({ start: 1, end: 2, text: "Top left", position: "top" });
+    expect(cues[1]).toEqual({ start: 3, end: 4, text: "Top center", position: "top" });
+    expect(cues[2]).toEqual({ start: 5, end: 6, text: "Top right", position: "top" });
+    expect(cues[3]).toEqual({ start: 7, end: 8, text: "Bottom center" });
+    expect(cues[3].position).toBeUndefined();
+  });
+
+  it("parses HTML italics and ASS {\\i1}...{\\i0} and combined {\\an8\\i1} in SRT", () => {
+    const srt = `1
+00:00:01,000 --> 00:00:02,000
+Hello <i>world</i> and <em>you</em>
+
+2
+00:00:03,000 --> 00:00:04,000
+{\\i1}Whispering{\\i0} aloud
+
+3
+00:00:05,000 --> 00:00:06,000
+{\\an8\\i1}Sign text{\\r} plain`;
+    const cues = parseSubtitle(srt);
+    expect(cues[0]).toEqual({
+      start: 1,
+      end: 2,
+      text: "Hello world and you",
+      runs: [[{ text: "Hello " }, { text: "world", italic: true }, { text: " and " }, { text: "you", italic: true }]],
+    });
+    expect(cues[1]).toEqual({
+      start: 3,
+      end: 4,
+      text: "Whispering aloud",
+      runs: [[{ text: "Whispering", italic: true }, { text: " aloud" }]],
+    });
+    expect(cues[2]).toEqual({
+      start: 5,
+      end: 6,
+      text: "Sign text plain",
+      position: "top",
+      runs: [[{ text: "Sign text", italic: true }, { text: " plain" }]],
+    });
   });
 });
 
@@ -63,6 +123,27 @@ intro
 Hello`;
     expect(parseSubtitle(vtt)[0]).toEqual({ start: 1, end: 2, text: "Hello" });
   });
+
+  it("detects top alignment from VTT line cue settings", () => {
+    const vtt = `WEBVTT
+
+00:00:01.000 --> 00:00:02.000 line:10% align:middle
+Top percent
+
+00:00:03.000 --> 00:00:04.000 line:2
+Top integer
+
+00:00:05.000 --> 00:00:06.000 line:85%
+Bottom percent
+
+00:00:07.000 --> 00:00:08.000 line:-1
+Bottom negative`;
+    const cues = parseSubtitle(vtt);
+    expect(cues[0]).toEqual({ start: 1, end: 2, text: "Top percent", position: "top" });
+    expect(cues[1]).toEqual({ start: 3, end: 4, text: "Top integer", position: "top" });
+    expect(cues[2]).toEqual({ start: 5, end: 6, text: "Bottom percent" });
+    expect(cues[3]).toEqual({ start: 7, end: 8, text: "Bottom negative" });
+  });
 });
 
 describe("parseSubtitle — ASS", () => {
@@ -75,11 +156,32 @@ Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\an8}Hello\\Nthere
 Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,Commas, inside, the text`;
 
   it("reads centisecond timings", () => {
-    expect(parseSubtitle(ass)[0]).toEqual({ start: 1, end: 2.5, text: "Hello\nthere" });
+    expect(parseSubtitle(ass)[0]).toEqual({ start: 1, end: 2.5, text: "Hello\nthere", position: "top" });
   });
 
   it("keeps commas that belong to the line", () => {
     expect(parseSubtitle(ass)[1].text).toBe("Commas, inside, the text");
+  });
+});
+
+describe("parseInlineCueText (MPV sub-text/ass)", () => {
+  it("parses MPV sub-text/ass top position, italics, hard breaks, and soft spaces", () => {
+    const parsed = parseInlineCueText("{\\an8\\i1}Top line\\N{\\i0}Second\\hline\\ncont", { isAss: true });
+    expect(parsed).toEqual({
+      text: "Top line\nSecond line cont",
+      position: "top",
+      runs: [
+        [{ text: "Top line", italic: true }],
+        [{ text: "Second line cont" }],
+      ],
+    });
+  });
+
+  it("omits position and runs when plain", () => {
+    const parsed = parseInlineCueText("Just plain\\Ntwo lines", { isAss: true });
+    expect(parsed).toEqual({ text: "Just plain\ntwo lines" });
+    expect("position" in parsed).toBe(false);
+    expect("runs" in parsed).toBe(false);
   });
 });
 

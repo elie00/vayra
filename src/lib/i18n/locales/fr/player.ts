@@ -1,10 +1,4 @@
 const player: Record<string, string> = {
-  "Auto-Sync": "Synchro auto",
-  "Auto-Sync subtitle": "Synchroniser automatiquement",
-  "Syncing subtitles…": "Synchronisation des sous-titres…",
-  "Synced ({offset})": "Synchronisé ({offset})",
-  "Already in sync": "Déjà synchronisé",
-  "Could not auto-sync": "Synchronisation auto impossible",
   Pause: "Pause",
   "Play · Space": "Lecture · Espace",
   "Pause · Space": "Pause · Espace",
@@ -187,6 +181,23 @@ const player: Record<string, string> = {
   "{n}%": "{n}\u202f%",
   "Outline color {color}": "Couleur du contour {color}",
   "Ends at {time}": "Fin à {time}",
+  "Only show preferred subtitle languages": "Afficher uniquement mes langues de sous-titres préférées",
+  "Hides other languages in subtitle menus and pickers across VAYRA. Your active track, local files and Off always stay available.":
+    "Masque les autres langues dans les menus et sélecteurs de sous-titres de VAYRA. La piste active, les fichiers locaux et Désactivé restent toujours disponibles.",
+  "Auto-sync external subtitles": "Synchronisation auto des sous-titres externes",
+  "Automatically aligns downloaded subtitles to the video's audio on desktop. You can also run Auto-Sync manually from the player's subtitle menu.":
+    "Aligne automatiquement les sous-titres téléchargés sur l'audio sur ordinateur. Vous pouvez aussi lancer la synchronisation auto manuellement depuis le menu des sous-titres.",
+  "Show clock in player": "Afficher l'horloge dans le lecteur",
+  "Show the current time in the player's top bar.": "Affiche l'heure actuelle dans la barre supérieure du lecteur.",
+  "Auto-Sync": "Synchro auto",
+  "Auto-Sync subtitle": "Synchroniser automatiquement",
+  "Syncing subtitles…": "Synchronisation des sous-titres…",
+  "Synced ({offset})": "Synchronisé ({offset})",
+  "Already in sync": "Déjà synchronisé",
+  "Could not auto-sync": "Synchronisation auto impossible",
+  "Auto-sync unavailable on this engine": "Synchronisation auto indisponible sur ce moteur",
+  "Audio delay isn't supported on this player engine.": "Le décalage audio n'est pas pris en charge sur ce moteur de lecture.",
+  "Current time": "Heure actuelle",
 };
 
 export default player;

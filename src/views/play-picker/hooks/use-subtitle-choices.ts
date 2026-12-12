@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import type { Addon } from "@/lib/addons";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
-import { languageName } from "@/lib/subtitles/language";
+import { filterToPreferredSubLangs, languageName } from "@/lib/subtitles/language";
 import { searchSubtitles } from "@/lib/subtitles/search";
 import type { SubResult } from "@/lib/subtitles/types";
 import { useSettings } from "@/lib/settings";
@@ -93,10 +93,22 @@ export function useSubtitleChoices(src: PlayerSrc) {
     };
   }, [src.url, authKey, preferredLangs, settings.subProvidersEnabled, src.imdbId, src.meta.id, src.meta.type, src.episode?.season, src.episode?.episode, src.streamRef?.parsedTitle, src.streamRef?.title, src.streamRef?.source, src.streamRef?.resolution]);
 
+  const filterPreferred =
+    (settings as { filterSubtitlesToPreferredLangs?: boolean }).filterSubtitlesToPreferredLangs === true;
+
+  const filteredResults = useMemo(() => {
+    if (!results) return null;
+    return filterToPreferredSubLangs(results, {
+      enabled: filterPreferred,
+      preferredSubLangs: settings.preferredSubLangs,
+      preferredLanguages: settings.preferredLanguages,
+    });
+  }, [results, filterPreferred, settings.preferredSubLangs, settings.preferredLanguages]);
+
   const groups = useMemo<SubtitleLangGroup[]>(() => {
-    if (!results) return [];
+    if (!filteredResults) return [];
     const m = new Map<string, SubResult[]>();
-    for (const r of results) {
+    for (const r of filteredResults) {
       const key = languageName(r.lang);
       const arr = m.get(key) ?? [];
       arr.push(r);
@@ -107,9 +119,9 @@ export function useSubtitleChoices(src: PlayerSrc) {
       langDisplay,
       items,
     }));
-  }, [results]);
+  }, [filteredResults]);
 
-  const bestId = results && results.length > 0 ? results[0].id : null;
+  const bestId = filteredResults && filteredResults.length > 0 ? filteredResults[0].id : null;
 
-  return { loading, error, results, groups, bestId };
+  return { loading, error, results: filteredResults, groups, bestId };
 }

@@ -6,6 +6,7 @@ import { localResumeWithin, watchPlaybackWake } from "./wake-monitor";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import { hasNativeDesktopUx } from "@/lib/platform";
 import { t } from "@/lib/i18n";
+import { parseInlineCueText } from "@/lib/subtitles/parser";
 import {
   emptySnapshot,
   type PlayerBridge,
@@ -134,6 +135,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let restoreAfterResume: (() => Promise<void>) | null = null;
   let firstTimePosAfterLoad: number | null = null;
   let lastTimePosAfterLoad: number | null = null;
+  let lastSubTextAss = "";
+  let lastSubTextPlain = "";
   const urlByExternalFilename = new Map<string, string>();
 
   const clearGeomKickTimeouts = () => {
@@ -346,7 +349,34 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       }
       if (name === "sub-delay" && typeof data === "number") snap.subDelaySec = data;
       if (name === "audio-delay" && typeof data === "number") snap.audioDelaySec = data;
-      if (name === "sub-text") snap.subText = typeof data === "string" ? data : "";
+      if (name === "sub-text/ass") {
+        const hadAss = lastSubTextAss !== "";
+        lastSubTextAss = typeof data === "string" ? data : "";
+        if (lastSubTextAss) {
+          const parsed = parseInlineCueText(lastSubTextAss, { isAss: true });
+          snap.subText = parsed.text;
+          snap.subPosition = parsed.position;
+          snap.subRuns = parsed.runs;
+        } else if (hadAss || !lastSubTextPlain) {
+          snap.subText = "";
+          snap.subPosition = undefined;
+          snap.subRuns = undefined;
+        }
+      }
+      if (name === "sub-text") {
+        lastSubTextPlain = typeof data === "string" ? data : "";
+        if (!lastSubTextPlain) {
+          lastSubTextAss = "";
+          snap.subText = "";
+          snap.subPosition = undefined;
+          snap.subRuns = undefined;
+        } else if (!lastSubTextAss) {
+          const parsed = parseInlineCueText(lastSubTextPlain);
+          snap.subText = parsed.text;
+          snap.subPosition = parsed.position;
+          snap.subRuns = parsed.runs;
+        }
+      }
       if (name === "sub-start" && typeof data === "number") snap.subStartSec = data;
       if (name === "dwidth" && typeof data === "number") snap.videoWidth = data;
       if (name === "dheight" && typeof data === "number") snap.videoHeight = data;
@@ -463,7 +493,11 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       snap.errorMessage = null;
       snap.audioTracks = [];
       snap.subtitleTracks = [];
+      lastSubTextAss = "";
+      lastSubTextPlain = "";
       snap.subText = "";
+      snap.subPosition = undefined;
+      snap.subRuns = undefined;
       snap.subStartSec = 0;
       snap.positionSec = 0;
       snap.durationSec = 0;
@@ -691,7 +725,11 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         firstTimePosAfterLoad = null;
         lastTimePosAfterLoad = null;
       }
+      lastSubTextAss = "";
+      lastSubTextPlain = "";
       snap.subText = "";
+      snap.subPosition = undefined;
+      snap.subRuns = undefined;
       snap.subStartSec = 0;
       emit();
       invoke("mpv_command", { cmd: ["seek", sec, "absolute", "exact"] }).catch(() => {});
@@ -714,14 +752,20 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       invoke("mpv_set_property", { name: "aid", value: Number(id) || id }).catch(() => {});
     },
     setSubtitleTrack(id) {
+      lastSubTextAss = "";
+      lastSubTextPlain = "";
       if (id == null) {
         invoke("mpv_set_property", { name: "sid", value: "no" }).catch(() => {});
         snap.subText = "";
+        snap.subPosition = undefined;
+        snap.subRuns = undefined;
         snap.subStartSec = 0;
         emit();
       } else {
         invoke("mpv_set_property", { name: "sid", value: Number(id) || id }).catch(() => {});
         snap.subText = "";
+        snap.subPosition = undefined;
+        snap.subRuns = undefined;
         snap.subStartSec = 0;
         emit();
       }

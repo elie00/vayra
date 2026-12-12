@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languageName, langScore, normalizeLang, pickBestTrack } from "./language";
+import { filterToPreferredSubLangs, languageName, langScore, normalizeLang, pickBestTrack } from "./language";
 
 describe("normalizeLang", () => {
   it("maps three-letter codes to two", () => {
@@ -95,4 +95,73 @@ describe("pickBestTrack", () => {
     expect(pickBestTrack([{ lang: "de" }], ["fr"])).toBeNull();
     expect(pickBestTrack([], ["fr"])).toBeNull();
   });
-})
+});
+
+describe("filterToPreferredSubLangs", () => {
+  const sample = [
+    { id: "1", lang: "en", title: "English" },
+    { id: "2", lang: "fre", title: "French" },
+    { id: "3", lang: "deu", title: "German" },
+    { id: "4", lang: "es-MX", title: "Latin American Spanish" },
+    { id: "5", lang: "pt-BR", title: "Portuguese (Brazil)" },
+  ];
+
+  it("returns all items unchanged when disabled", () => {
+    expect(
+      filterToPreferredSubLangs(sample, {
+        enabled: false,
+        preferredSubLangs: ["en"],
+      }),
+    ).toBe(sample);
+  });
+
+  it("returns all items when both preferred lists are empty", () => {
+    expect(
+      filterToPreferredSubLangs(sample, {
+        enabled: true,
+        preferredSubLangs: [],
+        preferredLanguages: [],
+      }),
+    ).toBe(sample);
+  });
+
+  it("filters by preferredSubLangs (supporting ISO-3 and region variants)", () => {
+    const out = filterToPreferredSubLangs(sample, {
+      enabled: true,
+      preferredSubLangs: ["fr", "es-419"],
+      preferredLanguages: ["de"],
+    });
+    expect(out.map((x) => x.id)).toEqual(["2", "4"]);
+  });
+
+  it("falls back to preferredLanguages when preferredSubLangs is empty", () => {
+    const out = filterToPreferredSubLangs(sample, {
+      enabled: true,
+      preferredSubLangs: [],
+      preferredLanguages: ["German"],
+    });
+    expect(out.map((x) => x.id)).toEqual(["3"]);
+  });
+
+  it("always keeps the currently selected track even if not in preferred languages", () => {
+    const out = filterToPreferredSubLangs(sample, {
+      enabled: true,
+      preferredSubLangs: ["en"],
+      selectedId: "3",
+    });
+    expect(out.map((x) => x.id)).toEqual(["1", "3"]);
+  });
+
+  it("always keeps local tracks identified by isLocal", () => {
+    const items: Array<{ id: string; lang: string; title: string; external?: boolean; url?: string }> = [
+      ...sample,
+      { id: "local", lang: "ja", external: true, url: "/tmp/custom.srt", title: "custom.srt" },
+    ];
+    const out = filterToPreferredSubLangs(items, {
+      enabled: true,
+      preferredSubLangs: ["en"],
+      isLocal: (t) => Boolean(t.external && t.url && !/^https?:/i.test(t.url)),
+    });
+    expect(out.map((x) => x.id)).toEqual(["1", "local"]);
+  });
+});

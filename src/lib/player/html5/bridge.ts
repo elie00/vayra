@@ -139,16 +139,23 @@ export function createHtml5Bridge(): PlayerBridge {
     if (!track || !track.cues) {
       if (snap.subText !== "") {
         snap.subText = "";
+        snap.subPosition = undefined;
+        snap.subRuns = undefined;
         snap.subStartSec = 0;
         emit();
       }
       return;
     }
     const cue = findActiveCue(track.cues, t);
-    const cueId = cue ? `${cue.start}|${cue.text}` : "";
+    const runsKey = cue?.runs
+      ? cue.runs.map((l) => l.map((r) => (r.italic ? `*${r.text}*` : r.text)).join("")).join("\n")
+      : "";
+    const cueId = cue ? `${cue.start}|${cue.text}|${cue.position ?? ""}|${runsKey}` : "";
     if (cueId === lastCueId) return;
     lastCueId = cueId;
     snap.subText = cue?.text ?? "";
+    snap.subPosition = cue?.position;
+    snap.subRuns = cue?.runs;
     snap.subStartSec = cue?.start ?? 0;
     emit();
   };
@@ -425,6 +432,8 @@ export function createHtml5Bridge(): PlayerBridge {
       subDelaySec = 0;
       lastCueId = "";
       snap.subText = "";
+      snap.subPosition = undefined;
+      snap.subRuns = undefined;
       snap.subStartSec = 0;
       snap.subDelaySec = 0;
       if (src.subtitles?.length) {
@@ -554,6 +563,8 @@ export function createHtml5Bridge(): PlayerBridge {
         if (track) void ensureLoaded(track);
       } else {
         snap.subText = "";
+        snap.subPosition = undefined;
+        snap.subRuns = undefined;
         snap.subStartSec = 0;
       }
       refreshSnapshot();
