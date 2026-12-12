@@ -21,9 +21,9 @@ export function AddonHits({ hits, onClose }: { hits: AddonHit[]; onClose: () => 
               openAddonDetail(a.id);
               onClose();
             }}
-            className="group flex items-center gap-4 rounded-2xl border border-transparent px-3 py-2.5 text-start transition-colors hover:border-edge-soft hover:bg-elevated/50 active:scale-[0.997]"
+            className="group flex items-center gap-4 rounded-2xl border border-transparent px-3 py-2.5 text-start transition-colors hover:border-edge/70 hover:bg-elevated/60 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.997]"
           >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-elevated ring-1 ring-edge-soft">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-elevated ring-1 ring-edge/70">
               {a.logo ? (
                 <img src={a.logo} alt="" loading="lazy" draggable={false} className="h-8 w-8 object-contain" />
               ) : (

@@ -10,7 +10,7 @@ type TestResult = { ok: boolean; message: string };
 const PILL = {
   off: { label: "Off", dot: "bg-ink-subtle", chip: "bg-ink-subtle/15 text-ink-muted" },
   checking: { label: "Checking", dot: "bg-ink-subtle", chip: "bg-ink-subtle/15 text-ink-muted" },
-  connected: { label: "Connected", dot: "bg-emerald-400", chip: "bg-emerald-500/15 text-emerald-400" },
+  connected: { label: "Connected", dot: "bg-success", chip: "bg-success/15 text-success" },
   unreachable: { label: "Unreachable", dot: "bg-danger", chip: "bg-danger/15 text-danger" },
 };
 

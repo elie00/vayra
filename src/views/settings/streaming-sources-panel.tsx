@@ -463,15 +463,15 @@ function HealthBadge({
       : health.status === "expiring"
         ? "text-info"
         : health.status === "active"
-          ? "text-emerald-200"
+          ? "text-success"
           : "text-ink-subtle";
   const dot =
     health.status === "expired"
-      ? "bg-rose-300"
+      ? "bg-danger"
       : health.status === "expiring"
         ? "bg-info"
         : health.status === "active"
-          ? "bg-emerald-300"
+          ? "bg-success"
           : "bg-ink-subtle";
   const label = (() => {
     if (health.status === "expired") return t("Expired");

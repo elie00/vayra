@@ -73,7 +73,7 @@ export function AiSearchSection({
             <AiResultList results={results} onClose={onClose} />
           </div>
         ) : (
-          <div className="animate-ai-entrance rounded-2xl border border-edge-soft bg-elevated/30 px-5 py-4 text-[13px] text-ink-muted">
+          <div className="animate-ai-entrance rounded-2xl border border-edge/70 bg-elevated/55 px-5 py-4 text-[13px] text-ink-muted">
             {t("AI didn't find anything for that. Try rephrasing.")}
           </div>
         ))}

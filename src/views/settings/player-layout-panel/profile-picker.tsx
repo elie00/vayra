@@ -281,7 +281,7 @@ function LayoutDialog({ dialog, onClose }: { dialog: Dialog; onClose: () => void
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-sm rounded-2xl border border-white/12 bg-[#16161c] p-5 shadow-[0_30px_80px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-sm rounded-2xl border border-white/12 bg-[#0e1a26]/95 p-5 shadow-[0_30px_80px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
       >
         <h2 className="text-[16px] font-semibold tracking-tight text-white">{dialog.title}</h2>
         {dialog.kind === "input" ? (

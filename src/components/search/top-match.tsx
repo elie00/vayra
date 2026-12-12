@@ -43,7 +43,7 @@ export function TopMatch({
       <button
         type="button"
         onClick={handleOpen}
-        className="group flex w-full items-stretch gap-6 p-6 text-start transition-colors duration-200 hover:bg-white/[0.015] sm:gap-7 sm:p-7"
+        className="group flex w-full items-stretch gap-6 p-6 text-start transition-colors duration-200 hover:bg-white/[0.015] focus-visible:ring-2 focus-visible:ring-accent/60 sm:gap-7 sm:p-7"
       >
         <div className="relative w-[152px] shrink-0 overflow-hidden rounded-xl shadow-[0_20px_50px_-18px_rgba(0,0,0,0.75)] ring-1 ring-white/10 sm:w-[168px]">
           <ResultPoster
@@ -64,7 +64,7 @@ export function TopMatch({
               {match.meta.name}
             </h2>
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13.5px] text-ink-muted">
-              <span className="rounded-md border border-edge-soft/75 bg-canvas/60 px-2 py-0.5 text-[12px] font-medium text-ink">
+              <span className="rounded-md border border-edge/70 bg-elevated/75 px-2 py-0.5 text-[12px] font-medium text-ink">
                 {t(match.kind === "movie" ? "Movie" : "Series")}
               </span>
               {yearTxt && (

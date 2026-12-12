@@ -71,7 +71,7 @@ export function ColorThemeBody({
             aria-pressed={active}
             onClick={() => onSelect(p.id)}
             className={`group relative flex h-[150px] flex-col justify-end overflow-hidden rounded-2xl border p-4 text-start transition-colors ${
-              active ? "border-ink" : "border-edge-soft hover:border-edge"
+              active ? "border-accent ring-1 ring-accent/40" : "border-edge-soft hover:border-edge"
             }`}
             style={{ background: p.swatch[0] }}
           >
@@ -140,7 +140,7 @@ function CustomTile({
   return (
     <div
       className={`group relative flex h-[150px] flex-col justify-end overflow-hidden rounded-2xl border p-4 text-start transition-colors ${
-        active ? "border-ink" : "border-edge-soft hover:border-edge"
+        active ? "border-accent ring-1 ring-accent/40" : "border-edge-soft hover:border-edge"
       }`}
       style={{ background: custom.canvas }}
     >

@@ -64,7 +64,7 @@ export function OnboardingModal() {
           event.preventDefault();
           finish();
         }}
-        className={`relative my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[580px] flex-col overflow-hidden rounded-[28px] border border-edge-soft bg-elevated/95 outline-none shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] ${
+        className={`relative my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-[580px] flex-col overflow-hidden rounded-[28px] border border-edge/70 bg-elevated/95 outline-none shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl ${
           closing ? "scale-[0.97] opacity-0 transition-[transform,opacity] duration-300" : "animate-modal-in"
         }`}
       >
@@ -73,7 +73,7 @@ export function OnboardingModal() {
             type="button"
             onClick={finish}
             aria-label={t("Skip setup")}
-            className="absolute end-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+            className="absolute end-5 top-5 z-10 flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={17} />
           </button>
@@ -95,7 +95,7 @@ export function OnboardingModal() {
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-y-3 border-t border-edge-soft bg-canvas/40 px-4 py-4 sm:px-8 sm:py-5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-y-3 border-t border-edge/70 bg-surface/60 px-4 py-4 sm:px-8 sm:py-5">
               <Dots
                 count={STEPS.length - 1}
                 active={Math.max(stepIdx - 1, 0)}
@@ -107,7 +107,7 @@ export function OnboardingModal() {
                     type="button"
                     key={`skip-${step}`}
                     onClick={next}
-                    className="animate-skip-in h-11 whitespace-nowrap rounded-full px-4 text-[13px] font-medium text-ink-subtle transition-colors hover:text-ink"
+                    className="animate-skip-in h-11 whitespace-nowrap rounded-full px-4 text-[13px] font-medium text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t("Skip for now")}
                   </button>
@@ -116,7 +116,7 @@ export function OnboardingModal() {
                   <button
                     type="button"
                     onClick={back}
-                    className="h-11 rounded-full px-5 text-[14px] font-medium text-ink-muted transition-colors hover:text-ink"
+                    className="h-11 rounded-full px-5 text-[14px] font-medium text-ink-muted transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t("Back")}
                   </button>
@@ -125,7 +125,7 @@ export function OnboardingModal() {
                   <button
                     type="button"
                     onClick={next}
-                    className="flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
+                    className="flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
                   >
                     {step === "welcome" ? t("Get Started") : t("Continue")}
                     <ArrowRight size={15} strokeWidth={2.4} className="dir-icon" />
@@ -134,7 +134,7 @@ export function OnboardingModal() {
                   <button
                     type="button"
                     onClick={finish}
-                    className="flex h-11 items-center gap-2 rounded-full bg-ink px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
+                    className="flex h-11 items-center gap-2 rounded-full bg-accent px-6 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
                   >
                     {t("Enter VAYRA")}
                     <ArrowRight size={15} strokeWidth={2.4} className="dir-icon" />

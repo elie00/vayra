@@ -31,7 +31,7 @@ export function StremioWebButton({ onDone, disabled }: { onDone: () => void; dis
         type="button"
         onClick={start}
         disabled={busy || disabled}
-        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-ink text-[14.5px] font-semibold text-canvas transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+        className="flex h-12 items-center justify-center gap-2 rounded-xl bg-accent text-[14.5px] font-semibold text-canvas transition-transform hover:scale-[1.01] focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
       >
         {busy ? (
           <>

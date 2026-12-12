@@ -19,7 +19,9 @@ function Seg<T extends string>({
           key={o.value}
           onClick={() => onChange(o.value)}
           className={`h-8 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium transition-colors ${
-            value === o.value ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
+            value === o.value
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "text-ink-muted hover:text-ink"
           }`}
         >
           {o.label}

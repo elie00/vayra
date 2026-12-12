@@ -379,6 +379,13 @@ export function PlayerLayoutPanel() {
       />
 
       <ToggleRow
+        label={t("Show clock in player")}
+        sub={t("Show the current time in the player's top bar.")}
+        value={settings.playerShowClock}
+        onChange={(v) => update({ playerShowClock: v })}
+      />
+
+      <ToggleRow
         label={t("Show P2P status chip")}
         sub={t("Peers, speed and progress while a torrent streams. Sits clear of the exit button, top left.")}
         value={settings.playerP2pChip}

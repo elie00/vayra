@@ -96,26 +96,26 @@ export function PrivateBetaLaunchModal() {
   }[step];
 
   return (
-    <div className="fixed inset-0 z-[75] grid place-items-center bg-canvas/85 p-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-[75] grid place-items-center bg-canvas/80 p-4 backdrop-blur-md">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="private-beta-launch-title"
-        className="relative flex max-h-[min(760px,92vh)] w-[min(620px,94vw)] flex-col overflow-hidden rounded-[28px] border border-edge-soft bg-elevated shadow-[0_40px_100px_-24px_rgba(0,0,0,0.75)]"
+        className="relative flex max-h-[min(760px,92vh)] w-[min(620px,94vw)] flex-col overflow-hidden rounded-[28px] border border-edge/70 bg-elevated/95 shadow-[0_40px_100px_-24px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
       >
         <button
           type="button"
           onClick={dismissGuide}
           aria-label={t("Dismiss private beta guide")}
-          className="absolute end-5 top-5 z-10 grid h-9 w-9 place-items-center rounded-full text-ink-subtle transition hover:bg-canvas hover:text-ink"
+          className="absolute end-5 top-5 z-10 grid h-9 w-9 place-items-center rounded-full text-ink-subtle transition hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
 
         <div className="overflow-y-auto px-6 pb-6 pt-8 sm:px-10 sm:pb-8 sm:pt-10">
           <div className="mb-8 flex items-center justify-between gap-4 pe-12">
-            <div className="inline-flex items-center gap-2 rounded-full border border-edge-soft bg-canvas/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
+            <div className="inline-flex items-center gap-2 rounded-full border border-edge/70 bg-surface/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
               <LockKeyhole className="h-3.5 w-3.5" aria-hidden />
               {t("Invite-only · privacy-first")}
             </div>
@@ -137,7 +137,7 @@ export function PrivateBetaLaunchModal() {
                 [t("You choose the people"), t("Exact handle or private invite")],
                 [t("Sources stay local"), t("Only playback intent is synchronized")],
               ].map(([title, body]) => (
-                <div key={title} className="rounded-2xl border border-edge-soft bg-canvas/35 p-4">
+                <div key={title} className="rounded-2xl border border-edge/70 bg-surface/70 p-4">
                   <p className="text-[13px] font-medium text-ink">{title}</p>
                   <p className="mt-1 text-[11.5px] leading-5 text-ink-subtle">{body}</p>
                 </div>
@@ -152,7 +152,7 @@ export function PrivateBetaLaunchModal() {
                 [t("Privacy briefing"), progress.roomBriefing],
                 [t("First VARA opened"), progress.roomOpened],
               ].map(([label, done]) => (
-                <div key={String(label)} className="flex items-center gap-3 rounded-xl border border-edge-soft bg-canvas/30 px-4 py-3">
+                <div key={String(label)} className="flex items-center gap-3 rounded-xl border border-edge/70 bg-surface/70 px-4 py-3">
                   {done ? <Check className="h-4 w-4 text-accent" aria-hidden /> : <Circle className="h-4 w-4 text-ink-subtle" aria-hidden />}
                   <span className={`text-[13px] ${done ? "text-ink" : "text-ink-muted"}`}>{label}</span>
                   <span className="sr-only">{done ? t("Complete") : t("Not complete")}</span>
@@ -162,34 +162,34 @@ export function PrivateBetaLaunchModal() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge-soft bg-canvas/35 px-5 py-4 sm:px-8">
-          <button type="button" onClick={dismissGuide} className="h-10 rounded-full px-3 text-[13px] font-medium text-ink-subtle hover:text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge/70 bg-surface/60 px-5 py-4 sm:px-8">
+          <button type="button" onClick={dismissGuide} className="h-10 rounded-full px-3 text-[13px] font-medium text-ink-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60">
             {t("Not now")}
           </button>
           <div className="flex items-center gap-2">
             {index > 0 ? (
-              <button type="button" onClick={back} className="h-10 rounded-full px-4 text-[13px] font-medium text-ink-muted hover:text-ink">
+              <button type="button" onClick={back} className="h-10 rounded-full px-4 text-[13px] font-medium text-ink-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("Back")}
               </button>
             ) : null}
             {step === "welcome" ? (
-              <button type="button" onClick={next} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas">
+              <button type="button" onClick={next} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13px] font-semibold text-canvas focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("Start private setup")} <ArrowRight className="h-4 w-4 dir-icon" aria-hidden />
               </button>
             ) : step === "profile" ? (
-              <button type="button" onClick={openAccount} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas">
+              <button type="button" onClick={openAccount} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13px] font-semibold text-canvas focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("Edit in Account")} <ArrowRight className="h-4 w-4 dir-icon" aria-hidden />
               </button>
             ) : step === "room" ? (
-              <button type="button" onClick={() => { markRoomBriefingSeen(); openCira(); }} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas">
+              <button type="button" onClick={() => { markRoomBriefingSeen(); openCira(); }} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13px] font-semibold text-canvas focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("I understand · Open VARA")} <ArrowRight className="h-4 w-4 dir-icon" aria-hidden />
               </button>
             ) : step === "ready" ? (
-              <button type="button" onClick={closeGuide} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas">
+              <button type="button" onClick={closeGuide} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13px] font-semibold text-canvas focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("Enter VAYRA")} <Users className="h-4 w-4" aria-hidden />
               </button>
             ) : (
-              <button type="button" onClick={openCira} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas">
+              <button type="button" onClick={openCira} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-[13px] font-semibold text-canvas focus-visible:ring-2 focus-visible:ring-accent/60">
                 {t("Open CIRA settings")} <ArrowRight className="h-4 w-4 dir-icon" aria-hidden />
               </button>
             )}

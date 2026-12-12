@@ -140,7 +140,9 @@ function TabBar({ value, onChange }: { value: SortMode; onChange: (v: SortMode) 
             onClick={() => onChange(tab.id)}
             title={t(tab.sub)}
             className={`h-8 rounded-full px-3 text-[12px] font-semibold transition-colors ${
-              active ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
+              active
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
             {t(tab.label)}

@@ -63,8 +63,9 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
     <nav
       data-settings-nav
       aria-label={t("Settings")}
-      className="flex w-[264px] shrink-0 flex-col gap-4 border-e border-edge-soft/45 bg-canvas px-3.5 pb-5 pt-16 max-sm:hidden"
+      className="relative z-[60] flex w-[264px] shrink-0 flex-col gap-4 bg-canvas px-3.5 pb-5 pt-4 max-sm:hidden"
     >
+      <div data-tauri-drag-region className="h-12 shrink-0" />
       <div className="flex items-center justify-between gap-2 pt-1">
         <button
           type="button"
@@ -153,7 +154,7 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
                 onClick={() => openMatch(m)}
                 onMouseEnter={() => setHighlightIdx(i)}
                 className={`flex min-h-11 shrink-0 flex-col justify-center rounded-xl px-3 py-2 text-start transition-colors ${
-                  i === safeHighlight ? "bg-elevated text-ink" : "hover:bg-elevated/70"
+                  i === safeHighlight ? "bg-accent/14 text-ink ring-1 ring-inset ring-accent/30" : "hover:bg-elevated/70"
                 }`}
               >
                 <span className="text-[13px] leading-snug font-medium text-ink [overflow-wrap:anywhere]">{t(m.label)}</span>
@@ -182,20 +183,22 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
                   aria-expanded={group.children.length > 0 ? selected : undefined}
                   onClick={() => onChange(group.id)}
                   className={`group/snav relative flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[13.5px] tracking-[-0.005em] transition-[background-color,color] duration-150 ${
-                    selected
-                      ? "bg-elevated/85 font-medium text-ink"
-                      : "font-normal text-ink-muted hover:bg-elevated/50 hover:text-ink"
+                    exact
+                      ? "bg-accent/14 font-semibold text-ink"
+                      : selected
+                        ? "bg-elevated/70 font-medium text-ink"
+                        : "font-normal text-ink-muted hover:bg-elevated/50 hover:text-ink"
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute start-0 top-1/2 w-[2.5px] -translate-y-1/2 rounded-full bg-ink transition-[height,opacity] duration-200 motion-reduce:transition-none ${
+                    className={`pointer-events-none absolute start-0 top-1/2 w-[2.5px] -translate-y-1/2 rounded-full bg-accent transition-[height,opacity] duration-200 motion-reduce:transition-none ${
                       exact ? "h-4.5 opacity-100" : "h-0 opacity-0"
                     }`}
                   />
                   <span
                     className={`inline-flex shrink-0 transition-colors ${
-                      selected ? "text-ink" : "text-ink-subtle group-hover/snav:text-ink-muted"
+                      selected ? "text-accent" : "text-ink-subtle group-hover/snav:text-ink-muted"
                     }`}
                   >
                     <GroupIcon id={group.id} />
@@ -225,13 +228,13 @@ export function MacSettingsNav({ active, onChange }: { active: SectionId; onChan
                           onClick={() => onChange(id)}
                           className={`relative flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12.5px] transition-[background-color,color] duration-150 ${
                             childActive
-                              ? "bg-elevated/75 font-medium text-ink"
+                              ? "bg-accent/14 font-semibold text-ink"
                               : "text-ink-muted hover:bg-elevated/45 hover:text-ink"
                           }`}
                         >
                           <span
                             aria-hidden="true"
-                            className={`pointer-events-none absolute start-0 top-1/2 w-[2px] -translate-y-1/2 rounded-full bg-ink transition-[height,opacity] duration-200 motion-reduce:transition-none ${
+                            className={`pointer-events-none absolute start-0 top-1/2 w-[2px] -translate-y-1/2 rounded-full bg-accent transition-[height,opacity] duration-200 motion-reduce:transition-none ${
                               childActive ? "h-3.5 opacity-100" : "h-0 opacity-0"
                             }`}
                           />

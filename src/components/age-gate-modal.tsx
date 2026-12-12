@@ -567,7 +567,7 @@ export function AgeGateModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/72 px-4 backdrop-blur-md animate-fade-in">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-canvas/80 px-4 backdrop-blur-md animate-fade-in">
       {!verified && (
         <button
           type="button"
@@ -589,8 +589,8 @@ export function AgeGateModal({
         aria-labelledby="age-gate-title"
         className="relative z-10 w-full max-w-xl animate-modal-in"
       >
-      <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-edge bg-canvas shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]">
-        <header className="relative shrink-0 overflow-hidden border-b border-edge-soft bg-gradient-to-b from-elevated/35 to-canvas px-7 py-6">
+      <div className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-edge/70 bg-elevated/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+        <header className="relative shrink-0 overflow-hidden border-b border-edge/70 bg-surface/60 px-7 py-6">
           <div className="relative flex flex-col gap-1.5">
             <h2 id="age-gate-title" className="font-display text-[28px] font-medium leading-tight tracking-tight text-ink">
               {t("Quick age check")}
@@ -606,7 +606,7 @@ export function AgeGateModal({
             {questions.map((q, qi) => (
               <li key={qi} className="flex flex-col gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-elevated text-[12px] font-bold text-ink-muted">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface text-[12px] font-bold text-ink-muted">
                     {qi + 1}
                   </span>
                   <p className="text-[14.5px] font-medium leading-relaxed text-ink">{q.q}</p>
@@ -626,17 +626,17 @@ export function AgeGateModal({
                             return n;
                           });
                         }}
-                        className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-start text-[13.5px] transition-colors ${
+                        className={`flex items-center gap-3 rounded-xl border px-4 py-2.5 text-start text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
                           wasWrong
-                            ? "border-rose-400/50 bg-rose-400/10 text-rose-100"
+                            ? "border-danger/60 bg-danger/10 text-ink"
                             : picked
-                              ? "border-ink bg-elevated text-ink"
-                              : "border-edge-soft bg-elevated/30 text-ink-muted hover:border-edge hover:text-ink"
+                              ? "border-accent/60 bg-accent/10 text-ink"
+                              : "border-edge/70 bg-surface/60 text-ink-muted hover:border-edge hover:bg-surface hover:text-ink"
                         }`}
                       >
                         <span
                           className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                            picked ? "border-ink bg-ink" : "border-edge"
+                            picked ? "border-accent bg-accent" : "border-edge"
                           }`}
                         >
                           {picked && <span className="h-1.5 w-1.5 rounded-full bg-canvas" />}
@@ -651,21 +651,21 @@ export function AgeGateModal({
           </ol>
         </div>
 
-        <footer className="shrink-0 border-t border-edge-soft bg-elevated/30 px-7 py-5">
+        <footer className="shrink-0 border-t border-edge/70 bg-surface/50 px-7 py-5">
           <div className="flex items-center justify-end gap-2">
             <button
               onClick={onClose}
-              className="rounded-full border border-edge-soft px-5 py-2 text-[12.5px] font-semibold text-ink-muted transition-colors hover:border-edge hover:text-ink"
+              className="rounded-full border border-edge/70 px-5 py-2 text-[12.5px] font-semibold text-ink-muted transition-colors hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Cancel")}
             </button>
             <button
               onClick={handleSubmit}
               disabled={!allAnswered}
-              className={`whitespace-nowrap rounded-full px-6 py-2 text-[12.5px] font-semibold leading-none transition-opacity ${
+              className={`whitespace-nowrap rounded-full px-6 py-2 text-[12.5px] font-semibold leading-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 allAnswered
-                  ? "bg-ink text-canvas hover:opacity-90"
-                  : "cursor-not-allowed bg-edge text-ink-subtle"
+                  ? "bg-accent text-canvas hover:opacity-90"
+                  : "cursor-not-allowed bg-edge/50 text-ink-subtle"
               }`}
             >
               {t("Continue")}
@@ -686,7 +686,7 @@ export function AgeGateModal({
 
 function VerifiedSplash({ t }: { t: (key: string) => string }) {
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-8 rounded-3xl border border-edge bg-canvas px-12 py-14 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] animate-modal-in">
+    <div className="flex w-full max-w-md flex-col items-center gap-8 rounded-3xl border border-edge/70 bg-elevated/95 px-12 py-14 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl animate-modal-in">
       <div className="animate-done-pop">
         <svg width="84" height="84" viewBox="0 0 84 84" fill="none">
           <circle

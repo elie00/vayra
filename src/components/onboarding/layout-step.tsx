@@ -44,10 +44,10 @@ export function LayoutStep() {
               key={opt.id}
               type="button"
               onClick={() => update({ homeMode: opt.id })}
-              className={`group relative h-[200px] overflow-hidden rounded-2xl border bg-canvas text-start transition-[background-color,border-color,color,opacity,box-shadow] ${
+              className={`group relative h-[200px] overflow-hidden rounded-2xl border bg-canvas text-start transition-[background-color,border-color,color,opacity,box-shadow] focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 selected
-                  ? "border-ink shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
-                  : "border-edge-soft hover:border-edge"
+                  ? "border-accent/60 bg-accent/10 ring-1 ring-inset ring-accent/25"
+                  : "border-edge/70 hover:border-edge"
               }`}
             >
               <img
@@ -69,10 +69,10 @@ export function LayoutStep() {
               />
               <span
                 className={`absolute end-3 top-3 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-canvas/85 transition-colors ${
-                  selected ? "border-ink" : "border-edge"
+                  selected ? "border-accent bg-accent" : "border-edge"
                 }`}
               >
-                {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+                {selected && <span className="h-2 w-2 rounded-full bg-canvas" />}
               </span>
               <span
                 className={`absolute bottom-4 start-5 z-10 text-[15px] font-semibold tracking-tight text-ink drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] transition-opacity duration-300 ${

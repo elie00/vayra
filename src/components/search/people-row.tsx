@@ -68,10 +68,10 @@ export function PeopleRow({ people, onClose }: { people: SearchPerson[]; onClose
                 openPerson(p.id);
                 onClose();
               }}
-              className="group flex shrink-0 flex-col items-center gap-2 text-center [scroll-snap-align:start]"
+              className="group flex shrink-0 flex-col items-center gap-2 rounded-2xl text-center focus-visible:ring-2 focus-visible:ring-accent/60 [scroll-snap-align:start]"
               style={{ width: `${CARD_WIDTH}px` }}
             >
-              <div className="relative h-[110px] w-[110px] overflow-hidden rounded-full ring-1 ring-edge-soft transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 group-hover:ring-2 group-hover:ring-ink/40 group-active:scale-[0.97]">
+              <div className="relative h-[110px] w-[110px] overflow-hidden rounded-full ring-1 ring-edge/70 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 group-hover:ring-2 group-hover:ring-accent/60 group-active:scale-[0.97]">
                 {p.profile ? (
                   <img
                     src={`https://image.tmdb.org/t/p/h632${p.profile}`}

@@ -68,7 +68,7 @@ function CondensedMock() {
             <div
               key={tier.label}
               className={`flex min-h-[48px] items-center gap-2.5 rounded-[12px] border px-3 py-2 ${
-                i === 0 ? "border-ink/35 bg-ink/[0.05]" : "border-edge-soft"
+                i === 0 ? "border-accent/60 bg-accent/10" : "border-edge-soft"
               } ${tier.dim ? "opacity-65" : ""}`}
             >
               <FormatBadge kind={tier.badge} size="md" />

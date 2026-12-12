@@ -119,7 +119,7 @@ export function ParentalPinModal({
   };
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-canvas/80 backdrop-blur-md animate-in fade-in duration-200">
       <button
         type="button"
         aria-label={t("Close")}
@@ -132,7 +132,7 @@ export function ParentalPinModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="parental-pin-title"
-        className={`modal-panel relative z-10 flex w-full max-w-[420px] flex-col gap-7 rounded-[24px] border border-edge-soft bg-elevated/95 px-9 py-9 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200 ${
+        className={`modal-panel relative z-10 flex w-full max-w-[420px] flex-col gap-7 rounded-[24px] border border-edge/70 bg-elevated/95 px-9 py-9 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] backdrop-blur-2xl animate-in zoom-in-95 fade-in duration-200 ${
           shake ? "animate-[pin-shake_0.34s_ease]" : ""
         }`}
       >
@@ -143,7 +143,7 @@ export function ParentalPinModal({
           </div>
           <button
             onClick={mode.onCancel}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/80 text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label={t("Cancel")}
           >
             <X size={16} />
@@ -177,7 +177,7 @@ export function ParentalPinModal({
                 key={i}
                 aria-hidden="true"
                 className={`pointer-events-none h-3.5 w-3.5 rounded-full ring-1 transition-[transform,opacity,background-color,border-color,color,box-shadow] ${
-                  pin.length > i ? "scale-110 bg-ink ring-ink" : "bg-transparent ring-edge-soft"
+                  pin.length > i ? "scale-110 bg-accent ring-accent" : "bg-transparent ring-edge/70"
                 }`}
               />
             ))}
@@ -232,7 +232,7 @@ function PinKey({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-12 w-12 items-center justify-center rounded-full bg-canvas/55 text-[20px] font-medium tabular-nums text-ink ring-1 ring-edge-soft transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:bg-canvas/80 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex h-12 w-12 items-center justify-center rounded-full bg-surface/80 text-[20px] font-medium tabular-nums text-ink ring-1 ring-edge/70 transition-[transform,opacity,background-color,border-color,color,box-shadow] hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
       {...rest}
     >
       {children}

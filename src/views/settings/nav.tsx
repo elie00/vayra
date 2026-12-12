@@ -1142,7 +1142,7 @@ export function SettingsTabs({
             onClick={() => onChange(id)}
             className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${
               isActive
-                ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-edge)]"
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
                 : "bg-elevated/60 text-ink-muted hover:text-ink"
             }`}
           >
@@ -1314,14 +1314,14 @@ export function SettingsNav({
         }}
         className={`group flex h-14 w-full items-center gap-3 rounded-xl px-2.5 text-start transition-colors ${
           isActive
-            ? "bg-raised text-ink shadow-[inset_0_0_0_1px_var(--color-edge)]"
+            ? "bg-accent/14 text-ink ring-1 ring-inset ring-accent/30"
             : "text-ink-muted hover:bg-elevated/70 hover:text-ink"
         }`}
       >
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors ${
             isActive
-              ? "bg-elevated text-ink shadow-[inset_0_0_0_1px_var(--color-edge-soft)]"
+              ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/30"
               : "bg-canvas/60 text-ink-subtle group-hover:text-ink-muted"
           }`}
         >
@@ -1359,7 +1359,7 @@ export function SettingsNav({
   };
 
   return (
-    <nav aria-label={t("Settings")} className="relative flex w-72 max-sm:hidden shrink-0 flex-col border-e border-edge-soft/45 bg-canvas pt-20">
+    <nav aria-label={t("Settings")} className="relative z-[60] flex w-72 max-sm:hidden shrink-0 flex-col bg-surface/60 pt-20">
       <div data-tauri-drag-region className="h-3 shrink-0" />
       {showBack && (
         <div className="px-3.5 pb-2">

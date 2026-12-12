@@ -79,16 +79,16 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="guide-modal-title"
-      className="fixed inset-0 z-[260] flex flex-col bg-canvas/95 backdrop-blur-xl"
+      className="fixed inset-0 z-[260] flex flex-col bg-canvas/95 backdrop-blur-2xl"
     >
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-edge-soft/40 px-8 py-5">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-edge/70 px-8 py-5">
         <div className="flex items-center gap-4">
           <h2 id="guide-modal-title" className="font-display text-[22px] font-medium tracking-tight text-ink">{t("TV Guide")}</h2>
           {m3uSources.length > 1 && (
             <select
               value={sourceId ?? ""}
               onChange={(e) => setSourceId(e.target.value || null)}
-              className="h-9 rounded-lg border border-edge-soft bg-elevated px-3 text-[13px] text-ink focus:border-edge focus:outline-none"
+              className="h-9 rounded-lg border border-edge/70 bg-elevated px-3 text-[13px] text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {m3uSources.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -102,7 +102,7 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           aria-label={t("Close guide")}
-          className="flex h-10 items-center gap-2 rounded-full border border-edge-soft bg-elevated/70 ps-3 pe-4 text-[13px] font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="flex h-10 items-center gap-2 rounded-full border border-edge/70 bg-elevated/80 ps-3 pe-4 text-[13px] font-medium text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={14} strokeWidth={2.4} />
           {t("Close")}
@@ -116,7 +116,7 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
           />
         )}
         {source && !playlist && (
-          <div className="flex flex-1 items-center justify-center text-ink-subtle">
+          <div className="flex flex-1 items-center justify-center text-accent">
             <Loader2 size={20} className="animate-spin" />
           </div>
         )}

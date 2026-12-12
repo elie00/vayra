@@ -147,7 +147,7 @@ export function TrackerProfileRow({
             className="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-edge"
           />
         ) : (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-400/12 ring-1 ring-emerald-400/30 text-emerald-300">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success/12 ring-1 ring-success/30 text-success">
             <Check size={16} strokeWidth={2.4} />
           </span>
         )}

@@ -70,16 +70,16 @@ export function HdrModePicker() {
               onClick={() => update(MODE_FLAGS[o.id])}
               className={`flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
                 selected
-                  ? "border-ink bg-elevated"
+                  ? "border-accent/60 bg-accent/10"
                   : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
               }`}
             >
               <span
                 className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                  selected ? "border-ink" : "border-edge"
+                  selected ? "border-accent" : "border-edge"
                 }`}
               >
-                {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+                {selected && <span className="h-2.5 w-2.5 rounded-full bg-accent" />}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex items-center gap-2">
@@ -110,7 +110,7 @@ export function HdrModePicker() {
           onClick={() => update({ playerRtxHdr: !settings.playerRtxHdr })}
           className={`mt-1 flex items-center justify-between gap-4 rounded-2xl border px-5 py-4 text-start transition-colors ${
             settings.playerRtxHdr
-              ? "border-ink bg-elevated"
+              ? "border-accent/60 bg-accent/10"
               : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
           }`}
         >
@@ -127,7 +127,7 @@ export function HdrModePicker() {
           </div>
           <span
             className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-              settings.playerRtxHdr ? "bg-ink" : "bg-edge"
+              settings.playerRtxHdr ? "bg-accent" : "bg-edge"
             }`}
           >
             <span

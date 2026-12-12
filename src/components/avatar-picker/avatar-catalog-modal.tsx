@@ -79,7 +79,7 @@ export function AvatarCatalogModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="avatar-catalog-title"
-        className="relative z-10 flex max-h-[86vh] w-full max-w-[940px] animate-in fade-in zoom-in-95 flex-col overflow-hidden rounded-3xl border border-edge bg-surface shadow-2xl duration-200"
+        className="relative z-10 flex max-h-[86vh] w-full max-w-[940px] animate-in fade-in zoom-in-95 flex-col overflow-hidden rounded-3xl border border-edge/70 bg-elevated/95 shadow-2xl backdrop-blur-2xl duration-200"
       >
         <div className="flex items-center gap-4 px-6 pt-5 pb-4">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -103,20 +103,20 @@ export function AvatarCatalogModal({
               onChange={(e) => setQ(e.target.value)}
               autoFocus
               placeholder={t("Search")}
-              className="h-10 w-56 rounded-xl border border-edge bg-canvas ps-9 pe-3 text-[13.5px] text-ink outline-none transition-colors focus:border-ink-subtle"
+              className="h-10 w-56 rounded-xl border border-edge/70 bg-canvas/75 ps-9 pe-3 text-[13.5px] text-ink outline-none transition-colors focus:border-accent"
             />
           </div>
           <button
             onClick={onClose}
             type="button"
             aria-label={t("common.close")}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={18} strokeWidth={2.2} />
           </button>
         </div>
 
-        <div className="relative border-y border-edge-soft">
+        <div className="relative border-y border-edge/70">
           {canStart && <ScrollEdge side="start" onClick={() => nudge(-1)} />}
           <div
             ref={scrollRef}
@@ -218,7 +218,7 @@ function Disclaimer() {
         <Info size={13} strokeWidth={2.2} />
       </button>
       {show && (
-        <div className="animate-popover-in absolute start-0 top-full z-20 mt-1.5 w-[290px] rounded-xl border border-edge-soft bg-elevated/97 px-3.5 py-3 text-start shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-md">
+        <div className="animate-popover-in absolute start-0 top-full z-20 mt-1.5 w-[290px] rounded-xl border border-edge/70 bg-elevated/95 px-3.5 py-3 text-start shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl">
           <p className="text-[12px] leading-relaxed text-ink-muted">
             {t(
               "Fan-made avatars for personal use. VAYRA claims no rights to these characters; they belong to their creators and studios, shown here under fair use. Every one is optimized down to a tiny WebP.",
@@ -234,7 +234,7 @@ function ScrollEdge({ side, onClick }: { side: "start" | "end"; onClick: () => v
   const t = useT();
   return (
     <div
-      className={`pointer-events-none absolute inset-y-0 z-10 flex items-center from-surface via-surface to-transparent ${
+      className={`pointer-events-none absolute inset-y-0 z-10 flex items-center from-elevated via-elevated to-transparent ${
         side === "start" ? "start-0 bg-gradient-to-r ps-3 pe-10" : "end-0 bg-gradient-to-l pe-3 ps-10"
       }`}
     >
@@ -267,10 +267,10 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+      className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12.5px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-ink text-canvas"
-          : "bg-elevated text-ink-muted hover:bg-raised hover:text-ink"
+          ? "bg-accent/16 font-semibold text-ink ring-1 ring-inset ring-accent/35"
+          : "bg-surface/80 font-medium text-ink-muted hover:bg-raised hover:text-ink"
       }`}
     >
       {children}

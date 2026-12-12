@@ -210,7 +210,7 @@ function AudioOutputRow() {
       <select
         value={settings.audioDevice}
         onChange={(e) => update({ audioDevice: e.target.value })}
-        className="h-9 max-w-[200px] shrink-0 rounded-lg border border-edge bg-raised px-2.5 text-[12.5px] text-ink outline-none transition-colors focus:border-ink"
+        className="h-9 max-w-[200px] shrink-0 rounded-lg border border-edge bg-raised px-2.5 text-[12.5px] text-ink outline-none transition-colors focus:border-accent/70"
       >
         <option value="">{t("System default")}</option>
         {devices.map((d) => (

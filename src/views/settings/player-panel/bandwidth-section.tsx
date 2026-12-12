@@ -42,7 +42,7 @@ export function BandwidthInput() {
               aria-pressed={selected}
               className={`flex h-9 items-center rounded-lg border px-3 text-[12.5px] font-semibold tabular-nums transition-colors ${
                 selected
-                  ? "border-ink bg-ink text-canvas"
+                  ? "border-accent/45 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                   : "border-edge-soft bg-canvas/30 text-ink-muted hover:border-edge hover:text-ink"
               }`}
             >
@@ -52,7 +52,7 @@ export function BandwidthInput() {
         })}
       </div>
       <div className="flex items-center gap-2">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_6px_rgba(0,200,140,0.5)]" />
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
         <span className="text-[11.5px] text-ink-muted">{summary}</span>
       </div>
     </div>

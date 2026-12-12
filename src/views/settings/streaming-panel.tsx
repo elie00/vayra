@@ -316,7 +316,7 @@ export function LanguagesPicker({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={resolvedPlaceholder}
           spellCheck={false}
-          className="h-10 w-full rounded-xl border border-edge bg-canvas ps-9 pe-3 text-[13.5px] text-ink outline-none transition-colors focus:border-ink placeholder:text-ink-subtle/60"
+          className="h-10 w-full rounded-xl border border-edge bg-canvas ps-9 pe-3 text-[13.5px] text-ink outline-none transition-colors focus:border-accent placeholder:text-ink-subtle/60"
         />
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -362,13 +362,13 @@ export function ServiceCard({
       aria-pressed={active}
       className={`relative flex h-20 items-center justify-center overflow-hidden rounded-xl border px-4 transition-[background-color,border-color,color,opacity] ${
         active
-          ? "border-ink-subtle/50 bg-raised opacity-100"
+          ? "border-accent/60 bg-accent/10 opacity-100"
           : "border-edge-soft bg-canvas opacity-55 hover:opacity-90"
       }`}
     >
       <ServiceLogo service={service} height={26} />
       {active && (
-        <span className="absolute end-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-ink">
+        <span className="absolute end-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-accent">
           <Check size={11} strokeWidth={3} className="text-canvas" />
         </span>
       )}

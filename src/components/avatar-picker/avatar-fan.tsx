@@ -32,11 +32,11 @@ export function AvatarFan({
     return ids.slice(0, 5);
   }, []);
   return (
-    <div className="flex items-center overflow-hidden rounded-xl border border-edge-soft">
+    <div className="flex items-center overflow-hidden rounded-xl border border-edge/70 bg-surface/60">
       <button
         type="button"
         onClick={onClick}
-        className="group flex flex-1 items-center gap-3 px-2.5 py-1.5 text-start transition-colors hover:bg-canvas/50"
+        className="group flex flex-1 items-center gap-3 px-2.5 py-1.5 text-start transition-colors hover:bg-canvas/50 focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="flex items-center">
           {picks.map((id, i) => {
@@ -51,7 +51,7 @@ export function AvatarFan({
                   <img src={avatarUrl(id)} alt="" loading="lazy" decoding="async" draggable={false} className="h-full w-full object-cover" />
                 </span>
                 {last && (
-                  <span className="absolute -bottom-1 -end-1.5 z-10 rounded-full bg-ink px-1.5 py-px text-[9.5px] font-bold leading-tight text-canvas ring-2 ring-canvas">
+                  <span className="absolute -bottom-1 -end-1.5 z-10 rounded-full bg-accent px-1.5 py-px text-[9.5px] font-bold leading-tight text-canvas ring-2 ring-canvas">
                     {AVATAR_COUNT}
                   </span>
                 )}
@@ -68,7 +68,7 @@ export function AvatarFan({
         onClick={() => void randomId().then(onRandomize)}
         aria-label={t("Random avatar")}
         title={t("Random avatar")}
-        className="flex w-10 shrink-0 items-center justify-center self-stretch border-s border-edge-soft text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+        className="flex w-10 shrink-0 items-center justify-center self-stretch border-s border-edge/70 text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <Shuffle size={15} strokeWidth={2.2} />
       </button>

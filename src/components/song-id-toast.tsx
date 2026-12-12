@@ -69,7 +69,7 @@ export function SongIdToast() {
             type="button"
             onClick={open}
             className={[
-              "group flex w-[min(88vw,440px)] items-center gap-4 rounded-3xl bg-black/85 p-4 text-start text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl",
+              "group flex w-[min(88vw,440px)] items-center gap-4 rounded-3xl bg-black/85 p-4 text-start text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl focus-visible:ring-2 focus-visible:ring-accent/60",
               anim,
             ].join(" ")}
           >
@@ -102,7 +102,7 @@ export function SongIdToast() {
           type="button"
           onClick={open}
           className={[
-            "group flex w-[min(82vw,360px)] flex-col items-center gap-4 rounded-3xl bg-black/90 p-6 text-center text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl",
+            "group flex w-[min(82vw,360px)] flex-col items-center gap-4 rounded-3xl bg-black/90 p-6 text-center text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl focus-visible:ring-2 focus-visible:ring-accent/60",
             anim,
           ].join(" ")}
         >

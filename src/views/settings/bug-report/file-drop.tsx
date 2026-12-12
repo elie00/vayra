@@ -65,7 +65,7 @@ export function FileDrop({
         }}
         className={`flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-9 text-center transition-colors ${
           dragOver
-            ? "border-ink bg-elevated/70 text-ink"
+            ? "border-accent/60 bg-accent/10 text-ink"
             : "border-edge-soft/70 bg-canvas/30 text-ink-muted hover:border-edge hover:text-ink"
         }`}
       >

@@ -270,7 +270,7 @@ function WebBuildBanner() {
           <button
             type="button"
             onClick={() => openUrl(SOURCE_URL)}
-            className="flex h-10 w-fit items-center gap-2 rounded-xl border border-edge bg-elevated/60 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:border-ink hover:bg-elevated"
+            className="flex h-10 w-fit items-center gap-2 rounded-xl border border-edge bg-elevated/60 px-4 text-[13.5px] font-semibold text-ink transition-colors hover:border-accent/60 hover:bg-elevated"
           >
             <Github size={14} strokeWidth={2.2} />
             {t("Source code")}
@@ -421,7 +421,7 @@ function UpdatesRow() {
       {ready ? (
         <button
           onClick={openUpdatePanel}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 text-[13px] font-semibold text-[#1b1304] transition-[filter] hover:brightness-105"
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 text-[13px] font-semibold text-canvas transition-[filter] hover:brightness-105"
         >
           <Download size={15} strokeWidth={2.2} /> {t("Update now")}
         </button>
@@ -634,7 +634,7 @@ function ActionRow({
           className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] font-semibold transition-[transform,opacity,background-color,border-color,color] ${
             tone === "success"
               ? "bg-accent/15 text-accent"
-              : "border border-edge bg-elevated text-ink hover:border-ink hover:scale-[1.02] active:scale-[0.97]"
+              : "border border-edge bg-elevated text-ink hover:border-accent/60 hover:scale-[1.02] active:scale-[0.97]"
           } disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100`}
         >
           {icon}

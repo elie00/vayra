@@ -114,7 +114,7 @@ export function AccountStep() {
               enterKeyHint="done"
               aria-label={t("6-digit sign-in code")}
               placeholder="000000"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-canvas px-3 text-center font-mono text-[18px] tracking-[0.22em] text-ink outline-none focus:border-accent"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-edge/70 bg-canvas/75 px-3 text-center font-mono text-[18px] tracking-[0.22em] text-ink outline-none focus:border-accent"
             />
             <button
               type="button"
@@ -144,11 +144,11 @@ export function AccountStep() {
                 onClick={continueWithGoogle}
               />
               <div className="flex items-center gap-3 py-1">
-                <span className="h-px flex-1 bg-edge-soft" />
+                <span className="h-px flex-1 bg-edge/70" />
                 <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-subtle">
                   {t("or continue with email")}
                 </span>
-                <span className="h-px flex-1 bg-edge-soft" />
+                <span className="h-px flex-1 bg-edge/70" />
               </div>
             </>
           )}
@@ -166,7 +166,7 @@ export function AccountStep() {
               autoComplete="email"
               disabled={busy || loading || !configured}
               placeholder="you@example.com"
-              className="h-12 rounded-xl border border-edge bg-canvas px-4 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-accent disabled:opacity-50"
+              className="h-12 rounded-xl border border-edge/70 bg-canvas/75 px-4 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-accent disabled:opacity-50"
             />
           </label>
           {error && (

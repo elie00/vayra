@@ -78,16 +78,16 @@ function OptionCard<T extends string>({
               onClick={() => onChange(opt.id)}
               className={`flex items-start gap-3 rounded-xl border px-3.5 py-2.5 text-start transition-colors ${
                 selected
-                  ? "border-ink bg-elevated"
+                  ? "border-accent/60 bg-accent/10"
                   : "border-edge-soft bg-canvas/40 hover:border-edge"
               }`}
             >
               <span
                 className={`mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                  selected ? "border-ink" : "border-edge"
+                  selected ? "border-accent" : "border-edge"
                 }`}
               >
-                {selected && <span className="h-2 w-2 rounded-full bg-ink" />}
+                {selected && <span className="h-2 w-2 rounded-full bg-accent" />}
               </span>
               <div className="flex flex-col gap-0.5">
                 <span className="text-[13px] font-semibold text-ink">{opt.label}</span>

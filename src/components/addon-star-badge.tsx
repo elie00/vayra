@@ -35,7 +35,7 @@ export function AddonStarBadge({
       )}
       {isNew && (
         <span
-          className={`${dims.pill} inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 font-bold uppercase tracking-[0.14em] text-emerald-300 ring-1 ring-emerald-500/30`}
+          className={`${dims.pill} inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/16 font-bold uppercase tracking-[0.14em] text-accent ring-1 ring-inset ring-accent/35`}
           title={t("Added to stremio-addons.net in the last 14 days")}
         >
           <Sparkles size={dims.icon} strokeWidth={2.6} />
@@ -62,7 +62,7 @@ const SIZES = {
 
 const TONES = {
   auto: {
-    bg: "bg-canvas/70",
+    bg: "bg-surface/85",
     fg: "text-accent",
     ring: "ring-1 ring-accent/30",
   },

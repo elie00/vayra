@@ -22,7 +22,7 @@ export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
 
   return (
     <div
-      className={`group animate-nudge-in flex gap-4 rounded-2xl border border-edge-soft bg-elevated/95 px-5 py-4 backdrop-blur-md shadow-[0_18px_50px_-20px_rgba(0,0,0,0.6)] ${
+      className={`group animate-nudge-in flex gap-4 rounded-2xl border border-edge/70 bg-elevated/95 px-5 py-4 backdrop-blur-2xl shadow-[0_18px_50px_-20px_rgba(0,0,0,0.6)] ${
         mobile ? "flex-col items-stretch" : "items-center"
       }`}
     >
@@ -43,7 +43,7 @@ export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
       <div className={`flex shrink-0 items-center ${mobile ? "gap-2 justify-end" : "gap-4"}`}>
         <button
           onClick={() => openSettings("library")}
-          className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.03] active:scale-[0.97]"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-semibold text-canvas transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
         >
           {t("Set up")}
           <ArrowRight size={13} strokeWidth={2.6} className="dir-icon" />
@@ -51,7 +51,7 @@ export function TmdbNudge({ suppress }: { suppress?: boolean } = {}) {
         <button
           onClick={() => dismiss(KEY)}
           aria-label={t("Dismiss")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={15} />
         </button>

@@ -149,7 +149,7 @@ function MultiStateUpload({
               s.id === active.id ? "bg-white/18 text-white" : "text-white/55 hover:text-white/85"
             }`}
           >
-            {s.url && <span className="h-2 w-2 rounded-full bg-emerald-400" />}
+            {s.url && <span className="h-2 w-2 rounded-full bg-accent" />}
             {t(s.label)}
           </button>
         ))}

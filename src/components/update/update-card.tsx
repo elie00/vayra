@@ -32,7 +32,7 @@ export function UpdateCard() {
         shown ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
       }`}
     >
-      <div className="overflow-hidden rounded-2xl border border-edge bg-elevated shadow-[0_24px_70px_rgba(0,0,0,0.5)]">
+      <div className="overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_70px_rgba(0,0,0,0.5)] backdrop-blur-2xl">
         <div className="flex items-start gap-3 px-5 pt-4 pb-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
             {u.status === "installing" ? (
@@ -61,7 +61,7 @@ export function UpdateCard() {
             <button
               onClick={closeUpdatePanel}
               aria-label={t("Close")}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X size={16} strokeWidth={2.2} />
             </button>
@@ -69,14 +69,14 @@ export function UpdateCard() {
         </div>
 
         {u.status === "available" && u.notes && (
-          <div className="mx-5 mb-1 max-h-40 overflow-y-auto rounded-xl border border-edge-soft/60 bg-canvas/40 px-3.5 py-3 text-[12.5px] leading-relaxed whitespace-pre-line text-ink-muted">
+          <div className="mx-5 mb-1 max-h-40 overflow-y-auto rounded-xl border border-edge/70 bg-surface/70 px-3.5 py-3 text-[12.5px] leading-relaxed whitespace-pre-line text-ink-muted">
             {u.notes.trim()}
           </div>
         )}
 
         {(u.status === "downloading" || u.status === "downloaded") && (
           <div className="px-5 pb-1">
-            <div className="h-2 overflow-hidden rounded-full bg-raised">
+            <div className="h-2 overflow-hidden rounded-full bg-edge/60">
               <div
                 className={`h-full rounded-full bg-accent transition-[width] duration-300 ${
                   u.status === "downloading" && !determinate ? "w-2/5 animate-pulse" : ""
@@ -146,7 +146,7 @@ function PrimaryButton({ children, onClick }: { children: React.ReactNode; onCli
   return (
     <button
       onClick={onClick}
-      className="flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[14px] font-semibold text-[#1b1304] transition-[filter] hover:brightness-105"
+      className="flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-[14px] font-semibold text-canvas transition-[filter] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {children}
     </button>
@@ -157,7 +157,7 @@ function GhostButton({ children, onClick }: { children: React.ReactNode; onClick
   return (
     <button
       onClick={onClick}
-      className="flex h-11 items-center rounded-xl px-4 text-[14px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+      className="flex h-11 items-center rounded-xl px-4 text-[14px] font-medium text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       {children}
     </button>

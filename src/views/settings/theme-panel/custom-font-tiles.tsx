@@ -34,8 +34,8 @@ export function CustomFontTiles({
   const pad = compact ? "p-4" : "p-5";
   const radius = compact ? "rounded-xl" : "rounded-2xl";
   const previewSize = compact ? "text-[22px]" : "text-[28px]";
-  const activeCls = compact ? "border-accent bg-accent-soft" : "border-ink bg-elevated/40";
-  const checkCls = compact ? "bg-accent" : "bg-ink";
+  const activeCls = "border-accent/60 bg-accent/10";
+  const checkCls = "bg-accent";
 
   return (
     <>

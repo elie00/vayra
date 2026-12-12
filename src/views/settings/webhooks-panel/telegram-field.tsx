@@ -126,7 +126,7 @@ function SubField({
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
-        className={`h-10 rounded-lg border border-edge bg-canvas px-3 text-[12.5px] text-ink outline-none transition-colors focus:border-ink-subtle ${
+        className={`h-10 rounded-lg border border-edge/70 bg-canvas px-3 text-[12.5px] text-ink outline-none transition-colors focus:border-accent ${
           monospace ? "font-mono text-[12px]" : ""
         }`}
       />

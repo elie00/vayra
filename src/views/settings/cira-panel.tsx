@@ -207,7 +207,7 @@ function InviteCard() {
     void QRCode.toDataURL(secret.url, {
       margin: 1,
       width: 196,
-      color: { dark: "#111214", light: "#ffffff" },
+      color: { dark: "#0c141b", light: "#ffffff" },
     })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
@@ -338,7 +338,7 @@ function InviteCard() {
             placeholder={t("Paste an invite link or code")}
             spellCheck={false}
             autoComplete="off"
-            className="h-10 min-w-52 flex-1 rounded-xl border border-edge bg-elevated px-3 text-[13px] text-ink outline-none focus:border-ink"
+            className="h-10 min-w-52 flex-1 rounded-xl border border-edge bg-elevated px-3 text-[13px] text-ink outline-none focus:border-accent"
           />
           <SmallButton
             label={t("Open invite")}

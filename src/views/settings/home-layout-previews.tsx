@@ -259,7 +259,7 @@ function HideWatched({ art }: { art: PreviewArt | null }) {
   const p = art?.posters ?? [];
   const check = (
     <span className="absolute inset-0 flex items-center justify-center rounded-[5px] bg-black/55">
-      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/90 text-canvas">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/90 text-canvas">
         <Check size={11} strokeWidth={3} />
       </span>
     </span>

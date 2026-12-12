@@ -344,7 +344,7 @@ function PxField({
           if (e.key === "Enter") commit();
           else if (e.key === "Escape") setEditing(false);
         }}
-        className="w-14 rounded-md border border-ink bg-canvas px-1.5 py-0.5 text-[12px] tabular-nums text-ink outline-none"
+        className="w-14 rounded-md border border-accent/70 bg-canvas px-1.5 py-0.5 text-[12px] tabular-nums text-ink outline-none"
       />
     );
   }

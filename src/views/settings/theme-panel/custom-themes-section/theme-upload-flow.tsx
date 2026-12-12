@@ -178,7 +178,11 @@ function StepRail({ step }: { step: number }) {
           <div className="flex items-center gap-2">
             <span
               className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-bold transition-colors ${
-                i < step ? "bg-accent text-canvas" : i === step ? "bg-ink text-canvas" : "bg-elevated text-ink-subtle"
+                i < step
+                  ? "bg-accent text-canvas"
+                  : i === step
+                    ? "bg-accent/18 text-accent ring-1 ring-accent/40"
+                    : "bg-elevated text-ink-subtle"
               }`}
             >
               {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}

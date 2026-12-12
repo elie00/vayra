@@ -207,7 +207,7 @@ function BokehToggle({ value, onChange }: { value: boolean; onChange: (v: boolea
           className="sr-only"
         />
         <span
-          className="absolute h-5 w-5 rounded-full bg-white shadow-[0_2px_6px_-2px_rgba(0,0,0,0.4)] transition-transform"
+          className="absolute h-5 w-5 rounded-full bg-canvas shadow-[0_2px_6px_-2px_rgba(0,0,0,0.4)] transition-transform"
           style={{ transform: value ? "translateX(22px)" : "translateX(2px)" }}
         />
       </span>

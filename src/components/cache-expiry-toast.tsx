@@ -74,7 +74,7 @@ export function CacheExpiryToast() {
 
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-[130] flex justify-center px-6">
-      <div className="harbor-together-pill pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-edge bg-surface/98 py-2 ps-2.5 pe-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] animate-popover-in">
+      <div className="harbor-together-pill pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-edge/70 bg-elevated/95 py-2 ps-2.5 pe-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-2xl animate-popover-in">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
           <HardDrive size={14} strokeWidth={2.2} />
         </span>
@@ -84,14 +84,14 @@ export function CacheExpiryToast() {
         <button
           type="button"
           onClick={keep}
-          className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[12px] font-semibold text-canvas transition-opacity hover:opacity-90"
+          className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[12px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Keep")}
         </button>
         <button
           type="button"
           onClick={() => setNotice(null)}
-          className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Dismiss")}
         </button>

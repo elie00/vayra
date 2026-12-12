@@ -107,7 +107,7 @@ export function BugReportPanel() {
             onChange={(e) => setSummary(e.target.value)}
             maxLength={240}
             placeholder={t("Player freezes after the second episode autoplays")}
-            className="h-12 rounded-xl border border-edge bg-canvas px-4 text-[14px] text-ink placeholder:text-ink-subtle outline-none focus:border-ink"
+            className="h-12 rounded-xl border border-edge bg-canvas px-4 text-[14px] text-ink placeholder:text-ink-subtle outline-none focus:border-accent"
           />
         </Field>
 
@@ -263,7 +263,7 @@ function ExportLogButton() {
     state === "exporting"
       ? { dot: "bg-info animate-pulse", text: t("Exporting"), chip: "bg-info/15 text-info" }
       : state === "done"
-        ? { dot: "bg-emerald-400", text: t("Exported"), chip: "bg-emerald-500/15 text-emerald-400" }
+        ? { dot: "bg-success", text: t("Exported"), chip: "bg-success/15 text-success" }
         : state === "error"
           ? { dot: "bg-danger", text: t("Failed"), chip: "bg-danger/15 text-danger" }
           : null;
@@ -362,7 +362,7 @@ function TextArea({
       onChange={(e) => onChange(e.target.value)}
       rows={rows}
       placeholder={placeholder}
-      className="resize-y rounded-xl border border-edge bg-canvas px-3.5 py-2.5 text-[13px] leading-relaxed text-ink placeholder:text-ink-subtle outline-none focus:border-ink"
+      className="resize-y rounded-xl border border-edge bg-canvas px-3.5 py-2.5 text-[13px] leading-relaxed text-ink placeholder:text-ink-subtle outline-none focus:border-accent"
     />
   );
 }

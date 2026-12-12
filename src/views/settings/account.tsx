@@ -301,7 +301,7 @@ export function AccountStub() {
                     placeholder={t("e.g. marie_04")}
                     spellCheck={false}
                     autoComplete="off"
-                    className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-canvas px-3 font-mono text-[13.5px] text-ink outline-none focus:border-ink"
+                    className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-canvas px-3 font-mono text-[13.5px] text-ink outline-none focus:border-accent/70"
                   />
                   <button
                     type="button"
@@ -454,7 +454,7 @@ export function AccountStub() {
                       setNameDraft(displayName);
                       setEditingName(false);
                     }}
-                    className="h-10 flex-1 rounded-xl border border-ink bg-elevated px-3 text-[15px] font-semibold text-ink outline-none"
+                    className="h-10 flex-1 rounded-xl border border-accent/60 bg-elevated px-3 text-[15px] font-semibold text-ink outline-none focus:border-accent"
                   />
                   <button
                     type="button"
@@ -517,7 +517,7 @@ export function AccountStub() {
                             placeholder={t("e.g. marie_04")}
                             spellCheck={false}
                             autoComplete="off"
-                            className="h-9 min-w-0 flex-1 rounded-lg border border-edge bg-elevated px-3 font-mono text-[13px] text-ink outline-none focus:border-ink"
+                            className="h-9 min-w-0 flex-1 rounded-lg border border-edge bg-elevated px-3 font-mono text-[13px] text-ink outline-none focus:border-accent/70"
                           />
                           <button
                             type="button"

@@ -6,7 +6,7 @@ import { THEME_PRESETS, type ThemePresetId } from "@/lib/theme";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { Section, useSettingsActiveContext } from "./shared";
 
-const QUICK_PALETTES: ThemePresetId[] = ["cool-grey", "obsidian", "sage", "ivory"];
+const QUICK_PALETTES: ThemePresetId[] = ["cool-grey", "opale-light", "obsidian", "ivory"];
 
 export function BasicsPanel() {
   const t = useT();
@@ -77,7 +77,7 @@ export function BasicsPanel() {
                 onClick={() => update({ theme: { ...settings.theme, preset: id } })}
                 className={`group flex flex-col gap-2.5 rounded-xl border p-3 text-start transition-[border-color,background-color] duration-150 ${
                   active
-                    ? "border-ink bg-elevated/90"
+                    ? "border-accent/60 bg-accent/10"
                     : "border-edge-soft/75 bg-canvas/50 hover:border-edge hover:bg-elevated/55"
                 }`}
               >
@@ -94,7 +94,7 @@ export function BasicsPanel() {
                     aria-hidden="true"
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                       active
-                        ? "border-ink bg-ink text-canvas"
+                        ? "border-accent bg-accent text-canvas"
                         : "border-edge-soft/75 bg-transparent text-transparent"
                     }`}
                   >
@@ -158,14 +158,14 @@ function ChoiceCard({
       onClick={onClick}
       className={`flex items-start gap-3 rounded-xl border p-4 text-start transition-[border-color,background-color] duration-150 ${
         active
-          ? "border-ink bg-elevated/90"
+          ? "border-accent/60 bg-accent/10"
           : "border-edge-soft/75 bg-canvas/50 hover:border-edge hover:bg-elevated/55"
       }`}
     >
       <span
         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
           active
-            ? "border-ink bg-ink text-canvas"
+            ? "border-accent/40 bg-accent/16 text-accent"
             : "border-edge-soft/75 bg-elevated/80 text-ink-muted"
         }`}
       >
@@ -213,7 +213,7 @@ function SignInRow({
             {t("Use one private VAYRA identity for the app. External services stay optional.")}
           </span>
         </div>
-        <span className="shrink-0 rounded-full border border-edge-soft/80 bg-elevated px-2.5 py-1 text-[11px] font-semibold tracking-wide text-ink">
+        <span className="shrink-0 rounded-full border border-accent/35 bg-accent/12 px-2.5 py-1 text-[11px] font-semibold tracking-wide text-accent">
           {t("Recommended")}
         </span>
         <ChevronRight
@@ -281,8 +281,10 @@ function LaunchRow({
       className="vayra-surface group flex w-full items-center gap-3.5 px-4.5 py-4 text-start transition-[border-color,background-color] duration-150 hover:border-edge hover:bg-elevated/85"
     >
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 transition-colors ${
-          highlight ? "bg-ink/12 text-ink" : "bg-elevated text-ink-muted group-hover:text-ink"
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
+          highlight
+            ? "border-accent/35 bg-accent/14 text-accent"
+            : "border-edge-soft/75 bg-elevated text-ink-muted group-hover:text-ink"
         }`}
       >
         {icon}
@@ -295,7 +297,7 @@ function LaunchRow({
         <span
           className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide ${
             highlight
-              ? "border-ink/25 bg-ink/12 text-ink"
+              ? "border-accent/35 bg-accent/14 text-accent"
               : "border-edge-soft/75 bg-canvas/70 text-ink-subtle"
           }`}
         >

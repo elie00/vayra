@@ -60,7 +60,7 @@ export function TmdbStep() {
       <div className="flex items-center gap-2.5">
         <div
           key={`pulse-${pulseKey}`}
-          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-edge bg-canvas px-4 transition-colors focus-within:border-ink-subtle ${
+          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-edge/70 bg-canvas/75 px-4 transition-colors focus-within:border-accent ${
             status === "ok" ? "animate-verified-pulse" : ""
           }`}
         >
@@ -92,10 +92,10 @@ export function TmdbStep() {
         <button
           onClick={validate}
           disabled={!draft.trim() || status === "checking" || status === "ok"}
-          className={`flex h-12 min-w-[112px] items-center justify-center gap-1.5 rounded-xl px-5 text-[14px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-300 ${
+          className={`flex h-12 min-w-[112px] items-center justify-center gap-1.5 rounded-xl px-5 text-[14px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-300 focus-visible:ring-2 focus-visible:ring-accent/60 ${
             status === "ok"
-              ? "bg-accent-soft text-accent"
-              : "bg-ink text-canvas hover:scale-[1.02] active:scale-[0.98] disabled:scale-100 disabled:opacity-50"
+              ? "border border-accent/35 bg-accent/16 text-accent"
+              : "bg-accent text-canvas hover:scale-[1.02] active:scale-[0.98] disabled:scale-100 disabled:opacity-50"
           } ${status === "ok" ? "animate-verified-button-pulse" : ""}`}
         >
           {status === "checking" ? (

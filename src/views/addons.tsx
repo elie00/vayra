@@ -397,15 +397,15 @@ export function AddonsView() {
                     onClick={() => setTab(tabId)}
                     className={`flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold transition-colors ${
                       active
-                        ? "bg-ink text-canvas"
+                        ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                         : "text-ink-muted hover:bg-elevated hover:text-ink"
                     }`}
                   >
-                    <Check size={14} strokeWidth={2.5} className={active ? "" : "text-accent"} />
+                    <Check size={14} strokeWidth={2.5} className="text-accent" />
                     <span>{t("Installed")}</span>
                     <span
                       className={`min-w-[1.4rem] rounded-md px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                        active ? "bg-canvas/15 text-canvas" : "bg-edge text-ink-muted"
+                        active ? "bg-accent/20 text-accent" : "bg-edge text-ink-muted"
                       }`}
                     >
                       {installedIds.size}
@@ -423,7 +423,7 @@ export function AddonsView() {
                   }}
                   className={`flex h-9 items-center rounded-lg px-4 text-[13px] font-semibold transition-colors ${
                     active
-                      ? "bg-ink text-canvas"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                       : "text-ink-muted hover:bg-elevated hover:text-ink"
                   }`}
                 >
@@ -453,7 +453,7 @@ export function AddonsView() {
               onClick={() => setUrlBarOpen((v) => !v)}
               className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-medium transition-colors ${
                 urlBarOpen
-                  ? "border-ink bg-ink/10 text-ink"
+                  ? "border-accent/50 bg-accent/14 text-ink"
                   : "border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:text-ink"
               }`}
             >
@@ -473,13 +473,13 @@ export function AddonsView() {
               title={settings.showAdultAddons ? t("Hide adult addons") : t("Show adult addons")}
               className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                 settings.showAdultAddons
-                  ? "border-ink bg-ink/10 text-ink"
+                  ? "border-accent/50 bg-accent/14 text-ink"
                   : "border-edge-soft/75 bg-surface/80 text-ink-subtle hover:border-edge hover:text-ink-muted"
               }`}
             >
               <span
                 className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
-                  settings.showAdultAddons ? "border-ink bg-ink" : "border-edge"
+                  settings.showAdultAddons ? "border-accent bg-accent" : "border-edge"
                 }`}
               >
                 {settings.showAdultAddons && (
@@ -526,7 +526,7 @@ export function AddonsView() {
                   onClick={() => setCategoryFilter(null)}
                   className={`flex h-9 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold transition-colors ${
                     categoryFilter == null
-                      ? "bg-ink text-canvas"
+                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                       : "border border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
                   }`}
                 >
@@ -542,7 +542,7 @@ export function AddonsView() {
                       onClick={() => setCategoryFilter(c.slug)}
                       className={`flex h-9 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold transition-colors ${
                         active
-                          ? "bg-ink text-canvas"
+                          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                           : "border border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
                       }`}
                     >
@@ -563,11 +563,11 @@ export function AddonsView() {
                         title={t(m.sub)}
                         className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition-colors ${
                           active
-                            ? "bg-ink text-canvas"
+                            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                             : "text-ink-muted hover:bg-elevated hover:text-ink"
                         }`}
                       >
-                        <m.Icon size={12.5} strokeWidth={2.4} className={active ? "" : "text-accent"} />
+                        <m.Icon size={12.5} strokeWidth={2.4} className="text-accent" />
                         {t(m.label)}
                       </button>
                     );

@@ -1,6 +1,6 @@
 import { Github } from "lucide-react";
 import { LanguagePreferencesSummary } from "./language-panel/preferences-summary";
-import { hasNativeDesktopUx } from "@/lib/platform";
+import { hasNativeDesktopUx, isMobileTauri, isWeb } from "@/lib/platform";
 import { useState } from "react";
 import { Dropdown, type DropdownOption } from "@/components/dropdown";
 import { useSettings } from "@/lib/settings";
@@ -51,6 +51,20 @@ export function LanguagePanel() {
         value={settings.preferredSubLangs}
         onChange={(langs) => update({ preferredSubLangs: langs })}
       />
+      <ToggleRow
+        label={t("Only show preferred subtitle languages")}
+        sub={t("Hides other languages in subtitle menus and pickers across VAYRA. Your active track, local files and Off always stay available.")}
+        value={settings.filterSubtitlesToPreferredLangs}
+        onChange={(v) => update({ filterSubtitlesToPreferredLangs: v })}
+      />
+      {!isMobileTauri() && !isWeb() && (
+        <ToggleRow
+          label={t("Auto-sync external subtitles")}
+          sub={t("Automatically aligns downloaded subtitles to the video's audio on desktop. You can also run Auto-Sync manually from the player's subtitle menu.")}
+          value={settings.subtitleAutoSync}
+          onChange={(v) => update({ subtitleAutoSync: v })}
+        />
+      )}
       <ToggleRow
         label={t("Start with subtitles off")}
         sub={t("VAYRA still finds and loads subtitles so they're one click away in the player, it just won't turn them on automatically.")}

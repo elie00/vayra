@@ -39,14 +39,14 @@ export function AskHarbor() {
           onChange={(e) => setText(e.target.value)}
           placeholder={t("Describe what you feel like watching…")}
           aria-label={t("Describe what you feel like watching…")}
-          className="h-11 flex-1 rounded-xl border border-edge-soft/75 bg-canvas/75 px-4 text-[14.5px] text-ink placeholder:text-ink-subtle transition-colors focus:border-edge focus:outline-none"
+          className="h-11 flex-1 rounded-xl border border-edge/70 bg-canvas/75 px-4 text-[14.5px] text-ink placeholder:text-ink-subtle transition-colors focus:border-accent focus:outline-none"
           spellCheck={false}
           autoComplete="off"
         />
         <button
           type="submit"
           disabled={!text.trim()}
-          className="mac-primary-button h-11 shrink-0 px-4.5 disabled:opacity-40"
+          className="mac-primary-button h-11 shrink-0 px-4.5 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40"
         >
           {t("Ask")}
           <CornerDownLeft size={14} />

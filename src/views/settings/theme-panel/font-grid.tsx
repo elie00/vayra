@@ -26,13 +26,13 @@ export function FontGrid({
             aria-pressed={active}
             onClick={() => onPickPair(p.id)}
             className={`flex flex-col gap-3 rounded-2xl border p-5 text-start transition-colors ${
-              active ? "border-ink bg-elevated/40" : "border-edge-soft bg-elevated/15 hover:border-edge"
+              active ? "border-accent/60 bg-accent/10" : "border-edge-soft bg-elevated/15 hover:border-edge"
             }`}
           >
             <div className="flex items-center justify-between">
               <span className="text-[13.5px] font-semibold text-ink">{t(p.name)}</span>
               {active && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-canvas">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-canvas">
                   <Check size={12} strokeWidth={3} />
                 </span>
               )}

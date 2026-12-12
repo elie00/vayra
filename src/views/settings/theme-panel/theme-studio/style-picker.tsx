@@ -142,7 +142,7 @@ function Swatch({ kind, variant, active }: { kind: "card" | "button"; variant: s
           style={{
             background:
               "linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0) 55%), var(--color-accent)",
-            color: "#fff",
+            color: "var(--color-canvas)",
             boxShadow:
               "inset 0 1px 0 rgba(255,255,255,0.5), 0 6px 18px -6px rgba(0,0,0,0.45)",
           }}
@@ -173,7 +173,7 @@ function Swatch({ kind, variant, active }: { kind: "card" | "button"; variant: s
     <div className="flex aspect-[5/3] w-full items-center justify-center">
       <div
         className="rounded-full px-4 py-2 text-[12px] font-semibold"
-        style={{ background: "var(--color-accent)", color: "#fff" }}
+        style={{ background: "var(--color-accent)", color: "var(--color-canvas)" }}
       >
         {t("Button")}
       </div>

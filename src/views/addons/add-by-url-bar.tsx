@@ -36,7 +36,7 @@ export function AddByUrlBar({
     <div className="flex min-w-0 items-center gap-2">
       <div
         className={`flex ${heightClass} min-w-0 flex-1 items-center gap-3 ${radius} border bg-elevated/40 px-4 transition-colors ${
-          focused ? "border-ink-subtle" : "border-edge-soft/70"
+          focused ? "border-accent/70" : "border-edge-soft/70"
         }`}
       >
         <Link size={compact ? 14 : 18} strokeWidth={2} className="shrink-0 text-ink-subtle" />

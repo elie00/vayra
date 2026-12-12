@@ -454,7 +454,7 @@ export function ContextMenu() {
       ref={ref}
       role="menu"
       style={{ left, top, width: MENU_WIDTH }}
-      className="fixed z-[145] flex flex-col rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
+      className="fixed z-[145] flex flex-col rounded-xl border border-edge/70 bg-elevated/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl animate-popover-in"
     >
       {items}
     </div>
@@ -531,12 +531,12 @@ function Item({
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-start text-[13px] transition-colors ${
+      className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-start text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         disabled
           ? "cursor-not-allowed text-ink-subtle/55"
           : accent
-            ? "text-accent hover:bg-raised"
-            : "text-ink hover:bg-raised"
+            ? "text-accent hover:bg-accent/14"
+            : "text-ink hover:bg-accent/12"
       }`}
     >
       <span
@@ -556,5 +556,5 @@ function Item({
 }
 
 function Separator() {
-  return <span aria-hidden className="my-1 h-px bg-edge-soft/60" />;
+  return <span aria-hidden className="my-1 h-px bg-edge/70" />;
 }

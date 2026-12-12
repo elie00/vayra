@@ -18,9 +18,9 @@ function AiResultRow({ result, onClose, index }: { result: AiResult; onClose: ()
         onClose();
       }}
       style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
-      className="group animate-ai-reveal flex min-w-0 items-center gap-4 rounded-2xl border border-transparent px-3 py-2.5 text-start transition-colors hover:border-edge-soft hover:bg-elevated/50 active:scale-[0.997]"
+      className="group animate-ai-reveal flex min-w-0 items-center gap-4 rounded-2xl border border-transparent px-3 py-2.5 text-start transition-colors hover:border-edge/70 hover:bg-elevated/60 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.997]"
     >
-      <div className="h-[96px] w-[64px] shrink-0 overflow-hidden rounded-xl shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)] ring-1 ring-edge-soft">
+      <div className="h-[96px] w-[64px] shrink-0 overflow-hidden rounded-xl shadow-[0_6px_16px_-8px_rgba(0,0,0,0.55)] ring-1 ring-edge/70">
         <ResultPoster id={meta.id} poster={meta.poster} className="block h-full w-full" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">

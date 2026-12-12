@@ -167,7 +167,9 @@ function BetaCard({
           onClick={onActivate}
           disabled={active}
           className={`h-10 rounded-xl text-[13px] font-semibold transition-opacity ${
-            active ? "bg-elevated/70 text-ink ring-1 ring-edge" : "bg-ink text-canvas hover:opacity-90"
+            active
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+              : "bg-ink text-canvas hover:opacity-90"
           }`}
         >
           {active ? t("Active") : t("Apply")}

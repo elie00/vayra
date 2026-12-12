@@ -905,14 +905,14 @@ function HomeModePicker({ value, onChange }: { value: "harbor" | "classic"; onCh
             key={opt.id}
             onClick={() => onChange(opt.id)}
             className={`group relative h-[180px] overflow-hidden rounded-2xl border bg-canvas text-start transition-[background-color,border-color,color,opacity,box-shadow] ${
-              selected ? "border-ink shadow-[0_0_0_3px_rgba(255,255,255,0.04)]" : "border-edge-soft hover:border-edge"
+              selected ? "border-accent/70 ring-1 ring-accent/35" : "border-edge-soft hover:border-edge"
             }`}
           >
             <img src={opt.img} alt="" aria-hidden draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top" />
             <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-canvas/95 via-canvas/45 to-transparent" />
             <div aria-hidden className={`pointer-events-none absolute inset-0 bg-canvas/82 transition-opacity duration-300 ease-out ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
-            <span className={`absolute end-3 top-3 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-canvas/85 transition-colors ${selected ? "border-ink" : "border-edge"}`}>
-              {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+            <span className={`absolute end-3 top-3 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-canvas/85 transition-colors ${selected ? "border-accent" : "border-edge"}`}>
+              {selected && <span className="h-2.5 w-2.5 rounded-full bg-accent" />}
             </span>
             <span className={`absolute bottom-4 start-5 z-10 text-[14.5px] font-semibold tracking-tight text-ink drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] transition-opacity duration-300 ${selected ? "opacity-0" : "opacity-100 group-hover:opacity-0"}`}>
               {opt.label}
@@ -1007,7 +1007,7 @@ function PlacementPicker({
             key={opt.id}
             onClick={() => onChange(opt.id)}
             className={`group flex flex-col gap-2.5 rounded-2xl border bg-canvas/40 p-3 text-start transition-[background-color,border-color,color,opacity,box-shadow] ${
-              selected ? "border-ink shadow-[0_0_0_3px_rgba(255,255,255,0.04)]" : "border-edge-soft hover:border-edge"
+              selected ? "border-accent/60 bg-accent/10" : "border-edge-soft hover:border-edge"
             }`}
           >
             <div className="mx-auto w-[68%]">
@@ -1026,8 +1026,8 @@ function PlacementPicker({
                 <span className="text-[13px] font-semibold text-ink">{opt.label}</span>
                 <span className="text-[11px] text-ink-subtle">{opt.sub}</span>
               </div>
-              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${selected ? "border-ink" : "border-edge"}`}>
-                {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${selected ? "border-accent" : "border-edge"}`}>
+                {selected && <span className="h-2.5 w-2.5 rounded-full bg-accent" />}
               </span>
             </div>
           </ChoiceButton>

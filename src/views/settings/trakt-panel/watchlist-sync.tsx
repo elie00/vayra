@@ -171,7 +171,7 @@ export function WatchlistSync() {
         <div
           className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px] ${
             phase.tone === "ok"
-              ? "border-emerald-400/30 bg-emerald-400/8 text-emerald-200"
+              ? "border-success/35 bg-success/10 text-success"
               : "border-info/30 bg-info/8 text-info"
           }`}
         >

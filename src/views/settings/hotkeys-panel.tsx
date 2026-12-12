@@ -216,7 +216,7 @@ function SeekStepPicker({
               onClick={() => onChange(seconds)}
               className={`h-7 min-w-0 rounded-[6px] px-1 font-mono text-[11.5px] font-bold tabular-nums transition-colors ${
                 selected
-                  ? "bg-ink text-canvas shadow-sm"
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                   : "text-ink-muted hover:bg-raised hover:text-ink"
               }`}
             >
@@ -326,7 +326,7 @@ function HotkeyRow({
           <button
             onClick={onStartCapture}
             aria-label={`${t(def.label)} (${shown})`}
-            className="flex h-8 min-w-[88px] items-center justify-center rounded-lg border border-edge bg-elevated px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-ink hover:bg-raised"
+            className="flex h-8 min-w-[88px] items-center justify-center rounded-lg border border-edge bg-elevated px-3 text-[12.5px] font-semibold text-ink transition-colors hover:border-accent/60 hover:bg-raised"
           >
             {shown}
           </button>

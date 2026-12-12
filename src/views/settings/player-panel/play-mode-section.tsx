@@ -130,7 +130,7 @@ export function PlayModePanel() {
                     aria-pressed={settings.playerVolumeHudPosition === p.id}
                     className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition-colors ${
                       settings.playerVolumeHudPosition === p.id
-                        ? "bg-ink text-canvas"
+                        ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                         : "bg-elevated/50 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-elevated hover:text-ink"
                     }`}
                   >

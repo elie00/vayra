@@ -43,7 +43,7 @@ export function WebhookField({
           placeholder={placeholder}
           spellCheck={false}
           autoComplete="off"
-          className="h-10 flex-1 rounded-lg border border-edge bg-canvas px-3 font-mono text-[12px] text-ink outline-none transition-colors focus:border-ink-subtle"
+          className="h-10 flex-1 rounded-lg border border-edge/70 bg-canvas px-3 font-mono text-[12px] text-ink outline-none transition-colors focus:border-accent"
         />
         <button
           onClick={onTest}
@@ -54,7 +54,7 @@ export function WebhookField({
           {t("Send test")}
         </button>
       </div>
-      <div className="rounded-lg bg-canvas/60 p-3 text-[12px] leading-relaxed text-ink-muted">
+      <div className="rounded-lg border border-edge/70 bg-elevated/60 p-3 text-[12px] leading-relaxed text-ink-muted">
         {help}
       </div>
     </div>
@@ -66,9 +66,9 @@ export function StatusBadge({ status }: { status: FieldStatus }) {
   if (status.state === "idle") return null;
   const palette =
     status.state === "ok"
-      ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-100"
+      ? "border-success/40 bg-success/12 text-success"
       : status.state === "error"
-        ? "border-rose-300/40 bg-rose-400/15 text-rose-100"
+        ? "border-danger/40 bg-danger/12 text-danger"
         : "border-edge bg-elevated/40 text-ink-muted";
   return (
     <span

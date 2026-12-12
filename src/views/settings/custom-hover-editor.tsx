@@ -114,7 +114,7 @@ export function CustomHoverEditor({
             value={draft.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder={t("Style name")}
-            className="mb-4 h-10 w-full rounded-lg border border-edge-soft bg-canvas px-3 text-[14px] text-ink outline-none focus:border-ink-subtle"
+            className="mb-4 h-10 w-full rounded-lg border border-edge/70 bg-canvas px-3 text-[14px] text-ink outline-none focus:border-accent"
           />
 
           <div className="flex flex-col gap-3.5">
@@ -148,7 +148,7 @@ export function CustomHoverEditor({
               spellCheck={false}
               rows={5}
               placeholder={".group:hover .harbor-custom-hover img { transform: rotate(2deg) scale(1.08); }"}
-              className="mt-1 w-full rounded-lg border border-edge-soft bg-canvas p-2.5 font-mono text-[11.5px] leading-relaxed text-ink outline-none focus:border-ink-subtle [scrollbar-width:thin]"
+              className="mt-1 w-full rounded-lg border border-edge/70 bg-canvas p-2.5 font-mono text-[11.5px] leading-relaxed text-ink outline-none focus:border-accent [scrollbar-width:thin]"
             />
           </div>
 
@@ -225,7 +225,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
     <button type="button" onClick={() => onChange(!value)} className="flex items-center justify-between text-start">
       <span className="text-[13px] text-ink">{label}</span>
       <span className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${value ? "bg-accent" : "bg-edge"}`}>
-        <span className={`h-4 w-4 rounded-full bg-white transition-transform ${value ? "translate-x-4" : ""}`} />
+        <span className={`h-4 w-4 rounded-full bg-canvas transition-transform ${value ? "translate-x-4" : ""}`} />
       </span>
     </button>
   );
@@ -252,8 +252,8 @@ function Segmented({
             key={o.v}
             type="button"
             onClick={() => onChange(o.v)}
-            className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
-              value === o.v ? "bg-elevated text-ink shadow-sm" : "text-ink-subtle hover:text-ink"
+            className={`rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              value === o.v ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35" : "text-ink-subtle hover:text-ink"
             }`}
           >
             {o.label}

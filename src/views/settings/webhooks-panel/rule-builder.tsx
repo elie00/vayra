@@ -198,7 +198,7 @@ export function RuleBuilder({
               >
                 <span
                   className={`relative block h-5 w-9 rounded-full transition-colors ${
-                    r.enabled ? "bg-ink" : "bg-edge"
+                    r.enabled ? "bg-accent" : "bg-edge"
                   }`}
                 >
                   <span
@@ -299,7 +299,7 @@ function RuleEditor({
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             placeholder={t(EVENT_LABELS[draft.trigger.event])}
             maxLength={80}
-            className="h-11 w-full rounded-xl border border-edge bg-canvas px-3.5 text-[13px] text-ink placeholder:text-ink-subtle outline-none focus:border-ink"
+            className="h-11 w-full rounded-xl border border-edge bg-canvas px-3.5 text-[13px] text-ink placeholder:text-ink-subtle outline-none focus:border-accent"
           />
         </Field>
 
@@ -307,7 +307,7 @@ function RuleEditor({
           <select
             value={draft.trigger.event}
             onChange={(e) => setEvent(e.target.value as WebhookTrigger["event"])}
-            className="h-11 w-full rounded-xl border border-edge bg-canvas px-3 text-[13px] text-ink outline-none focus:border-ink"
+            className="h-11 w-full rounded-xl border border-edge bg-canvas px-3 text-[13px] text-ink outline-none focus:border-accent"
           >
             {EVENT_ORDER.map((ev) => (
               <option key={ev} value={ev}>
@@ -414,7 +414,7 @@ function RuleEditor({
                   const t = draft.trigger as Extract<WebhookTrigger, { event: "liveTvEvent" }>;
                   setDraft({ ...draft, trigger: { ...t, leadMinutes: Number(e.target.value) } });
                 }}
-                className="h-9 flex-1 rounded-lg border border-edge bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-ink"
+                className="h-9 flex-1 rounded-lg border border-edge bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-accent"
               >
                 {[5, 10, 15, 30, 60, 120].map((m) => (
                   <option key={m} value={m}>
@@ -535,7 +535,7 @@ function SubSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 flex-1 rounded-lg border border-edge bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-ink"
+        className="h-9 flex-1 rounded-lg border border-edge bg-canvas px-3 text-[12.5px] text-ink outline-none focus:border-accent"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -600,7 +600,7 @@ function ChannelToggle({
         disabled
           ? "cursor-not-allowed border-edge-soft/40 text-ink-subtle opacity-60"
           : on
-            ? "border-ink bg-ink text-canvas"
+            ? "border-accent/45 bg-accent/16 text-ink"
             : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
       }`}
       title={disabled ? t("Configure URL above first") : undefined}

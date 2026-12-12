@@ -352,7 +352,7 @@ function CommunityRow({
             </span>
           )}
           {showNew && (
-            <span className="inline-flex h-5 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 ring-1 ring-emerald-500/30">
+            <span className="inline-flex h-5 items-center gap-1 rounded-full bg-accent/14 px-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-accent ring-1 ring-inset ring-accent/30">
               <Sparkles size={9} strokeWidth={2.6} />
               {t("New")}
             </span>

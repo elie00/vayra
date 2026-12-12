@@ -137,7 +137,7 @@ function Step({
     <div className="flex gap-3.5 rounded-xl border border-edge-soft bg-canvas/40 p-4">
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
-          ok ? "bg-emerald-500/15 text-emerald-400" : "bg-raised text-ink-muted"
+          ok ? "bg-success/15 text-success" : "bg-raised text-ink-muted"
         }`}
       >
         {ok ? <Check size={14} strokeWidth={2.8} /> : n}
@@ -155,7 +155,7 @@ function LinkButton({ label, url }: { label: string; url: string }) {
     <button
       type="button"
       onClick={() => openUrl(url)}
-      className="inline-flex items-center gap-1.5 self-start rounded-lg border border-edge bg-elevated/60 px-3 py-1.5 text-[11.5px] font-semibold text-ink transition-colors hover:border-ink"
+      className="inline-flex items-center gap-1.5 self-start rounded-lg border border-edge bg-elevated/60 px-3 py-1.5 text-[11.5px] font-semibold text-ink transition-colors hover:border-accent/60"
     >
       {label}
       <ExternalLink size={11} strokeWidth={2.2} />

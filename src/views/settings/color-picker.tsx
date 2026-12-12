@@ -153,7 +153,7 @@ export function ColorPopoverTrigger({
         onClick={() => setOpen((v) => !v)}
         className={`flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
           open || highlighted
-            ? "border-ink text-ink"
+            ? "border-accent text-ink"
             : "border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
         }`}
       >
@@ -327,7 +327,7 @@ function CustomColorPanel({
             setHexDraft(v);
             if (/^#[0-9a-f]{6}$/i.test(v)) onChange(v.toLowerCase());
           }}
-          className="h-8 w-24 rounded-md border border-edge-soft bg-canvas px-2 font-mono text-[12px] text-ink outline-none focus:border-ink"
+          className="h-8 w-24 rounded-md border border-edge-soft bg-canvas px-2 font-mono text-[12px] text-ink outline-none focus:border-accent"
         />
         <span className="text-[11px] text-ink-subtle">{t("click swatch or drag")}</span>
       </div>

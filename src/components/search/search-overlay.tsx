@@ -154,7 +154,7 @@ export function SearchOverlay() {
       <div className="relative mx-auto flex h-full w-full max-w-[1040px] flex-col px-6 py-6 sm:px-10 sm:py-9">
         <div
           data-search-field=""
-          className="modal-panel flex shrink-0 items-center gap-3.5 rounded-2xl border border-edge-soft/85 bg-surface/92 px-5 shadow-[0_28px_80px_-28px_rgba(0,0,0,0.85),0_1px_0_0_rgba(255,255,255,0.04)_inset] backdrop-blur-2xl"
+          className="modal-panel flex shrink-0 items-center gap-3.5 rounded-2xl border border-edge/70 bg-elevated/92 px-5 shadow-[0_28px_80px_-28px_rgba(0,0,0,0.85),0_1px_0_0_rgba(255,255,255,0.04)_inset] backdrop-blur-2xl"
         >
           <Search size={20} className="shrink-0 text-ink-muted" strokeWidth={1.9} />
           <input
@@ -194,7 +194,7 @@ export function SearchOverlay() {
             spellCheck={false}
             autoComplete="off"
           />
-          {status === "loading" && <Loader2 aria-hidden="true" size={17} className="shrink-0 animate-spin text-ink-subtle" />}
+          {status === "loading" && <Loader2 aria-hidden="true" size={17} className="shrink-0 animate-spin text-accent" />}
           {!directInput && <WebSearchButton />}
           {query && (
             <button
@@ -204,7 +204,7 @@ export function SearchOverlay() {
                 clear();
                 inputRef.current?.focus();
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <X size={17} strokeWidth={2.1} />
             </button>
@@ -216,7 +216,7 @@ export function SearchOverlay() {
           {!trimmed && <EmptyState onClose={close} onOpenGuide={() => setGuideOpen(true)} />}
 
           {trimmed && !directInput && status === "error" && (
-            <div className="vayra-surface mb-6 flex flex-wrap items-center gap-3 p-4">
+            <div className="vayra-surface mb-6 flex flex-wrap items-center gap-3 border-edge/70 p-4">
               <p role="alert" className="min-w-0 flex-1 text-[13.5px] text-ink-muted">
                 {t(hasResults
                   ? "Some search sources are unavailable. Available results are shown below."
@@ -224,7 +224,7 @@ export function SearchOverlay() {
                     ? "Search could not be completed. Check your connection and try again."
                     : "Some sources did not respond, so a match may be missing.")}
               </p>
-              <button type="button" className="mac-secondary-button" onClick={() => { retry(); inputRef.current?.focus(); }}>
+              <button type="button" className="mac-secondary-button focus-visible:ring-2 focus-visible:ring-accent/60" onClick={() => { retry(); inputRef.current?.focus(); }}>
                 {t("Retry search")}
               </button>
             </div>
@@ -232,7 +232,7 @@ export function SearchOverlay() {
 
           {trimmed && !directInput && (status === "typing" || status === "loading") && (
             <p role="status" className="mb-5 flex items-center gap-2 text-[13px] text-ink-muted">
-              <Loader2 aria-hidden="true" size={16} className="animate-spin text-ink-subtle" />
+              <Loader2 aria-hidden="true" size={16} className="animate-spin text-accent" />
               {t(hasResults ? "Searching other sources…" : "Looking…")}
             </p>
           )}
@@ -263,7 +263,7 @@ export function SearchOverlay() {
             <button
               type="button"
               onClick={onIntent}
-              className="mb-5 flex min-h-14 w-full items-center gap-3.5 rounded-2xl border border-accent/35 bg-accent/[0.08] px-5 py-3 text-start transition-[background-color,border-color] duration-150 hover:border-accent/55 hover:bg-accent/[0.13]"
+              className="mb-5 flex min-h-14 w-full items-center gap-3.5 rounded-2xl border border-accent/35 bg-accent/14 px-5 py-3 text-start transition-[background-color,border-color] duration-150 hover:border-accent/55 hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/18 text-accent">
                 {results.intent.kind === "year" ? (
@@ -333,15 +333,15 @@ function Hint({ showNav }: { showNav: boolean }) {
     <span className="hidden shrink-0 items-center gap-1.5 text-[10.5px] font-medium uppercase tracking-[0.14em] text-ink-subtle sm:flex">
       {showNav && (
         <>
-          <kbd className="rounded-md border border-edge-soft/80 bg-canvas/70 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+          <kbd className="rounded-md border border-edge/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
             ↑↓
           </kbd>
-          <kbd className="rounded-md border border-edge-soft/80 bg-canvas/70 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+          <kbd className="rounded-md border border-edge/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
             ↵
           </kbd>
         </>
       )}
-      <kbd className="rounded-md border border-edge-soft/80 bg-canvas/70 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+      <kbd className="rounded-md border border-edge/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
         Esc
       </kbd>
     </span>

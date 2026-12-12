@@ -6,7 +6,7 @@ export function MobileNotice() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-7 bg-canvas px-8 text-center">
       <div className="flex items-center gap-3 text-ink">
-        <HarborMark className="h-9 w-9" />
+        <HarborMark className="h-9 w-9 text-accent" />
         <span className="font-display text-[36px] font-semibold leading-none tracking-tight">
           VAYRA
         </span>
@@ -28,7 +28,7 @@ export function MobileNotice() {
         href="https://github.com/elie00/vayra"
         target="_blank"
         rel="noreferrer"
-        className="flex h-11 items-center justify-center rounded-full bg-elevated px-6 text-[14px] font-semibold text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
+        className="flex h-11 items-center justify-center rounded-full border border-edge/70 bg-elevated/90 px-6 text-[14px] font-semibold text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {t("Build from source")}
       </a>

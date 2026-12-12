@@ -83,7 +83,7 @@ export function CommunityDetail({
                 onClick={download}
                 disabled={downloading || done}
                 className={`flex h-11 items-center gap-2 rounded-xl px-5 text-[14px] font-semibold transition-colors disabled:opacity-90 ${
-                  done ? "bg-emerald-400 text-black" : "bg-ink text-canvas hover:opacity-90"
+                  done ? "bg-accent text-canvas" : "bg-ink text-canvas hover:opacity-90"
                 }`}
               >
                 {downloading ? <Loader2 size={16} className="animate-spin" /> : done ? <Check key="done" size={16} className="harbor-pop" /> : <Download size={16} />}

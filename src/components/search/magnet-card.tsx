@@ -23,7 +23,7 @@ export function MagnetCard({ raw, onClose }: { raw: string; onClose: () => void 
 
   if (!parsed) {
     return (
-      <div className="flex items-center gap-3 rounded-2xl border border-edge-soft bg-elevated/60 px-5 py-4">
+      <div className="flex items-center gap-3 rounded-2xl border border-edge/70 bg-elevated/65 px-5 py-4">
         <AlertCircle size={22} className="shrink-0 text-ink-subtle" />
         <span className="text-[14px] text-ink-muted">
           {t("That does not look like a valid magnet link or infohash.")}
@@ -71,7 +71,7 @@ export function MagnetCard({ raw, onClose }: { raw: string; onClose: () => void 
 
   if (mode === "picking") {
     return (
-      <div className="flex flex-col gap-1.5 rounded-2xl border border-edge-soft bg-elevated/60 p-3">
+      <div className="flex flex-col gap-1.5 rounded-2xl border border-edge/70 bg-elevated/65 p-3">
         <div className="flex items-center gap-2 px-2 pb-1.5 pt-1">
           <FileVideo size={18} className="text-accent" />
           <span className="text-[12.5px] font-semibold uppercase tracking-[0.16em] text-ink-muted">
@@ -83,7 +83,7 @@ export function MagnetCard({ raw, onClose }: { raw: string; onClose: () => void 
             key={f.idx}
             type="button"
             onClick={() => startPlay(f.idx, f.name)}
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-canvas/60"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-accent/12 focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Play size={18} className="shrink-0 text-ink-muted" />
             <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{f.name}</span>

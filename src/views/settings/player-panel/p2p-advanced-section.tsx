@@ -253,7 +253,7 @@ export function P2PAdvancedSection() {
             className="flex h-10 items-center gap-2 rounded-lg border border-edge-soft px-4 text-[13px] font-semibold text-ink-muted transition-colors hover:border-edge hover:text-ink"
           >
             {copied ? (
-              <Check size={14} strokeWidth={2.6} className="text-emerald-400" />
+              <Check size={14} strokeWidth={2.6} className="text-success" />
             ) : (
               <ClipboardCopy size={14} strokeWidth={2.2} />
             )}

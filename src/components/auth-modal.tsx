@@ -94,7 +94,7 @@ function VayraEmailModal({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="vayra-auth-title"
         onSubmit={submit}
-        className="animate-modal-in relative z-10 my-auto flex w-[min(92vw,420px)] flex-col gap-5 overscroll-contain rounded-2xl border border-edge-soft bg-elevated p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 my-auto flex w-[min(92vw,420px)] flex-col gap-5 overscroll-contain rounded-2xl border border-edge/70 bg-elevated/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
       >
         <div className="flex flex-col items-center gap-2">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
@@ -144,7 +144,7 @@ function VayraEmailModal({ onClose }: { onClose: () => void }) {
                 spellCheck={false}
                 aria-label={t("6-digit sign-in code")}
                 placeholder="000000"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-edge bg-canvas px-3 text-center font-mono text-[18px] tracking-[0.22em] text-ink outline-none focus:border-accent"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-edge/70 bg-canvas/75 px-3 text-center font-mono text-[18px] tracking-[0.22em] text-ink outline-none focus:border-accent"
               />
               <button
                 type="button"
@@ -178,11 +178,11 @@ function VayraEmailModal({ onClose }: { onClose: () => void }) {
                   onClick={continueWithGoogle}
                 />
                 <div className="flex items-center gap-3">
-                  <span className="h-px flex-1 bg-edge-soft" />
+                  <span className="h-px flex-1 bg-edge/70" />
                   <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-subtle">
                     {t("or continue with email")}
                   </span>
-                  <span className="h-px flex-1 bg-edge-soft" />
+                  <span className="h-px flex-1 bg-edge/70" />
                 </div>
               </>
             )}
@@ -264,7 +264,7 @@ export function StremioAuthModal({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="auth-modal-title"
         onSubmit={submit}
-        className="animate-modal-in relative z-10 my-auto flex w-[min(92vw,400px)] flex-col gap-5 overscroll-contain rounded-2xl border border-edge-soft bg-elevated p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 my-auto flex w-[min(92vw,400px)] flex-col gap-5 overscroll-contain rounded-2xl border border-edge/70 bg-elevated/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
       >
         <div className="flex flex-col items-center gap-2">
           <h2 id="auth-modal-title" className="text-balance text-center font-display text-[22px] font-medium tracking-tight text-ink">
@@ -278,11 +278,11 @@ export function StremioAuthModal({ onClose }: { onClose: () => void }) {
         <StremioWebButton onDone={onClose} disabled={busy} />
 
         <div className="flex items-center gap-3">
-          <span className="h-px flex-1 bg-edge-soft" />
+          <span className="h-px flex-1 bg-edge/70" />
           <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-subtle">
             {t("or use email")}
           </span>
-          <span className="h-px flex-1 bg-edge-soft" />
+          <span className="h-px flex-1 bg-edge/70" />
         </div>
 
         {keyMode ? (
@@ -339,7 +339,7 @@ export function StremioAuthModal({ onClose }: { onClose: () => void }) {
         >
           <span
             className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
-              remember ? "border-ink bg-ink" : "border-edge"
+              remember ? "border-accent bg-accent" : "border-edge"
             }`}
           >
             {remember && <Check size={11} strokeWidth={3} className="text-canvas" />}
@@ -357,7 +357,7 @@ export function StremioAuthModal({ onClose }: { onClose: () => void }) {
         <button
           type="submit"
           disabled={busy || (keyMode ? !sessionKey.trim() : !email || !password)}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge bg-elevated text-[14px] font-semibold text-ink transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge/70 bg-surface/80 text-[14px] font-semibold text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? (
             <>
@@ -426,7 +426,7 @@ function Field({
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
           autoComplete={isPassword ? "current-password" : "email"}
-          className={`h-11 w-full rounded-xl border border-edge bg-canvas px-3.5 text-[14px] text-ink outline-none transition-colors focus:border-ink disabled:opacity-50 ${
+          className={`h-11 w-full rounded-xl border border-edge/70 bg-canvas/75 px-3.5 text-[14px] text-ink outline-none transition-colors focus:border-accent disabled:opacity-50 ${
             isPassword ? "pe-11" : ""
           }`}
         />

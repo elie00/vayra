@@ -206,14 +206,14 @@ function SourceToggle({
         disabled
           ? "cursor-not-allowed border-edge-soft/50 bg-canvas/20 opacity-70"
           : effective
-            ? "border-ink/40 bg-elevated/40"
+            ? "border-accent/55 bg-accent/10"
             : "border-edge-soft hover:border-edge"
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-            effective ? "bg-ink text-canvas" : "bg-canvas/60 text-ink-muted"
+            effective ? "bg-accent/18 text-accent ring-1 ring-inset ring-accent/35" : "bg-canvas/60 text-ink-muted"
           }`}
         >
           {source.icon()}
@@ -228,7 +228,7 @@ function SourceToggle({
       <span
         aria-hidden
         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-          effective ? "bg-ink" : "bg-edge"
+          effective ? "bg-accent" : "bg-edge"
         }`}
       >
         <span
@@ -257,7 +257,9 @@ function ChipToggle({
       aria-checked={on}
       onClick={() => onToggle(!on)}
       className={`rounded-full px-4 py-1.5 text-[12.5px] font-semibold transition-colors ${
-        on ? "bg-ink text-canvas" : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
+        on
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
       }`}
     >
       {t(label)}

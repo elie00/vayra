@@ -154,7 +154,7 @@ export function KeyField({
           {headerExtra}
           {!headerExtra && value.length > 0 && !showSave && (
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-accent transition-colors">
-              <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_6px_rgba(0,200,140,0.5)]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" />
               {saved ? t("Saved") : t("Active")}
             </span>
           )}
@@ -163,7 +163,7 @@ export function KeyField({
       <div
         className={`flex h-14 items-center gap-3 rounded-2xl border bg-elevated px-4 transition-[background-color,border-color,color,opacity,box-shadow] ${
           focused
-            ? "border-ink shadow-[0_0_0_3px_rgba(255,255,255,0.04)]"
+            ? "border-accent/70 shadow-[0_0_0_3px_var(--color-accent-soft)]"
             : "border-edge hover:border-edge"
         }`}
       >
@@ -368,11 +368,11 @@ export function ToggleRow({
         <span
           aria-hidden
           className={`relative h-6 w-10 rounded-full transition-colors ${
-            effective ? "bg-ink" : "bg-edge"
+            effective ? "bg-accent" : "bg-edge"
           }`}
         >
           <span
-            className={`absolute start-[2px] top-0.5 h-5 w-5 rounded-full bg-canvas transition-transform ${
+            className={`absolute start-[2px] top-0.5 h-5 w-5 rounded-full bg-canvas shadow-[0_1px_2px_rgba(0,0,0,0.28)] transition-transform ${
               effective ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
             }`}
           />
@@ -411,7 +411,7 @@ export function Segmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={`rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition-[background-color,color] duration-150 ${
             value === o.value
-              ? "bg-ink text-canvas font-semibold shadow-sm"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
               : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
           }`}
         >
@@ -454,11 +454,11 @@ export function RadioOptionCards<T extends string>({
             className={
               isGrid
                 ? `flex flex-col items-start gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-colors ${
-                    selected ? "border-ink bg-elevated" : "border-edge-soft bg-canvas/40 hover:border-edge"
+                    selected ? "border-accent/60 bg-accent/10" : "border-edge-soft bg-canvas/40 hover:border-edge"
                   }`
                 : `flex items-start gap-3.5 rounded-2xl border px-5 py-4 text-start transition-colors ${
                     selected
-                      ? "border-ink bg-elevated"
+                      ? "border-accent/60 bg-accent/10"
                       : "border-edge-soft bg-canvas/40 hover:border-edge hover:bg-canvas/60"
                   }`
             }
@@ -466,10 +466,10 @@ export function RadioOptionCards<T extends string>({
             {!isGrid && (
               <span
                 className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                  selected ? "border-ink" : "border-edge"
+                  selected ? "border-accent" : "border-edge"
                 }`}
               >
-                {selected && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+                {selected && <span className="h-2.5 w-2.5 rounded-full bg-accent" />}
               </span>
             )}
             <div className={isGrid ? "contents" : "flex min-w-0 flex-1 flex-col gap-1"}>
@@ -524,7 +524,7 @@ export function SwitchCard({
           checked ? "justify-end bg-accent" : "justify-start bg-edge"
         }`}
       >
-        <span className="h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
+        <span className="h-5 w-5 rounded-full bg-canvas shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-[15px] font-semibold text-ink">{label}</span>
@@ -553,12 +553,14 @@ export function PillChoiceGroup<T extends string | number>({
         const cls =
           variant === "pill"
             ? `rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors ${
-                selected ? "bg-ink text-canvas" : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                selected
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                  : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
               }`
             : variant === "chip"
               ? `h-9 rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors ${
                   selected
-                    ? "bg-ink text-canvas"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                     : "border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
                 }`
               : `h-9 rounded-lg border px-3 text-[13px] font-semibold transition-colors ${

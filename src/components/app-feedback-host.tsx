@@ -46,8 +46,8 @@ export function AppFeedbackHost() {
       aria-atomic="true"
     >
       <div
-        className={`pointer-events-auto flex max-w-[min(34rem,calc(100vw-2rem))] items-center gap-2.5 rounded-2xl border bg-elevated/95 p-1.5 ps-2 shadow-[0_20px_55px_-22px_rgba(0,0,0,0.72)] backdrop-blur-xl animate-popover-in ${
-          error ? "border-danger/45" : "border-edge-soft"
+        className={`pointer-events-auto flex max-w-[min(34rem,calc(100vw-2rem))] items-center gap-2.5 rounded-2xl border bg-elevated/95 p-1.5 ps-2 shadow-[0_20px_55px_-22px_rgba(0,0,0,0.72)] backdrop-blur-2xl animate-popover-in ${
+          error ? "border-danger/45" : "border-edge/70"
         }`}
       >
         <span
@@ -56,7 +56,7 @@ export function AppFeedbackHost() {
               ? "bg-danger/15 text-danger"
               : success
                 ? "bg-accent/15 text-accent"
-                : "bg-elevated text-ink-muted"
+                : "bg-surface text-ink-muted"
           }`}
         >
           {error ? (
@@ -78,7 +78,7 @@ export function AppFeedbackHost() {
               setFeedback(null);
               fn?.();
             }}
-            className="shrink-0 rounded-xl bg-ink/12 px-3 py-1.5 text-[12px] font-semibold text-ink transition-colors hover:bg-ink/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="shrink-0 rounded-xl bg-accent/16 px-3 py-1.5 text-[12px] font-semibold text-ink ring-1 ring-inset ring-accent/35 transition-colors hover:bg-accent/24 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {feedback.action.label}
           </button>
@@ -87,7 +87,7 @@ export function AppFeedbackHost() {
           type="button"
           onClick={() => setFeedback(null)}
           aria-label={t("common.close")}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-ink-subtle transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-ink-subtle transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={14} strokeWidth={2.2} />
         </button>

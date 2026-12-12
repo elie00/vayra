@@ -490,7 +490,7 @@ function InstallingPane({
             <span
               className={`flex h-5 w-5 items-center justify-center rounded-full transition-colors duration-300 ${
                 s.done
-                  ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
+                  ? "bg-accent/16 text-accent ring-1 ring-accent/35"
                   : "bg-raised text-ink-subtle ring-1 ring-edge-soft"
               }`}
             >
@@ -523,8 +523,8 @@ function SuccessPane({
   return (
     <div className="flex flex-col items-center gap-4 py-6 text-center animate-in fade-in zoom-in-95 duration-200">
       <div className="relative flex h-16 w-16 items-center justify-center">
-        <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/30" />
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40">
+        <span className="absolute inset-0 animate-ping rounded-full bg-accent/25" />
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent/16 text-accent ring-1 ring-accent/35">
           <Check size={28} strokeWidth={2.6} />
         </div>
       </div>

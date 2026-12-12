@@ -16,7 +16,7 @@ type SelfTestResult = Awaited<ReturnType<typeof engineSelfTest>>;
 type EngineState = "running" | "stopped" | "error";
 
 const PILL: Record<EngineState, { label: string; dot: string; chip: string }> = {
-  running: { label: "Running", dot: "bg-emerald-400", chip: "bg-emerald-500/15 text-emerald-400" },
+  running: { label: "Running", dot: "bg-success", chip: "bg-success/15 text-success" },
   stopped: { label: "Stopped", dot: "bg-ink-subtle", chip: "bg-ink-subtle/15 text-ink-muted" },
   error: { label: "Error", dot: "bg-danger", chip: "bg-danger/15 text-danger" },
 };
@@ -211,7 +211,7 @@ export function LocalEngineSection() {
             </span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
-                result.pass ? "bg-emerald-500/15 text-emerald-400" : "bg-danger/15 text-danger"
+                result.pass ? "bg-success/15 text-success" : "bg-danger/15 text-danger"
               }`}
             >
               {result.pass ? (
@@ -227,7 +227,7 @@ export function LocalEngineSection() {
               <li key={step.label} className="flex items-center gap-2.5 text-[12.5px]">
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center ${
-                    step.ok ? "text-emerald-400" : step.warn ? "text-info" : "text-danger"
+                    step.ok ? "text-success" : step.warn ? "text-info" : "text-danger"
                   }`}
                 >
                   {step.ok ? (

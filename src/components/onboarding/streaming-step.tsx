@@ -31,15 +31,15 @@ export function StreamingStep() {
               key={svc}
               onClick={() => toggleStreaming(svc)}
               aria-pressed={on}
-              className={`relative flex h-16 items-center justify-center overflow-hidden rounded-xl border px-2 transition-[background-color,border-color,color,opacity] ${
+              className={`relative flex h-16 items-center justify-center overflow-hidden rounded-xl border px-2 transition-[background-color,border-color,color,opacity] focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 on
-                  ? "border-ink-subtle/50 bg-raised opacity-100"
-                  : "border-edge-soft bg-canvas opacity-55 hover:opacity-90"
+                  ? "border-accent/60 bg-accent/10 opacity-100"
+                  : "border-edge/70 bg-surface/60 opacity-60 hover:border-edge hover:opacity-90"
               }`}
             >
               <ServiceLogo service={svc} height={22} />
               {on && (
-                <span className="absolute end-1.5 top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-ink">
+                <span className="absolute end-1.5 top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-accent">
                   <Check size={9} strokeWidth={3} className="text-canvas" />
                 </span>
               )}

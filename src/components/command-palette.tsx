@@ -240,7 +240,7 @@ export function CommandPalette() {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-start justify-center bg-black/55 px-4 pt-[10dvh] backdrop-blur-md"
+      className="fixed inset-0 z-[200] flex items-start justify-center bg-canvas/75 px-4 pt-[10dvh] backdrop-blur-md"
       onMouseDown={() => setOpen(false)}
     >
       <div
@@ -250,11 +250,11 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label={t("Command palette")}
-        className="w-full max-w-[38rem] overflow-hidden rounded-[1.4rem] border border-edge-soft bg-canvas/92 shadow-[0_32px_90px_-32px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl"
+        className="w-full max-w-[38rem] overflow-hidden rounded-[1.4rem] border border-edge/70 bg-elevated/95 shadow-[0_32px_90px_-32px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
-        <div className="flex items-center gap-3 border-b border-edge-soft px-5">
+        <div className="flex items-center gap-3 border-b border-edge/70 px-5">
           <Search size={17} strokeWidth={1.9} className="shrink-0 text-ink-muted" />
           <input
             ref={inputRef}
@@ -272,7 +272,7 @@ export function CommandPalette() {
             aria-activedescendant={filtered[sel] ? `cmdp-opt-${filtered[sel].id}` : undefined}
             className="h-14 flex-1 bg-transparent text-[14px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-subtle"
           />
-          <kbd className="hidden rounded-md border border-edge-soft bg-surface px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle sm:block">esc</kbd>
+          <kbd className="hidden rounded-md border border-edge/70 bg-surface/80 px-1.5 py-0.5 font-mono text-[10px] text-ink-subtle sm:block">esc</kbd>
         </div>
         <div
           ref={listRef}
@@ -295,16 +295,18 @@ export function CommandPalette() {
                 onMouseDown={event => event.preventDefault()}
                 onMouseEnter={() => setSel(i)}
                 onClick={() => c.run()}
-                className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[background-color,transform] duration-150 active:scale-[0.995] ${
-                  i === sel ? "bg-raised text-ink" : "text-ink-muted hover:bg-elevated/70"
+                className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-[background-color,transform] duration-150 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.995] ${
+                  i === sel
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                    : "text-ink-muted hover:bg-surface/80 hover:text-ink"
                 }`}
               >
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] border ${
-                  c.kind === "resume"
-                    ? "border-accent/30 bg-accent/12 text-accent"
+                  i === sel || c.kind === "resume"
+                    ? "border-accent/35 bg-accent/14 text-accent"
                     : c.kind === "search"
-                      ? "border-edge bg-elevated text-ink"
-                      : "border-edge-soft bg-surface text-ink-subtle"
+                      ? "border-edge/70 bg-surface text-ink"
+                      : "border-edge/70 bg-surface/80 text-ink-subtle"
                 }`}>
                   {c.kind === "offline" ? <Film size={16} /> : c.id === "downloads" ? <Download size={16} />
                     : c.id === "settings" ? <Settings2 size={16} /> : c.kind === "resume" ? <Play size={14} fill="currentColor" />
@@ -317,12 +319,12 @@ export function CommandPalette() {
                 {mac && !view.player && (c.id === "downloads" || c.id === "settings") && (
                   <kbd className="text-xs text-ink-subtle">{c.id === "downloads" ? "⌘J" : "⌘,"}</kbd>
                 )}
-                {i === sel && <CornerDownLeft size={14} strokeWidth={1.9} className="shrink-0 text-ink-subtle" />}
+                {i === sel && <CornerDownLeft size={14} strokeWidth={1.9} className="shrink-0 text-accent" />}
               </button>
             ))
           )}
         </div>
-        <div className="flex items-center justify-between border-t border-edge-soft px-5 py-2 text-[10.5px] text-ink-subtle">
+        <div className="flex items-center justify-between border-t border-edge/70 px-5 py-2 text-[10.5px] text-ink-subtle">
           <span className="font-medium tracking-wide">{nativeDesktop ? t("Command palette") : "VAYRA COMMAND"}</span>
           <span className="flex items-center gap-3 font-mono"><span>↑↓</span><span>↵</span></span>
         </div>

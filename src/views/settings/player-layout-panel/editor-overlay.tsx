@@ -216,7 +216,7 @@ export function EditorOverlay({
             disabled={!dirty && !justSaved}
             className={`flex h-11 items-center gap-2 rounded-full ps-3.5 pe-4 text-[13px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] ${
               justSaved
-                ? "bg-emerald-500/85 text-white"
+                ? "bg-accent text-canvas"
                 : dirty
                   ? "bg-white text-black hover:scale-[1.02]"
                   : "cursor-not-allowed bg-white/8 text-white/35"

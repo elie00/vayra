@@ -25,7 +25,7 @@ export function AdvancedMpvSection() {
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px]">
         {check.valid > 0 && (
-          <span className="font-medium text-emerald-400">
+          <span className="font-medium text-success">
             {check.valid === 1 ? t("1 option active") : t("{n} options active", { n: check.valid })}
           </span>
         )}

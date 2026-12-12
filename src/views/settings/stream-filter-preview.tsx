@@ -108,7 +108,7 @@ export function StreamFilterPreview({ level }: { level: Level }) {
                   {t(REASON_LABEL[s.reason as Exclude<Reason, "clean">])}
                 </span>
               ) : (
-                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/90 text-canvas">
+                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/90 text-canvas">
                   <Check size={10} strokeWidth={3} />
                 </span>
               )}

@@ -5,8 +5,8 @@ export const RECIPES: Recipe[] = [
     title: "Tint the cinema badge",
     lang: "css",
     code: `.harbor-cinema-badge {
-  color: #a8aaad;
-  border-color: rgba(168, 170, 173, 0.4);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
 }`,
     why: "Recolor an accent-flavored badge without touching the global accent.",
   },

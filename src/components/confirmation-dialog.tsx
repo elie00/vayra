@@ -44,18 +44,18 @@ export function ConfirmationDialog({ title, children, confirmLabel, cancelLabel,
   return createPortal(
     <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
       <button type="button" tabIndex={-1} aria-label={t("Cancel")} disabled={busy} onClick={onCancel}
-        className="absolute inset-0 cursor-default bg-canvas/80 backdrop-blur-sm" />
+        className="absolute inset-0 cursor-default bg-canvas/80 backdrop-blur-md" />
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId}
         aria-busy={busy} tabIndex={-1}
-        className="relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-edge-soft bg-elevated p-5 text-ink shadow-2xl">
+        className="relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-edge/70 bg-elevated/95 p-5 text-ink shadow-[0_30px_80px_-20px_rgba(0,0,0,0.75)] backdrop-blur-2xl">
         <h2 id={titleId} className="font-display text-lg font-medium">{title}</h2>
         <div id={descriptionId} className="mt-3 space-y-2 break-words text-sm leading-relaxed text-ink-muted">{children}</div>
         {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel} className="mac-secondary-button disabled:opacity-50">{cancelLabel ?? t("Cancel")}</button>
+          <button ref={cancelRef} type="button" disabled={busy} onClick={onCancel} className="mac-secondary-button focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50">{cancelLabel ?? t("Cancel")}</button>
           {secondaryAction}
           <button type="button" disabled={busy} onClick={onConfirm}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${danger ? "bg-danger/15 text-danger hover:bg-danger/25" : "bg-accent text-canvas hover:opacity-90"}`}>
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50 ${danger ? "bg-danger/15 text-danger hover:bg-danger/25" : "bg-accent text-canvas hover:opacity-90"}`}>
             {confirmLabel}
           </button>
         </div>

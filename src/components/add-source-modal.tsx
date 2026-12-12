@@ -64,7 +64,7 @@ export function AddSourceModal({
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-canvas/80 backdrop-blur-md animate-in fade-in duration-200">
       <button
         type="button"
         aria-label={t("Close")}
@@ -77,7 +77,7 @@ export function AddSourceModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-source-title"
-        className="relative z-10 flex w-full max-w-[420px] flex-col gap-6 rounded-[24px] border border-edge-soft bg-elevated/95 px-8 py-8 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200"
+        className="relative z-10 flex w-full max-w-[420px] flex-col gap-6 rounded-[24px] border border-edge/70 bg-elevated/95 px-8 py-8 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] backdrop-blur-2xl animate-in zoom-in-95 fade-in duration-200"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-0.5">
@@ -86,26 +86,26 @@ export function AddSourceModal({
           </div>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/80 text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label={t("Cancel")}
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="flex gap-2 rounded-lg bg-surface-muted p-1">
+        <div className="flex gap-1 rounded-xl border border-edge/70 bg-surface/80 p-1">
           <button
             onClick={() => setMode("url")}
-            className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
-              mode === "url" ? "bg-surface text-ink shadow-sm" : "text-ink-subtle hover:text-ink"
+            className={`flex-1 rounded-lg py-1.5 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              mode === "url" ? "bg-accent/16 font-semibold text-ink ring-1 ring-inset ring-accent/35" : "font-medium text-ink-subtle hover:text-ink"
             }`}
           >
             {t("JSON URL")}
           </button>
           <button
             onClick={() => setMode("json")}
-            className={`flex-1 rounded-md py-1.5 text-[13px] font-medium transition-colors ${
-              mode === "json" ? "bg-surface text-ink shadow-sm" : "text-ink-subtle hover:text-ink"
+            className={`flex-1 rounded-lg py-1.5 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
+              mode === "json" ? "bg-accent/16 font-semibold text-ink ring-1 ring-inset ring-accent/35" : "font-medium text-ink-subtle hover:text-ink"
             }`}
           >
             {t("Paste JSON")}
@@ -118,31 +118,31 @@ export function AddSourceModal({
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setUrl(e.target.value)}
             placeholder="https://example.com/sources.json"
             autoFocus
-            className="w-full rounded-lg border border-edge-soft bg-canvas/60 px-4 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-accent"
+            className="w-full rounded-lg border border-edge/70 bg-canvas/70 px-4 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-accent"
           />
         ) : (
           <textarea
             value={jsonText}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setJsonText(e.target.value)}
             placeholder='[ { "id": "...", "title": "Directors", "folders": [ ... ] } ]'
-            className="h-48 w-full resize-none rounded-lg border border-edge-soft bg-canvas/60 p-3 text-sm font-mono text-ink outline-none transition-colors focus:border-accent"
+            className="h-48 w-full resize-none rounded-lg border border-edge/70 bg-canvas/70 p-3 text-sm font-mono text-ink outline-none transition-colors focus:border-accent"
           />
         )}
 
-        {error && <p className="text-[12.5px] font-medium text-red-400">{error}</p>}
+        {error && <p className="text-[12.5px] font-medium text-danger">{error}</p>}
 
         <div className="mt-2 flex justify-end gap-3">
           <button
             onClick={onClose}
             disabled={loading}
-            className="rounded-full border border-edge bg-transparent px-5 py-2 text-[13px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+            className="rounded-full border border-edge/70 bg-transparent px-5 py-2 text-[13px] font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Cancel")}
           </button>
           <button
             onClick={handleSave}
             disabled={loading}
-            className="rounded-full bg-accent px-5 py-2 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="rounded-full bg-accent px-5 py-2 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
           >
             {loading ? t("Loading...") : t("Add Source")}
           </button>

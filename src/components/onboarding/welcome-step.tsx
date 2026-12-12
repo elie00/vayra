@@ -7,7 +7,7 @@ export function WelcomeStep() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-ink">
-          <HarborMark className="h-12 w-12 shrink-0" />
+          <HarborMark className="h-12 w-12 shrink-0 text-accent" />
           <span
             className="font-display text-[44px] font-medium leading-none tracking-tight"
             style={{ transform: "translateY(2px)" }}
@@ -35,7 +35,7 @@ export function WelcomeStep() {
 
 function Bullet({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-edge-soft bg-canvas/60 p-4">
+    <div className="flex flex-col gap-1.5 rounded-xl border border-edge/70 bg-surface/70 p-4">
       <span className="text-[12.5px] font-semibold uppercase tracking-[0.14em] text-ink">
         {title}
       </span>

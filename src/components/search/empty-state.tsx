@@ -259,7 +259,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
               setItems([]);
               setFilterTab("all");
             }}
-            className="vayra-chrome-pill h-9 gap-1.5 ps-3 pe-3.5 text-[12.5px] font-medium"
+            className="vayra-chrome-pill h-9 gap-1.5 ps-3 pe-3.5 text-[12.5px] font-medium focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ArrowLeft size={13} strokeWidth={2.2} className="dir-icon" />
             {t("Back")}
@@ -283,7 +283,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
             {t("Shows")}
           </FilterPill>
           {enabledServices.length > 0 && (
-            <span className="mx-1 h-5 w-px bg-edge-soft" aria-hidden />
+            <span className="mx-1 h-5 w-px bg-edge/70" aria-hidden />
           )}
           {enabledServices.map((s) => {
             const svc = SERVICES[s];
@@ -301,11 +301,11 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
         </div>
 
         {items.length === 0 && loading ? (
-          <div className="flex items-center justify-center py-16 text-ink-subtle">
+          <div className="flex items-center justify-center py-16 text-accent">
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : items.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-edge px-4 py-8 text-center text-[13px] text-ink-subtle">
+          <p className="rounded-xl border border-dashed border-edge/70 px-4 py-8 text-center text-[13px] text-ink-subtle">
             {isServiceTab
               ? t("No titles found for {genre} on {service}", { genre: t(genreBrowse), service: SERVICES[filterTab as StreamingService].name })
               : t("No titles found for {genre}", { genre: t(genreBrowse) })}.{" "}
@@ -322,7 +322,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
                     onClose();
                     openMeta(m);
                   }}
-                  className="block min-w-0 text-start"
+                  className="block min-w-0 rounded-xl text-start focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <PickCard meta={m} />
                 </button>
@@ -330,7 +330,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
             </div>
             <div ref={sentinelRef} className="h-px w-full" aria-hidden />
             {loading && (
-              <div className="flex items-center justify-center py-6 text-ink-subtle">
+              <div className="flex items-center justify-center py-6 text-accent">
                 <Loader2 size={18} className="animate-spin" />
               </div>
             )}
@@ -371,7 +371,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
                   });
                 }
               }}
-              className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:text-ink"
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Clear history")}
             </button>
@@ -380,9 +380,9 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
             {recent.map((q) => (
               <span
                 key={q}
-                className="group inline-flex items-center gap-1 rounded-xl border border-edge-soft/75 bg-surface/85 ps-3.5 pe-1.5 text-[13px] text-ink-muted transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
+                className="group inline-flex items-center gap-1 rounded-xl border border-edge/70 bg-elevated/75 ps-3.5 pe-1.5 text-[13px] text-ink-muted transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
               >
-                <button type="button" onClick={() => setQuery(q)} className="h-9 py-1.5 pe-1">
+                <button type="button" onClick={() => setQuery(q)} className="h-9 rounded-lg py-1.5 pe-1 focus-visible:ring-2 focus-visible:ring-accent/60">
                   {q}
                 </button>
                 <button
@@ -392,7 +392,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
                     removeRecent(q);
                   }}
                   aria-label={t("Remove {name}", { name: q })}
-                  className="ms-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-canvas/70 hover:text-ink"
+                  className="ms-0.5 flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-canvas/70 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <X size={12} strokeWidth={2.2} />
                 </button>
@@ -413,7 +413,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
                 setView(j.view);
                 onClose();
               }}
-              className="flex h-10 items-center gap-2.5 rounded-xl border border-edge-soft/75 bg-surface/85 px-4 text-[13.5px] font-medium text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated"
+              className="flex h-10 items-center gap-2.5 rounded-xl border border-edge/70 bg-elevated/75 px-4 text-[13.5px] font-medium text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="flex h-4 w-4 items-center justify-center text-ink-muted">{j.icon}</span>
               {t(j.label)}
@@ -423,7 +423,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
             <button
               type="button"
               onClick={() => onOpenGuide()}
-              className="flex h-10 items-center gap-2.5 rounded-xl border border-edge-soft/75 bg-surface/85 px-4 text-[13.5px] font-medium text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated"
+              className="flex h-10 items-center gap-2.5 rounded-xl border border-edge/70 bg-elevated/75 px-4 text-[13.5px] font-medium text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="flex h-4 w-4 items-center justify-center text-ink-muted">
                 <ListTree size={15} strokeWidth={2} />
@@ -442,7 +442,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
               key={name}
               type="button"
               onClick={() => setGenreBrowse(name)}
-              className="h-9 rounded-xl border border-edge-soft/70 bg-surface/70 px-3.5 text-[13px] font-medium text-ink-muted transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink"
+              className="h-9 rounded-xl border border-edge/70 bg-surface/80 px-3.5 text-[13px] font-medium text-ink-muted transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t(name)}
             </button>
@@ -455,7 +455,7 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
           type="button"
           onClick={onSurprise}
           disabled={surpriseBusy}
-          className="mac-secondary-button group rounded-full px-4.5 disabled:opacity-60"
+          className="mac-secondary-button group rounded-full px-4.5 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60"
         >
           <Shuffle
             size={14}
@@ -487,10 +487,10 @@ function FilterPill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors ${
+      className={`h-8 rounded-lg border px-3.5 text-[12px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "border-ink bg-ink text-canvas"
-          : "border-edge-soft/75 bg-surface/80 text-ink-muted hover:border-edge hover:text-ink"
+          ? "border-accent/35 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "border-edge/70 bg-surface/80 text-ink-muted hover:border-edge hover:text-ink"
       }`}
       style={active && accent ? { background: accent, borderColor: accent, color: "white" } : undefined}
     >

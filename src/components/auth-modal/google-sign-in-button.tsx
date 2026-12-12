@@ -27,7 +27,7 @@ export function GoogleSignInButton({
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
-      className="group flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-edge bg-white px-4 text-[14px] font-semibold text-[#202124] shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-[transform,box-shadow,background-color] hover:scale-[1.01] hover:bg-[#f8f9fa] hover:shadow-[0_2px_8px_rgba(0,0,0,0.18)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+      className="group flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-edge/70 bg-white px-4 text-[14px] font-semibold text-[#202124] shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-[transform,box-shadow,background-color] hover:scale-[1.01] hover:bg-[#f8f9fa] hover:shadow-[0_2px_8px_rgba(0,0,0,0.18)] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
     >
       {busy ? <Loader2 size={17} className="animate-spin text-[#5f6368]" /> : <GoogleMark />}
       {t("Continue with Google")}

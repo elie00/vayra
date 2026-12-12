@@ -185,7 +185,7 @@ export function LetterboxdPanel() {
                 placeholder="e.g. karsten_runquist"
                 spellCheck={false}
                 autoComplete="off"
-                className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-ink"
+                className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-accent"
               />
             </div>
 
@@ -201,7 +201,7 @@ export function LetterboxdPanel() {
                   placeholder={t("Your Letterboxd password")}
                   spellCheck={false}
                   autoComplete="off"
-                  className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-ink"
+                  className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-accent"
                 />
                 {needs2fa && (
                   <input
@@ -212,7 +212,7 @@ export function LetterboxdPanel() {
                     inputMode="numeric"
                     spellCheck={false}
                     autoComplete="off"
-                    className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-ink"
+                    className="h-12 rounded-xl border border-edge-soft bg-elevated px-4 text-[15px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-accent"
                   />
                 )}
                 {loginError && (
@@ -254,8 +254,8 @@ export function LetterboxdPanel() {
               <div
                 className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-[13px] ${
                   verify.ok
-                    ? "border-emerald-400/30 bg-emerald-400/5 text-emerald-200"
-                    : "border-red-400/30 bg-red-400/5 text-red-200"
+                    ? "border-success/35 bg-success/10 text-success"
+                    : "border-danger/35 bg-danger/10 text-danger"
                 }`}
               >
                 {verify.ok ? (
@@ -275,7 +275,7 @@ export function LetterboxdPanel() {
             {isFullConnected && session && (
               <div className="flex items-center justify-between gap-4 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-400/12 ring-1 ring-emerald-400/30 text-emerald-300">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success/12 ring-1 ring-success/30 text-success">
                     <Check size={16} strokeWidth={2.4} />
                   </span>
                   <div className="flex flex-col gap-0.5">
@@ -313,13 +313,13 @@ export function LetterboxdPanel() {
                         locked
                           ? "cursor-not-allowed border-edge-soft/40 opacity-50"
                           : selected
-                            ? "border-ink bg-ink/5 text-ink"
+                            ? "border-accent/60 bg-accent/10 text-ink"
                             : "border-edge-soft text-ink-muted hover:border-edge"
                       }`}
                     >
                       <span
                         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                          selected && !locked ? "border-ink bg-ink text-canvas" : "border-edge"
+                          selected && !locked ? "border-accent bg-accent text-canvas" : "border-edge"
                         }`}
                       >
                         {selected && !locked && <Check size={13} strokeWidth={3} />}
@@ -371,7 +371,7 @@ export function LetterboxdPanel() {
                   placeholder={t("letterboxd.com/username/list/slug")}
                   spellCheck={false}
                   autoComplete="off"
-                  className="h-11 flex-1 rounded-xl border border-edge-soft bg-elevated px-4 text-[14px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-ink"
+                  className="h-11 flex-1 rounded-xl border border-edge-soft bg-elevated px-4 text-[14px] text-ink placeholder:text-ink-subtle/55 outline-none focus:border-accent"
                 />
                 <button
                   onClick={handleAddList}

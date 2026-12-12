@@ -25,7 +25,7 @@ type WebServerError = WebUiServerErrorDetail | { enabled: true; message: null };
 
 const PILL: Record<EngineState, { label: string; dot: string; chip: string }> = {
   checking: { label: "Checking", dot: "bg-ink-subtle", chip: "bg-ink-subtle/15 text-ink-muted" },
-  running: { label: "Running", dot: "bg-emerald-400", chip: "bg-emerald-500/15 text-emerald-400" },
+  running: { label: "Running", dot: "bg-success", chip: "bg-success/15 text-success" },
   starting: { label: "Starting", dot: "bg-accent", chip: "bg-accent/15 text-accent" },
   stopped: { label: "Not running", dot: "bg-danger", chip: "bg-danger/15 text-danger" },
 };
@@ -69,7 +69,7 @@ function AddressRow({ label, url, openable }: { label: string; url: string; open
           onClick={() => void copy()}
           className={`flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-[12.5px] font-medium transition-colors ${
             copied
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+              ? "border-success/40 bg-success/10 text-success"
               : "border-edge text-ink-muted hover:bg-elevated hover:text-ink"
           }`}
         >

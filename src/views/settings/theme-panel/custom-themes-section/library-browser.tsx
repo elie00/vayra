@@ -191,7 +191,9 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
       type="button"
       onClick={onClick}
       className={`inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold transition-colors ${
-        active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-elevated hover:text-ink"
+        active
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+          : "text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
     >
       {children}
@@ -346,7 +348,7 @@ function BrowserCard({
             disabled={active}
             className={`h-10 flex-1 rounded-xl text-[13px] font-semibold transition-opacity ${
               active
-                ? "bg-elevated/70 text-ink ring-1 ring-edge"
+                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
                 : "bg-ink text-canvas hover:opacity-90"
             }`}
           >

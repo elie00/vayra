@@ -194,7 +194,7 @@ function GalleryCard({
           aria-live="polite"
           className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-opacity disabled:opacity-70 ${
             active
-              ? "bg-elevated/70 text-ink ring-1 ring-edge"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
               : state === "error"
                 ? "bg-danger text-white"
                 : "bg-ink text-canvas hover:opacity-90"

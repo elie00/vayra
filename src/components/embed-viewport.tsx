@@ -81,10 +81,10 @@ function EmbedViewport({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[235] flex flex-col bg-black/82 backdrop-blur-md">
+    <div className="fixed inset-0 z-[235] flex flex-col bg-canvas/85 backdrop-blur-md">
       <header
         data-tauri-drag-region
-        className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-canvas/60 px-5 text-ink backdrop-blur-md"
+        className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-edge/70 bg-elevated/90 px-5 text-ink backdrop-blur-2xl"
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-accent">
@@ -98,7 +98,7 @@ function EmbedViewport({
           <button
             type="button"
             onClick={openExternally}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-edge-soft px-3 text-[12px] font-semibold text-ink-muted transition-colors hover:border-edge hover:text-ink"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-edge/70 px-3 text-[12px] font-semibold text-ink-muted transition-colors hover:border-edge hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ExternalLink size={12} strokeWidth={2.4} />
             {t("Open in browser")}
@@ -107,7 +107,7 @@ function EmbedViewport({
             type="button"
             onClick={onClose}
             aria-label={t("Close")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated/60 hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={16} strokeWidth={2.2} />
           </button>
@@ -118,7 +118,7 @@ function EmbedViewport({
         {!loaded && !blocked && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-canvas">
             <div className="flex items-center gap-2 text-ink-muted">
-              <Loader2 size={20} className="animate-spin" />
+              <Loader2 size={20} className="animate-spin text-accent" />
               <span className="text-[13px]">{t("Loading {title}…", { title })}</span>
             </div>
           </div>
@@ -137,7 +137,7 @@ function EmbedViewport({
                 openExternally();
                 onClose();
               }}
-              className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90"
+              className="flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <ArrowUpRight size={13} strokeWidth={2.4} />
               {t("Open in browser")}

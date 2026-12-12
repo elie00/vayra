@@ -49,7 +49,9 @@ export function CommunityPane() {
             key={s.id}
             onClick={() => setSort(s.id)}
             className={`h-8 rounded-full border px-3.5 text-[12px] font-semibold transition-colors ${
-              sort === s.id ? "border-ink bg-ink text-canvas" : "border-edge-soft bg-elevated/40 text-ink-muted hover:border-edge hover:text-ink"
+              sort === s.id
+                ? "border-accent/40 bg-accent/16 text-ink"
+                : "border-edge-soft bg-elevated/40 text-ink-muted hover:border-edge hover:text-ink"
             }`}
           >
             {tr(s.label)}
@@ -169,7 +171,7 @@ function CommunityCard({ theme, onOpen }: { theme: StoreTheme; onOpen: () => voi
             disabled={state === "loading"}
             className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[12.5px] font-semibold transition-colors disabled:opacity-80 ${
               state === "done"
-                ? "bg-emerald-400 text-black"
+                ? "bg-accent text-canvas"
                 : state === "error"
                   ? "bg-danger text-white"
                   : "bg-white text-black hover:opacity-90"

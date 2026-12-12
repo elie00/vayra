@@ -202,7 +202,7 @@ export function BuildFeedback() {
       <button
         type="button"
         onClick={commit}
-        className="flex h-11 items-center justify-center gap-2 self-stretch rounded-xl bg-accent text-[14px] font-semibold text-[#1b1304] transition-[filter,transform] hover:brightness-105 active:scale-[0.99]"
+        className="flex h-11 items-center justify-center gap-2 self-stretch rounded-xl bg-accent text-[14px] font-semibold text-canvas transition-[filter,transform] hover:brightness-105 active:scale-[0.99]"
       >
         {t("Send rating")}
       </button>

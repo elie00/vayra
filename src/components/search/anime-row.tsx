@@ -59,7 +59,7 @@ function AnimeRowItem({ hit, onOpen }: { hit: AnimeHit; onOpen: (hit: AnimeHit) 
   return (
     <button
       onClick={() => onOpen(hit)}
-      className="group flex items-start gap-3 rounded-xl border border-edge-soft/60 bg-elevated/40 p-2.5 text-start transition-colors hover:border-edge hover:bg-elevated"
+      className="group flex items-start gap-3 rounded-xl border border-edge/70 bg-elevated/55 p-2.5 text-start transition-colors hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span className="flex h-[88px] w-[60px] shrink-0 overflow-hidden rounded-md bg-canvas">
         {poster.src ? (

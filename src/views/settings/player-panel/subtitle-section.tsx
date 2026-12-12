@@ -234,7 +234,9 @@ export function SubtitleStylePanel() {
                 onClick={() => update({ subAlignX: a.id })}
                 aria-pressed={sel}
                 className={`flex h-10 items-center justify-center rounded-xl border text-[12.5px] font-semibold transition-colors ${
-                  sel ? "border-ink bg-elevated text-ink" : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
+                  sel
+                    ? "border-accent/60 bg-accent/10 text-ink"
+                    : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
                 }`}
               >
                 {a.label}
@@ -456,7 +458,7 @@ function FontPicker() {
                 aria-pressed={sel}
                 className={`flex h-11 w-full items-center justify-center rounded-xl border px-2 text-[13px] font-semibold transition-colors ${
                   sel
-                    ? "border-ink bg-elevated text-ink"
+                    ? "border-accent/60 bg-accent/10 text-ink"
                     : "border-edge-soft bg-canvas/40 text-ink-muted hover:border-edge hover:text-ink"
                 }`}
                 style={{ fontFamily: previewFamily(f.id) }}
@@ -482,7 +484,7 @@ function FontPicker() {
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-edge bg-canvas/30 text-[12.5px] font-semibold text-ink-muted transition-colors hover:border-ink hover:bg-elevated hover:text-ink"
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-edge bg-canvas/30 text-[12.5px] font-semibold text-ink-muted transition-colors hover:border-accent/60 hover:bg-elevated hover:text-ink"
         >
           <Plus size={13} strokeWidth={2.4} />
           {t("Upload font")}

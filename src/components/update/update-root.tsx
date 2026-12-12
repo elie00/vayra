@@ -33,7 +33,7 @@ export function UpdateRoot() {
     <div className="fixed bottom-5 end-5 z-[120] flex items-center gap-1.5">
       <button
         onClick={openUpdatePanel}
-        className="group flex h-11 items-center gap-2.5 rounded-full border border-accent/30 bg-elevated ps-3 pe-4 shadow-[0_14px_40px_rgba(0,0,0,0.42)] transition-transform hover:-translate-y-0.5"
+        className="group flex h-11 items-center gap-2.5 rounded-full border border-accent/35 bg-elevated/95 ps-3 pe-4 shadow-[0_14px_40px_rgba(0,0,0,0.42)] backdrop-blur-xl transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-accent/15 text-accent">
           <ArrowUpCircle size={17} strokeWidth={2.3} />
@@ -48,7 +48,7 @@ export function UpdateRoot() {
         <button
           onClick={dismissUpdate}
           aria-label={t("Dismiss")}
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-elevated/90 text-ink-subtle shadow-md transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-edge/70 bg-elevated/95 text-ink-subtle shadow-md transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={13} strokeWidth={2.4} />
         </button>

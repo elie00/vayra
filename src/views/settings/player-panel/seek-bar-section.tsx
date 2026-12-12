@@ -25,7 +25,7 @@ const SHAPES: Array<{ id: "circle" | "square" | "image" | "hidden"; label: strin
 
 const PRESET_COLORS = [
   "",
-  "#a8aaad",
+  "#bfd0df",
   "#f4f2ed",
   "#4b4d50",
   "#ff3b30",
@@ -113,7 +113,7 @@ export function SeekBarPanel() {
             );
           })}
           <ColorPopoverTrigger
-            value={accent || "#f0c674"}
+            value={accent || "#ffffff"}
             onChange={(hex) => update({ seekBarColor: hex })}
             label={accent ? accent.toUpperCase() : t("Custom")}
             highlighted={!!accent && !PRESET_COLORS.includes(accent)}
@@ -241,7 +241,7 @@ function PickTile({
       aria-pressed={selected}
       className={`flex flex-col gap-0.5 rounded-xl border px-3 py-2.5 text-start transition-[background-color,border-color,color,opacity,box-shadow] duration-150 ${
         selected
-          ? "border-ink bg-elevated text-ink ring-2 ring-ink/30 shadow-[0_0_0_3px_rgba(255,255,255,0.05)]"
+          ? "border-accent/60 bg-accent/10 text-ink ring-1 ring-inset ring-accent/35"
           : "border-edge-soft bg-canvas/30 text-ink-muted hover:border-edge hover:text-ink"
       }`}
     >

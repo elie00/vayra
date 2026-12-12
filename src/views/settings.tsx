@@ -388,7 +388,7 @@ export function Settings({ active: activeView = true }: { active?: boolean } = {
     const sections = mobileEntry && relayMode !== "panel" ? (["relay"] as SectionId[]) : mobileEntry?.sections ?? [];
     return (
       <SettingsActiveContext.Provider value={{ setActive: openMobileSection }}>
-        <div className="flex h-full flex-col bg-canvas">
+        <div data-settings-root className="flex h-full flex-col bg-canvas">
           <MobileSettingsBar
             title={mobileEntry ? t(mobileEntry.label) : t("nav.settings")}
             onBack={mobileEntry ? () => setMobileEntry(null) : goBack}
@@ -421,7 +421,7 @@ export function Settings({ active: activeView = true }: { active?: boolean } = {
 
   return (
     <SettingsActiveContext.Provider value={{ setActive }}>
-    <div className="flex h-full bg-canvas max-sm:flex-col">
+    <div data-settings-root className="flex h-full bg-canvas max-sm:flex-col">
       {hasNativeDesktopUx() ? <MacSettingsNav active={active} onChange={handleNav} /> : <SettingsNav active={active} onChange={handleNav} />}
       <div className="hidden shrink-0 pt-[calc(5rem+var(--harbor-status-bar,1.75rem))] max-sm:block">
         <SettingsTabs active={active} onChange={handleNav} />
@@ -443,7 +443,7 @@ export function Settings({ active: activeView = true }: { active?: boolean } = {
                     <button
                       type="button"
                       onClick={() => handleNav(parentGroup.id)}
-                      className="text-ink-muted transition-colors hover:text-ink"
+                      className="rounded text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                     >
                       {t(parentGroup.label)}
                     </button>

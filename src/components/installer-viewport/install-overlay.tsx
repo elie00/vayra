@@ -75,8 +75,8 @@ export function InstallOverlay({ phase, logo }: { phase: OverlayPhase; logo: str
               {t("Installing")}
             </span>
           ) : (
-            <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.26em] text-emerald-400">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white">
+            <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.26em] text-accent">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent text-canvas">
                 <Check size={11} strokeWidth={3} />
               </span>
               {t("Added to VAYRA")}

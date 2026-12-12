@@ -183,7 +183,7 @@ export function ErrorView() {
           <button
             type="button"
             onClick={goBack}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[13.5px] font-semibold text-canvas transition-colors hover:bg-accent/90"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[13.5px] font-semibold text-canvas transition-colors hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ArrowLeftIcon className="dir-icon h-[16px] w-[16px]" />
             {t("Take me back")}
@@ -192,12 +192,12 @@ export function ErrorView() {
             type="button"
             onClick={reportBug}
             disabled={report.kind === "sending" || report.kind === "sent"}
-            className={`inline-flex h-11 items-center gap-2 rounded-full border px-5 text-[13.5px] font-medium transition-[background-color,border-color,color] disabled:cursor-default ${
+            className={`inline-flex h-11 items-center gap-2 rounded-full border px-5 text-[13.5px] font-medium transition-[background-color,border-color,color] focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default ${
               report.kind === "sent"
                 ? "border-accent/55 bg-accent/15 text-accent"
                 : report.kind === "error"
                   ? "border-danger/55 bg-danger/10 text-danger hover:border-danger"
-                  : "border-edge-soft bg-elevated/60 text-ink hover:border-ink-subtle hover:bg-elevated"
+                  : "border-edge/70 bg-elevated/80 text-ink hover:border-edge hover:bg-elevated"
             }`}
           >
             {report.kind === "sent" ? (
@@ -217,7 +217,7 @@ export function ErrorView() {
             type="button"
             onClick={reload}
             aria-label={t("Reload")}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated/60 hover:text-ink"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <ReloadIcon className="h-[15px] w-[15px]" />
           </button>
@@ -281,7 +281,7 @@ function TechnicalDetail({ content }: { content: string }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex w-fit items-center gap-2 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink"
+        className="inline-flex w-fit items-center gap-2 rounded-md px-1 py-0.5 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <ChevronIcon className={`h-[10px] w-[10px] transition-transform duration-200 ${open ? "rotate-90" : ""}`} />
         {t("Technical detail")}
@@ -293,13 +293,13 @@ function TechnicalDetail({ content }: { content: string }) {
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="relative rounded-xl border border-edge-soft/60 bg-canvas/40">
+          <div className="relative rounded-xl border border-edge/70 bg-surface/75">
             <button
               type="button"
               onClick={onCopy}
               aria-label={copied ? t("Copied") : t("Copy to clipboard")}
               title={copied ? t("Copied") : t("Copy")}
-              className={`absolute end-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full transition-[background-color,color,transform] active:scale-95 ${
+              className={`absolute end-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full transition-[background-color,color,transform] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95 ${
                 copied
                   ? "bg-accent/20 text-accent"
                   : "text-ink-subtle hover:bg-elevated/70 hover:text-ink"

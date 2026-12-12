@@ -130,12 +130,13 @@ export function HarborLoader({
       {cargo ? (
         <div ref={ref} className={SIZE_CLASS[size]} aria-hidden />
       ) : (
-        <div className={`${SIZE_CLASS[size]} flex items-center justify-center`} aria-hidden>
-          <HarborMark className="h-[62%] w-[62%] animate-pulse text-accent" />
+        <div className={`${SIZE_CLASS[size]} relative flex items-center justify-center`} aria-hidden>
+          <span className="absolute inset-[14%] animate-spin rounded-full border-2 border-edge/50 border-t-accent" />
+          <HarborMark className="h-[46%] w-[46%] animate-pulse text-accent" />
         </div>
       )}
       {caption && (
-        <p className="mt-1 text-[12.5px] font-medium uppercase tracking-[0.18em] text-white/70">
+        <p className="mt-1 text-[12.5px] font-medium uppercase tracking-[0.18em] text-ink-muted">
           {caption}
         </p>
       )}
