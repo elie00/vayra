@@ -151,6 +151,7 @@ const chrome: Record<string, string> = {
   "Lock sidebar tabs": "Verrouiller des onglets de la barre latérale",
   "Locks only activate once a PIN is set.": "Les verrous ne s'activent qu'une fois un PIN défini.",
   "No tabs selected": "Aucun onglet sélectionné",
+  "Profile options": "Options du profil",
 };
 
 export default chrome;

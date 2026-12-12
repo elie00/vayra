@@ -896,7 +896,8 @@ function Shell() {
   const addonsTop = topKind === "addons" || topKind === "addon-detail";
   const calendarTop = topKind === "calendar";
   const wrappedTop = topKind === "wrapped";
-  const statsTop = topKind === "stats";
+  const unifiedLibraryDownloads = hasNativeDesktopUx();
+  const statsTop = !unifiedLibraryDownloads && topKind === "stats";
   const sportsTop = topKind === "sports";
   const queueTop = topKind === "queue";
   const serviceTop = topKind === "service";
@@ -904,8 +905,9 @@ function Shell() {
   const moviesTop = topKind === "movies";
   const kidsTop = topKind === "kids";
   const showsTop = topKind === "shows";
-  const unifiedLibraryDownloads = hasNativeDesktopUx();
-  const libraryTop = topKind === "library" || (unifiedLibraryDownloads && topKind === "downloads");
+  const libraryTop =
+    topKind === "library" ||
+    (unifiedLibraryDownloads && (topKind === "downloads" || topKind === "stats"));
   const salonsTop = topKind === "salons";
   const liveTop = topKind === "live";
   const vodTop = topKind === "vod";
@@ -933,7 +935,9 @@ function Shell() {
       const target = el.getAttribute("data-vayra-nav");
       const active =
         target === topKind ||
-        (unifiedLibraryDownloads && target === "library" && topKind === "downloads");
+        (unifiedLibraryDownloads &&
+          target === "library" &&
+          (topKind === "downloads" || topKind === "stats"));
       el.toggleAttribute("data-active", active);
     });
   }, [topKind, unifiedLibraryDownloads]);

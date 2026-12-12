@@ -137,6 +137,9 @@ const library: Record<string, string> = {
   "Add a TMDB key in Settings to unlock the full discovery feed.":
     "Ajoutez une clé TMDB dans les Paramètres pour débloquer le flux de découverte complet.",
   "No picks loaded. TMDB might be unreachable.": "Aucune sélection chargée. TMDB est peut-être injoignable.",
+  "{n} saved": "{n} enregistrés",
+  "{n} in progress": "{n} en cours",
+  "{n} downloaded": "{n} téléchargés",
 };
 
 export default library;

@@ -92,22 +92,13 @@ afterEach(async () => {
 });
 
 describe("Sidebar desktop downloads consolidation", () => {
-  it("omits a separate Downloads nav item on native desktop (collapsed and expanded)", async () => {
+  it("omits separate Downloads and Library top-rail items on native desktop in favor of ProfileChip", async () => {
     for (const collapsed of [true, false]) {
       mocks.collapsed = collapsed;
       await act(async () => root.render(<Sidebar />));
       expect(host.querySelector('[data-vayra-nav="downloads"]')).toBeNull();
-      expect(host.querySelector('[data-vayra-nav="library"]')).not.toBeNull();
+      expect(host.querySelector('[data-vayra-nav="library"]')).toBeNull();
+      expect(host.querySelector('[data-testid="profile-chip"]')).not.toBeNull();
     }
-  });
-
-  it("keeps My library highlighted when viewing downloads", async () => {
-    mocks.view = "downloads";
-    mocks.collapsed = false;
-    await act(async () => root.render(<Sidebar />));
-
-    expect(host.querySelector('[data-vayra-nav="downloads"]')).toBeNull();
-    const lib = host.querySelector<HTMLButtonElement>('[data-vayra-nav="library"]')!;
-    expect(lib.getAttribute("aria-current")).toBe("page");
   });
 });

@@ -1,7 +1,9 @@
-import { ChevronsUpDown, LogIn, LogOut, Pencil } from "lucide-react";
+import { LogIn, LogOut, MoreHorizontal, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { isLibraryView } from "@/chrome/mac-navigation";
 import { AuthModal } from "@/components/auth-modal";
 import { CatAvatar } from "@/components/icons/cat-avatar";
+import { useActiveDownloadCount } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
 import { useProfiles, type Profile } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
@@ -11,16 +13,19 @@ import { useView } from "@/lib/view";
 export function ProfileChip({
   collapsed = false,
   menuPlacement = "above",
-}: { collapsed?: boolean; menuPlacement?: "above" | "below" } = {}) {
+  onNavigate,
+}: { collapsed?: boolean; menuPlacement?: "above" | "below"; onNavigate?: () => void } = {}) {
   const { user, signOut } = useVayraAccount();
   const { settings } = useSettings();
   const { activeProfile } = useProfiles();
-  const { openSettings } = useView();
+  const { view, setView, openSettings } = useView();
+  const activeDownloads = useActiveDownloadCount();
   const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const active = isLibraryView(view);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -45,51 +50,98 @@ export function ProfileChip({
 
   return (
     <div ref={ref} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-expanded={menuOpen}
-        aria-haspopup="menu"
-        onClick={() => setMenuOpen((o) => !o)}
-        aria-label={displayName}
-        className={`group flex w-full items-center justify-center gap-3 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 motion-reduce:transition-none ${
+      <div
+        className={`flex items-center ${
           collapsed
-            ? "hover:bg-elevated/60"
-            : "border border-transparent hover:bg-elevated/65 min-[960px]:justify-start min-[960px]:border-edge-soft/60 min-[960px]:bg-surface/80 min-[960px]:px-2.5 min-[960px]:hover:border-edge min-[960px]:hover:bg-elevated/85"
+            ? "justify-center"
+            : `justify-center rounded-xl transition-[background-color,border-color] duration-150 motion-reduce:transition-none min-[960px]:border ${
+                active
+                  ? "min-[960px]:border-accent/35 min-[960px]:bg-white/[0.11]"
+                  : "min-[960px]:border-edge-soft/75 min-[960px]:bg-white/[0.06] min-[960px]:hover:border-edge min-[960px]:hover:bg-white/[0.11]"
+              }`
         }`}
       >
-        {/* No profile-colour ring, as on the phone: a coloured circle round the picture read as Stremio. */}
-        <span className="shrink-0 rounded-full ring-1 ring-white/15">
-          <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} compact />
-        </span>
-        <div className={`hidden min-w-0 flex-1 ${collapsed ? "" : "min-[960px]:block"}`}>
-          <div className="truncate text-[13.5px] font-medium leading-tight tracking-[-0.01em] text-ink">
-            {displayName}
+        <button
+          ref={triggerRef}
+          type="button"
+          data-vayra-nav="library"
+          data-active={active ? "" : undefined}
+          aria-current={active ? "page" : undefined}
+          onClick={() => {
+            setView("library");
+            onNavigate?.();
+            setMenuOpen(false);
+          }}
+          onContextMenu={
+            collapsed
+              ? (e) => {
+                  e.preventDefault();
+                  setMenuOpen((o) => !o);
+                }
+              : undefined
+          }
+          aria-label={displayName}
+          title={collapsed ? displayName : undefined}
+          className={`group flex min-w-0 flex-1 items-center justify-center gap-3 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+            collapsed
+              ? active
+                ? "bg-white/[0.11] text-ink ring-1 ring-inset ring-accent/35"
+                : "hover:bg-white/[0.08]"
+              : `${active ? "max-[959px]:bg-white/[0.11] max-[959px]:text-ink max-[959px]:ring-1 max-[959px]:ring-inset max-[959px]:ring-accent/35" : "max-[959px]:hover:bg-white/[0.08]"} min-[960px]:justify-start min-[960px]:ps-2.5 min-[960px]:pe-1`
+          }`}
+        >
+          {/* No profile-colour ring, as on the phone: a coloured circle round the picture read as Stremio. */}
+          <span
+            className={`relative shrink-0 rounded-full ${
+              active ? "ring-2 ring-accent/60" : "ring-1 ring-edge/70"
+            }`}
+          >
+            <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} size="sm" />
+            {collapsed && activeDownloads > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-ink ring-2 ring-canvas"
+              />
+            )}
+          </span>
+          <div className={`hidden min-w-0 flex-1 ${collapsed ? "" : "min-[960px]:block"}`}>
+            <div className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+              {displayName}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] font-normal leading-tight text-ink-muted">
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${user ? "bg-success" : "bg-ink-subtle/60"}`}
+              />
+              <span className="truncate">
+                <SubtitleText user={user} />
+              </span>
+            </div>
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] leading-tight text-ink-subtle">
-            <span
-              aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${user ? "bg-success" : "bg-ink-subtle/60"}`}
-            />
-            <span className="truncate">
-              <SubtitleText user={user} />
+          {!collapsed && activeDownloads > 0 && (
+            <span className="hidden shrink-0 rounded-full bg-accent/16 px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-accent ring-1 ring-inset ring-accent/30 min-[960px]:inline-flex">
+              {activeDownloads > 99 ? "99+" : activeDownloads}
             </span>
-          </div>
-        </div>
+          )}
+        </button>
         {!collapsed && (
-          <ChevronsUpDown
-            size={14}
-            strokeWidth={1.9}
-            aria-hidden="true"
-            className="hidden shrink-0 text-ink-subtle/75 transition-colors group-hover:text-ink-muted min-[960px]:block"
-          />
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={t("Profile options")}
+            onClick={() => setMenuOpen((o) => !o)}
+            className="me-1.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 min-[960px]:flex"
+          >
+            <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
+          </button>
         )}
-      </button>
+      </div>
 
       {menuOpen && (
         <div
           role="menu"
-          className={`absolute z-[90] overflow-hidden rounded-2xl border border-edge bg-surface/96 shadow-[0_24px_48px_-14px_rgba(0,0,0,0.72)] backdrop-blur-xl ${
+          className={`absolute z-[90] overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_48px_-14px_rgba(0,0,0,0.72)] backdrop-blur-2xl ${
             menuPlacement === "below" ? "top-full mt-2" : "bottom-full mb-2"
           } ${collapsed ? "start-0 w-64" : "inset-x-0 min-w-56"}`}
         >
@@ -101,12 +153,12 @@ export function ProfileChip({
                 openSettings("account");
                 setMenuOpen(false);
               }}
-              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/[0.11] hover:text-ink focus-visible:bg-white/[0.11] focus-visible:text-ink"
             >
-              <Pencil size={14} strokeWidth={2} />
+              <Pencil size={14} strokeWidth={1.9} />
               {t("Edit profile")}
             </button>
-            <div className="my-1 h-px bg-edge-soft/60" aria-hidden="true" />
+            <div className="my-1 h-px bg-edge/70" aria-hidden="true" />
             {user ? (
               <button
                 type="button"
@@ -115,9 +167,9 @@ export function ProfileChip({
                   void signOut();
                   setMenuOpen(false);
                 }}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/[0.11] hover:text-ink focus-visible:bg-white/[0.11] focus-visible:text-ink"
               >
-                <LogOut size={14} strokeWidth={2} />
+                <LogOut size={14} strokeWidth={1.9} />
                 {t("profile.signOut")}
               </button>
             ) : (
@@ -128,9 +180,9 @@ export function ProfileChip({
                   setAuthOpen(true);
                   setMenuOpen(false);
                 }}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[13px] text-ink-muted transition-colors hover:bg-white/[0.11] hover:text-ink focus-visible:bg-white/[0.11] focus-visible:text-ink"
               >
-                <LogIn size={14} strokeWidth={2} />
+                <LogIn size={14} strokeWidth={1.9} />
                 {t("Sign in to VAYRA")}
               </button>
             )}
@@ -147,12 +199,21 @@ export function ProfileAvatar({
   profile,
   fallbackAvatar,
   compact,
+  size,
 }: {
   profile: Profile | null;
   fallbackAvatar: string | null;
   compact?: boolean;
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
-  const dim = compact ? "h-9 w-9" : "h-11 w-11";
+  const dim =
+    size === "xs"
+      ? "h-6 w-6"
+      : size === "lg"
+        ? "h-14 w-14"
+        : size === "sm" || compact
+          ? "h-9 w-9"
+          : "h-11 w-11";
   const src = profile?.avatar ?? fallbackAvatar ?? null;
   return (
     <div className={`${dim} shrink-0 overflow-hidden rounded-full bg-elevated`}>

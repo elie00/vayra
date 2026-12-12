@@ -3,10 +3,11 @@ import { MAC_EXPLORE_VIEWS, MAC_PRIMARY_VIEWS, isExploreView, isLibraryView, san
 import { NAV_ITEMS } from "./nav-items";
 
 describe("Mac navigation contract", () => {
-  it("provides the four unified main destinations with downloads inside library", () => {
-    expect(MAC_PRIMARY_VIEWS).toEqual(["home", "discover", "library", "salons"]);
+  it("provides the three top-rail primary destinations while library, downloads, and stats live on ProfileChip", () => {
+    expect(MAC_PRIMARY_VIEWS).toEqual(["home", "discover", "salons"]);
     expect(isLibraryView("library")).toBe(true);
     expect(isLibraryView("downloads")).toBe(true);
+    expect(isLibraryView("stats")).toBe(true);
     expect(isLibraryView("home")).toBe(false);
   });
   it("retains all catalog destinations under Explore", () => {
