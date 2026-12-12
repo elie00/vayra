@@ -1,14 +1,17 @@
-import { Check, FolderOpen, Languages, Loader2, Search as SearchIcon, SlidersHorizontal, Sparkles, Timer, X } from "lucide-react";
+import { Check, FolderOpen, Languages, Loader2, Search as SearchIcon, SlidersHorizontal, Sparkles, Timer, Wand2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Flag } from "@/components/flag";
-import { markImportedSub } from "@/lib/player/imported-subs";
+import { triggerManualAutoSync, useAutoSyncState } from "@/lib/player/auto-sync-state";
+import { markImportedSub, useImportedSubs } from "@/lib/player/imported-subs";
 import { LANGUAGES, useT, useUiLanguage } from "@/lib/i18n";
 import { openSyncBar } from "@/lib/player/sub-sync";
+import { useSettings } from "@/lib/settings";
+import { filterToPreferredSubLangs } from "@/lib/subtitles/language";
 import { Tooltip } from "../transport/tooltip";
 import { SearchSection } from "./search-section";
 import { VariantRow } from "./variant-row";
 import type { SubtitleMenuProps } from "./types";
-import { groupByLang, isVeryNewRelease } from "./utils";
+import { groupByLang, isLocalSubtitleTrack, isVeryNewRelease } from "./utils";
 
 type SourceFilter = "all" | "embedded" | "external";
 const ALL_LANGS = "__all__";
@@ -16,7 +19,23 @@ const ALL_LANGS = "__all__";
 export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   const tr = useT();
   const { tracks, selectedId, onSelect, onClose, delaySec, metaReleaseDate, onOpenStyleBar } = props;
-  const groups = useMemo(() => groupByLang(tracks), [tracks]);
+  const { settings } = useSettings();
+  const importedSubs = useImportedSubs();
+  const autoSync = useAutoSyncState();
+  const filterPreferred =
+    (settings as { filterSubtitlesToPreferredLangs?: boolean }).filterSubtitlesToPreferredLangs === true;
+  const visibleTracks = useMemo(
+    () =>
+      filterToPreferredSubLangs(tracks, {
+        enabled: filterPreferred,
+        preferredSubLangs: settings.preferredSubLangs,
+        preferredLanguages: settings.preferredLanguages,
+        selectedId,
+        isLocal: (t) => isLocalSubtitleTrack(t, importedSubs),
+      }),
+    [tracks, filterPreferred, settings.preferredSubLangs, settings.preferredLanguages, selectedId, importedSubs],
+  );
+  const groups = useMemo(() => groupByLang(visibleTracks), [visibleTracks]);
   const [searchSettled, setSearchSettled] = useState(false);
   const [activeLang, setActiveLang] = useState<string | null>(null);
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
@@ -51,7 +70,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
     [groups, activeLang],
   );
   const visibleVariants = useMemo(() => {
-    const list = allLangs ? tracks : (activeGroup?.variants ?? []);
+    const list = allLangs ? visibleTracks : (activeGroup?.variants ?? []);
     return list.filter((t) => {
       if (sourceFilter === "embedded" && t.external) return false;
       if (sourceFilter === "external" && !t.external) return false;
@@ -59,10 +78,10 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       if (forcedOnly && !t.forced) return false;
       return true;
     });
-  }, [allLangs, tracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
+  }, [allLangs, visibleTracks, activeGroup, sourceFilter, hideHI, forcedOnly]);
 
-  const totalEmbedded = tracks.filter((t) => !t.external).length;
-  const totalExternal = tracks.filter((t) => t.external).length;
+  const totalEmbedded = visibleTracks.filter((t) => !t.external).length;
+  const totalExternal = visibleTracks.filter((t) => t.external).length;
   const offSelected = selectedId == null;
   const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
   const [localError, setLocalError] = useState<string | null>(null);
@@ -100,17 +119,35 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {/* ── Header ── */}
-      <header className="flex items-center justify-between border-b border-edge-soft px-4 py-2.5">
+      <header className="flex items-center justify-between border-b border-white/12 px-4 py-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="text-[13.5px] font-semibold text-ink">{tr("Subtitles")}</span>
-          {tracks.length > 0 && (
-            <span className="text-[11.5px] tabular-nums text-ink-subtle">
-              {tracks.length}
+          <span className="text-[13.5px] font-semibold text-white">{tr("Subtitles")}</span>
+          {visibleTracks.length > 0 && (
+            <span className="text-[11.5px] tabular-nums text-white/55">
+              {visibleTracks.length}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-1">
+          {autoSync.canTrigger && (
+            <Tooltip label={tr("Auto-Sync subtitle")} side="bottom" align="end">
+              <button
+                type="button"
+                onClick={() => triggerManualAutoSync()}
+                disabled={autoSync.status === "analyzing"}
+                aria-label={tr("Auto-Sync")}
+                className="flex h-8 items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 text-[11.5px] font-semibold text-white/80 transition-colors hover:bg-white/[0.14] hover:text-white disabled:opacity-60"
+              >
+                {autoSync.status === "analyzing" ? (
+                  <Loader2 size={13} strokeWidth={2.2} className="animate-spin text-white" />
+                ) : (
+                  <Wand2 size={13} strokeWidth={2} className="text-white" />
+                )}
+                <span>{tr("Auto-Sync")}</span>
+              </button>
+            </Tooltip>
+          )}
           {/* ── Sync button → opens the floating player-level bar ── */}
           <Tooltip label={tr("Subtitle sync")} side="bottom" align="end">
             <button
@@ -120,12 +157,12 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 onClose();
               }}
               aria-label={tr("Subtitle sync")}
-              className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
             >
               <Timer size={16} strokeWidth={2} />
               {/* badge when delay is active */}
               {delayNonZero && (
-                <span className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
+                <span className="absolute end-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-white" />
               )}
             </button>
           </Tooltip>
@@ -139,7 +176,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 onClose();
               }}
               aria-label={tr("Subtitle appearance")}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
             >
               <SlidersHorizontal size={18} strokeWidth={2} />
             </button>
@@ -148,17 +185,43 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           <button
             onClick={onClose}
             aria-label={tr("Close")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} strokeWidth={2.2} />
           </button>
         </div>
       </header>
 
+      {autoSync.canTrigger && autoSync.status !== "idle" && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-white/12 bg-white/[0.03] px-4 py-1.5 text-[11.5px]">
+          {autoSync.status === "analyzing" && (
+            <>
+              <Loader2 size={12} className="animate-spin text-white" />
+              <span className="text-white/70">{tr("Syncing subtitles…")}</span>
+            </>
+          )}
+          {autoSync.status === "synced" && (
+            <>
+              <Check size={12} strokeWidth={2.5} className="text-emerald-400" />
+              <span className="font-medium text-emerald-300">
+                {autoSync.offsetSec === 0 || autoSync.offsetSec == null
+                  ? tr("Already in sync")
+                  : tr("Synced ({offset})", {
+                      offset: `${autoSync.offsetSec >= 0 ? "+" : ""}${autoSync.offsetSec.toFixed(1)}s`,
+                    })}
+              </span>
+            </>
+          )}
+          {(autoSync.status === "declined" || autoSync.status === "error") && (
+            <span className="text-white/70">{tr("Could not auto-sync")}</span>
+          )}
+        </div>
+      )}
+
       {/* ── Body ── */}
       <div className="flex min-h-0 flex-1">
         {/* Language sidebar */}
-        <aside className="flex w-[128px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-edge-soft bg-canvas/30 p-2">
+        <aside className="flex w-[128px] shrink-0 flex-col gap-0.5 overflow-y-auto border-e border-white/12 bg-white/[0.02] p-2">
           <button
             onClick={() => {
               if (offSelected) return;
@@ -168,13 +231,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
             disabled={offSelected}
             className={`flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-[12.5px] font-semibold transition-colors ${
               offSelected
-                ? "text-ink-subtle"
-                : "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
+                ? "text-white/45"
+                : "bg-accent/18 text-white ring-1 ring-accent/45 hover:bg-accent/25"
             }`}
           >
             <span
               className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                offSelected ? "bg-raised text-ink-subtle" : "bg-accent text-canvas"
+                offSelected ? "bg-white/10 text-white/45" : "bg-white text-[#0c141b]"
               }`}
             >
               {offSelected ? null : <Check size={9} strokeWidth={3} />}
@@ -183,7 +246,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           </button>
 
           {groups.length > 0 && (
-            <div className="mt-1.5 mb-0.5 px-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-subtle">
+            <div className="mt-1.5 mb-0.5 px-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/45">
               {tr("Languages")}
             </div>
           )}
@@ -192,13 +255,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
               onClick={() => setActiveLang(ALL_LANGS)}
               className={`flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-[12.5px] font-medium transition-colors ${
                 allLangs
-                  ? "bg-elevated text-ink ring-1 ring-edge"
-                  : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                  ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                  : "text-white/70 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               <Languages size={14} strokeWidth={2} className="shrink-0" />
               <span className="flex-1 truncate">{tr("All languages")}</span>
-              <span className="text-[10.5px] tabular-nums text-ink-subtle">{tracks.length}</span>
+              <span className="text-[10.5px] tabular-nums text-white/50">{visibleTracks.length}</span>
             </button>
           )}
           {groups.map((g) => {
@@ -210,16 +273,16 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 onClick={() => setActiveLang(g.langKey)}
                 className={`group flex items-center gap-2 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
                   isActive
-                    ? "bg-elevated text-ink ring-1 ring-edge"
-                    : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                    ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                    : "text-white/70 hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
                 <Flag language={g.langDisplay} size="sm" showLabel={false} />
                 <span className="flex-1 truncate font-medium">{g.langDisplay}</span>
                 {hasSelected && (
-                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white" />
                 )}
-                <span className="text-[10.5px] tabular-nums text-ink-subtle">
+                <span className="text-[10.5px] tabular-nums text-white/50">
                   {g.variants.length}
                 </span>
               </button>
@@ -229,10 +292,10 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
 
         {/* Track list section */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!searchOpen && tracks.length > 0 && (activeGroup || allLangs) && (
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-edge-soft bg-canvas/15 px-3 py-2">
+          {!searchOpen && visibleTracks.length > 0 && (activeGroup || allLangs) && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-white/12 bg-white/[0.02] px-3 py-2">
               <Tab active={sourceFilter === "all"} onClick={() => setSourceFilter("all")}>
-                {tr("All")} <Count value={tracks.length} />
+                {tr("All")} <Count value={visibleTracks.length} />
               </Tab>
               <Tab
                 active={sourceFilter === "embedded"}
@@ -274,7 +337,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
               {tracks.length === 0 ? (
                 <EmptyState searchSettled={searchSettled} veryNewMovie={veryNewMovie} />
               ) : visibleVariants.length === 0 ? (
-                <p className="px-5 py-6 text-[13.5px] text-ink-muted">
+                <p className="px-5 py-6 text-[13.5px] text-white/70">
                   {tr("No tracks match these filters. Try toggling HI/SDH or Forced.")}
                 </p>
               ) : (
@@ -295,7 +358,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
           )}
 
           {localError && (
-            <div className="shrink-0 border-t border-edge-soft bg-danger/10 px-3 py-1.5 text-[11.5px] text-danger">
+            <div className="shrink-0 border-t border-white/12 bg-danger/10 px-3 py-1.5 text-[11.5px] text-rose-300">
               {localError}
             </div>
           )}
@@ -316,7 +379,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
                 }
                 onClose();
               }}
-              className="flex shrink-0 items-center gap-2 border-t border-edge-soft px-3 py-2 text-start text-[12px] font-semibold text-accent transition-colors hover:bg-canvas/40 disabled:opacity-60"
+              className="flex shrink-0 items-center gap-2 border-t border-white/12 px-3 py-2 text-start text-[12px] font-semibold text-white transition-colors hover:bg-white/[0.06] disabled:opacity-60"
             >
               {translating ? (
                 <Loader2 size={12} strokeWidth={2.2} className="animate-spin" />
@@ -329,10 +392,10 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
             </button>
           )}
 
-          <div className="flex shrink-0 items-stretch border-t border-edge-soft">
+          <div className="flex shrink-0 items-stretch border-t border-white/12">
             <button
               onClick={() => setSearchOpen((v) => !v)}
-              className="flex flex-1 items-center gap-2 px-3 py-2 text-start text-[12px] font-semibold text-ink-muted transition-colors hover:bg-canvas/40 hover:text-ink"
+              className="flex flex-1 items-center gap-2 px-3 py-2 text-start text-[12px] font-semibold text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
             >
               <SearchIcon size={12} strokeWidth={2.2} />
               {searchOpen ? tr("Hide search") : tr("Find more subtitles")}
@@ -341,7 +404,7 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
               <Tooltip label={tr("Load a .srt or .ass from your computer")} align="end">
                 <button
                   onClick={() => void loadLocal()}
-                  className="flex h-full shrink-0 items-center gap-2 border-s border-edge-soft px-3 py-2 text-[12px] font-semibold text-ink-muted transition-colors hover:bg-canvas/40 hover:text-ink"
+                  className="flex h-full shrink-0 items-center gap-2 border-s border-white/12 px-3 py-2 text-[12px] font-semibold text-white/70 transition-colors hover:bg-white/[0.06] hover:text-white"
                 >
                   <FolderOpen size={12} strokeWidth={2.2} />
                   {tr("Load file")}
@@ -374,8 +437,8 @@ function Tab({
       disabled={disabled}
       className={`flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors disabled:opacity-40 ${
         active
-          ? "bg-elevated text-ink ring-1 ring-edge"
-          : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+          ? "bg-accent/18 text-white ring-1 ring-accent/45"
+          : "text-white/70 hover:bg-white/[0.08] hover:text-white"
       }`}
     >
       {children}
@@ -384,7 +447,7 @@ function Tab({
 }
 
 function Count({ value }: { value: number }) {
-  return <span className="text-[11.5px] tabular-nums text-ink-subtle">{value}</span>;
+  return <span className="text-[11.5px] tabular-nums text-white/55">{value}</span>;
 }
 
 function ToggleChip({
@@ -403,7 +466,7 @@ function ToggleChip({
       onClick={onClick}
       title={hint}
       className={`flex h-6 items-center rounded-full px-2 text-[11px] font-semibold transition-colors ${
-        active ? "bg-accent text-canvas" : "bg-raised text-ink-muted hover:bg-elevated"
+        active ? "bg-white text-[#0c141b]" : "bg-white/10 text-white/70 hover:bg-white/18 hover:text-white"
       }`}
     >
       {label}
@@ -420,18 +483,18 @@ function ImportBanner({ name }: { name: string }) {
   }, []);
   return (
     <div
-      className={`mx-2 mt-2 flex items-center gap-3 overflow-hidden rounded-xl border border-accent/35 bg-accent/10 px-3.5 py-2.5 transition-[transform,opacity,background-color,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`mx-2 mt-2 flex items-center gap-3 overflow-hidden rounded-xl border border-white/25 bg-white/12 px-3.5 py-2.5 transition-[transform,opacity,background-color,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         shown ? "translate-y-0 scale-100 opacity-100" : "-translate-y-1 scale-[0.97] opacity-0"
       }`}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_0_18px_-2px_var(--color-accent)]">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_0_18px_-2px_rgba(255,255,255,0.45)]">
         <Check size={16} strokeWidth={3} />
       </span>
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-[13px] font-semibold text-ink">{name}</span>
-        <span className="text-[11px] font-medium text-accent">{tr("Imported and now playing")}</span>
+        <span className="truncate text-[13px] font-semibold text-white">{name}</span>
+        <span className="text-[11px] font-medium text-[#bfd0df]">{tr("Imported and now playing")}</span>
       </div>
-      <Sparkles size={15} className="ms-auto shrink-0 text-accent" />
+      <Sparkles size={15} className="ms-auto shrink-0 text-white" />
     </div>
   );
 }
@@ -440,22 +503,22 @@ function EmptyState({ searchSettled, veryNewMovie }: { searchSettled: boolean; v
   const tr = useT();
   if (!searchSettled) {
     return (
-      <div className="flex items-center gap-2.5 px-5 py-6 text-[13.5px] text-ink-muted">
-        <Loader2 size={14} className="animate-spin text-ink-subtle" />
+      <div className="flex items-center gap-2.5 px-5 py-6 text-[13.5px] text-white/70">
+        <Loader2 size={14} className="animate-spin text-white/55" />
         {tr("Looking for subtitles…")}
       </div>
     );
   }
   if (veryNewMovie) {
     return (
-      <div className="flex flex-col gap-1.5 px-5 py-6 text-[13.5px] leading-snug text-ink-muted">
-        <span className="text-[14px] font-semibold text-ink">{tr("Movie's too new")}</span>
+      <div className="flex flex-col gap-1.5 px-5 py-6 text-[13.5px] leading-snug text-white/70">
+        <span className="text-[14px] font-semibold text-white">{tr("Movie's too new")}</span>
         <span>{tr("Subtitles haven't been published yet. Try search below or check back in a few days.")}</span>
       </div>
     );
   }
   return (
-    <p className="px-5 py-6 text-[13.5px] text-ink-muted">
+    <p className="px-5 py-6 text-[13.5px] text-white/70">
       {tr("No subtitles found yet. Try the search at the bottom.")}
     </p>
   );

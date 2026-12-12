@@ -5,13 +5,13 @@ import type { RoomSnapshot } from "@/lib/together/client";
 import { useT } from "@/lib/i18n";
 
 function readyPillClass(ready: boolean, stale: boolean): string {
-  if (ready) return "bg-emerald-500/15 text-emerald-300";
-  if (stale) return "bg-info/15 text-info";
-  return "bg-white/10 text-white/70";
+  if (ready) return "bg-accent/18 text-white ring-1 ring-accent/45";
+  if (stale) return "bg-info/15 text-info ring-1 ring-info/30";
+  return "bg-white/10 text-white/70 ring-1 ring-white/12";
 }
 
 function readyDotClass(ready: boolean, stale: boolean): string {
-  if (ready) return "bg-emerald-400";
+  if (ready) return "bg-white";
   if (stale) return "bg-info";
   return "bg-white/40";
 }
@@ -81,7 +81,7 @@ export function WaitingForRoom(props: {
             <button
               type="button"
               onClick={onStart}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-black transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-[#0c141b] transition-[transform,filter] hover:scale-[1.02] hover:brightness-110 active:scale-[0.98]"
             >
               {everyoneReady
                 ? t("Start watching")
@@ -92,7 +92,7 @@ export function WaitingForRoom(props: {
             <button
               type="button"
               onClick={onPlayWithoutSync}
-              className="inline-flex h-10 items-center rounded-full bg-white/15 px-5 text-[13px] font-semibold text-white transition-colors hover:bg-white/25"
+              className="inline-flex h-10 items-center rounded-full bg-white/15 px-5 text-[13px] font-semibold text-white ring-1 ring-white/12 transition-colors hover:bg-white/25"
             >
               {t("Play without Sync")}
             </button>
@@ -100,7 +100,7 @@ export function WaitingForRoom(props: {
           <button
             type="button"
             onClick={onLeave}
-            className="inline-flex h-10 items-center rounded-full border border-white/25 px-5 text-[13px] font-semibold text-white/80 transition-colors hover:border-white/45 hover:text-white"
+            className="inline-flex h-10 items-center rounded-full border border-white/15 px-5 text-[13px] font-semibold text-white/80 transition-colors hover:border-white/35 hover:text-white"
           >
             {t("Leave")}
           </button>

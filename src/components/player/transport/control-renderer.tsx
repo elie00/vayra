@@ -52,7 +52,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
             type="button"
             onClick={ctx.onBack}
             aria-label={t("Back")}
-            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/14 bg-[#0b0c0f]/60 text-white backdrop-blur-xl transition-[background-color,border-color,transform] duration-150 hover:border-white/24 hover:bg-white/16 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none"
+            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/14 bg-[#0e1a26]/72 text-white backdrop-blur-xl transition-[background-color,border-color,transform] duration-150 hover:border-white/24 hover:bg-white/16 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none"
           >
             <ChevronLeft size={21} strokeWidth={2.2} className="dir-icon" />
           </button>
@@ -85,7 +85,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           {secondary && (
             <p
               style={{ fontSize: `${Math.round(12.5 * scale)}px` }}
-              className="text-white/70 drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]"
+              className="text-[#bfd0df] drop-shadow-[0_1px_6px_rgba(0,0,0,0.7)]"
             >
               {secondary}
             </p>
@@ -98,8 +98,8 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
                 sourceStatus.tone === "error"
                   ? "border-danger/35 bg-danger/20 text-red-100"
                   : sourceStatus.tone === "success"
-                    ? "border-emerald-400/30 bg-emerald-400/15 text-emerald-100"
-                    : "border-white/14 bg-black/45 text-white/85"
+                    ? "border-white/30 bg-white/14 text-white"
+                    : "border-white/14 bg-[#0e1a26]/82 text-white/85"
               }`}
             >
               <span
@@ -108,7 +108,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
                   sourceStatus.tone === "error"
                     ? "bg-danger"
                     : sourceStatus.tone === "success"
-                      ? "bg-emerald-300"
+                      ? "bg-white"
                       : "animate-pulse bg-white/75"
                 }`}
               />
@@ -125,7 +125,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           <button
             type="button"
             onClick={ctx.onTitleClick}
-            className="pointer-events-auto group inline-flex items-center gap-2 rounded-xl px-2.5 py-1 text-start transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            className="pointer-events-auto group inline-flex items-center gap-2 rounded-xl px-2.5 py-1 text-start transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/75"
             aria-label={t("Title info")}
           >
             <div className="flex flex-col items-start gap-0.5">{lines}</div>
@@ -200,7 +200,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           <button
             type="button"
             onClick={ctx.onPlayPause}
-            className={`flex items-center justify-center rounded-full bg-white text-[#0a0b0d] shadow-[0_10px_28px_-10px_rgba(0,0,0,0.85)] transition-[transform,opacity] duration-150 hover:scale-[1.04] hover:opacity-95 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 focus-visible:ring-offset-2 focus-visible:ring-offset-black/70 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+            className={`flex items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_10px_28px_-10px_rgba(0,0,0,0.85)] transition-[transform,opacity] duration-150 hover:scale-[1.04] hover:opacity-95 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/85 focus-visible:ring-offset-2 focus-visible:ring-offset-black/70 motion-reduce:transition-none motion-reduce:hover:scale-100 ${
               ctx.tight ? "h-10 w-10" : ctx.compact ? "h-11 w-11" : "h-12 w-12"
             }`}
             aria-label={ctx.playing ? t("Pause") : t("Play")}

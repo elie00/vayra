@@ -13,7 +13,7 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-const GROUP = "flex h-11 items-center overflow-hidden rounded-[12px] bg-raised";
+const GROUP = "flex h-11 items-center overflow-hidden rounded-[12px] bg-white/[0.06] ring-1 ring-white/10";
 
 export function SubStyleBar() {
   const t = useT();
@@ -54,13 +54,13 @@ export function SubStyleBar() {
       <div
         role="toolbar"
         aria-label={t("Subtitle appearance")}
-        className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-2 rounded-[16px] border border-edge bg-elevated px-2 py-2 shadow-[0_18px_44px_-22px_rgba(0,0,0,0.85)]"
+        className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-2 rounded-[16px] border border-white/12 bg-[#0e1a26]/94 px-2 py-2 text-white shadow-[0_18px_44px_-22px_rgba(0,0,0,0.88)] backdrop-blur-xl"
       >
         <div className={GROUP}>
           <FontMenu value={settings.subFontFamily} fonts={settings.customFonts} onChange={(f) => update({ subFontFamily: f })} />
-          <span aria-hidden className="h-6 w-px bg-edge-soft" />
+          <span aria-hidden className="h-6 w-px bg-white/12" />
           <SizeStepper value={settings.subFontSize} onChange={(n) => update({ subFontSize: clamp(n, 16, 120) })} />
-          <span aria-hidden className="h-6 w-px bg-edge-soft" />
+          <span aria-hidden className="h-6 w-px bg-white/12" />
           <BoldToggle on={settings.subBold} onToggle={() => update({ subBold: !settings.subBold })} />
         </div>
 
@@ -78,7 +78,7 @@ export function SubStyleBar() {
           type="button"
           onClick={closeStyleBar}
           aria-label={t("Done")}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X size={18} strokeWidth={2.2} />
         </button>

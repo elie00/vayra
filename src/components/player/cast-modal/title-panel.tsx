@@ -114,7 +114,7 @@ export function TitlePanel({
               className={`h-full w-full rounded-xl object-cover ring-1 ring-white/12 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.8)] ${titleWatched ? "brightness-[0.65]" : ""}`}
             />
             {titleWatched && (
-              <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-400/90 text-black ring-1 ring-black/20">
+              <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#0c141b] ring-1 ring-black/25">
                 <Check size={13} strokeWidth={3.2} />
               </span>
             )}
@@ -171,7 +171,7 @@ export function TitlePanel({
                   <button
                     type="button"
                     onClick={() => onOpenEpisodes(meta, imdbId)}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-black transition-transform hover:scale-[1.03]"
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#0c141b] transition-[transform,filter] hover:scale-[1.03] hover:brightness-110"
                   >
                     <Play size={17} strokeWidth={2.4} fill="currentColor" />
                     {t("Episodes")}
@@ -184,7 +184,7 @@ export function TitlePanel({
                   <button
                     type="button"
                     onClick={() => onPlay(meta)}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-black transition-transform hover:scale-[1.03]"
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold text-[#0c141b] transition-[transform,filter] hover:scale-[1.03] hover:brightness-110"
                   >
                     <Play size={17} strokeWidth={2.4} fill="currentColor" />
                     {t("Play")}
@@ -193,7 +193,7 @@ export function TitlePanel({
             <button
               type="button"
               onClick={() => onOpenDetail(meta)}
-              className="inline-flex w-fit items-center gap-2 rounded-full bg-white/[0.12] px-5 py-2.5 text-[15px] font-semibold text-white ring-1 ring-white/15 transition-colors hover:bg-white/20"
+              className="inline-flex w-fit items-center gap-2 rounded-full bg-white/[0.10] px-5 py-2.5 text-[15px] font-semibold text-white ring-1 ring-white/12 transition-colors hover:bg-white/18"
             >
               {isSeries ? t("All episodes & details") : t("Full details")}
               <ArrowRight size={17} strokeWidth={2.4} />
@@ -203,8 +203,8 @@ export function TitlePanel({
               onClick={() => queueToggle(meta)}
               className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[15px] font-semibold ring-1 transition-colors ${
                 queued
-                  ? "bg-emerald-400/15 text-emerald-200 ring-emerald-400/30"
-                  : "bg-white/[0.12] text-white ring-white/15 hover:bg-white/20"
+                  ? "bg-accent/18 text-white ring-accent/45"
+                  : "bg-white/[0.10] text-white ring-white/12 hover:bg-white/18"
               }`}
             >
               {queued ? <Check size={17} strokeWidth={2.6} /> : <Plus size={17} strokeWidth={2.4} />}

@@ -128,7 +128,7 @@ export function AudioMenu(props: Props) {
           aria-expanded={open}
           aria-haspopup="dialog"
           className={`flex h-10 w-10 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none ${
-            open ? "bg-white/20 text-white ring-1 ring-white/15" : "text-white/80 hover:bg-white/12 hover:text-white"
+            open ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/80 hover:bg-white/12 hover:text-white"
           }`}
         >
           <Languages size={19} strokeWidth={1.9} />
@@ -138,7 +138,7 @@ export function AudioMenu(props: Props) {
         <div
           role="dialog"
           aria-label={t("Audio tracks")}
-          className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} flex max-h-[400px] w-[360px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#111215]/94 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-2xl`}
+          className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} flex max-h-[400px] w-[360px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl`}
         >
           <AudioMenuBody {...props} onClose={() => { setOpen(false); triggerRef.current?.focus(); }} />
         </div>
@@ -156,17 +156,17 @@ function MenuBody(props: Props & { onClose: () => void }) {
   const { tracks, selectedId, onSelect, onClose, delaySec, onDelay, engine } = props;
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="flex items-center justify-between border-b border-edge-soft px-4 py-2.5">
+      <header className="flex items-center justify-between border-b border-white/12 px-4 py-2.5">
         <div className="flex items-center gap-2.5">
-          <span className="text-[13.5px] font-semibold text-ink">{t("Audio")}</span>
+          <span className="text-[13.5px] font-semibold text-white">{t("Audio")}</span>
           {tracks.length > 0 && (
-            <span className="text-[11.5px] tabular-nums text-ink-subtle">{tracks.length}</span>
+            <span className="text-[11.5px] tabular-nums text-white/55">{tracks.length}</span>
           )}
         </div>
         <button
           onClick={onClose}
           aria-label={t("Close")}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-white/65 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X size={13} strokeWidth={2.2} />
         </button>
@@ -184,7 +184,7 @@ function MenuBody(props: Props & { onClose: () => void }) {
         />
       </div>
 
-      <DelayRow delay={delaySec} onDelay={onDelay} disabled={engine === "html5"} />
+      <DelayRow delay={delaySec} onDelay={onDelay} disabled={engine === "html5" || engine === "exo"} />
     </div>
   );
 }
@@ -203,7 +203,7 @@ function TrackSection({
   const tr = useT();
   if (tracks.length === 0) {
     return (
-      <div className="px-3 py-4 text-[12.5px] leading-relaxed text-ink-muted">
+      <div className="px-3 py-4 text-[12.5px] leading-relaxed text-white/70">
         {engine === "mpv"
           ? tr("This file has one audio track.")
           : tr(
@@ -221,12 +221,12 @@ function TrackSection({
             key={t.id}
             onClick={() => onSelect(t.id)}
             className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors ${
-              isSel ? "bg-elevated ring-1 ring-edge" : "hover:bg-canvas/55"
+              isSel ? "bg-accent/18 text-white ring-1 ring-accent/45" : "hover:bg-white/[0.08]"
             }`}
           >
             <span
               className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-                isSel ? "bg-accent text-canvas" : "bg-raised text-ink-subtle"
+                isSel ? "bg-white text-[#0c141b]" : "bg-white/10 text-white/55"
               }`}
               aria-hidden
             >
@@ -238,10 +238,10 @@ function TrackSection({
               </span>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[12.5px] font-medium leading-snug text-ink">
+              <span className="truncate text-[12.5px] font-medium leading-snug text-white">
                 {trackTitle(t, tr)}
               </span>
-              <span className="truncate text-[10.5px] uppercase tracking-[0.1em] text-ink-subtle">
+              <span className="truncate text-[10.5px] uppercase tracking-[0.1em] text-white/55">
                 {trackSubtitle(t, tr)}
               </span>
             </div>
@@ -280,16 +280,16 @@ function DelayRow({
   const round = (v: number) => Math.round(v * 100) / 100;
   return (
     <div
-      className={`flex flex-col gap-2.5 px-4 py-3 border-t border-edge-soft bg-canvas/30 ${
+      className={`flex flex-col gap-2.5 px-4 py-3 border-t border-white/12 bg-white/[0.03] ${
         disabled ? "opacity-40" : ""
       }`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-semibold text-ink">
+        <span className="text-[12px] font-semibold text-white">
           {tr("Sync Offset")}
         </span>
         <div className="flex items-center gap-2">
-          <span className={`font-mono text-[13px] font-bold tabular-nums ${delay !== 0 ? "text-accent" : "text-ink-muted"}`}>
+          <span className={`font-mono text-[13px] font-bold tabular-nums ${delay !== 0 ? "text-white" : "text-white/70"}`}>
             {delay > 0 ? "+" : ""}
             {delay.toFixed(2)}s
           </span>
@@ -297,7 +297,7 @@ function DelayRow({
             <button
               onClick={() => onDelay(0)}
               aria-label={tr("Reset sync")}
-              className="flex h-6 w-6 items-center justify-center rounded-md bg-raised text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10 text-white/65 transition-colors hover:bg-white/18 hover:text-white"
             >
               <RotateCcw size={12} strokeWidth={2.2} />
             </button>
@@ -305,23 +305,28 @@ function DelayRow({
         </div>
       </div>
       
-      <div className="flex items-stretch overflow-hidden rounded-lg bg-raised">
+      <div className="flex items-stretch overflow-hidden rounded-lg bg-white/[0.08]">
         <button
           disabled={disabled}
           onClick={() => onDelay(round(delay - 0.1))}
-          className="flex-1 px-2 py-1.5 text-[12px] font-semibold tabular-nums text-ink-muted transition-colors hover:bg-elevated hover:text-ink active:scale-95 disabled:cursor-not-allowed"
+          className="flex-1 px-2 py-1.5 text-[12px] font-semibold tabular-nums text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white active:scale-95 disabled:cursor-not-allowed"
         >
           −0.1s
         </button>
-        <div className="w-px bg-edge-soft/50" />
+        <div className="w-px bg-white/12" />
         <button
           disabled={disabled}
           onClick={() => onDelay(round(delay + 0.1))}
-          className="flex-1 px-2 py-1.5 text-[12px] font-semibold tabular-nums text-ink-muted transition-colors hover:bg-elevated hover:text-ink active:scale-95 disabled:cursor-not-allowed"
+          className="flex-1 px-2 py-1.5 text-[12px] font-semibold tabular-nums text-white/75 transition-colors hover:bg-white/[0.12] hover:text-white active:scale-95 disabled:cursor-not-allowed"
         >
           +0.1s
         </button>
       </div>
+      {disabled && (
+        <p className="text-[11px] leading-snug text-white/60">
+          {tr("Audio delay isn't supported on this player engine.")}
+        </p>
+      )}
     </div>
   );
 }

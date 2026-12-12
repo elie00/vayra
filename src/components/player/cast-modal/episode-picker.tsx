@@ -51,7 +51,7 @@ function SeasonDropdown({
         <ChevronDown size={16} strokeWidth={2.4} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1.5 max-h-72 w-56 overflow-y-auto rounded-xl bg-neutral-900/95 p-1.5 ring-1 ring-white/12 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl [scrollbar-width:thin]">
+        <div className="absolute left-0 top-full z-30 mt-1.5 max-h-72 w-56 overflow-y-auto rounded-xl bg-[#0e1a26]/95 p-1.5 ring-1 ring-white/12 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl [scrollbar-width:thin]">
           {options.map((o) => (
             <button
               key={o.key}
@@ -61,7 +61,9 @@ function SeasonDropdown({
                 setOpen(false);
               }}
               className={`flex w-full items-center rounded-lg px-3 py-2 text-start text-[13.5px] transition-colors ${
-                o.key === activeKey ? "bg-white/15 font-semibold text-white" : "text-white/70 hover:bg-white/10"
+                o.key === activeKey
+                  ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
+                  : "text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >
               {o.label}
@@ -275,7 +277,7 @@ export function EpisodePicker({
                 key={`${ep.season}-${ep.episode}`}
                 className="group relative flex flex-col gap-2 text-start"
               >
-                <button type="button" onClick={() => onPlayEpisode(ep)} className="relative aspect-video w-full overflow-hidden rounded-xl bg-white/[0.06] text-start outline-none ring-1 ring-white/10 transition duration-200 group-hover:ring-white/25 focus-visible:ring-2 focus-visible:ring-white">
+                <button type="button" onClick={() => onPlayEpisode(ep)} className="relative aspect-video w-full overflow-hidden rounded-xl bg-white/[0.06] text-start outline-none ring-1 ring-white/12 transition duration-200 group-hover:ring-white/45 focus-visible:ring-2 focus-visible:ring-white/60">
                   {thumb ? (
                     <img
                       src={thumb}
@@ -289,7 +291,7 @@ export function EpisodePicker({
                     </div>
                   )}
                   <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0c141b]">
                       <Play size={20} fill="currentColor" className="ml-0.5" />
                     </span>
                   </div>
@@ -297,13 +299,13 @@ export function EpisodePicker({
                     {ep.episode}
                   </span>
                   {prog.watched && (
-                    <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400/90 text-black ring-1 ring-black/20">
+                    <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0c141b] ring-1 ring-black/25">
                       <Check size={12} strokeWidth={3.2} />
                     </span>
                   )}
                   {!prog.watched && prog.ratio > 0.02 && (
                     <div className="absolute inset-x-0 bottom-0 h-1 bg-black/50">
-                      <div className="h-full bg-accent" style={{ width: `${Math.min(100, prog.ratio * 100)}%` }} />
+                      <div className="h-full bg-white" style={{ width: `${Math.min(100, prog.ratio * 100)}%` }} />
                     </div>
                   )}
                 </button>
@@ -314,7 +316,7 @@ export function EpisodePicker({
                   </span>
                   {sub && <span className="text-[11.5px] text-white/45">{sub}</span>}
                   </div>
-                  <button type="button" onClick={() => queueToggle(meta, ep)} aria-pressed={queued} aria-label={queued ? t("Remove episode from LUMA") : t("Add episode to LUMA")} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white ${queued ? "bg-white text-black" : "bg-white/[0.08] text-white/55 hover:bg-white/15 hover:text-white"}`}>
+                  <button type="button" onClick={() => queueToggle(meta, ep)} aria-pressed={queued} aria-label={queued ? t("Remove episode from LUMA") : t("Add episode to LUMA")} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/60 ${queued ? "bg-accent/18 text-white ring-1 ring-accent/45" : "bg-white/[0.08] text-white/55 hover:bg-white/15 hover:text-white"}`}>
                     {queued ? <Check size={14} strokeWidth={2.8} /> : <ListVideo size={14} strokeWidth={2.2} />}
                   </button>
                 </div>

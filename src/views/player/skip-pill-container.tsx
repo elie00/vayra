@@ -143,7 +143,7 @@ export function SkipPillContainer({
       {undoSkip && (
         <div
           role="status"
-          className="pointer-events-auto absolute bottom-24 end-7 z-30 flex items-center gap-2.5 rounded-full border border-white/16 bg-[#0d0f13]/88 py-1.5 pe-2 ps-4 text-[12.5px] font-medium text-white shadow-[0_18px_48px_-16px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
+          className="pointer-events-auto absolute bottom-24 end-7 z-30 flex items-center gap-2.5 rounded-full border border-white/16 bg-[#0e1a26]/90 py-1.5 pe-2 ps-4 text-[12.5px] font-medium text-white shadow-[0_18px_48px_-16px_rgba(0,0,0,0.88)] backdrop-blur-2xl"
         >
           <span>{skipLabel}</span>
           <button

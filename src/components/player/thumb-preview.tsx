@@ -81,11 +81,11 @@ export function ThumbPreview({
   if (!src && !loading) {
     return (
       <div
-        className="pointer-events-none absolute -top-9 flex -translate-x-1/2 items-center gap-1 rounded-md border border-white/10 bg-black/90 px-2 py-1 font-mono text-[12px] font-semibold tabular-nums text-white shadow-lg backdrop-blur-md"
+        className="pointer-events-none absolute -top-9 flex -translate-x-1/2 items-center gap-1 rounded-md border border-white/12 bg-[#0e1a26]/94 px-2 py-1 font-mono text-[12px] font-semibold tabular-nums text-white shadow-lg backdrop-blur-xl"
         style={{ left: `clamp(28px, ${pct}%, calc(100% - 28px))` }}
       >
         {segLabel && (
-          <span className="rounded bg-accent px-1 font-sans text-[10px] font-bold uppercase tracking-wide text-canvas">
+          <span className="rounded bg-white px-1 font-sans text-[10px] font-bold uppercase tracking-wide text-[#0c141b]">
             {segLabel}
           </span>
         )}
@@ -100,7 +100,7 @@ export function ThumbPreview({
       style={{ left: `clamp(${CARD_WIDTH / 2}px, ${pct}%, calc(100% - ${CARD_WIDTH / 2}px))`, bottom: "calc(100% + 8px)" }}
     >
       <div
-        className="relative overflow-hidden rounded-lg border border-white/10 bg-black/85 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.7)] backdrop-blur-md"
+        className="relative overflow-hidden rounded-lg border border-white/12 bg-[#0e1a26]/92 shadow-[0_18px_40px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl"
         style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
       >
         {src ? (
@@ -123,11 +123,11 @@ export function ThumbPreview({
       </div>
       <div className="mt-1 flex items-center justify-center gap-1">
         {segLabel && (
-          <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-canvas">
+          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0c141b]">
             {segLabel}
           </span>
         )}
-        <span className="inline-block rounded-md bg-black/85 px-1.5 py-0.5 font-mono text-[11px] text-white">
+        <span className="inline-block rounded-md border border-white/12 bg-[#0e1a26]/94 px-1.5 py-0.5 font-mono text-[11px] text-white">
           {label}
         </span>
       </div>

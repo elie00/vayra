@@ -55,7 +55,7 @@ export function VolumeIndicator({
 
   return (
     <div
-      className={`pointer-events-none absolute z-30 flex min-w-[16rem] items-center gap-3.5 rounded-[20px] border border-white/14 bg-black/82 py-3 ps-3 pe-4 text-white shadow-[0_22px_58px_-22px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl transition-[opacity,transform] duration-200 ease-out ${pos.base} ${
+      className={`pointer-events-none absolute z-30 flex min-w-[16rem] items-center gap-3.5 rounded-[20px] border border-white/12 bg-[#0e1a26]/90 py-3 ps-3 pe-4 text-white shadow-[0_22px_58px_-22px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl transition-[opacity,transform] duration-200 ease-out ${pos.base} ${
         state.visible ? pos.shown : pos.hidden
       }`}
     >
@@ -80,7 +80,7 @@ export function VolumeIndicator({
         <span className="relative h-2.5 overflow-hidden rounded-full bg-white/15 shadow-[inset_0_1px_3px_rgba(0,0,0,0.55)]">
           <span
             className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 ease-out"
-            style={{ width: `${fillPct}%`, background: boosting ? color : "rgba(255,255,255,0.92)" }}
+            style={{ width: `${fillPct}%`, background: boosting ? color : "#ffffff" }}
           />
           {allowBoost && (
             <span

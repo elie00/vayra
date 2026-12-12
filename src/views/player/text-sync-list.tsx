@@ -144,60 +144,60 @@ export function TextSyncList({
               <button
                 onClick={() => handleRowClick(i)}
                 dir="auto"
-                className={`flex w-full items-start gap-4 border-b border-edge-soft/40 px-5 py-3.5 text-start transition-colors ${
+                className={`flex w-full items-start gap-4 border-b border-white/10 px-5 py-3.5 text-start transition-colors ${
                   isActive
-                    ? "bg-accent/12"
+                    ? "bg-accent/18 ring-1 ring-inset ring-accent/45"
                     : inRange
-                      ? "bg-elevated"
+                      ? "bg-white/10"
                       : isMatch
-                        ? "bg-accent/[0.08] ring-1 ring-inset ring-accent/35"
-                        : "hover:bg-elevated/60"
+                        ? "bg-white/[0.08] ring-1 ring-inset ring-white/30"
+                        : "hover:bg-white/[0.06]"
                 }`}
               >
                 <span
                   className={`mt-1 w-12 shrink-0 text-[12px] tabular-nums ${
-                    isActive ? "font-semibold text-accent" : "text-ink-subtle"
+                    isActive ? "font-semibold text-white" : "text-[#a4b8ca]"
                   }`}
                 >
                   {fmtTime(cue.start)}
                 </span>
                 <span
                   className={`flex-1 whitespace-pre-wrap text-[15.5px] leading-relaxed ${
-                    isActive ? "font-medium text-ink" : "text-ink-muted"
+                    isActive ? "font-medium text-white" : "text-white/75"
                   }`}
                 >
                   {highlight(cue.text, q)}
                 </span>
                 <div className="mt-0.5 flex shrink-0 items-center gap-1.5">
                   {pt != null && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/25 text-[10px] font-bold text-accent ring-1 ring-accent/40">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[10px] font-bold text-white ring-1 ring-white/35">
                       {pt}
                     </span>
                   )}
                   {isActive ? (
-                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-canvas">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#0c141b]">
                       {t("Now")}
                     </span>
                   ) : fixed ? (
-                    <Check size={15} className="text-accent/70" />
+                    <Check size={15} className="text-white/85" />
                   ) : null}
                 </div>
               </button>
               {isSelected && (
-                <div className="flex items-center gap-2.5 bg-elevated/50 px-5 py-3">
+                <div className="flex items-center gap-2.5 bg-white/[0.04] px-5 py-3">
                   <button
                     onClick={() => {
                       onSyncHere(i);
                       setSelected(null);
                     }}
-                    className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-[13.5px] font-semibold text-canvas transition-transform active:scale-95"
+                    className="flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-[13.5px] font-semibold text-[#0c141b] transition-transform active:scale-95"
                   >
                     <Check size={15} strokeWidth={2.6} />
                     {t("Sync from here")}
                   </button>
                   <button
                     onClick={() => onSeek(i)}
-                    className="flex items-center gap-2 rounded-xl bg-raised px-4 py-2 text-[13.5px] font-medium text-ink-muted transition-colors hover:text-ink"
+                    className="flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-[13.5px] font-medium text-white/80 transition-colors hover:text-white"
                   >
                     <Play size={13} />
                     {t("Jump here")}
@@ -211,7 +211,7 @@ export function TextSyncList({
       {!following && !searching && activeIndex != null && (
         <button
           onClick={jumpToNow}
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-4 py-2 text-[13px] font-semibold text-canvas shadow-[0_10px_28px_-6px_rgba(0,0,0,0.6)] transition-transform active:scale-95"
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-semibold text-[#0c141b] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.6)] transition-transform active:scale-95"
         >
           <ArrowDown size={14} strokeWidth={2.6} />
           {t("Jump to now")}
@@ -235,7 +235,7 @@ function highlight(text: string, q: string): React.ReactNode {
     }
     if (idx > i) out.push(text.slice(i, idx));
     out.push(
-      <mark key={key++} className="rounded-[3px] bg-accent/30 px-0.5 text-ink">
+      <mark key={key++} className="rounded-[3px] bg-white/25 px-0.5 text-white">
         {text.slice(idx, idx + q.length)}
       </mark>,
     );

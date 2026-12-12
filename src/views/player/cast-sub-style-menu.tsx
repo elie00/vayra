@@ -74,7 +74,7 @@ export function CastSubStyleMenu({ applying, pending }: { applying: boolean; pen
         aria-expanded={open}
         title={t("TV subtitles")}
         className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-          open ? "bg-canvas/85 text-accent" : "bg-canvas/60 text-ink hover:bg-canvas/85"
+          open ? "bg-accent/18 text-white ring-1 ring-accent/45" : "bg-white/10 text-white hover:bg-white/18"
         }`}
       >
         {applying ? (
@@ -99,12 +99,24 @@ export function CastSubStyleMenu({ applying, pending }: { applying: boolean; pen
               role="dialog"
               aria-label={t("TV subtitles")}
               tabIndex={-1}
-              className="animate-popover-in fixed z-[320] rounded-[16px] border border-edge bg-elevated p-2 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.8)] outline-none backdrop-blur-md"
-              style={{ top: pos.top, left: pos.left, width: PANEL_WIDTH }}
+              className="animate-popover-in fixed z-[320] rounded-[16px] border border-white/12 bg-[#0e1a26]/94 p-2 text-white shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] outline-none backdrop-blur-xl"
+              style={{
+                top: pos.top,
+                left: pos.left,
+                width: PANEL_WIDTH,
+                "--color-ink": "#ffffff",
+                "--color-ink-muted": "#bfd0df",
+                "--color-ink-subtle": "#a4b8ca",
+                "--color-elevated": "#182b3e",
+                "--color-raised": "#26333d",
+                "--color-edge": "rgb(180 205 228 / 0.22)",
+                "--color-edge-soft": "rgb(180 205 228 / 0.11)",
+                "--color-accent": "#ffffff",
+              } as React.CSSProperties}
             >
               <div className="px-2 pb-2 pt-1">
-                <p className="text-[13.5px] font-semibold text-ink">{t("TV subtitles")}</p>
-                <p aria-live="polite" className="mt-0.5 text-[11.5px] leading-snug text-ink-subtle">
+                <p className="text-[13.5px] font-semibold text-white">{t("TV subtitles")}</p>
+                <p aria-live="polite" className="mt-0.5 text-[11.5px] leading-snug text-white/55">
                   {status}
                 </p>
               </div>
@@ -130,9 +142,9 @@ export function CastSubStyleMenu({ applying, pending }: { applying: boolean; pen
                   onInc={() => update({ castSubMarginY: clamp(height + HEIGHT.step, HEIGHT.min, HEIGHT.max) })}
                 />
               </Row>
-              <p className="px-2 pt-1.5 text-[13.5px] font-medium text-ink-muted">{t("Text color")}</p>
+              <p className="px-2 pt-1.5 text-[13.5px] font-medium text-white/70">{t("Text color")}</p>
               <ColorRow value={settings.castSubFontColor} onChange={(c) => update({ castSubFontColor: c })} />
-              <p className="px-2 pt-1.5 text-[13.5px] font-medium text-ink-muted">{t("Outline color")}</p>
+              <p className="px-2 pt-1.5 text-[13.5px] font-medium text-white/70">{t("Outline color")}</p>
               <ColorRow
                 value={settings.castSubBorderColor}
                 onChange={(c) => update({ castSubBorderColor: c })}
@@ -150,7 +162,7 @@ export function CastSubStyleMenu({ applying, pending }: { applying: boolean; pen
                   onInc={() => update({ castSubBorderSize: clamp(thickness + THICKNESS.step, THICKNESS.min, THICKNESS.max) })}
                 />
               </Row>
-              <div className="my-1.5 h-px bg-edge-soft" />
+              <div className="my-1.5 h-px bg-white/12" />
               <button
                 type="button"
                 onClick={() =>
@@ -162,7 +174,7 @@ export function CastSubStyleMenu({ applying, pending }: { applying: boolean; pen
                     castSubBorderSize: DEFAULT.castSubBorderSize,
                   })
                 }
-                className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-start text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-start text-[12.5px] font-semibold text-white/70 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <RotateCcw size={13} strokeWidth={2.2} />
                 {t("Reset to defaults")}

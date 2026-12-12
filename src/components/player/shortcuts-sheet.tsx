@@ -82,12 +82,12 @@ export function PlayerShortcutsSheet() {
         aria-modal="true"
         aria-labelledby="player-shortcuts-title"
         tabIndex={-1}
-        className="animate-modal-in relative flex max-h-[82vh] w-[min(92vw,540px)] flex-col overflow-hidden rounded-2xl border border-edge bg-elevated/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+        className="animate-modal-in relative flex max-h-[82vh] w-[min(92vw,540px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl"
       >
-        <header className="flex items-center justify-between border-b border-edge-soft px-6 py-4">
+        <header className="flex items-center justify-between border-b border-white/12 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <Keyboard size={18} className="text-accent" aria-hidden="true" />
-            <h2 id="player-shortcuts-title" className="font-display text-[18px] font-semibold tracking-[-0.015em] text-ink">
+            <Keyboard size={18} className="text-white" aria-hidden="true" />
+            <h2 id="player-shortcuts-title" className="font-display text-[18px] font-semibold tracking-[-0.015em] text-white">
               {t("Keyboard shortcuts")}
             </h2>
           </div>
@@ -95,7 +95,7 @@ export function PlayerShortcutsSheet() {
             type="button"
             onClick={() => setOpen(false)}
             aria-label={t("Close")}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white/65 transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={16} strokeWidth={2.2} />
           </button>
@@ -104,16 +104,16 @@ export function PlayerShortcutsSheet() {
           {items.map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-xl bg-canvas/45 px-3.5 py-2.5"
+              className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-white/[0.05] px-3.5 py-2.5"
             >
-              <span className="truncate text-[13px] text-ink-muted">{t(item.label)}</span>
-              <kbd className="shrink-0 rounded-md border border-edge-soft bg-elevated px-2 py-0.5 font-mono text-[11.5px] font-medium text-ink">
+              <span className="truncate text-[13px] text-white/75">{t(item.label)}</span>
+              <kbd className="shrink-0 rounded-md border border-white/12 bg-white/[0.08] px-2 py-0.5 font-mono text-[11.5px] font-medium text-white">
                 {item.binding}
               </kbd>
             </div>
           ))}
         </div>
-        <footer className="border-t border-edge-soft px-6 py-3 text-center text-[12px] text-ink-subtle">
+        <footer className="border-t border-white/12 px-6 py-3 text-center text-[12px] text-white/55">
           {t("Press ? or Esc to close")}
         </footer>
       </div>

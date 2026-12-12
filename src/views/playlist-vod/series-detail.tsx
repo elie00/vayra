@@ -47,7 +47,9 @@ export function SeriesDetail({ series, onBack, onPlay }: Props) {
               key={s}
               onClick={() => setSeason(s)}
               className={`h-9 rounded-lg px-3.5 text-[13px] font-semibold transition-colors ${
-                season === s ? "bg-ink text-canvas" : "bg-elevated text-ink-muted hover:bg-raised hover:text-ink"
+                season === s
+                  ? "bg-accent/18 text-ink ring-1 ring-inset ring-accent/45"
+                  : "bg-elevated text-ink-muted hover:bg-raised hover:text-ink"
               }`}
             >
               {t("Season {n}", { n: s })}

@@ -15,7 +15,7 @@ export function ExitConfirm({
   const [remember, setRemember] = useState(false);
 
   return (
-    <div className="w-full max-w-sm rounded-2xl bg-neutral-900/90 p-6 ring-1 ring-white/12 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.9)] backdrop-blur-2xl animate-in zoom-in-95 fade-in duration-150">
+    <div className="w-full max-w-sm rounded-2xl bg-[#0e1a26]/95 p-6 ring-1 ring-white/12 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.9)] backdrop-blur-2xl animate-in zoom-in-95 fade-in duration-150">
       <h3 className="text-[17px] font-semibold text-white">{t("Exit this video?")}</h3>
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">
         {t("You'll leave the player and open the full details page.")}
@@ -31,7 +31,7 @@ export function ExitConfirm({
             remember ? "bg-white ring-white" : "bg-white/5 ring-white/25 group-hover:ring-white/45"
           }`}
         >
-          {remember && <Check size={13} strokeWidth={3.2} className="text-black" />}
+          {remember && <Check size={13} strokeWidth={3.2} className="text-[#0c141b]" />}
         </span>
         <span className="text-[13px] text-white/70">{t("Don't ask me again")}</span>
       </button>
@@ -47,7 +47,7 @@ export function ExitConfirm({
         <button
           type="button"
           onClick={() => onConfirm(remember)}
-          className="flex-1 rounded-full bg-white py-2.5 text-[13.5px] font-semibold text-black transition-transform hover:scale-[1.03]"
+          className="flex-1 rounded-full bg-white py-2.5 text-[13.5px] font-semibold text-[#0c141b] transition-[transform,filter] hover:scale-[1.03] hover:brightness-110"
         >
           {t("Exit")}
         </button>

@@ -2,9 +2,12 @@ import { Subtitles as SubsIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { modalOverlayClose, modalOverlayEmitState, modalOverlayOpen } from "@/lib/modal-overlay";
+import { isMobileTauri } from "@/lib/platform";
+import { useAutoSyncState } from "@/lib/player/auto-sync-state";
 import { openStyleBar } from "@/lib/player/sub-presets";
 import { useT } from "@/lib/i18n";
 import { MenuBody } from "./subtitle-menu/menu-body";
+import { MobileSubtitleSheet } from "./subtitle-menu/mobile-sheet";
 import type { SubtitleMenuProps } from "./subtitle-menu/types";
 import { buildOverlayState } from "./subtitle-menu/utils";
 import { useMenuSide } from "./menu-side";
@@ -21,8 +24,10 @@ export function SubtitleMenu(props: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { side, measure } = useMenuSide(wrap, 500);
+  const autoSync = useAutoSyncState();
   const useOverlay = props.useOverlayPopup === true;
   const inlineOpen = open && (forceInline || !useOverlay);
+  const mobileSheet = isMobileTauri();
   const propsRef = useRef(props);
   propsRef.current = props;
   const onOpenChange = props.onOpenChange;
@@ -31,7 +36,7 @@ export function SubtitleMenu(props: Props) {
   }, [inlineOpen, onOpenChange]);
 
   useEffect(() => {
-    if (!inlineOpen) return;
+    if (!inlineOpen || mobileSheet) return;
     const close = (e: MouseEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -49,7 +54,7 @@ export function SubtitleMenu(props: Props) {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [inlineOpen]);
+  }, [inlineOpen, mobileSheet]);
 
   useEffect(() => {
     if (!useOverlay) return;
@@ -124,24 +129,53 @@ export function SubtitleMenu(props: Props) {
           aria-expanded={open}
           aria-haspopup="dialog"
           className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none ${
-            open ? "bg-white/20 text-white ring-1 ring-white/15" : "text-white/80 hover:bg-white/12 hover:text-white"
+            open ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/80 hover:bg-white/12 hover:text-white"
           }`}
         >
           <SubsIcon size={19} strokeWidth={1.9} />
+          {autoSync.status === "analyzing" && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 40 40"
+              className="pointer-events-none absolute inset-0 h-full w-full -rotate-90 animate-spin motion-reduce:animate-none"
+            >
+              <circle
+                cx="20"
+                cy="20"
+                r="18"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeDasharray="72 42"
+                strokeLinecap="round"
+                className="text-white"
+              />
+            </svg>
+          )}
           {subSelected && (
             <span className="absolute end-2 top-2 h-1.5 w-1.5 rounded-full bg-emerald-400" />
           )}
         </button>
       </Tooltip>
-      {inlineOpen && (
-        <div
-          role="dialog"
-          aria-label={t("Subtitles")}
-          className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} flex h-[400px] max-h-[72vh] w-[500px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#111215]/94 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-2xl`}
-        >
-          <MenuBody {...props} onClose={() => { setOpen(false); triggerRef.current?.focus(); }} onOpenStyleBar={openStyleBar} />
-        </div>
-      )}
+      {inlineOpen &&
+        (mobileSheet ? (
+          <MobileSubtitleSheet
+            {...props}
+            onClose={() => {
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+            onOpenStyleBar={openStyleBar}
+          />
+        ) : (
+          <div
+            role="dialog"
+            aria-label={t("Subtitles")}
+            className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} flex h-[400px] max-h-[72vh] w-[500px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl`}
+          >
+            <MenuBody {...props} onClose={() => { setOpen(false); triggerRef.current?.focus(); }} onOpenStyleBar={openStyleBar} />
+          </div>
+        ))}
     </div>
   );
 }

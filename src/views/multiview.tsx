@@ -98,7 +98,9 @@ export function MultiviewView({
                     onClick={() => store.setLayout(l.id)}
                     title={t(l.label)}
                     className={`flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold transition-colors ${
-                      isActive ? "bg-ink text-canvas" : "text-ink-muted hover:text-ink"
+                      isActive
+                        ? "bg-accent/18 text-ink ring-1 ring-inset ring-accent/45"
+                        : "text-ink-muted hover:bg-raised/60 hover:text-ink"
                     }`}
                   >
                     {l.id === "2x2" ? <Grid2x2 size={13} /> : <Square size={12} />}

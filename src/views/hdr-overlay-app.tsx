@@ -1,6 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { AuthProvider } from "@/lib/auth";
-import { SettingsProvider } from "@/lib/settings";
+import { SettingsProvider, useSettings } from "@/lib/settings";
+import { getThemeById } from "@/lib/theme";
 import { ShellLayer } from "./player/shell-layer";
 import { DragClickStage } from "./player/drag-click-stage";
 import { emptySnapshot, type PlayerSnapshot } from "@/lib/player/bridge";
@@ -65,6 +66,9 @@ export function HdrOverlayApp() {
 }
 
 function HdrOverlayChrome() {
+  const { settings } = useSettings();
+  const isLightAppTheme =
+    settings.theme.preset !== "custom" && getThemeById(settings.theme.preset)?.colorScheme === "light";
   const [payload, setPayload] = useState<HdrStagePayload | null>(null);
   const bridge = useMemo(() => createForwardingMpvBridge(), []);
   const bridgeRef = useRef(bridge);
@@ -126,7 +130,13 @@ function HdrOverlayChrome() {
   };
 
   return (
-    <div className="fixed inset-0 overflow-hidden" style={{ background: "transparent" }}>
+    <div
+      className="fixed inset-0 overflow-hidden"
+      style={{
+        background: "transparent",
+        ...(isLightAppTheme ? HDR_CINEMA_TOKENS : undefined),
+      }}
+    >
       <DragClickStage
         drawMode={false}
         pipMode={payload.pipMode}
@@ -186,3 +196,19 @@ function HdrOverlayChrome() {
     </div>
   );
 }
+
+const HDR_CINEMA_TOKENS = {
+  "--color-canvas": "#0c141b",
+  "--color-surface": "#111f2c",
+  "--color-elevated": "#182b3e",
+  "--color-raised": "#26333d",
+  "--color-ink": "#ffffff",
+  "--color-ink-muted": "#bfd0df",
+  "--color-ink-subtle": "#a4b8ca",
+  "--color-edge": "rgb(180 205 228 / 0.22)",
+  "--color-edge-soft": "rgb(180 205 228 / 0.11)",
+  "--color-accent": "#ffffff",
+  "--color-accent-soft": "rgb(255 255 255 / 0.14)",
+  "--color-danger": "#f87171",
+  colorScheme: "dark",
+} as React.CSSProperties;

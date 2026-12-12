@@ -95,22 +95,22 @@ export function StreamsView({
         <button
           aria-label={t("Back")}
           onClick={onBack}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white"
         >
           <ChevronLeft size={20} strokeWidth={2.2} />
         </button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-white/55">
             {epLabel}
           </p>
-          <h2 className="mt-0.5 truncate font-display text-[18px] font-semibold leading-tight text-ink">
+          <h2 className="mt-0.5 truncate font-display text-[18px] font-semibold leading-tight text-white">
             {episode.name ?? t("Episode {n}", { n: episode.episode })}
           </h2>
         </div>
         <button
           aria-label={t("Close")}
           onClick={onClose}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white"
         >
           <X size={18} strokeWidth={2.2} />
         </button>
@@ -119,17 +119,17 @@ export function StreamsView({
         {loading && totalStreams === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 py-16">
             <HarborLoader size="sm" />
-            <p className="text-[12px] text-ink-subtle">{t("Searching sources…")}</p>
+            <p className="text-[12px] text-white/55">{t("Searching sources…")}</p>
           </div>
         )}
         {!loading && totalStreams === 0 && pipelineDone && (
-          <p className="px-2 py-10 text-center text-[13.5px] text-ink-muted">
+          <p className="px-2 py-10 text-center text-[13.5px] text-white/65">
             {t("No sources found for this episode.")}
           </p>
         )}
         {totalStreams > 0 && (
           <>
-            <div className="mb-3 flex items-center justify-between text-[11.5px] text-ink-subtle">
+            <div className="mb-3 flex items-center justify-between text-[11.5px] text-white/55">
               <span>
                 {totalStreams === 1
                   ? t("{n} source across {count} addons", { n: totalStreams, count: groups.length })
@@ -137,7 +137,7 @@ export function StreamsView({
               </span>
               {!pipelineDone && (
                 <span className="flex items-center gap-1.5">
-                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+                  <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
                   {t("loading more…")}
                 </span>
               )}

@@ -107,14 +107,14 @@ export function ResumePrompt({
     );
   }
   return (
-    <div className="absolute inset-0 z-[90] flex items-end justify-center bg-gradient-to-t from-black/92 via-black/55 to-transparent px-4 pb-16">
+    <div className="absolute inset-0 z-[90] flex items-end justify-center bg-gradient-to-t from-[#0c141b]/94 via-[#111f2c]/58 to-transparent px-4 pb-16">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="resume-prompt-title"
         tabIndex={-1}
-        className="w-full max-w-xl rounded-[26px] border border-white/12 bg-[#111215]/92 p-7 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-2xl"
+        className="w-full max-w-xl rounded-[26px] border border-white/12 bg-[#0e1a26]/94 p-7 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-xl"
       >
         <p className="vayra-kicker text-white/55">
           {t("Pick up where you left off")}
@@ -137,7 +137,7 @@ export function ResumePrompt({
             ref={resumeBtnRef}
             type="button"
             onClick={onResume}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-[#0a0b0d] shadow-[0_10px_28px_-10px_rgba(0,0,0,0.7)] transition-[opacity,transform] hover:opacity-92 active:scale-[0.98]"
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-[#0c141b] shadow-[0_10px_28px_-10px_rgba(0,0,0,0.7)] transition-[opacity,transform] hover:opacity-92 active:scale-[0.98]"
           >
             <Play size={16} fill="currentColor" />
             {t("Resume from {time}", { time: formatTime(resumeSec) })}

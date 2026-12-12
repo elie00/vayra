@@ -122,7 +122,7 @@ export function SpeedMenu({
           }}
           aria-label={t("Speed and sleep timer")}
           className={`flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2 transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none ${
-            accent ? "bg-white/20 text-white ring-1 ring-white/15 hover:bg-white/26" : "text-white/80 hover:bg-white/12 hover:text-white"
+            accent ? "bg-accent/18 text-white ring-1 ring-accent/45 hover:bg-accent/26" : "text-white/80 hover:bg-white/12 hover:text-white"
           }`}
         >
           <Gauge size={19} strokeWidth={1.9} />
@@ -138,7 +138,7 @@ export function SpeedMenu({
       </Tooltip>
       {open && (
         <div
-          className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} w-[400px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-white/12 bg-[#111215]/94 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-2xl`}
+          className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} w-[400px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl`}
         >
           <div className={`grid ${sleep ? "grid-cols-2" : "grid-cols-1"}`}>
             <Section title={t("Playback speed")}>
@@ -205,11 +205,11 @@ export function SpeedMenu({
               </Section>
             )}
           </div>
-          <div className="flex items-center justify-end border-t border-edge-soft px-3 py-2">
+          <div className="flex items-center justify-end border-t border-white/12 px-3 py-2">
             <button
               onClick={() => setEditing((e) => !e)}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
-                editing ? "bg-canvas/55 text-ink" : "text-ink-subtle hover:bg-canvas/55 hover:text-ink"
+                editing ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/60 hover:bg-white/10 hover:text-white"
               }`}
             >
               <Settings2 size={13} strokeWidth={2} />
@@ -232,8 +232,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className={`p-2 ${leftBorder ? "border-s border-edge-soft" : ""}`}>
-      <div className="px-3 pb-1.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
+    <div className={`p-2 ${leftBorder ? "border-s border-white/12" : ""}`}>
+      <div className="px-3 pb-1.5 pt-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/50">
         {title}
       </div>
       <div className="flex flex-col gap-0.5">{children}</div>
@@ -260,12 +260,12 @@ function Row({
       <button
         onClick={onClick}
         className={`flex h-10 w-full items-center justify-between rounded-lg px-3 text-start text-[14px] transition-colors ${
-          selected ? "bg-elevated text-ink ring-1 ring-edge" : "text-ink-muted hover:bg-canvas/55 hover:text-ink"
+          selected ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
         } ${onRemove ? "pe-10" : ""}`}
       >
         <span className={selected ? "font-medium" : ""}>{label}</span>
         {hint && !onRemove && (
-          <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">{hint}</span>
+          <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/50">{hint}</span>
         )}
       </button>
       {onRemove && (
@@ -275,7 +275,7 @@ function Row({
             onRemove();
           }}
           aria-label={t("Remove preset")}
-          className="absolute end-2 flex h-6 w-6 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-danger/15 hover:text-danger"
+          className="absolute end-2 flex h-6 w-6 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-danger/15 hover:text-danger"
         >
           <X size={13} strokeWidth={2.4} />
         </button>
@@ -305,7 +305,7 @@ function AddPresetInput({
     if (onAdd(value)) setVal("");
   };
   return (
-    <div className="mt-1 flex h-10 items-center gap-1.5 rounded-lg border border-edge-soft px-2.5">
+    <div className="mt-1 flex h-10 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5">
       <input
         value={val}
         onChange={(e) => setVal(e.target.value)}
@@ -314,16 +314,16 @@ function AddPresetInput({
         }}
         placeholder={placeholder}
         inputMode="decimal"
-        className="min-w-0 flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-subtle focus:outline-none"
+        className="min-w-0 flex-1 bg-transparent text-[14px] text-white placeholder:text-white/40 focus:outline-none"
       />
       {units ? (
-        <div className="flex items-center rounded-md bg-canvas/55 p-0.5">
+        <div className="flex items-center rounded-md bg-white/[0.06] p-0.5">
           {units.labels.map((u, i) => (
             <button
               key={u}
               onClick={() => setUnit(i)}
               className={`rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                unit === i ? "bg-raised text-ink" : "text-ink-subtle hover:text-ink"
+                unit === i ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/55 hover:text-white"
               }`}
             >
               {u}
@@ -331,12 +331,12 @@ function AddPresetInput({
           ))}
         </div>
       ) : (
-        <span className="text-[12px] font-medium text-ink-subtle">{suffix}</span>
+        <span className="text-[12px] font-medium text-white/50">{suffix}</span>
       )}
       <button
         onClick={submit}
         aria-label={t("Add preset")}
-        className="flex h-7 w-7 items-center justify-center rounded-md bg-raised text-ink-muted transition-colors hover:bg-canvas/55 hover:text-ink"
+        className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white/80 transition-colors hover:bg-white/18 hover:text-white"
       >
         <Plus size={15} strokeWidth={2.4} />
       </button>

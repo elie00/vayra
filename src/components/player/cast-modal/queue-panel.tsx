@@ -104,10 +104,10 @@ function LumaQueueRow({
         position: index + 1,
         count,
       })}
-      className={`group grid grid-cols-[auto_4.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border p-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white sm:grid-cols-[auto_6rem_minmax(0,1fr)_auto] ${
+      className={`group grid grid-cols-[auto_4.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border p-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/60 sm:grid-cols-[auto_6rem_minmax(0,1fr)_auto] ${
         overId === item.id && dragId !== item.id
-          ? "border-white/45 bg-white/[0.09]"
-          : "border-white/[0.08] bg-white/[0.035] hover:bg-white/[0.065]"
+          ? "border-white/55 bg-accent/18"
+          : "border-white/12 bg-white/[0.035] hover:bg-white/[0.065]"
       } ${dragId === item.id ? "opacity-45" : ""}`}
     >
       <span className="flex w-7 cursor-grab items-center justify-center text-white/35 active:cursor-grabbing">
@@ -126,13 +126,13 @@ function LumaQueueRow({
           {[label, t("Position {position}", { position: index + 1 })].filter(Boolean).join(" · ")}
         </p>
         <div className="mt-2 hidden items-center gap-1 sm:flex">
-          <button type="button" onClick={() => move(-1)} disabled={index === 0} className="rounded-md p-1.5 text-white/45 outline-none hover:bg-white/10 hover:text-white disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-white" aria-label={t("Move up")}> <ArrowUp size={14} /> </button>
-          <button type="button" onClick={() => move(1)} disabled={index === count - 1} className="rounded-md p-1.5 text-white/45 outline-none hover:bg-white/10 hover:text-white disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-white" aria-label={t("Move down")}> <ArrowDown size={14} /> </button>
+          <button type="button" onClick={() => move(-1)} disabled={index === 0} className="rounded-md p-1.5 text-white/45 outline-none hover:bg-white/10 hover:text-white disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-white/60" aria-label={t("Move up")}> <ArrowUp size={14} /> </button>
+          <button type="button" onClick={() => move(1)} disabled={index === count - 1} className="rounded-md p-1.5 text-white/45 outline-none hover:bg-white/10 hover:text-white disabled:opacity-20 focus-visible:ring-2 focus-visible:ring-white/60" aria-label={t("Move down")}> <ArrowDown size={14} /> </button>
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => onPlay(item)} aria-label={t("Play {title}", { title: item.meta.name })} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black"><Play size={16} fill="currentColor" className="ms-0.5" /></button>
-        <button type="button" onClick={() => queueRemove(item.id)} aria-label={t("Remove {title} from LUMA", { title: item.meta.name })} className="flex h-10 w-10 items-center justify-center rounded-full text-white/45 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"><X size={17} /></button>
+        <button type="button" onClick={() => onPlay(item)} aria-label={t("Play {title}", { title: item.meta.name })} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0c141b] outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0c141b]"><Play size={16} fill="currentColor" className="ms-0.5" /></button>
+        <button type="button" onClick={() => queueRemove(item.id)} aria-label={t("Remove {title} from LUMA", { title: item.meta.name })} className="flex h-10 w-10 items-center justify-center rounded-full text-white/45 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"><X size={17} /></button>
       </div>
     </li>
   );
@@ -195,11 +195,11 @@ export function QueuePanel({ onPlay }: { onPlay: (meta: Meta, episode?: PlayEpis
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3">
+        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/12 bg-white/[0.035] px-4 py-3">
           <span><span className="block text-[13px] font-semibold text-white">{t("Automatic next item")}</span><span className="mt-0.5 block text-[11px] text-white/45">{t("Solo playback only")}</span></span>
           <input type="checkbox" checked={snapshot.document.preferences.autoAdvance} onChange={(event) => lumaStore(profileId).setAutoAdvance(event.target.checked)} className="h-4 w-4 accent-white" />
         </label>
-        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3">
+        <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-xl border border-white/12 bg-white/[0.035] px-4 py-3">
           <span><span className="block text-[13px] font-semibold text-white">{t("Remember local activity")}</span><span className="mt-0.5 block text-[11px] text-white/45">{t("Clearing this removes every LUMA resume point")}</span></span>
           <input type="checkbox" checked={snapshot.document.preferences.rememberActivity} onChange={(event) => lumaStore(profileId).setRememberActivity(event.target.checked)} className="h-4 w-4 accent-white" />
         </label>
@@ -215,7 +215,7 @@ export function QueuePanel({ onPlay }: { onPlay: (meta: Meta, episode?: PlayEpis
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-[12px] font-medium text-white/50">{t("{count} in LUMA", { count: queue.length })}</p>
-            <button type="button" onClick={queueClear} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold text-white/50 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white"><Trash2 size={14} />{t("Clear")}</button>
+            <button type="button" onClick={queueClear} className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-semibold text-white/50 outline-none hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"><Trash2 size={14} />{t("Clear")}</button>
           </div>
           <ol className="flex flex-col gap-2">
             {queue.map((item, index) => (

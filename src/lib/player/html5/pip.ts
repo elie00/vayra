@@ -163,7 +163,7 @@ export function mountCustomPip(
 
 const PIP_CSS = `
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; height: 100%; background: #050505; font-family: 'Inter', -apple-system, system-ui, sans-serif; color: #fafafa; overflow: hidden; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0c141b; font-family: 'Google Sans', 'Inter', system-ui, sans-serif; color: #ffffff; overflow: hidden; }
   .pip-root { position: relative; width: 100%; height: 100%; }
   .pip-stage { position: relative; width: 100%; height: 100%; background: #000; }
   .pip-stage video { display: block; }
@@ -221,18 +221,18 @@ const PIP_CSS = `
   .pip-volume {
     width: 70px; appearance: none; height: 3px; border-radius: 999px;
     background: rgba(255,255,255,0.18); outline: none;
-    accent-color: #fafafa;
+    accent-color: #ffffff;
   }
   .pip-volume::-webkit-slider-thumb {
     appearance: none; height: 11px; width: 11px; border-radius: 999px;
-    background: #fafafa; cursor: pointer;
+    background: #ffffff; cursor: pointer;
   }
   .pip-progress {
     position: absolute; left: 0; right: 0; bottom: 0;
     height: 2px; background: rgba(255,255,255,0.12); pointer-events: none;
   }
   .pip-progress-fill {
-    height: 100%; background: #a8aaad; width: 0%;
+    height: 100%; background: #ffffff; width: 0%;
     transition: width 200ms linear;
   }
 `;

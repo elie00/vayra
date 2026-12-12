@@ -14,7 +14,7 @@ export function LiveChannelError({
 }) {
   const t = useT();
   return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/85 backdrop-blur-md">
+    <div className="absolute inset-0 z-20 flex items-center justify-center bg-[linear-gradient(180deg,rgba(24,43,62,0.90)_0%,rgba(17,31,44,0.92)_54%,rgba(12,20,27,0.96)_100%)] backdrop-blur-md">
       <div className="flex max-w-xl flex-col items-center gap-5 px-8 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-400/15 text-rose-200">
           <RadioTower size={26} strokeWidth={1.8} />
@@ -46,7 +46,7 @@ export function LiveChannelError({
           {onBrowse && (
             <button
               onClick={onBrowse}
-              className="flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-semibold text-black transition-colors hover:bg-white/85"
+              className="flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-semibold text-[#0c141b] transition-colors hover:bg-white/90"
             >
               <ListVideo size={15} strokeWidth={2.2} />
               {t("Browse channels")}

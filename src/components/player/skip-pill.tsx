@@ -91,8 +91,8 @@ export function SkipPill({
       <button
         type="button"
         onClick={action}
-        className={`pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[#0d0f13]/82 px-5 text-[13.5px] font-semibold text-white shadow-[0_20px_54px_-16px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-[background-color,border-color,transform] hover:border-white/30 hover:bg-white/18 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 motion-reduce:transition-none ${
-          isAd ? "border-rose-400/50" : "border-white/16"
+        className={`pointer-events-auto inline-flex h-11 items-center gap-2 rounded-full border bg-[#0e1a26]/90 px-5 text-[13.5px] font-semibold text-white shadow-[0_20px_54px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-[background-color,border-color,transform] hover:border-white/28 hover:bg-[#182b3e] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none ${
+          isAd ? "border-rose-400/50" : "border-white/12"
         }`}
       >
         {isAd ? <AdSkipIcon className="h-[17px] w-[17px]" /> : <Icon size={17} strokeWidth={2.2} />}
@@ -104,7 +104,7 @@ export function SkipPill({
           onClick={onDismiss}
           aria-label={t("Hide this Skip button")}
           title={t("Hide this Skip button")}
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/16 bg-[#0d0f13]/82 text-white/70 shadow-[0_20px_54px_-16px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-colors hover:border-white/28 hover:bg-white/16 hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/90 text-white/70 shadow-[0_20px_54px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl transition-colors hover:border-white/25 hover:bg-[#182b3e] hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={15} strokeWidth={2.3} />
         </button>
@@ -148,7 +148,7 @@ function UpNextCard({
           : "bottom-36 opacity-0 translate-y-2"
       }`}
     >
-      <div className="pointer-events-auto relative flex w-[368px] overflow-hidden rounded-2xl border border-white/14 bg-[#0d0f13]/88 shadow-[0_28px_72px_-18px_rgba(0,0,0,0.94)] backdrop-blur-2xl">
+      <div className="pointer-events-auto relative flex w-[368px] overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/90 shadow-[0_28px_72px_-18px_rgba(0,0,0,0.94)] backdrop-blur-xl">
         <div className="relative aspect-[16/10] w-[148px] shrink-0 overflow-hidden bg-white/5">
           {ep.still && !hideStill ? (
             <img
@@ -192,7 +192,7 @@ function UpNextCard({
           <button
             type="button"
             onClick={onPlay}
-            className="mt-auto inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 text-[12.5px] font-semibold text-black transition-opacity hover:opacity-90"
+            className="mt-auto inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 text-[12.5px] font-semibold text-[#0c141b] transition-opacity hover:opacity-90"
           >
             <Play size={12} strokeWidth={2.4} className="fill-current" />
             {t("Play now")}

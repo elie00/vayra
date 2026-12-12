@@ -57,7 +57,7 @@ export function DownloadButton({
           onClick={onPause}
           aria-label={t("Pause download")}
           title={t("Pause download")}
-          className="group relative flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition-[background-color,color] hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          className="group relative flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition-[background-color,color] hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/75"
         >
           <ProgressRing ratio={status.ratio} indeterminate={!status.totalBytes} />
           <Download size={18} strokeWidth={1.9} className="relative transition-opacity group-hover:opacity-0" />
@@ -80,7 +80,7 @@ export function DownloadButton({
           type="button"
           onClick={onResume}
           aria-label={t("Resume download")}
-          className="group relative flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition-[background-color,color] hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          className="group relative flex h-10 w-10 items-center justify-center rounded-full text-white/85 transition-[background-color,color] hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/75"
         >
           <ProgressRing ratio={status.ratio} indeterminate={!status.totalBytes} />
           <Play size={17} strokeWidth={2.2} fill="currentColor" className="relative" />
@@ -97,7 +97,7 @@ export function DownloadButton({
         ariaLabel={t("Show downloaded file")}
         tooltip={t("Saved to {folder} · open folder", { folder })}
       >
-        <CircleCheck size={22} strokeWidth={1.9} className="text-emerald-300" />
+        <CircleCheck size={22} strokeWidth={1.9} className="text-white" />
       </BigButton>
     );
   }
@@ -147,7 +147,7 @@ function ProgressRing({
         cx="24"
         cy="24"
         r={r}
-        stroke="currentColor"
+        stroke="#ffffff"
         strokeWidth="2"
         strokeLinecap="round"
         strokeDasharray={c}

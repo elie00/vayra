@@ -1,7 +1,9 @@
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
+import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { resolveAccent } from "./seek-bar-visual";
 
 export function PipVolume({
   snap,
@@ -15,6 +17,8 @@ export function PipVolume({
   onVolume: (v: number) => void;
 }) {
   const t = useT();
+  const { settings } = useSettings();
+  const accent = resolveAccent(settings);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | null>(null);
@@ -60,7 +64,7 @@ export function PipVolume({
         <div
           data-tauri-drag-region="false"
           onMouseDown={(e) => e.stopPropagation()}
-          className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 flex h-7 items-center gap-2 rounded-full border border-white/12 bg-black/85 px-3 backdrop-blur-md shadow-[0_10px_30px_-10px_rgba(0,0,0,0.7)]"
+          className="absolute bottom-[calc(100%+8px)] left-1/2 -translate-x-1/2 flex h-7 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/92 px-3 backdrop-blur-xl shadow-[0_10px_30px_-10px_rgba(0,0,0,0.75)]"
         >
           <input
             type="range"
@@ -72,7 +76,7 @@ export function PipVolume({
             className="h-1 w-32 appearance-none rounded-full bg-white/22"
             aria-label={t("Volume")}
             style={{
-              accentColor: snap.volume > 1 ? "#a8aaad" : "#ffffff",
+              accentColor: snap.volume > 1 ? "#f87171" : accent,
             }}
           />
           <span

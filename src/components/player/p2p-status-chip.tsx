@@ -26,14 +26,14 @@ export function P2pStatusChip({
 
   return (
     <div
-      className="pointer-events-none absolute top-32 start-24 z-30 flex items-center gap-2.5 rounded-full border border-white/12 bg-black/80 py-1.5 ps-2.5 pe-3.5 shadow-[0_12px_32px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-2xl animate-in fade-in duration-300"
+      className="pointer-events-none absolute top-32 start-24 z-30 flex items-center gap-2.5 rounded-full border border-white/12 bg-[#0e1a26]/90 py-1.5 ps-2.5 pe-3.5 shadow-[0_12px_32px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl animate-in fade-in duration-300"
       role="status"
     >
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/8">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/16">
         {connecting ? (
-          <Loader2 size={11} strokeWidth={2.6} className="animate-spin text-white/70" />
+          <Loader2 size={11} strokeWidth={2.6} className="animate-spin text-white" />
         ) : (
-          <Share2 size={11} strokeWidth={2.4} className="text-white/85" />
+          <Share2 size={11} strokeWidth={2.4} className="text-white" />
         )}
       </span>
       <div className="flex items-center gap-2 text-[11.5px] font-semibold leading-none tabular-nums text-white/80">

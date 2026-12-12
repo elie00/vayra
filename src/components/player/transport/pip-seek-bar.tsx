@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+import { useSettings } from "@/lib/settings";
 import { usePlaybackPosition, usePlaybackBuffered } from "@/lib/player/playback-clock";
+import { resolveAccent } from "./seek-bar-visual";
 
 export function PipSeekBar({
   durationSec,
@@ -9,6 +11,8 @@ export function PipSeekBar({
   onSeek: (s: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { settings } = useSettings();
+  const accent = resolveAccent(settings);
   const [scrub, setScrub] = useState<number | null>(null);
   const position = usePlaybackPosition();
   const buffered = usePlaybackBuffered();
@@ -56,15 +60,16 @@ export function PipSeekBar({
           <div className="h-full rounded-full bg-white/28" style={{ width: `${bufferedPct}%` }} />
         </div>
         <div
-          className="absolute h-[3px] rounded-full bg-accent transition-[height] duration-150 group-hover/pipseek:h-[5px]"
-          style={{ width: `${pct}%`, top: "50%", transform: "translateY(-50%)" }}
+          className="absolute h-[3px] rounded-full transition-[height] duration-150 group-hover/pipseek:h-[5px]"
+          style={{ width: `${pct}%`, top: "50%", transform: "translateY(-50%)", backgroundColor: accent }}
         />
         <div
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent opacity-0 shadow-[0_0_0_3px_rgba(0,0,0,0.45)] transition-[opacity,width,height] duration-150 group-hover/pipseek:opacity-100"
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 shadow-[0_0_0_3px_rgba(0,0,0,0.45)] transition-[opacity,width,height] duration-150 group-hover/pipseek:opacity-100"
           style={{
             left: `${pct}%`,
             width: scrub != null ? 12 : 10,
             height: scrub != null ? 12 : 10,
+            backgroundColor: accent,
           }}
         />
       </div>

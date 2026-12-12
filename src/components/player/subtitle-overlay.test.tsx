@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeSubPosition } from "@/lib/player/sub-style";
+import type { SubPosition, SubTextRun } from "@/lib/subtitles/parser";
 import { SubtitleOverlay } from "./subtitle-overlay";
 
 let mockMarginY = 8;
@@ -34,7 +35,11 @@ vi.mock("@/lib/settings", () => ({
 let mountedRoot: Root | null = null;
 let mountedHost: HTMLDivElement | null = null;
 
-function mountOverlay(controlsVisible?: boolean, liftPx?: number) {
+function mountOverlay(
+  controlsVisible?: boolean,
+  liftPx?: number,
+  extra?: { position?: SubPosition; runs?: SubTextRun[][]; topLiftPx?: number; text?: string },
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   if (!mountedHost) {
     mountedHost = document.createElement("div");
@@ -44,10 +49,13 @@ function mountOverlay(controlsVisible?: boolean, liftPx?: number) {
   act(() => {
     mountedRoot?.render(
       <SubtitleOverlay
-        text="Hello world"
+        text={extra?.text ?? "Hello world"}
         startSec={12}
+        position={extra?.position}
+        runs={extra?.runs}
         controlsVisible={controlsVisible}
         liftPx={liftPx}
+        topLiftPx={extra?.topLiftPx}
       />,
     );
   });
@@ -90,6 +98,53 @@ describe("SubtitleOverlay", () => {
     mockMarginY = 12;
     const el = mountOverlay(true, 104);
     expect(el?.style.bottom).toBe("max(12%, 104px)");
+  });
+
+  it("positions top-aligned subtitles at the top with topMargin and lifts when controls are visible", () => {
+    mockMarginY = 8;
+    const hiddenEl = mountOverlay(false, undefined, { position: "top" });
+    expect(hiddenEl?.style.top).toBe("8%");
+    expect(hiddenEl?.style.bottom).toBe("");
+    expect(hiddenEl?.className).toContain("transition-[top]");
+
+    const visibleEl = mountOverlay(true, undefined, { position: "top" });
+    expect(visibleEl?.style.top).toBe("max(8%, 76px)");
+
+    mockMarginY = 24;
+    const cappedEl = mountOverlay(false, undefined, { position: "top" });
+    expect(cappedEl?.style.top).toBe("16%");
+  });
+
+  it("renders italic runs using <em> elements", () => {
+    const el = mountOverlay(false, undefined, {
+      text: "Hello italic world",
+      runs: [[{ text: "Hello " }, { text: "italic", italic: true }, { text: " world" }]],
+    });
+    const em = el?.querySelector("em");
+    expect(em).not.toBeNull();
+    expect(em?.textContent).toBe("italic");
+    expect(em?.className).toContain("italic");
+    expect(el?.textContent).toBe("Hello italic world");
+  });
+
+  it("lifts bottom subtitles to 58vh when mobile portrait subtitle sheet is open", () => {
+    mockMarginY = 8;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(orientation: portrait)",
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    document.documentElement.dataset.mobileSubSheetOpen = "true";
+    const el = mountOverlay(false);
+    expect(el?.style.bottom).toBe("max(8%, 58vh)");
+
+    act(() => {
+      document.documentElement.dataset.mobileSubSheetOpen = "false";
+      window.dispatchEvent(new CustomEvent("vayra:mobile-sub-sheet", { detail: { open: false } }));
+    });
+    expect(el?.style.bottom).toBe("8%");
+    delete document.documentElement.dataset.mobileSubSheetOpen;
   });
 });
 

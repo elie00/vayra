@@ -8,8 +8,8 @@ const SEV_RANK: Record<string, number> = { Mild: 1, Moderate: 2, Severe: 3 };
 
 const SEV_STYLE: Record<string, { text: string; bar: string }> = {
   Severe: { text: "text-red-300", bar: "bg-red-400" },
-  Moderate: { text: "text-info", bar: "bg-info" },
-  Mild: { text: "text-ink-subtle", bar: "bg-ink-subtle/70" },
+  Moderate: { text: "text-white", bar: "bg-white" },
+  Mild: { text: "text-white/60", bar: "bg-white/50" },
 };
 
 function metaFor(category: string): { Icon: typeof Info; label: string } {
@@ -55,11 +55,11 @@ export function ContentAdvisoryToast({ categories, playKey }: { categories: Advi
         window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(() => setVisible(false), HOVER_TAIL_MS);
       }}
-      className={`pointer-events-auto absolute start-6 top-20 z-30 w-[266px] rounded-2xl border border-edge-soft/70 bg-canvas/85 px-4 py-3.5 shadow-[0_18px_50px_-16px_rgba(0,0,0,0.72)] backdrop-blur-xl transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`pointer-events-auto absolute start-6 top-20 z-30 w-[266px] rounded-2xl border border-white/12 bg-[#0e1a26]/92 px-4 py-3.5 text-white shadow-[0_18px_50px_-16px_rgba(0,0,0,0.75)] backdrop-blur-xl transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         visible ? "translate-y-0 opacity-100" : "-translate-y-1.5 opacity-0"
       }`}
     >
-      <div className="mb-2.5 flex items-center gap-1.5 text-ink-subtle">
+      <div className="mb-2.5 flex items-center gap-1.5 text-white/55">
         <ShieldAlert size={12} strokeWidth={2.2} />
         <span className="text-[10px] font-semibold uppercase tracking-[0.16em]">
           {t("Content advisory")}
@@ -74,14 +74,14 @@ export function ContentAdvisoryToast({ categories, playKey }: { categories: Advi
             <li key={c.category} className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <Icon size={14} strokeWidth={2} className={style.text} />
-                <span className="text-[12.5px] text-ink">{t(label)}</span>
+                <span className="text-[12.5px] text-white">{t(label)}</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="flex gap-[3px]">
                   {[1, 2, 3].map((i) => (
                     <span
                       key={i}
-                      className={`h-2.5 w-1 rounded-full ${i <= rank ? style.bar : "bg-ink-subtle/25"}`}
+                      className={`h-2.5 w-1 rounded-full ${i <= rank ? style.bar : "bg-white/20"}`}
                     />
                   ))}
                 </span>

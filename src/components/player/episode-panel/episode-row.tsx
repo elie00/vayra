@@ -37,12 +37,12 @@ export function EpisodeRow({
   const [imgFailed, setImgFailed] = useState(false);
   return (
     <div
-      className={`group overflow-hidden rounded-2xl bg-elevated/60 ring-1 ${
-        isCurrent ? "ring-2 ring-accent" : "ring-edge-soft"
+      className={`group overflow-hidden rounded-2xl bg-white/[0.05] ring-1 ${
+        isCurrent ? "ring-2 ring-white" : "ring-white/12"
       }`}
     >
       <div className="flex gap-4 p-3">
-        <div className="relative aspect-video h-[88px] shrink-0 overflow-hidden rounded-xl bg-canvas/60 ring-1 ring-edge-soft/60">
+        <div className="relative aspect-video h-[88px] shrink-0 overflow-hidden rounded-xl bg-[#0c141b]/70 ring-1 ring-white/12">
           {hasStill && !imgFailed && (
             <div className={`h-full w-full overflow-hidden ${spoiler?.thumb ? SPOILER_THUMB_CLASS : ""}`}>
               <img
@@ -56,8 +56,8 @@ export function EpisodeRow({
             </div>
           )}
           {(!hasStill || imgFailed) && (
-            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-elevated/50 to-canvas/70">
-              <Hourglass size={18} strokeWidth={1.8} className="text-ink-subtle/45" />
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-white/[0.06] to-[#0c141b]/80">
+              <Hourglass size={18} strokeWidth={1.8} className="text-white/35" />
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
@@ -75,11 +75,11 @@ export function EpisodeRow({
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
           <div className="flex items-start justify-between gap-2">
-            <p className={`line-clamp-2 text-[14.5px] font-semibold leading-snug text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+            <p className={`line-clamp-2 text-[14.5px] font-semibold leading-snug text-white ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
               {episode.name ?? t("Episode {n}", { n: episode.episode })}
             </p>
             {isCurrent && (
-              <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-accent ring-1 ring-accent/30">
+              <span className="shrink-0 rounded-full bg-accent/18 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white ring-1 ring-accent/45">
                 {t("Now Playing")}
               </span>
             )}
@@ -87,7 +87,7 @@ export function EpisodeRow({
           <div className="flex items-center gap-2">
             <button
               onClick={onPlay}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-accent px-4 text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90"
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-white px-4 text-[14px] font-semibold text-[#0c141b] transition-opacity hover:opacity-90"
             >
               {isCurrent ? <RotateCcw size={15} strokeWidth={2.6} /> : <Play size={16} fill="currentColor" />}
               {isCurrent ? t("Restart") : t("Play")}
@@ -95,7 +95,7 @@ export function EpisodeRow({
             <button
               onClick={onToggle}
               aria-label={expanded ? t("Hide details") : t("Show details")}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted ring-1 ring-edge-soft transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 ring-1 ring-white/12 transition-colors hover:bg-white/[0.14] hover:text-white"
             >
               <ChevronDown
                 size={18}
@@ -107,9 +107,9 @@ export function EpisodeRow({
         </div>
       </div>
       {expanded && (
-        <div className="mx-3 mb-3 flex flex-col gap-2 rounded-xl bg-canvas/40 p-3">
+        <div className="mx-3 mb-3 flex flex-col gap-2 rounded-xl bg-[#0c141b]/60 p-3">
           {hasMeta && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-ink-subtle">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-semibold text-white/55">
               {settings.showEpisodeRating && episode.rating != null && episode.rating > 0 && (
                 <EpisodeRatingBadge value={episode.rating} isImdb={false} />
               )}
@@ -118,11 +118,11 @@ export function EpisodeRow({
             </div>
           )}
           {episode.overview ? (
-            <p className={`text-[13px] leading-relaxed text-ink-muted ${spoiler?.desc ? SPOILER_TEXT_CLASS : ""}`}>
+            <p className={`text-[13px] leading-relaxed text-white/75 ${spoiler?.desc ? SPOILER_TEXT_CLASS : ""}`}>
               {episode.overview}
             </p>
           ) : (
-            <p className="text-[12.5px] text-ink-subtle">{t("No description available.")}</p>
+            <p className="text-[12.5px] text-white/50">{t("No description available.")}</p>
           )}
         </div>
       )}

@@ -97,7 +97,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
         role="toolbar"
         data-subtitle-sync
         aria-label={t("Subtitle sync")}
-        className="pointer-events-auto flex items-stretch gap-2.5 rounded-[16px] border border-edge bg-elevated/95 px-2.5 py-2 shadow-[0_24px_64px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
+        className="pointer-events-auto flex items-stretch gap-2.5 rounded-[16px] border border-white/12 bg-[#0e1a26]/94 px-2.5 py-2 text-white shadow-[0_24px_64px_rgba(0,0,0,0.85)] backdrop-blur-xl"
       >
         {/* Left Side: Text Sync & Auto-Sync */}
         <div className="flex flex-1 items-center gap-1.5">
@@ -113,8 +113,8 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
               aria-label={t("Sync via text")}
               className={`flex h-10 items-center gap-2 rounded-xl px-3.5 text-[13px] font-semibold transition-[transform,opacity,background-color,border-color,color] ${
                 syncAvailable
-                  ? "bg-raised text-ink-muted hover:bg-elevated hover:text-ink active:scale-95"
-                  : "bg-raised/40 opacity-60 cursor-not-allowed text-ink-subtle/50"
+                  ? "bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white active:scale-95"
+                  : "bg-white/[0.04] opacity-55 cursor-not-allowed text-white/40"
               }`}
             >
               <Type size={15} strokeWidth={2} />
@@ -128,18 +128,18 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
               disabled={autoSync.status === "analyzing"}
               title={t("Auto-Sync subtitle")}
               aria-label={t("Auto-Sync")}
-              className="flex h-10 items-center gap-1.5 rounded-xl bg-raised px-3 text-[13px] font-semibold text-ink-muted transition-[transform,opacity,background-color,color] hover:bg-elevated hover:text-ink active:scale-95 disabled:opacity-60"
+              className="flex h-10 items-center gap-1.5 rounded-xl bg-white/[0.08] px-3 text-[13px] font-semibold text-white/80 transition-[transform,opacity,background-color,color] hover:bg-white/[0.14] hover:text-white active:scale-95 disabled:opacity-60"
             >
               {autoSync.status === "analyzing" ? (
-                <Loader2 size={14} strokeWidth={2.2} className="animate-spin text-accent" />
+                <Loader2 size={14} strokeWidth={2.2} className="animate-spin text-white" />
               ) : (
-                <Wand2 size={14} strokeWidth={2} className="text-accent" />
+                <Wand2 size={14} strokeWidth={2} className="text-white" />
               )}
               <span className="hidden lg:inline">{t("Auto-Sync")}</span>
             </button>
           )}
           {autoSync.canTrigger && autoSync.status !== "idle" && (
-            <span role="status" aria-live="polite" className="sync-feedback inline-flex items-center rounded-lg bg-raised/70 px-2 py-1 text-[11px] font-medium text-ink-muted whitespace-nowrap">
+            <span role="status" aria-live="polite" className="sync-feedback inline-flex items-center rounded-lg bg-white/[0.08] px-2 py-1 text-[11px] font-medium text-white/75 whitespace-nowrap">
               {autoSync.status === "analyzing"
                 ? t("Syncing subtitles…")
                 : autoSync.status === "synced"
@@ -154,7 +154,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
         </div>
 
         {/* Center Side: Sync Controls */}
-        <div className="flex items-center gap-[2px] rounded-xl bg-raised p-[2px] shadow-inner">
+        <div className="flex items-center gap-[2px] rounded-xl bg-white/[0.06] p-[2px] ring-1 ring-white/10">
           <StepBtn
             label="−0.5s"
             onClick={() => applyDelay(localDelay - 0.5)}
@@ -165,7 +165,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
             onClick={() => applyDelay(localDelay - 0.1)}
           />
           
-          <div className="mx-1.5 flex h-10 w-[96px] items-center justify-center rounded-lg bg-elevated">
+          <div className="mx-1.5 flex h-10 w-[96px] items-center justify-center rounded-lg bg-[#0c141b]/75">
             <DelayDisplay value={localDelay} nonZero={isNonZero} onReset={() => applyDelay(0)} />
           </div>
 
@@ -188,7 +188,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
               onClick={handleDiscard}
               title={t("Discard changes")}
               aria-label={t("Discard changes")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-raised hover:text-danger active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-white/65 transition-colors hover:bg-white/10 hover:text-rose-300 active:scale-95"
             >
               <RotateCcw size={16} strokeWidth={2.2} />
             </button>
@@ -198,7 +198,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
             type="button"
             onClick={handleSave}
             aria-label={t("Save")}
-            className="flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-canvas transition-[transform,opacity,background-color,border-color,color] hover:brightness-110 active:scale-95"
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-semibold text-[#0c141b] transition-[transform,opacity,background-color,border-color,color] hover:brightness-110 active:scale-95"
           >
             <Check size={16} strokeWidth={2.6} />
             {t("Done")}
@@ -208,7 +208,7 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
             type="button"
             onClick={closeSyncBar}
             aria-label={t("Close")}
-            className="ms-1 flex h-10 w-10 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-raised hover:text-ink active:scale-95"
+            className="ms-1 flex h-10 w-10 items-center justify-center rounded-xl text-white/65 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
           >
             <X size={18} strokeWidth={2.2} />
           </button>
@@ -233,7 +233,7 @@ function StepBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`flex h-[36px] items-center justify-center rounded-[10px] font-mono text-[13px] font-bold tabular-nums text-ink-muted transition-colors hover:bg-elevated hover:text-ink active:scale-95 ${
+      className={`flex h-[36px] items-center justify-center rounded-[10px] font-mono text-[13px] font-bold tabular-nums text-white/75 transition-colors hover:bg-white/12 hover:text-white active:scale-95 ${
         wide ? "w-14" : "w-12"
       }`}
     >
@@ -256,7 +256,7 @@ function DelayDisplay({
     <div className="relative flex h-full w-full items-center justify-center">
       <span
         className={`text-center font-mono text-[15px] font-bold tabular-nums transition-colors ${
-          nonZero ? "text-accent" : "text-ink-subtle"
+          nonZero ? "text-white" : "text-white/55"
         }`}
       >
         {value >= 0 ? "+" : ""}
@@ -268,7 +268,7 @@ function DelayDisplay({
           onClick={onReset}
           aria-label={t("Reset sync")}
           title={t("Reset to 0")}
-          className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-raised text-ink-subtle shadow-sm transition-colors hover:bg-elevated hover:text-danger"
+          className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-white/75 shadow-sm transition-colors hover:bg-white/25 hover:text-rose-300"
         >
           <RotateCcw size={10} strokeWidth={2.5} />
         </button>

@@ -328,19 +328,19 @@ export function StreamSwitcher({
         role="dialog"
         aria-modal="true"
         aria-label={t("Switch stream")}
-        className="relative z-10 m-3 flex h-[calc(100%-1.5rem)] w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col overflow-hidden rounded-2xl border border-edge/60 bg-canvas/90 shadow-[-24px_0_64px_rgba(0,0,0,0.75)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-150"
+        className="relative z-10 m-3 flex h-[calc(100%-1.5rem)] w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0c141b]/94 text-white shadow-[-24px_0_64px_rgba(0,0,0,0.85)] backdrop-blur-xl animate-in fade-in slide-in-from-right-4 duration-150"
       >
-        <header className="flex shrink-0 flex-col gap-3 border-b border-edge-soft/60 px-5 pb-3.5 pt-4">
+        <header className="flex shrink-0 flex-col gap-3 border-b border-white/12 px-5 pb-3.5 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
                 {drawerEyebrow}
               </p>
               <div className="mt-0.5 flex items-center gap-2">
-                <h2 className="truncate font-display text-[18px] font-semibold leading-tight tracking-[-0.02em] text-ink" dir="auto">
+                <h2 className="truncate font-display text-[18px] font-semibold leading-tight tracking-[-0.02em] text-white" dir="auto">
                   {drawerTitle}
                 </h2>
-                <span className="shrink-0 rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ink-muted ring-1 ring-edge-soft">
+                <span className="shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-white/75 ring-1 ring-white/12">
                   {refreshing ? t("Refreshing…") : cache ? t("{n} sources", { n: list.length }) : t("No sources")}
                 </span>
               </div>
@@ -351,7 +351,7 @@ export function StreamSwitcher({
                   type="button"
                   onClick={() => refresh()}
                   disabled={refreshing}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink disabled:cursor-default disabled:opacity-70"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white/75 ring-1 ring-white/12 transition-colors hover:bg-white/[0.14] hover:text-white disabled:cursor-default disabled:opacity-70"
                   aria-label={t("Refresh sources")}
                 >
                   <RefreshCw size={14} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
@@ -360,7 +360,7 @@ export function StreamSwitcher({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-elevated/80 text-ink-muted ring-1 ring-edge-soft/70 transition-colors hover:bg-raised hover:text-ink"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-white/75 ring-1 ring-white/12 transition-colors hover:bg-white/[0.14] hover:text-white"
                 aria-label={t("Close")}
               >
                 <X size={15} strokeWidth={2.2} />
@@ -389,7 +389,7 @@ export function StreamSwitcher({
           )}
 
           {advancedOpen && hasAdvancedControls && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge-soft/70 bg-elevated/45 p-2.5">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] p-2.5">
               {rejectedStreams.length > 0 && (
                 <Tooltip label={t("Show sources hidden by the trust filter")} side="bottom">
                   <button
@@ -397,8 +397,8 @@ export function StreamSwitcher({
                     onClick={() => setShowFiltered((v) => !v)}
                     className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
                       showFiltered
-                        ? "bg-ink text-canvas"
-                        : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                        ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                        : "bg-white/[0.08] text-white/70 hover:bg-white/[0.14] hover:text-white"
                     }`}
                     aria-pressed={showFiltered}
                   >
@@ -413,8 +413,8 @@ export function StreamSwitcher({
                   onClick={() => setCachedOnly((v) => !v)}
                   className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
                     cachedOnly
-                      ? "bg-ink text-canvas"
-                      : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                      ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                      : "bg-white/[0.08] text-white/70 hover:bg-white/[0.14] hover:text-white"
                   }`}
                   aria-pressed={cachedOnly}
                 >
@@ -460,8 +460,8 @@ export function StreamSwitcher({
                   onClick={() => setFilterToPreferred((v) => !v)}
                   className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-semibold transition-colors ${
                     filterToPreferred
-                      ? "bg-ink text-canvas"
-                      : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                      ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                      : "bg-white/[0.08] text-white/70 hover:bg-white/[0.14] hover:text-white"
                   }`}
                   aria-pressed={filterToPreferred}
                 >
@@ -479,21 +479,21 @@ export function StreamSwitcher({
 
         {!cache || list.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 py-12 text-center">
-            <p className="text-[13.5px] text-ink-muted">
+            <p className="text-[13.5px] text-white/65">
               {refreshing ? t("Looking for sources…") : t("No sources loaded for this title yet.")}
             </p>
             <button
               type="button"
               onClick={() => refresh()}
               disabled={refreshing}
-              className="flex h-10 items-center gap-2 rounded-md bg-raised px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-elevated disabled:opacity-70"
+              className="flex h-10 items-center gap-2 rounded-md bg-white/[0.08] px-4 text-[13px] font-semibold text-white ring-1 ring-white/12 transition-colors hover:bg-white/[0.14] disabled:opacity-70"
             >
               <RefreshCw size={14} strokeWidth={2.2} className={refreshing ? "animate-spin" : ""} />
               {t("Refresh sources")}
             </button>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/15 hover:[&::-webkit-scrollbar-thumb]:bg-ink/30">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/15 hover:[&::-webkit-scrollbar-thumb]:bg-white/30">
             <div className="flex flex-col gap-2">
               {list.slice(0, showCount).map((s, i) => {
                 const isCur = matchCurrent(s);
@@ -516,10 +516,10 @@ export function StreamSwitcher({
                 <button
                   type="button"
                   onClick={() => setShowCount((n) => n + 80)}
-                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-raised px-4 py-2.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+                  className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-white/[0.08] px-4 py-2.5 text-[12.5px] font-semibold text-white/75 ring-1 ring-white/12 transition-colors hover:bg-white/[0.14] hover:text-white"
                 >
                   {t("Load more")}
-                  <span className="text-[11px] tabular-nums text-ink-subtle">
+                  <span className="text-[11px] tabular-nums text-white/50">
                     {t("{n} hidden", { n: list.length - showCount })}
                   </span>
                 </button>
@@ -528,13 +528,13 @@ export function StreamSwitcher({
           </div>
         )}
 
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-edge-soft/60 px-5 py-2.5 text-[11.5px] text-ink-subtle">
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-white/12 px-5 py-2.5 text-[11.5px] text-white/55">
           <span className="flex items-center gap-2">
             <MousePointerClick size={13} strokeWidth={2.2} />
             {t("Click any source to swap in place")}
           </span>
           <span className="flex items-center gap-1.5">
-            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-edge bg-raised px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-ink-muted">
+            <kbd className="inline-flex h-[18px] items-center justify-center rounded-[5px] border border-white/14 bg-white/10 px-1.5 font-sans text-[10.5px] font-semibold tracking-normal text-white/75">
               Esc
             </kbd>
             {t("to close")}

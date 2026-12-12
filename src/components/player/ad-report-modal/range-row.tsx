@@ -39,15 +39,15 @@ export function RangeRow({
   const now = () => Math.max(0, Math.round(currentSec));
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-edge bg-canvas/50 p-3.5">
+    <div className="flex flex-col gap-3 rounded-xl border border-white/12 bg-white/[0.04] p-3.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
           {t("Ad {n}", { n: index + 1 })}
         </span>
         <button
           type="button"
           onClick={onRemove}
-          className="text-[11.5px] font-medium text-ink-subtle transition-colors hover:text-danger"
+          className="text-[11.5px] font-medium text-white/55 transition-colors hover:text-rose-300"
         >
           {t("Remove")}
         </button>
@@ -68,7 +68,7 @@ export function RangeRow({
         />
       </div>
       {invalid && (
-        <p className="text-[11.5px] text-danger">{t("The end time has to be after the start.")}</p>
+        <p className="text-[11.5px] text-rose-300">{t("The end time has to be after the start.")}</p>
       )}
     </div>
   );
@@ -103,7 +103,7 @@ function TimeField({
 
   return (
     <div className="flex items-center gap-2.5">
-      <span className="w-16 shrink-0 text-[12px] font-medium text-ink-muted">{label}</span>
+      <span className="w-16 shrink-0 text-[12px] font-medium text-white/70">{label}</span>
       <input
         inputMode="numeric"
         value={text}
@@ -114,15 +114,15 @@ function TimeField({
           if (e.key === "Enter") e.currentTarget.blur();
         }}
         aria-label={label}
-        className={`h-11 min-w-0 flex-1 rounded-lg border bg-elevated px-3 text-center font-mono text-[15px] font-semibold tabular-nums outline-none transition-colors focus:border-accent ${
-          danger ? "border-danger text-danger" : "border-edge text-ink"
+        className={`h-11 min-w-0 flex-1 rounded-lg border bg-white/[0.06] px-3 text-center font-mono text-[15px] font-semibold tabular-nums outline-none transition-colors focus:border-white/55 ${
+          danger ? "border-rose-400/60 text-rose-300" : "border-white/12 text-white"
         }`}
       />
       <button
         type="button"
         onClick={onUseNow}
         title={t("Set to where the video is right now")}
-        className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-elevated px-3 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+        className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 text-[12.5px] font-semibold text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white"
       >
         <Clock size={14} strokeWidth={2.2} />
         {t("Now")}

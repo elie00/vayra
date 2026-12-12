@@ -2,7 +2,9 @@ import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useRef } from "react";
 import type { PlayerCapabilities, PlayerSnapshot } from "@/lib/player/bridge";
 import type { VolumeStyle } from "@/lib/player-chrome";
+import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { resolveAccent } from "./seek-bar-visual";
 import { Tooltip } from "./tooltip";
 import {
   NORMAL_FRACTION,
@@ -27,6 +29,8 @@ export function VolumeControl({
   style?: VolumeStyle;
 }) {
   const tr = useT();
+  const { settings } = useSettings();
+  const accent = resolveAccent(settings);
   const allowBoost = capabilities.engine === "mpv";
   const max = allowBoost ? VOL_MAX : 1;
   const v = snap.muted ? 0 : Math.max(0, Math.min(max, snap.volume));
@@ -71,10 +75,10 @@ export function VolumeControl({
   const filledPct = fillFraction * 100;
   const fillBackground =
     v <= 1
-      ? "rgba(255,255,255,0.92)"
-      : `linear-gradient(to right, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.92) ${
+      ? accent
+      : `linear-gradient(to right, ${accent} 0%, ${accent} ${
           (breakPct / filledPct) * 100
-        }%, #a8aaad ${(breakPct / filledPct) * 100}%, ${color} 100%)`;
+        }%, #bfd0df ${(breakPct / filledPct) * 100}%, ${color} 100%)`;
 
   const muteBtn = (
     <Tooltip label={label}>

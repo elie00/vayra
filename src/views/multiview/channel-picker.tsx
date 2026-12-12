@@ -221,7 +221,7 @@ export function ChannelPicker({
         <button
           onClick={submitManual}
           disabled={!/^https?:\/\//i.test(manual.trim())}
-          className="rounded-full bg-ink px-4 py-1.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-full bg-accent px-4 py-1.5 text-[12.5px] font-semibold text-canvas transition-[opacity,filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {t("Add")}
         </button>
@@ -246,14 +246,16 @@ function RailItem({
     <button
       onClick={onClick}
       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-[13px] transition-colors ${
-        active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-elevated hover:text-ink"
+        active
+          ? "bg-accent/18 font-semibold text-ink ring-1 ring-inset ring-accent/45"
+          : "text-ink-muted hover:bg-elevated hover:text-ink"
       }`}
     >
       <span className="truncate">{label}</span>
       {count != null && (
         <span
           className={`ms-auto shrink-0 rounded-full px-1.5 py-px text-[10.5px] tabular-nums ${
-            active ? "bg-canvas/15 text-canvas" : "bg-edge/60 text-ink-subtle"
+            active ? "bg-accent/20 text-accent" : "bg-edge/60 text-ink-subtle"
           }`}
         >
           {count}
@@ -355,7 +357,7 @@ function PlaylistOption({
       type="button"
       onClick={onClick}
       className={`flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-start transition-colors ${
-        active ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+        active ? "bg-accent/18 font-semibold text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
       }`}
     >
       <span className="truncate text-[13px] font-medium">{label}</span>

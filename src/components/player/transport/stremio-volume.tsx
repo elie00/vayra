@@ -2,7 +2,9 @@ import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useRef, useState } from "react";
 import type { PlayerCapabilities, PlayerSnapshot } from "@/lib/player/bridge";
 import type { VolumeStyle } from "@/lib/player-chrome";
+import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
+import { resolveAccent } from "./seek-bar-visual";
 import { Tooltip } from "./tooltip";
 import {
   fractionFromValue,
@@ -26,6 +28,8 @@ export function StremioVolume({
   style?: VolumeStyle;
 }) {
   const tr = useT();
+  const { settings } = useSettings();
+  const accent = resolveAccent(settings);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [barNear, setBarNear] = useState(false);
@@ -73,8 +77,8 @@ export function StremioVolume({
   const barWide = barNear || pinned;
   const breakPct = NORMAL_FRACTION * 100;
   const trackGradient = allowBoost
-    ? `linear-gradient(to top, #ffffff 0%, #c5c7ca ${breakPct * 0.5}%, #a8aaad ${breakPct}%, #dc2626 100%)`
-    : "#ffffff";
+    ? `linear-gradient(to top, ${accent} 0%, #bfd0df ${breakPct * 0.6}%, ${accent} ${breakPct}%, #dc2626 100%)`
+    : accent;
 
   if (style === "icon-only") {
     return (
@@ -165,7 +169,7 @@ export function StremioVolume({
       )}
       <div
         aria-hidden={!showPopup}
-        className={`absolute bottom-full left-1/2 flex origin-bottom -translate-x-1/2 flex-col items-center rounded-[20px] border border-white/12 bg-black/85 px-3 py-4 shadow-[0_18px_50px_rgba(0,0,0,0.7)] backdrop-blur-md transition-[opacity,transform] duration-200 ease-out ${
+        className={`absolute bottom-full left-1/2 flex origin-bottom -translate-x-1/2 flex-col items-center rounded-[20px] border border-white/12 bg-[#0e1a26]/92 px-3 py-4 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl transition-[opacity,transform] duration-200 ease-out ${
           showPopup ? "scale-100 opacity-100" : "pointer-events-none scale-90 opacity-0"
         }`}
       >

@@ -108,8 +108,8 @@ export function SeekStepBtn({
         </button>
       </Tooltip>
       {pickerOpen && (
-        <div className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 -translate-x-1/2 overflow-hidden rounded-2xl border border-white/12 bg-[#111215]/94 p-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.9)] backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150">
-          <div className="border-b border-white/10 px-2.5 pb-2 pt-1.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/55">
+        <div className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 -translate-x-1/2 overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 p-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.9)] backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="border-b border-white/12 px-2.5 pb-2 pt-1.5 text-center text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/55">
             {word}
           </div>
           <div className="flex flex-col-reverse gap-1 pt-1.5">
@@ -122,7 +122,7 @@ export function SeekStepBtn({
                   onClick={() => commitChoice(s)}
                   className={`flex h-9 w-12 items-center justify-center rounded-xl font-mono text-[12px] font-semibold tabular-nums transition-colors ${
                     isSel
-                      ? "bg-white text-[#0a0b0d]"
+                      ? "bg-accent/18 text-white ring-1 ring-accent/45"
                       : "text-white/75 hover:bg-white/12 hover:text-white"
                   }`}
                   aria-label={t("{word} {n} seconds", { word, n: s })}

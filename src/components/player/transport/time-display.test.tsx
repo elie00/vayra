@@ -8,7 +8,7 @@ vi.mock("@/lib/player/playback-clock", () => ({
   usePlaybackDownloadedGated: () => 0,
 }));
 
-import { TimeEnd } from "./time-display";
+import { PlayerClock, TimeEnd } from "./time-display";
 import { endsAtMs, fmtClock } from "./transport-utils";
 
 afterEach(() => {
@@ -38,5 +38,47 @@ it("shows the end time next to the time left", () => {
   );
   // 30 min left at 2x: 15 min.
   expect(host.textContent).toBe(`-30:00Ends at ${fmtClock(new Date(2026, 9, 24, 21, 15).getTime())}`);
+  act(() => root.unmount());
+});
+
+it("uses font-sans and tabular-nums on TimeEnd instead of font-mono", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  act(() =>
+    root.render(<TimeEnd durationSec={3600} rate={1} timeFormat="start-end" isLiveChannel={false} active />),
+  );
+  const el = host.firstElementChild as HTMLElement;
+  expect(el.className).toContain("font-sans");
+  expect(el.className).toContain("font-medium");
+  expect(el.className).toContain("tabular-nums");
+  expect(el.className).not.toContain("font-mono");
+  act(() => root.unmount());
+});
+
+it("displays the current time and updates on an interval while active", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  const start = new Date(2026, 9, 24, 21, 0, 0).getTime();
+  vi.setSystemTime(start);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+
+  act(() => root.render(<PlayerClock active={false} />));
+  const span = host.querySelector("span")!;
+  expect(span.getAttribute("aria-label")).toBe("Current time");
+  expect(span.textContent).toBe(fmtClock(start));
+
+  // While inactive, advancing time does not update the clock.
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(span.textContent).toBe(fmtClock(start));
+
+  // Activating updates immediately and ticks every 10s.
+  act(() => root.render(<PlayerClock active />));
+  expect(host.textContent).toBe(fmtClock(start + 60_000));
+
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(host.textContent).toBe(fmtClock(start + 120_000));
+
   act(() => root.unmount());
 });

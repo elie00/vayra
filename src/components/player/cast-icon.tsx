@@ -155,9 +155,9 @@ export function CastIcon({
   const src = useCastIconUrl(slug);
   if (!src || errored) {
     return device.kind === "dlna" ? (
-      <Tv2 size={Math.round(size * 0.55)} strokeWidth={1.8} className="text-ink-muted" />
+      <Tv2 size={Math.round(size * 0.55)} strokeWidth={1.8} className="text-white/65" />
     ) : (
-      <Monitor size={Math.round(size * 0.55)} strokeWidth={1.8} className="text-ink-muted" />
+      <Monitor size={Math.round(size * 0.55)} strokeWidth={1.8} className="text-white/65" />
     );
   }
   const isDark = slug != null && DARK_ICONS.has(slug);

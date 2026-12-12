@@ -200,12 +200,12 @@ export function LiveChannelOverlay({
   useScrollMemory(`live-overlay:${source.id}`, scrollRef, true);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-[60] flex flex-col bg-canvas/95 text-ink">
+    <div className="pointer-events-auto absolute inset-0 z-[60] flex flex-col bg-[#0c141b]/95 text-white backdrop-blur-xl">
       <div className="flex shrink-0 items-start gap-3 px-6 pt-6">
         <button
           onClick={onClose}
           aria-label={t("Close guide")}
-          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-edge-soft/60 bg-canvas/80 ps-3 pe-4 text-[13.5px] font-medium text-ink-muted backdrop-blur transition-colors hover:bg-canvas hover:text-ink"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/90 ps-3 pe-4 text-[13.5px] font-medium text-white/75 backdrop-blur transition-colors hover:bg-white/12 hover:text-white"
         >
           <X size={15} strokeWidth={2.2} />
           {t("Close")}
@@ -218,8 +218,8 @@ export function LiveChannelOverlay({
           selectedId={source.id}
           onSelect={onSelectSource}
         />
-        <div className="flex h-11 flex-1 items-center gap-2.5 rounded-xl border border-edge-soft/55 bg-elevated px-3.5">
-          <Search size={15} strokeWidth={2} className="text-ink-subtle" />
+        <div className="flex h-11 flex-1 items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-3.5">
+          <Search size={15} strokeWidth={2} className="text-white/50" />
           <input
             type="text"
             value={query}
@@ -231,13 +231,13 @@ export function LiveChannelOverlay({
                   : t("Search {n} favorites", { n: favorites.count })
                 : t("Search {n} channels", { n: playlist?.channels.length ?? 0 })
             }
-            className="flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-subtle focus:outline-none"
+            className="flex-1 bg-transparent text-[14px] text-white placeholder:text-white/40 focus:outline-none"
             autoFocus
           />
           {query && (
             <button
               onClick={() => setQuery("")}
-              className="text-[12.5px] font-medium text-ink-subtle transition-colors hover:text-ink"
+              className="text-[12.5px] font-medium text-white/55 transition-colors hover:text-white"
             >
               {t("Clear")}
             </button>
@@ -247,7 +247,7 @@ export function LiveChannelOverlay({
           onClick={toggleGuideStyle}
           title={guideStyle === "timeline" ? t("Switch to channel list (hide program guide)") : t("Switch to program guide")}
           aria-label={t("Toggle guide layout")}
-          className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-edge-soft/55 bg-elevated px-3.5 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 text-[13px] font-medium text-white/75 transition-colors hover:bg-white/12 hover:text-white"
         >
           {guideStyle === "timeline" ? <List size={15} strokeWidth={2} /> : <CalendarRange size={15} strokeWidth={2} />}
           {guideStyle === "timeline" ? t("List") : t("Guide")}
@@ -267,8 +267,8 @@ export function LiveChannelOverlay({
         )}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 pt-2 pb-8">
           {inFavorites && loadingFavorites && (
-            <div className="mb-3 flex items-center gap-2 rounded-xl border border-edge-soft/55 bg-elevated/70 px-4 py-2 text-[12.5px] text-ink-muted">
-              <Loader2 size={13} className="animate-spin text-ink-subtle" />
+            <div className="mb-3 flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-4 py-2 text-[12.5px] text-white/70">
+              <Loader2 size={13} className="animate-spin text-white" />
               {t("Loading favorites from other providers…")}
             </div>
           )}
@@ -287,7 +287,7 @@ export function LiveChannelOverlay({
             />
           )}
           {visible.length === 0 && playlist && (
-            <div className="flex h-40 items-center justify-center text-[13px] text-ink-subtle">
+            <div className="flex h-40 items-center justify-center text-[13px] text-white/55">
               {inFavorites && favorites.count === 0
                 ? t("No favorites yet. Star a channel to pin it here.")
                 : inFavorites && loadingFavorites

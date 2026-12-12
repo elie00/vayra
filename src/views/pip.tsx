@@ -287,14 +287,14 @@ export function PipApp() {
         )}
 
         <div
-          className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-3 py-2.5 transition-opacity duration-200 ${
+          className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-[#0c141b]/88 via-[#0c141b]/38 to-transparent px-3 py-2.5 transition-opacity duration-200 ${
             hover ? "opacity-100" : "opacity-0"
           }`}
         >
           <button
             type="button"
             onClick={closeWithState}
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md transition-colors hover:bg-black/80"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0e1a26]/88 px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur-xl transition-colors hover:bg-[#182b3e]"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 9V5a2 2 0 0 1 2-2h4" />
@@ -312,7 +312,7 @@ export function PipApp() {
         </div>
 
         <div
-          className={`absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 bg-gradient-to-t from-black/85 via-black/35 to-transparent px-3 pb-3 pt-8 transition-opacity duration-200 ${
+          className={`absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 bg-gradient-to-t from-[#0c141b]/92 via-[#0c141b]/48 to-transparent px-3 pb-3 pt-8 transition-opacity duration-200 ${
             hover ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -321,7 +321,7 @@ export function PipApp() {
             className="relative h-2 cursor-pointer rounded-full bg-white/15"
           >
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-[oklch(0.78_0.13_60)]"
+              className="absolute inset-y-0 left-0 rounded-full bg-white"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -338,7 +338,7 @@ export function PipApp() {
                 type="button"
                 onClick={playPause}
                 aria-label={t("Play / Pause")}
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/12 text-white transition-[background-color,transform] hover:bg-white/22 active:scale-95"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_8px_24px_-8px_rgba(0,0,0,0.65)] transition-transform hover:scale-105 active:scale-95"
               >
                 {playing ? (
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
@@ -384,7 +384,7 @@ export function PipApp() {
                 step={0.02}
                 value={muted ? 0 : vol}
                 onChange={onVol}
-                className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-white/20"
+                className="h-1 w-16 cursor-pointer appearance-none rounded-full bg-white/20 accent-white"
                 aria-label={t("Volume")}
               />
             </div>

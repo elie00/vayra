@@ -19,19 +19,19 @@ export function StreamPill({
   return (
     <button
       onClick={onPick}
-      className="group flex w-full items-start gap-3 rounded-xl bg-elevated/40 px-3 py-2.5 text-start ring-1 ring-edge-soft/40 transition-colors hover:bg-raised hover:ring-edge"
+      className="group flex w-full items-start gap-3 rounded-xl bg-white/[0.06] px-3 py-2.5 text-start ring-1 ring-white/12 transition-colors hover:bg-white/[0.12] hover:ring-white/24"
     >
       <div className="flex flex-1 flex-col gap-1.5 min-w-0">
         <div className="flex items-center gap-2">
           {badges.slice(0, 3).map((k) => (
             <FormatBadge key={k} kind={k} size="sm" />
           ))}
-          <p className="min-w-0 whitespace-pre-line text-[13px] font-semibold leading-snug text-ink">
+          <p className="min-w-0 whitespace-pre-line text-[13px] font-semibold leading-snug text-white">
             {headline}
           </p>
         </div>
         {description && (
-          <p className="whitespace-pre-line text-[12px] leading-snug text-ink-muted">
+          <p className="whitespace-pre-line text-[12px] leading-snug text-white/65">
             {description}
           </p>
         )}

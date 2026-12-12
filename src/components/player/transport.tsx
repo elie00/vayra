@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 import { resolveChromeTheme } from "@/lib/theme";
 import { SeekBar } from "./transport/seek-bar";
+import { PlayerClock } from "./transport/time-display";
 import { LiveBadge, GoToLive, LiveSeekBar } from "./transport/live-controls";
 import { PipChrome } from "./transport/pip-chrome";
 import { fmtTime } from "./transport/transport-utils";
@@ -179,6 +180,7 @@ export function Transport({
   );
   // A phone gets its own lean layout; the desktop layout stays customisable.
   const mobile = isMobileTauri();
+  const showClock = (settings as { playerShowClock?: boolean }).playerShowClock !== false && !mobile;
   const chromeConfig = mobile ? MOBILE_PLAYER_CONFIG : savedChromeConfig;
   const [moreOpen, setMoreOpen] = useState(false);
   const isLiveChannel = !!meta?.id?.startsWith("iptv:");
@@ -443,7 +445,7 @@ export function Transport({
         data-tauri-drag-region={fullscreen ? undefined : ""}
         aria-hidden={!visible}
         inert={!visible || undefined}
-        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/78 via-black/30 to-transparent ${
+        className={`pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-[#0c141b]/82 via-[#0c141b]/32 to-transparent ${
           isMacDesktop() && !fullscreen
             ? "ps-[calc(5.5rem+var(--vayra-safe-left,0px))]"
             : "ps-[calc(1.75rem+var(--vayra-safe-left,0px))]"
@@ -458,6 +460,12 @@ export function Transport({
         </div>
         <div className="flex items-center gap-2">
           <div className={`${visible ? "pointer-events-auto" : "pointer-events-none"} flex items-center gap-1.5`}>
+            {showClock && (
+              <PlayerClock
+                active={visible}
+                className="me-1.5 font-sans text-[14px] font-medium tabular-nums text-white/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]"
+              />
+            )}
             {controlsInSlot(chromeConfig, "top-right").map((c) => (
               <Fragment key={c.id}>{renderControl(c.id, ctx)}</Fragment>
             ))}
@@ -470,7 +478,7 @@ export function Transport({
         dir="ltr"
         aria-hidden={!visible}
         inert={!visible || undefined}
-        className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/32 to-transparent ${
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#0c141b]/86 via-[#0c141b]/36 to-transparent ${
           tight
             ? "ps-[calc(0.75rem+var(--vayra-safe-left,0px))] pe-[calc(0.75rem+var(--vayra-safe-right,0px))] pt-8 pb-[calc(0.75rem+var(--vayra-safe-bottom,0px))]"
             : "ps-[calc(1.5rem+var(--vayra-safe-left,0px))] pe-[calc(1.5rem+var(--vayra-safe-right,0px))] pt-10 pb-[calc(0.9rem+var(--vayra-safe-bottom,0px))]"

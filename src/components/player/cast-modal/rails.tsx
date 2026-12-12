@@ -168,7 +168,7 @@ function PosterCard({
       onClick={() => onOpen(meta)}
       className={`group flex flex-col gap-1.5 text-start ${grid ? "w-full" : "w-[116px] shrink-0 [scroll-snap-align:start]"}`}
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/10 transition duration-200 group-hover:scale-[1.04] group-hover:ring-white/25">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-white/[0.06] ring-1 ring-white/12 transition duration-200 group-hover:scale-[1.04] group-hover:ring-white/45">
         {src ? (
           <img
             src={src}
@@ -193,7 +193,7 @@ function PosterCard({
           </span>
         ) : null}
         {watched && (
-          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-400/90 text-black ring-1 ring-black/20">
+          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#0c141b] ring-1 ring-black/25">
             <Check size={12} strokeWidth={3.2} />
           </span>
         )}

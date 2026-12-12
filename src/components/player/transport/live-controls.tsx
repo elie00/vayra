@@ -134,7 +134,7 @@ export function LiveSeekBar({
         />
         {hoverPct != null && hoverLabel != null && (
           <div
-            className="pointer-events-none absolute -top-9 -translate-x-1/2 rounded-md border border-white/10 bg-black/90 px-2 py-1 font-mono text-[12px] font-semibold tabular-nums text-white shadow-lg backdrop-blur-md"
+            className="pointer-events-none absolute -top-9 -translate-x-1/2 rounded-md border border-white/12 bg-[#0e1a26]/94 px-2 py-1 font-mono text-[12px] font-semibold tabular-nums text-white shadow-lg backdrop-blur-xl"
             style={{ left: `${hoverPct}%` }}
           >
             {hoverLabel}

@@ -52,9 +52,9 @@ export const VodCard = memo(function VodCard({ kind, title, year, logo, seed, su
         className="w-full ring-1 ring-edge-soft/40 transition-transform duration-200 group-hover:scale-[1.03]"
       >
         <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-          <span className="absolute inset-0 bg-canvas/35" />
-          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-canvas ring-1 ring-white/15">
-            <Play size={20} fill="currentColor" className="ml-0.5 text-ink" />
+          <span className="absolute inset-0 bg-black/45" />
+          <span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.75)]">
+            <Play size={20} fill="currentColor" className="ml-0.5 text-[#0c141b]" />
           </span>
         </div>
       </Poster>

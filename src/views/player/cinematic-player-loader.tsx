@@ -22,6 +22,12 @@ function fmtSpeed(bps: number): string {
   return "warming up";
 }
 
+function fmtBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function CinematicPlayerLoader({
   src,
   snap,
@@ -47,6 +53,7 @@ export function CinematicPlayerLoader({
     (isBundledEngineUrl(src.url) || isLocalEngineUrl(src.url)) && !src.url.includes("/hlsv2/");
   const enginePeers = engineStats ? (engineStats.unchoked > 0 ? engineStats.unchoked : engineStats.peers) : 0;
   const engineSpeed = engineStats?.downloadSpeed ?? 0;
+  const engineDownloaded = engineStats?.downloaded ?? 0;
   const showEngineActivity = isInfoHash && !!engineStats && (enginePeers > 0 || engineSpeed > 0);
   const streamBytes = src.streamRef?.size ?? engineStats?.streamLen ?? null;
   const ready = isInfoHash ? readinessScore(engineStats ?? null, true) : 0;
@@ -119,7 +126,7 @@ export function CinematicPlayerLoader({
     <div
       data-tauri-drag-region
       className={`absolute inset-0 z-[80] overflow-hidden transition-opacity duration-300 ${
-        kid ? "bg-[#0c4a6e]" : "bg-black"
+        kid ? "bg-[#0c4a6e]" : "bg-[linear-gradient(180deg,#182b3e_0%,#111f2c_54%,#0c141b_100%)]"
       } ${showing ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
     >
       <Topbar connecting />
@@ -137,7 +144,7 @@ export function CinematicPlayerLoader({
         className={`absolute inset-0 ${
           kid
             ? "bg-gradient-to-b from-[#3aa6c4]/85 via-[#1c789f]/88 to-[#0a3d5c]/94"
-            : "bg-gradient-to-b from-black/65 via-black/55 to-black/85"
+            : "bg-gradient-to-b from-[#182b3e]/60 via-[#111f2c]/58 to-[#0c141b]/88"
         }`}
       />
       {kid && (
@@ -205,7 +212,7 @@ export function CinematicPlayerLoader({
         {!kid && problem && (
           <p
             role="status"
-            className="max-w-md rounded-full border border-white/12 bg-black/45 px-3.5 py-1 text-[12px] font-medium tracking-wide text-white/75 backdrop-blur-md"
+            className="max-w-md rounded-full border border-white/12 bg-[#0e1a26]/88 px-3.5 py-1 text-[12px] font-medium tracking-wide text-white/80 backdrop-blur-xl"
           >
             {problem === "none-found"
               ? t("No peers found for this torrent yet.")
@@ -213,18 +220,19 @@ export function CinematicPlayerLoader({
           </p>
         )}
         {!kid && showEngineActivity && (
-          <p className="rounded-full border border-white/12 bg-black/45 px-3.5 py-1 text-[12px] font-medium tracking-wide text-white/65 tabular-nums backdrop-blur-md">
+          <p className="rounded-full border border-white/12 bg-[#0e1a26]/88 px-3.5 py-1 text-[12px] font-medium tracking-wide text-white/70 tabular-nums backdrop-blur-xl">
             {enginePeers} {enginePeers === 1 ? t("peer") : t("peers")} · {fmtSpeed(engineSpeed)}
+            {engineDownloaded > 0 ? ` · ${fmtBytes(engineDownloaded)}` : ""}
           </p>
         )}
         {!kid && heavyForP2p && (
-          <p className="max-w-md rounded-2xl border border-info/25 bg-black/45 px-4 py-2.5 text-[12.5px] leading-relaxed text-info/90 backdrop-blur-md">
+          <p className="max-w-md rounded-2xl border border-white/25 bg-[#0e1a26]/88 px-4 py-2.5 text-[12.5px] leading-relaxed text-[#bfd0df] backdrop-blur-xl">
             {t("Heads up: this is a large file for peer-to-peer streaming, so it can take a while to start. A 1080p source or a debrid service will load faster.")}
           </p>
         )}
       </div>
       {lagging && onNextSource && (
-        <p className="absolute bottom-24 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full border border-white/12 bg-black/55 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl">
+        <p className="absolute bottom-24 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl">
           {t("This source is taking a while.")} {t("You can try the next one.")}
         </p>
       )}
@@ -233,7 +241,7 @@ export function CinematicPlayerLoader({
       {/* Centred between the edges rather than from the middle, which capped the
           row at half the width and wrapped the labels on a phone. */}
       <div className="absolute inset-x-4 bottom-[calc(2.5rem+var(--vayra-safe-bottom,0px))] z-10 flex flex-wrap items-center justify-center gap-3">
-        <button type="button" onClick={onCancel} className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/16 bg-[#0d0f13]/72 px-6 text-[13.5px] font-medium text-white/82 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/30 hover:bg-white/14 hover:text-white">
+        <button type="button" onClick={onCancel} className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[13.5px] font-medium text-white/85 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/25 hover:bg-white/14 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
           {isLocal ? (
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
               <path
@@ -251,7 +259,7 @@ export function CinematicPlayerLoader({
             type="button"
             onClick={onNextSource}
             data-emphasis={lagging ? "on" : undefined}
-            className={lagging ? "flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white bg-white px-6 text-[13.5px] font-semibold text-[#0a0b0d] transition-opacity hover:opacity-90" : "flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/16 bg-[#0d0f13]/72 px-6 text-[13.5px] font-medium text-white/82 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/30 hover:bg-white/14 hover:text-white"}
+            className={lagging ? "flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/80 bg-white px-6 text-[13.5px] font-semibold text-[#0c141b] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60" : "flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[13.5px] font-medium text-white/85 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/25 hover:bg-white/14 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"}
           >
             {t("Next source")}
           </button>

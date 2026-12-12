@@ -125,7 +125,7 @@ function MinimalTrack({
       className="pointer-events-auto relative h-1.5 cursor-pointer overflow-hidden rounded-full bg-white/12"
     >
       <div
-        className="absolute inset-y-0 left-0 bg-accent transition-[width] duration-150"
+        className="absolute inset-y-0 left-0 bg-white transition-[width] duration-150"
         style={{ width: `${ratio * 100}%` }}
       />
       {hoverRatio != null && hoverRatio !== ratio && (

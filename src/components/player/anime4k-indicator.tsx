@@ -39,11 +39,11 @@ export function Anime4kIndicator({ engine, chromeVisible, suppressed = false }: 
 
   return (
     <div
-      className={`pointer-events-none absolute left-1/2 top-[3.25rem] z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-edge-soft bg-canvas/85 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-ink/85 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md transition-opacity duration-300 ${chromeVisible && !suppressed ? "opacity-100" : "opacity-0"}`}
+      className={`pointer-events-none absolute left-1/2 top-[3.25rem] z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/90 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white/90 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-opacity duration-300 ${chromeVisible && !suppressed ? "opacity-100" : "opacity-0"}`}
     >
-      <Sparkles size={13} className="text-accent" />
+      <Sparkles size={13} className="text-white" />
       <span>Anime4K</span>
-      {settings.playerAnime4kMode && <span className="text-ink-subtle">{settings.playerAnime4kMode}</span>}
+      {settings.playerAnime4kMode && <span className="text-white/55">{settings.playerAnime4kMode}</span>}
     </div>
   );
 }

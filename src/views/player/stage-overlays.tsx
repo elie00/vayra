@@ -56,6 +56,8 @@ export function StageOverlays({
         <SubtitleOverlay
           text={snap.subText}
           startSec={snap.subStartSec}
+          position={snap.subPosition}
+          runs={snap.subRuns}
           scale={pipMode ? 0.45 : 1}
           controlsVisible={chromeVisible && !pipMode}
         />
@@ -64,9 +66,9 @@ export function StageOverlays({
       {!pipMode && <Anime4kIndicator engine={engine} chromeVisible={chromeVisible} suppressed={topVolumeShowing} />}
       {!pipMode && <SvpIndicator engine={engine} chromeVisible={chromeVisible} suppressed={topVolumeShowing} />}
       {holdSpeedActive && !pipMode && (
-        <div className="pointer-events-none absolute left-1/2 top-8 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-canvas/85 px-3.5 py-1.5 text-[13px] font-semibold text-ink backdrop-blur-md">
+        <div className="pointer-events-none absolute left-1/2 top-8 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/12 bg-[#0e1a26]/90 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-xl">
           {snap.rate}x
-          <span className="font-normal text-ink-muted">{t("speed")}</span>
+          <span className="font-normal text-white/65">{t("speed")}</span>
         </div>
       )}
       {!holdSpeedActive && !pipMode && (
@@ -77,12 +79,12 @@ export function StageOverlays({
         />
       )}
       {videoFillPill && !holdSpeedActive && !pipMode && !(showVolumeIndicator && volumeHudPosition === "top") && (
-        <div className="pointer-events-none absolute left-1/2 top-8 z-30 -translate-x-1/2 rounded-full bg-canvas/85 px-3.5 py-1.5 text-[13px] font-semibold text-ink backdrop-blur-md">
+        <div className="pointer-events-none absolute left-1/2 top-8 z-30 -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/90 px-3.5 py-1.5 text-[13px] font-semibold text-white backdrop-blur-xl">
           {videoFillPill}
         </div>
       )}
       {subDropToast && !pipMode && (
-        <div className="pointer-events-none absolute bottom-28 left-1/2 z-30 -translate-x-1/2 rounded-full bg-canvas/90 px-4 py-2 text-[13px] font-medium text-ink backdrop-blur-md">
+        <div className="pointer-events-none absolute bottom-28 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/90 px-4 py-2 text-[13px] font-medium text-white backdrop-blur-xl">
           {subDropToast}
         </div>
       )}

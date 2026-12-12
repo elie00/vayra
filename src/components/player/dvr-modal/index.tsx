@@ -62,11 +62,7 @@ export function DvrModal({
         role="dialog"
         aria-modal="true"
         aria-label={t("Record from live TV")}
-        style={{
-          backgroundColor: "var(--color-canvas)",
-          backgroundImage: "linear-gradient(var(--color-elevated), var(--color-elevated))",
-        }}
-        className="relative z-10 flex w-[min(520px,92vw)] max-h-[88vh] flex-col overflow-hidden rounded-2xl border border-edge shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] animate-in zoom-in-95 duration-200"
+        className="relative z-10 flex w-[min(520px,92vw)] max-h-[88vh] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/95 text-white backdrop-blur-xl shadow-[0_28px_72px_-20px_rgba(0,0,0,0.85)] animate-in zoom-in-95 duration-200"
       >
         <Header channelName={channelName} channelLogo={channelLogo} onClose={onClose} />
         {activeForChannel ? (
@@ -104,15 +100,15 @@ function Header({
 }) {
   const t = useT();
   return (
-    <div className="flex items-center gap-4 border-b border-edge-soft px-6 py-5">
+    <div className="flex items-center gap-4 border-b border-white/12 px-6 py-5">
       <ChannelMark logo={channelLogo} name={channelName} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-ink-subtle">
+        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/55">
           <span className="h-1.5 w-1.5 rounded-full bg-danger" />
           {t("Record from live TV")}
         </span>
         <HoverTooltip label={channelName} className="min-w-0">
-          <span className="block truncate text-[18px] font-semibold leading-tight tracking-[-0.005em] text-ink">
+          <span className="block truncate text-[18px] font-semibold leading-tight tracking-[-0.005em] text-white">
             {channelName}
           </span>
         </HoverTooltip>
@@ -120,7 +116,7 @@ function Header({
       <button
         onClick={onClose}
         aria-label={t("Close")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-raised text-ink-muted transition-colors hover:bg-raised/70 hover:text-ink"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white/75 transition-colors hover:bg-white/18 hover:text-white"
       >
         <X size={17} strokeWidth={2.1} />
       </button>
@@ -143,7 +139,7 @@ function ChannelMark({ logo, name }: { logo: string | null; name: string }) {
   }
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
-    <span className="flex h-14 w-14 shrink-0 items-center justify-center font-display text-[36px] font-semibold leading-none text-ink-muted">
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center font-display text-[36px] font-semibold leading-none text-white/65">
       {initial}
     </span>
   );

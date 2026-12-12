@@ -69,13 +69,13 @@ export function LooksCluster({ settings, update }: { settings: Settings; update:
             }
           }}
           placeholder={list.length ? t("New look name") : t("Name your look")}
-          className="h-8 w-[150px] rounded-[8px] bg-elevated px-2.5 text-[13px] text-ink outline-none ring-1 ring-edge placeholder:text-ink-subtle focus:ring-ink"
+          className="h-8 w-[150px] rounded-[8px] bg-white/[0.08] px-2.5 text-[13px] text-white outline-none ring-1 ring-white/12 placeholder:text-white/45 focus:ring-white/60"
         />
         <button
           onClick={createNamed}
           disabled={!draft.trim()}
           className={`ms-0.5 flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[13px] font-semibold transition-colors ${
-            draft.trim() ? "bg-accent text-canvas hover:brightness-110" : "cursor-default text-ink-subtle/50"
+            draft.trim() ? "bg-white text-[#0c141b] hover:brightness-110" : "cursor-default text-white/35"
           }`}
         >
           <Check size={13} strokeWidth={2.6} />
@@ -87,7 +87,7 @@ export function LooksCluster({ settings, update }: { settings: Settings; update:
             setDraft("");
           }}
           aria-label={t("Cancel")}
-          className="flex h-8 w-8 items-center justify-center rounded-[8px] text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+          className="flex h-8 w-8 items-center justify-center rounded-[8px] text-white/60 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X size={15} />
         </button>
@@ -111,20 +111,20 @@ export function LooksCluster({ settings, update }: { settings: Settings; update:
               }}
               className={`flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[13px] font-semibold transition-colors ${
                 matches
-                  ? "bg-raised text-ink ring-1 ring-edge"
+                  ? "bg-accent/18 text-white ring-1 ring-accent/45"
                   : isSel
-                    ? "bg-raised/60 text-ink"
-                    : "text-ink-muted hover:bg-raised/60 hover:text-ink"
+                    ? "bg-white/12 text-white"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >
               {p.name}
-              {isSel && dirty && <span aria-label={t("unsaved changes")} className="h-1.5 w-1.5 rounded-full bg-info" />}
+              {isSel && dirty && <span aria-label={t("unsaved changes")} className="h-1.5 w-1.5 rounded-full bg-white" />}
             </button>
           </PresetTip>
         );
       })}
 
-      {list.length > 0 && <span aria-hidden className="mx-0.5 h-5 w-px bg-edge-soft" />}
+      {list.length > 0 && <span aria-hidden className="mx-0.5 h-5 w-px bg-white/12" />}
 
       <button
         onClick={selected ? (dirty ? overrideSelected : undefined) : startCreate}
@@ -137,7 +137,7 @@ export function LooksCluster({ settings, update }: { settings: Settings; update:
             : t("Save this look")
         }
         className={`flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold transition-colors ${
-          isSaved ? "cursor-default text-ink-subtle/55" : "bg-accent text-canvas hover:brightness-110"
+          isSaved ? "cursor-default text-white/40" : "bg-white text-[#0c141b] hover:brightness-110"
         }`}
       >
         {isSaved || selected ? <Check size={13} strokeWidth={2.6} /> : <Plus size={14} strokeWidth={2.6} />}
@@ -149,7 +149,7 @@ export function LooksCluster({ settings, update }: { settings: Settings; update:
           <button
             onClick={startCreate}
             aria-label={t("Save as a new look")}
-            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-white/60 transition-colors hover:bg-white/10 hover:text-white"
           >
             <Plus size={16} />
           </button>

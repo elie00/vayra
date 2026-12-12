@@ -14,13 +14,15 @@ import { CastModal } from "./cast-modal";
 import { SongIdToast } from "@/components/song-id-toast";
 import type { DownloadStatus } from "@/views/player/hooks/use-video-download";
 import { SeekBar } from "./transport/seek-bar";
+import { PlayerClock } from "./transport/time-display";
 import { LiveBadge, GoToLive, LiveSeekBar } from "./transport/live-controls";
 import {
   RenderedStremioControl,
   type StremioRenderCtx,
 } from "./transport/control-renderer-stremio";
+import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { isMacDesktop } from "@/lib/platform";
+import { isMacDesktop, isMobileTauri } from "@/lib/platform";
 import { useCastModalPlay } from "./use-cast-modal-play";
 import { LUMA_OPEN_EVENT } from "@/lib/luma";
 
@@ -149,6 +151,8 @@ export function TransportStremio(p: TransportStremioProps) {
     sleep,
   } = p;
 
+  const { settings } = useSettings();
+  const showClock = (settings as { playerShowClock?: boolean }).playerShowClock !== false && !isMobileTauri();
   const playing = snap.status === "playing";
   const showEpisodeNav = hasPrevEp || hasNextEp;
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
@@ -302,6 +306,12 @@ export function TransportStremio(p: TransportStremioProps) {
         </div>
         <div className="flex items-center gap-1">
           <div className="pointer-events-auto flex items-center gap-1">
+            {showClock && (
+              <PlayerClock
+                active={visible}
+                className="me-1.5 font-sans text-[14px] font-medium tabular-nums text-white/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]"
+              />
+            )}
             {renderSlot("top-right")}
           </div>
         </div>

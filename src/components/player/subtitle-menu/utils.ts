@@ -47,6 +47,11 @@ export function variantSubtitle(t: TrackInfo): string {
   return parts.join(" · ");
 }
 
+export function isLocalSubtitleTrack(t: TrackInfo, importedSubs?: Set<string>): boolean {
+  if (t.title && importedSubs?.has(t.title)) return true;
+  return Boolean(t.external && t.url && !/^https?:/i.test(t.url));
+}
+
 export function isVeryNewRelease(date?: string | null): boolean {
   if (!date) return false;
   const t = Date.parse(date);

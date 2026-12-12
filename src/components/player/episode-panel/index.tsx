@@ -190,8 +190,8 @@ export function EpisodePanel({
       <aside
         role="dialog"
         aria-label={t("Up next")}
-        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col overflow-hidden bg-surface shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out ${
-          corner === "top-left" || corner === "bottom-left" ? "left-0 border-r border-edge-soft" : "right-0 border-l border-edge-soft"
+        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col overflow-hidden bg-[#0c141b]/94 text-white backdrop-blur-xl shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out ${
+          corner === "top-left" || corner === "bottom-left" ? "left-0 border-r border-white/12" : "right-0 border-l border-white/12"
         } ${
           open
             ? "translate-x-0"
@@ -212,24 +212,24 @@ export function EpisodePanel({
           <>
             <header className="flex items-center justify-between gap-3 px-6 pb-4 pt-7">
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-ink-subtle">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.32em] text-white/55">
                   {t("Up Next")}
                 </p>
-                <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight text-ink">
+                <h2 className="mt-1 font-display text-[22px] font-semibold leading-tight text-white">
                   {meta.name}
                 </h2>
               </div>
               <button
                 aria-label={t("Close")}
                 onClick={onClose}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 transition-colors hover:bg-white/[0.14] hover:text-white"
               >
                 <X size={18} strokeWidth={2.2} />
               </button>
             </header>
             <div className="flex items-center justify-between gap-3 px-6 pb-3">
               {currentEpisode ? (
-                <p className="min-w-0 truncate text-[12.5px] text-ink-subtle">
+                <p className="min-w-0 truncate text-[12.5px] text-white/55">
                   {t("Now playing: {label}", {
                     label: `S${currentEpisode.imdbSeason ?? currentEpisode.season} · E${String(currentEpisode.imdbEpisode ?? currentEpisode.episode).padStart(2, "0")}${
                       currentEpisode.name ? ` · ${currentEpisode.name}` : ""
@@ -250,7 +250,7 @@ export function EpisodePanel({
                 </div>
               )}
               {!loading && episodes.length === 0 && (
-                <p className="px-2 py-10 text-center text-[13.5px] text-ink-muted">
+                <p className="px-2 py-10 text-center text-[13.5px] text-white/65">
                   {t("No episodes found for this season.")}
                 </p>
               )}
@@ -289,14 +289,14 @@ export function EpisodePanel({
               {!loading && nextSeason !== undefined && (
                 <button
                   onClick={() => setSeason(nextSeason)}
-                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-elevated px-4 py-3.5 text-[13.5px] font-semibold text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-white/[0.08] px-4 py-3.5 text-[13.5px] font-semibold text-white ring-1 ring-white/12 transition-colors hover:bg-white/[0.14]"
                 >
                   {t("Season {n}", { n: nextSeason })}
                   <ChevronRight size={16} strokeWidth={2.4} />
                 </button>
               )}
             </div>
-            <footer className="border-t border-edge-soft/60 px-6 py-4 text-[12px] text-ink-subtle">
+            <footer className="border-t border-white/12 px-6 py-4 text-[12px] text-white/55">
               {manualMode
                 ? t("Manual mode: clicking Play opens the source picker here.")
                 : t("Instant Play: clicking Play queues the next stream automatically.")}

@@ -60,20 +60,20 @@ export function LeaveConfirmModal() {
         aria-labelledby="leave-confirm-title"
         aria-describedby="leave-confirm-desc"
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-2xl border border-edge bg-surface p-7 text-center shadow-2xl"
+        className="relative w-full max-w-md rounded-2xl border border-white/12 bg-[#0e1a26]/95 p-7 text-center text-white shadow-2xl backdrop-blur-xl"
       >
-        <h2 id="leave-confirm-title" className="text-[22px] font-semibold tracking-[-0.02em] text-ink">
+        <h2 id="leave-confirm-title" className="text-[22px] font-semibold tracking-[-0.02em] text-white">
           {t("Leave playback?")}
         </h2>
-        <p id="leave-confirm-desc" className="mt-2.5 text-[15px] leading-relaxed text-ink-muted">
+        <p id="leave-confirm-desc" className="mt-2.5 text-[15px] leading-relaxed text-white/70">
           {t("We'll save your spot so you can pick up right where you left off.")}
         </p>
-        <label className="mt-5 inline-flex cursor-pointer items-center justify-center gap-2.5 text-[14px] text-ink-muted">
+        <label className="mt-5 inline-flex cursor-pointer items-center justify-center gap-2.5 text-[14px] text-white/70">
           <input
             type="checkbox"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
-            className="h-[18px] w-[18px] cursor-pointer"
+            className="h-[18px] w-[18px] cursor-pointer accent-white"
           />
           {t("Don't ask me again")}
         </label>
@@ -82,14 +82,14 @@ export function LeaveConfirmModal() {
             ref={keepWatchingRef}
             type="button"
             onClick={closeLeaveConfirm}
-            className="h-12 flex-1 rounded-xl bg-elevated text-[15px] font-semibold text-ink transition-colors hover:bg-raised"
+            className="h-12 flex-1 rounded-xl border border-white/12 bg-white/[0.08] text-[15px] font-semibold text-white transition-colors hover:bg-white/[0.14]"
           >
             {t("Keep watching")}
           </button>
           <button
             type="button"
             onClick={leave}
-            className="h-12 flex-1 rounded-xl bg-ink text-[15px] font-semibold text-canvas transition-transform hover:scale-[1.02]"
+            className="h-12 flex-1 rounded-xl bg-white text-[15px] font-semibold text-[#0c141b] transition-opacity hover:opacity-90"
           >
             {t("Leave")}
           </button>

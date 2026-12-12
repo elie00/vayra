@@ -158,7 +158,7 @@ export function CastModal({
         aria-label={view.kind === "queue" ? t("Up Next") : t("About this title")}
         tabIndex={-1}
         style={cardHeight ? { height: cardHeight } : undefined}
-        className={`relative z-10 flex max-h-[92dvh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-t-[24px] bg-neutral-950/90 ring-1 ring-white/10 shadow-[0_44px_120px_-32px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-[height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in slide-in-from-bottom-4 fade-in motion-reduce:animate-none motion-reduce:transition-none sm:max-h-[88vh] sm:w-[72vw] sm:rounded-[18px] sm:zoom-in-95 ${confirmTarget ? "pointer-events-none opacity-0" : ""}`}
+        className={`relative z-10 flex max-h-[92dvh] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-t-[24px] bg-[#0c141b]/95 ring-1 ring-white/12 shadow-[0_44px_120px_-32px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-[height,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-in slide-in-from-bottom-4 fade-in motion-reduce:animate-none motion-reduce:transition-none sm:max-h-[88vh] sm:w-[72vw] sm:rounded-[18px] sm:zoom-in-95 ${confirmTarget ? "pointer-events-none opacity-0" : ""}`}
       >
         {view.kind === "genre" ? (
           <GenreBackdrop
@@ -172,7 +172,7 @@ export function CastModal({
               className="absolute inset-0 bg-cover bg-center opacity-40"
               style={{ backgroundImage: `url(${backdrop})` }}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/30 via-neutral-950/70 to-neutral-950" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#182b3e]/35 via-[#111f2c]/72 to-[#0c141b]" />
           </div>
         ) : null}
 
@@ -204,7 +204,7 @@ export function CastModal({
               >
                 <ListVideo size={19} strokeWidth={2.2} />
                 {queue.length > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10.5px] font-bold text-black">
+                  <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[10.5px] font-bold text-[#0c141b]">
                     {queue.length}
                   </span>
                 )}

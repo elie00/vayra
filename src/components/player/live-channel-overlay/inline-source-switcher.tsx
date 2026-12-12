@@ -39,19 +39,19 @@ export function InlineSourceSwitcher({
     <div ref={wrapRef} className="relative shrink-0">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 items-center gap-2.5 rounded-xl border border-edge-soft/55 bg-elevated px-3.5 pe-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-raised"
+        className="flex h-11 items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 pe-3 text-[13.5px] font-medium text-white transition-colors hover:bg-white/[0.12]"
       >
         <span className="flex h-2 w-2 shrink-0 rounded-full bg-danger" />
         <span className="max-w-[200px] truncate">{active?.name ?? t("Pick playlist")}</span>
         <ChevronDown
           size={15}
           strokeWidth={2}
-          className={`text-ink-subtle transition-transform ${open ? "rotate-180" : ""}`}
+          className={`text-white/55 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (
-        <div className="absolute start-0 top-[calc(100%+8px)] z-[100] w-[300px] overflow-hidden rounded-2xl border border-edge-soft bg-elevated shadow-[0_18px_50px_-15px_rgba(0,0,0,0.6)]">
-          <div className="border-b border-edge-soft/55 px-3.5 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-ink-subtle">
+        <div className="absolute start-0 top-[calc(100%+8px)] z-[100] w-[300px] overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/95 backdrop-blur-xl shadow-[0_18px_50px_-15px_rgba(0,0,0,0.75)]">
+          <div className="border-b border-white/12 px-3.5 py-2 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-white/50">
             {t("Browse provider")}
           </div>
           <div className="max-h-[320px] overflow-y-auto py-1.5">
@@ -65,12 +65,12 @@ export function InlineSourceSwitcher({
                     setOpen(false);
                   }}
                   className={`flex w-full items-center gap-2.5 px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
-                    isActive ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"
+                    isActive ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
-                      isActive ? "bg-danger" : "bg-ink-subtle/45"
+                      isActive ? "bg-danger" : "bg-white/30"
                     }`}
                   />
                   <span className="truncate">{s.name}</span>

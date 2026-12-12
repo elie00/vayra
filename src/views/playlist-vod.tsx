@@ -227,13 +227,13 @@ function TabButton({ active, onClick, icon, label, count }: { active: boolean; o
     <button
       onClick={onClick}
       className={`flex h-full items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors ${
-        active ? "bg-ink text-canvas" : "text-ink-muted hover:bg-raised hover:text-ink"
+        active ? "bg-accent/18 text-ink ring-1 ring-inset ring-accent/45" : "text-ink-muted hover:bg-raised hover:text-ink"
       }`}
     >
       {icon}
       {label}
       {count > 0 && (
-        <span className={`rounded-full px-1.5 text-[10.5px] tabular-nums ${active ? "bg-canvas/25" : "bg-canvas/70 text-ink-subtle"}`}>
+        <span className={`rounded-full px-1.5 text-[10.5px] tabular-nums ${active ? "bg-accent/20 text-accent" : "bg-canvas/70 text-ink-subtle"}`}>
           {count.toLocaleString()}
         </span>
       )}

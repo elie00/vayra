@@ -22,31 +22,31 @@ export function ActiveView({
   return (
     <>
       <div className="flex flex-col gap-4 px-5 py-5">
-        <div className="flex items-center gap-3 rounded-xl border border-edge-soft bg-canvas/55 px-4 py-3">
+        <div className="flex items-center gap-3 rounded-xl border border-white/12 bg-white/[0.06] px-4 py-3">
           <span className={`h-2.5 w-2.5 rounded-full ${isDone ? "bg-emerald-400" : "bg-danger animate-pulse"}`} />
           <div className="flex flex-1 flex-col">
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-ink-subtle">
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white/55">
               {isDone ? t("Recording finished") : t("Recording now")}
             </span>
-            <span className="truncate text-[14.5px] font-semibold text-ink">
+            <span className="truncate text-[14.5px] font-semibold text-white">
               {session.programTitle ?? session.channelName}
             </span>
           </div>
           {!isDone && (
-            <span className="font-mono text-[12.5px] tabular-nums text-ink-muted">
+            <span className="font-mono text-[12.5px] tabular-nums text-white/65">
               {formatRemaining(remaining)}
             </span>
           )}
         </div>
         {!isDone && (
-          <div className="relative h-1.5 overflow-hidden rounded-full bg-canvas/55">
+          <div className="relative h-1.5 overflow-hidden rounded-full bg-white/12">
             <div
               className="absolute inset-y-0 start-0 rounded-full bg-danger transition-[width] duration-500"
               style={{ width: `${ratio * 100}%` }}
             />
           </div>
         )}
-        <div className="flex flex-col gap-1 text-[12.5px] text-ink-muted">
+        <div className="flex flex-col gap-1 text-[12.5px] text-white/70">
           <Row label={t("Size")} value={formatBytes(session.bytesWritten)} />
           <Row label={t("File")} value={session.outputPath} mono />
         </div>
@@ -54,7 +54,7 @@ export function ActiveView({
       <Footer>
         <button
           onClick={onReveal}
-          className="flex h-10 items-center gap-2 rounded-lg bg-raised px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-raised/70"
+          className="flex h-10 items-center gap-2 rounded-lg bg-white/10 px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-white/18"
         >
           <FolderOpen size={15} strokeWidth={2} />
           {t("Show in folder")}
@@ -76,8 +76,8 @@ export function ActiveView({
 function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex gap-2">
-      <span className="w-12 shrink-0 text-ink-subtle">{label}</span>
-      <span className={`min-w-0 truncate ${mono ? "font-mono" : ""} text-ink-muted`}>{value}</span>
+      <span className="w-12 shrink-0 text-white/50">{label}</span>
+      <span className={`min-w-0 truncate ${mono ? "font-mono" : ""} text-white/75`}>{value}</span>
     </div>
   );
 }

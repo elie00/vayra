@@ -25,14 +25,14 @@ export function StreamCheckPill({
 
   const copy = live
     ? variant === "check"
-      ? { title: t("Is the channel playing right?"), sub: t("Wrong channel or source?"), icon: Check, accent: "rgba(255,255,255,0.85)" }
+      ? { title: t("Is the channel playing right?"), sub: t("Wrong channel or source?"), icon: Check, accent: "#ffffff" }
       : variant === "stalled"
-        ? { title: t("Channel is taking a while"), sub: t("This source is slow. Try another."), icon: AlertCircle, accent: "#a8aaad" }
+        ? { title: t("Channel is taking a while"), sub: t("This source is slow. Try another."), icon: AlertCircle, accent: "#ffffff" }
         : { title: t("Channel won't load"), sub: t("Try another source."), icon: AlertCircle, accent: "#ef4444" }
     : variant === "check"
-      ? { title: t("Does this stream look right?"), sub: t("Wrong episode or quality?"), icon: Check, accent: "rgba(255,255,255,0.85)" }
+      ? { title: t("Does this stream look right?"), sub: t("Wrong episode or quality?"), icon: Check, accent: "#ffffff" }
       : variant === "stalled"
-        ? { title: t("Stream is taking a while"), sub: t("Probably not cached. Pick another?"), icon: AlertCircle, accent: "#a8aaad" }
+        ? { title: t("Stream is taking a while"), sub: t("Probably not cached. Pick another?"), icon: AlertCircle, accent: "#ffffff" }
         : { title: t("Stream failed to load"), sub: t("Try a different source."), icon: AlertCircle, accent: "#ef4444" };
 
   const Icon = copy.icon;
@@ -42,14 +42,14 @@ export function StreamCheckPill({
       // On a phone it spans the width below the status bar with its actions on a
       // second row: centred from the middle it was capped at half the screen and
       // wrapped one word per line.
-      className={`pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border bg-black/85 py-2.5 ps-3.5 pe-2.5 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-2xl animate-in fade-in slide-in-from-top-2 duration-300 sm:w-max sm:max-w-[calc(100%-2rem)] max-sm:inset-x-3 max-sm:translate-x-0 max-sm:flex-wrap max-sm:gap-y-2 ${
+      className={`pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-2xl border bg-[#0e1a26]/92 py-2.5 ps-3.5 pe-2.5 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-300 sm:w-max sm:max-w-[calc(100%-2rem)] max-sm:inset-x-3 max-sm:translate-x-0 max-sm:flex-wrap max-sm:gap-y-2 ${
         variant === "failed" ? "border-danger/55" : "border-white/12"
       } ${compact ? "top-2" : "top-7"} max-sm:top-[calc(var(--harbor-status-bar,0px)+0.5rem)]`}
       role="status"
     >
       <span
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-        style={{ background: variant === "check" ? "rgba(255,255,255,0.08)" : `${copy.accent}26` }}
+        style={{ background: variant === "failed" ? `${copy.accent}26` : "rgba(255,255,255,0.14)" }}
       >
         <Icon size={14} strokeWidth={2.4} style={{ color: copy.accent }} />
       </span>

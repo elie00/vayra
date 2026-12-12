@@ -18,8 +18,8 @@ export function CastingOverlay({
   const t = useT();
   const label = connecting ? t("Connecting to") : playing ? t("Casting to") : t("Paused on");
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex animate-[harbor-cast-in_240ms_ease-out] items-center justify-center bg-canvas">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas via-canvas to-canvas/95" />
+    <div className="pointer-events-none absolute inset-0 z-10 flex animate-[harbor-cast-in_240ms_ease-out] items-center justify-center bg-[linear-gradient(180deg,#182b3e_0%,#111f2c_54%,#0c141b_100%)]">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#182b3e]/85 via-[#111f2c]/90 to-[#0c141b]/95" />
       {poster && (
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
@@ -34,31 +34,31 @@ export function CastingOverlay({
       <div className="relative z-10 flex flex-col items-center gap-10 px-10 text-center">
         <div className="relative flex h-32 w-32 items-center justify-center">
           <span
-            className="absolute inset-0 rounded-[28px] bg-accent/20 blur-2xl"
+            className="absolute inset-0 rounded-[28px] bg-white/15 blur-2xl"
             style={{ animation: "harbor-cast-pulse 2.6s ease-in-out infinite" }}
           />
-          <span className="relative flex h-32 w-32 items-center justify-center rounded-[28px] border border-edge bg-elevated/85 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+          <span className="relative flex h-32 w-32 items-center justify-center rounded-[28px] border border-white/12 bg-[#0e1a26]/90 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] backdrop-blur-xl">
             <CastIcon device={device} size={64} />
           </span>
           {connecting && (
             <span className="absolute -bottom-5 left-1/2 -translate-x-1/2">
               <span className="flex gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0s infinite" }} />
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0.18s infinite" }} />
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0.36s infinite" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-white" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0s infinite" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-white" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0.18s infinite" }} />
+                <span className="h-1.5 w-1.5 rounded-full bg-white" style={{ animation: "harbor-cast-dot 1.2s ease-in-out 0.36s infinite" }} />
               </span>
             </span>
           )}
         </div>
         <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-ink-subtle">
+          <span className="text-[11px] font-bold uppercase tracking-[0.24em] text-white/55">
             {label}
           </span>
-          <span className="text-[28px] font-semibold leading-tight text-ink" style={{ fontFamily: "var(--font-display)" }}>
+          <span className="text-[28px] font-semibold leading-tight text-white" style={{ fontFamily: "var(--font-display)" }}>
             {device.name}
           </span>
           {title && !connecting && (
-            <span className="mt-3 max-w-[28rem] truncate text-[14px] font-medium text-ink-muted">
+            <span className="mt-3 max-w-[28rem] truncate text-[14px] font-medium text-white/70">
               {title}
             </span>
           )}

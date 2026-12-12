@@ -240,7 +240,7 @@ function NavArrow({
       aria-label={side === "left" ? t("Previous") : t("Next")}
       className={`group absolute top-1/2 ${
         side === "left" ? "-start-3" : "-end-3"
-      } z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-canvas/80 text-ink/75 ring-1 ring-inset ring-ink/12 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.8)] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-110 hover:bg-canvas hover:text-ink hover:ring-ink/25 active:scale-95 disabled:pointer-events-none disabled:opacity-25`}
+      } z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white/85 ring-1 ring-inset ring-white/14 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-110 hover:bg-[#182b3e] hover:text-white hover:ring-white/30 active:scale-95 disabled:pointer-events-none disabled:opacity-25`}
     >
       {side === "left" ? (
         <ChevronLeft
@@ -314,7 +314,7 @@ function Strip({
                   className="pointer-events-none absolute inset-0 rounded-[10px]"
                   style={{
                     background:
-                      "linear-gradient(180deg, oklch(0.79 0.13 62 / 0.18) 0%, oklch(0.79 0.13 62 / 0.28) 100%)",
+                      "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 16%, transparent) 0%, color-mix(in srgb, var(--color-accent) 28%, transparent) 100%)",
                     mixBlendMode: "overlay",
                   }}
                 />
@@ -325,7 +325,7 @@ function Strip({
                   className="pointer-events-none absolute inset-0 rounded-[10px] shadow-[inset_0_0_0_2px_var(--color-accent)]"
                 />
               )}
-              <span className="absolute start-1.5 top-1.5 rounded-md bg-canvas/85 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink">
+              <span className="absolute start-1.5 top-1.5 rounded-md border border-white/12 bg-black/75 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-sm">
                 {item.tag}
               </span>
             </button>

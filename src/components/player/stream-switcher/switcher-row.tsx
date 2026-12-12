@@ -55,14 +55,14 @@ export function SwitcherRow({
   const filterReason = stream.reasons?.find((r) => r.signal.startsWith("filtered:"))?.signal.slice(9);
 
   return (
-    <li className={divider ? "border-t border-edge-soft/60" : ""}>
+    <li className={divider ? "border-t border-white/12" : ""}>
       <button
         onClick={onPick}
         disabled={resolving || isCurrent}
         className={`group flex w-full items-center gap-3.5 px-5 py-3 text-start transition-colors ${
           isCurrent
-            ? "cursor-default bg-canvas/40"
-            : "hover:bg-canvas/55 disabled:cursor-wait disabled:opacity-60"
+            ? "cursor-default bg-white/[0.05]"
+            : "hover:bg-white/[0.06] disabled:cursor-wait disabled:opacity-60"
         }`}
       >
         <AddonLogo
@@ -72,11 +72,11 @@ export function SwitcherRow({
           size="xl"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="whitespace-pre-line text-[14px] font-semibold leading-snug text-ink">
+          <p className="whitespace-pre-line text-[14px] font-semibold leading-snug text-white">
             {headline}
           </p>
           {description && (
-            <p className="whitespace-pre-line text-[12.5px] leading-snug text-ink-muted">
+            <p className="whitespace-pre-line text-[12.5px] leading-snug text-white/65">
               {description}
             </p>
           )}
@@ -94,8 +94,8 @@ export function SwitcherRow({
             <span
               className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em] ring-1 ${
                 match === "same"
-                  ? "bg-accent/15 text-accent ring-accent/30"
-                  : "bg-raised text-ink-muted ring-edge-soft"
+                  ? "bg-accent/18 text-white ring-accent/45"
+                  : "bg-white/10 text-white/75 ring-white/12"
               }`}
             >
               {match === "same" ? t("Same file") : t("Close match")}
@@ -112,13 +112,13 @@ export function SwitcherRow({
             </span>
           )}
           {isCurrent && (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-ink/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-ink ring-1 ring-edge">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-accent/18 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white ring-1 ring-accent/45">
               <Zap size={9} fill="currentColor" strokeWidth={0} />
               {t("Now Playing")}
             </span>
           )}
           {link && !resolving && <CopyLinkButton url={link} />}
-          {resolving && <Loader2 size={13} className="animate-spin text-ink-muted" />}
+          {resolving && <Loader2 size={13} className="animate-spin text-white/65" />}
         </div>
       </button>
     </li>

@@ -185,12 +185,12 @@ function SwipeHud({ kind, level }: { kind: SwipeKind; level: number }) {
     <span
       role="status"
       aria-label={`${Math.round(level * 100)} %`}
-      className={`pointer-events-none absolute top-[42%] flex -translate-y-1/2 flex-col items-center gap-2.5 rounded-full bg-black/55 px-2.5 py-3.5 text-white backdrop-blur-md ${
+      className={`pointer-events-none absolute top-[42%] flex -translate-y-1/2 flex-col items-center gap-2.5 rounded-full border border-white/12 bg-[#0e1a26]/90 px-2.5 py-3.5 text-white backdrop-blur-xl ${
         kind === "brightness" ? "start-[8%]" : "end-[8%]"
       }`}
     >
       <Icon size={20} />
-      <span className="relative h-24 w-1.5 overflow-hidden rounded-full bg-white/25">
+      <span className="relative h-24 w-1.5 overflow-hidden rounded-full bg-white/20">
         <span className="absolute inset-x-0 bottom-0 rounded-full bg-white" style={{ height: `${level * 100}%` }} />
       </span>
       <span className="text-[12px] font-semibold tabular-nums">{Math.round(level * 100)}</span>

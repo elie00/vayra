@@ -81,7 +81,7 @@ export function AdReportButton({
             onClick={openModal}
             aria-label={t("Report an injected ad")}
             title={t("Report an injected ad")}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white/90 shadow-[0_14px_40px_-15px_rgba(0,0,0,0.85)] backdrop-blur-md transition-colors hover:bg-black/85 hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white/90 shadow-[0_14px_40px_-15px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-colors hover:bg-[#182b3e] hover:text-white"
           >
             <AdSkipIcon className="h-[18px] w-[18px]" />
           </button>

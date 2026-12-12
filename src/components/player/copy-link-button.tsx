@@ -56,7 +56,7 @@ export function CopyLinkButton({
         }
       }}
       className={`relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors duration-200 ${
-        copied ? "bg-success/12 text-success" : "text-ink-subtle hover:bg-canvas/60 hover:text-ink"
+        copied ? "bg-success/12 text-success" : "text-white/55 hover:bg-white/10 hover:text-white"
       } ${className}`}
     >
       <Copy

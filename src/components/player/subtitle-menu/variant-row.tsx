@@ -61,15 +61,15 @@ export function VariantRow({
       }
       className={`flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-start transition-colors ${
         selected
-          ? "bg-elevated ring-1 ring-edge"
+          ? "bg-accent/18 text-white ring-1 ring-accent/45"
           : isImported
-            ? "bg-accent/[0.07] ring-1 ring-accent/30 hover:bg-accent/10"
-            : "hover:bg-canvas/55"
+            ? "bg-white/[0.08] ring-1 ring-white/25 hover:bg-white/14"
+            : "hover:bg-white/[0.08]"
       }`}
     >
       <span
         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
-          selected ? "bg-accent text-canvas" : "bg-raised text-ink-subtle"
+          selected ? "bg-white text-[#0c141b]" : "bg-white/10 text-white/55"
         }`}
         aria-hidden
       >
@@ -77,21 +77,21 @@ export function VariantRow({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
-          <p className="truncate text-[12.5px] font-medium leading-snug text-ink">{titleText}</p>
+          <p className="truncate text-[12.5px] font-medium leading-snug text-white">{titleText}</p>
           {isImported && (
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-1.5 py-px text-[9px] font-bold uppercase tracking-[0.12em] text-accent ring-1 ring-accent/30">
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/16 px-1.5 py-px text-[9px] font-bold uppercase tracking-[0.12em] text-white ring-1 ring-white/30">
               <Sparkles size={9} strokeWidth={2.6} />
               {tr("Yours")}
             </span>
           )}
         </div>
         {release && (
-          <p className="truncate font-mono text-[10.5px] leading-snug text-ink-muted">{release}</p>
+          <p className="truncate font-mono text-[10.5px] leading-snug text-white/65">{release}</p>
         )}
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-ink-subtle">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-white/55">
           <span className="font-semibold uppercase tracking-[0.1em]">{langName}</span>
           <span aria-hidden>·</span>
-          <span className={isImported ? "font-semibold text-accent" : ""}>{sourceLabel}</span>
+          <span className={isImported ? "font-semibold text-white" : ""}>{sourceLabel}</span>
           {codec && (
             <>
               <span aria-hidden>·</span>
@@ -103,10 +103,10 @@ export function VariantRow({
               key={t.label}
               className={`rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-[0.1em] ${
                 t.tone === "warn"
-                  ? "bg-info/15 text-info ring-1 ring-info/30"
+                  ? "bg-white/10 text-white/80 ring-1 ring-white/16"
                   : t.tone === "info"
-                    ? "bg-sky-400/15 text-sky-200 ring-1 ring-sky-400/30"
-                    : "bg-raised text-ink-muted ring-1 ring-edge-soft"
+                    ? "bg-white/14 text-[#bfd0df] ring-1 ring-white/25"
+                    : "bg-white/10 text-white/70 ring-1 ring-white/12"
               }`}
             >
               {t.label}

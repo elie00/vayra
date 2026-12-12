@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePlaybackDownloadedGated, usePlaybackPositionGated } from "@/lib/player/playback-clock";
 import { useT } from "@/lib/i18n";
 import { endsAtMs, fmtClock, fmtTime } from "./transport-utils";
@@ -91,7 +91,7 @@ export function TimeStart({
   }
   if (tight) return null;
   return (
-    <span className="shrink-0 font-mono text-[13px] tabular-nums text-white/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
+    <span className="shrink-0 font-sans font-medium text-[13px] tabular-nums text-white/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
       {fmtTime(positionSec)}
     </span>
   );
@@ -123,7 +123,7 @@ export function TimeEnd({
   const text =
     fmt === "remaining" ? `-${fmtTime(Math.max(0, duration - positionSec))}` : fmtTime(duration);
   const cls =
-    "inline-flex shrink-0 items-center font-mono text-[13px] tabular-nums text-white/65 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]";
+    "inline-flex shrink-0 items-center font-sans font-medium text-[13px] tabular-nums text-white/65 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]";
   if (onCycle) {
     return (
       <button
@@ -143,6 +143,28 @@ export function TimeEnd({
       {text}
       <CachedDot active={active} />
       <EndsAt positionSec={positionSec} durationSec={duration} rate={rate} className="ms-2 text-white/45" />
+    </span>
+  );
+}
+
+export function PlayerClock({ active, className }: { active: boolean; className?: string }): ReactNode {
+  const t = useT();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 10_000);
+    return () => window.clearInterval(id);
+  }, [active]);
+  return (
+    <span
+      className={
+        className ??
+        "font-sans text-[14px] font-medium tabular-nums text-white/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.7)]"
+      }
+      aria-label={t("Current time")}
+    >
+      {fmtClock(now)}
     </span>
   );
 }

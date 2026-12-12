@@ -1,26 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
+import type { SubPosition, SubTextRun } from "@/lib/subtitles/parser";
 
 type Props = {
   text: string;
   startSec: number;
+  position?: SubPosition;
+  runs?: SubTextRun[][];
   scale?: number;
   controlsVisible?: boolean;
   liftPx?: number;
+  topLiftPx?: number;
 };
 
 export function SubtitleOverlay({
   text,
   startSec,
+  position,
+  runs,
   scale = 1,
   controlsVisible = false,
   liftPx = 92,
+  topLiftPx = 76,
 }: Props) {
   const { settings } = useSettings();
   const kid = useActiveKid();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [boxH, setBoxH] = useState(0);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(
+    () => typeof document !== "undefined" && document.documentElement.dataset.mobileSubSheetOpen === "true",
+  );
+  const [isPortrait, setIsPortrait] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(orientation: portrait)").matches
+      : false,
+  );
   useEffect(() => {
     const measure = () => {
       const host = wrapRef.current?.offsetParent as HTMLElement | null;
@@ -30,6 +45,29 @@ export function SubtitleOverlay({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [text]);
+  useEffect(() => {
+    const onSheet = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ open?: boolean }>).detail;
+      if (detail && typeof detail.open === "boolean") {
+        setMobileSheetOpen(detail.open);
+      } else {
+        setMobileSheetOpen(document.documentElement.dataset.mobileSubSheetOpen === "true");
+      }
+    };
+    window.addEventListener("vayra:mobile-sub-sheet", onSheet);
+    const mq = typeof window.matchMedia === "function" ? window.matchMedia("(orientation: portrait)") : null;
+    const onOrient = () => {
+      if (mq) setIsPortrait(mq.matches);
+    };
+    if (mq) {
+      setIsPortrait(mq.matches);
+      mq.addEventListener?.("change", onOrient);
+    }
+    return () => {
+      window.removeEventListener("vayra:mobile-sub-sheet", onSheet);
+      mq?.removeEventListener?.("change", onOrient);
+    };
+  }, []);
   if (!text) return null;
 
   const responsive = boxH > 0 ? Math.max(0.3, Math.min(2.5, boxH / 1080)) : scale;
@@ -77,20 +115,39 @@ export function SubtitleOverlay({
       : undefined;
 
   const opacity = clamp(settings.subOpacity ?? 1, 0.1, 1);
-  const bottom = controlsVisible ? `max(${marginY}%, ${liftPx}px)` : `${marginY}%`;
+  const isTop = position === "top";
+  const topMargin = Math.min(marginY, 16);
+  const posStyle: React.CSSProperties = isTop
+    ? { top: controlsVisible ? `max(${topMargin}%, ${topLiftPx}px)` : `${topMargin}%` }
+    : mobileSheetOpen && isPortrait
+      ? { bottom: `max(${marginY}%, 58vh)` }
+      : { bottom: controlsVisible ? `max(${marginY}%, ${liftPx}px)` : `${marginY}%` };
+  const transitionClass = isTop ? "transition-[top]" : "transition-[bottom]";
 
   return (
     <div
       key={startSec}
       ref={wrapRef}
-      className={`pointer-events-none absolute inset-x-0 z-10 flex ${justify} px-[6%] transition-[bottom] duration-200 motion-reduce:transition-none`}
-      style={{ bottom, opacity }}
+      className={`pointer-events-none absolute inset-x-0 z-10 flex ${justify} px-[6%] ${transitionClass} duration-200 motion-reduce:transition-none`}
+      style={{ ...posStyle, opacity }}
     >
       <div className="max-w-[80%]" style={boxStyle}>
         <div style={baseTextStyle}>
-          {lines.map((line, i) => (
-            <div key={i}>{line}</div>
-          ))}
+          {runs
+            ? runs.map((lineRuns, i) => (
+                <div key={i}>
+                  {lineRuns.map((run, j) =>
+                    run.italic ? (
+                      <em key={j} className="italic">
+                        {run.text}
+                      </em>
+                    ) : (
+                      run.text
+                    ),
+                  )}
+                </div>
+              ))
+            : lines.map((line, i) => <div key={i}>{line}</div>)}
         </div>
       </div>
     </div>

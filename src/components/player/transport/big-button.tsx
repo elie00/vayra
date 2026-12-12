@@ -25,7 +25,7 @@ export function BigButton({
         disabled
           ? "cursor-not-allowed text-white/30"
           : active
-            ? "bg-white/20 text-white ring-1 ring-white/15 hover:bg-white/26 active:scale-95"
+            ? "bg-accent/18 text-white ring-1 ring-accent/45 hover:bg-accent/26 active:scale-95"
             : "text-white/80 hover:bg-white/12 hover:text-white active:scale-95"
       }`}
     >

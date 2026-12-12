@@ -30,8 +30,8 @@ export function AddonFilterMenu({
         onClick={() => setOpen((v) => !v)}
         className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
           addonFilter !== "all"
-            ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-            : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+            ? "bg-accent/18 text-white ring-1 ring-accent/45"
+            : "bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white"
         }`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -45,21 +45,21 @@ export function AddonFilterMenu({
         />
       </button>
       {open && (
-        <div className="absolute end-0 top-full z-20 mt-1.5 max-h-72 w-64 overflow-y-auto rounded-md border border-edge bg-elevated p-1.5 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
+        <div className="absolute end-0 top-full z-20 mt-1.5 max-h-72 w-64 overflow-y-auto rounded-md border border-white/12 bg-[#0e1a26]/95 p-1.5 backdrop-blur-xl shadow-[0_18px_44px_-14px_rgba(0,0,0,0.8)]">
           <button
             onClick={() => {
               setAddonFilter("all");
               setOpen(() => false);
             }}
-            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-              addonFilter === "all" ? "text-ink font-semibold" : "text-ink-muted"
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+              addonFilter === "all" ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-raised text-ink-subtle">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/[0.08] text-white/55">
               <Boxes size={14} strokeWidth={2.2} />
             </span>
             <span className="flex-1 truncate">{t("All addons")}</span>
-            <span className="text-[11px] tabular-nums text-ink-subtle">{totalCount}</span>
+            <span className="text-[11px] tabular-nums text-white/50">{totalCount}</span>
           </button>
           {addonOptions.map((opt) => (
             <button
@@ -68,8 +68,8 @@ export function AddonFilterMenu({
                 setAddonFilter(opt.id);
                 setOpen(() => false);
               }}
-              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-                addonFilter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+                addonFilter === opt.id ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               <span className="shrink-0">
@@ -81,7 +81,7 @@ export function AddonFilterMenu({
                 />
               </span>
               <span className="flex-1 truncate">{opt.name}</span>
-              <span className="text-[11px] tabular-nums text-ink-subtle">{opt.count}</span>
+              <span className="text-[11px] tabular-nums text-white/50">{opt.count}</span>
             </button>
           ))}
         </div>
@@ -122,8 +122,8 @@ export function SourceFilterMenu({
         onClick={() => setOpen((v) => !v)}
         className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
           sourceFilter !== "all"
-            ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-            : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+            ? "bg-accent/18 text-white ring-1 ring-accent/45"
+            : "bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white"
         }`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -141,21 +141,21 @@ export function SourceFilterMenu({
         />
       </button>
       {open && (
-        <div className="absolute end-0 top-full z-20 mt-1.5 w-52 overflow-y-auto rounded-md border border-edge bg-elevated p-1.5 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
+        <div className="absolute end-0 top-full z-20 mt-1.5 w-52 overflow-y-auto rounded-md border border-white/12 bg-[#0e1a26]/95 p-1.5 backdrop-blur-xl shadow-[0_18px_44px_-14px_rgba(0,0,0,0.8)]">
           <button
             onClick={() => {
               setSourceFilter("all");
               setOpen(() => false);
             }}
-            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-              sourceFilter === "all" ? "text-ink font-semibold" : "text-ink-muted"
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+              sourceFilter === "all" ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-raised text-ink-subtle">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/[0.08] text-white/55">
               <Disc3 size={14} strokeWidth={2.2} />
             </span>
             <span className="flex-1 truncate">{t("Any source")}</span>
-            <span className="text-[11px] tabular-nums text-ink-subtle">{totalCount}</span>
+            <span className="text-[11px] tabular-nums text-white/50">{totalCount}</span>
           </button>
           {sourceOptions.map((opt) => (
             <button
@@ -164,21 +164,21 @@ export function SourceFilterMenu({
                 setSourceFilter(opt.id);
                 setOpen(() => false);
               }}
-              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-                sourceFilter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+                sourceFilter === opt.id ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center">
                 {SOURCE_BADGE[opt.id] ? (
                   <FormatBadge kind={SOURCE_BADGE[opt.id]} size="sm" />
                 ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-raised text-[10px] font-bold uppercase text-ink-subtle">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.08] text-[10px] font-bold uppercase text-white/55">
                     {opt.name.slice(0, 2)}
                   </span>
                 )}
               </span>
               <span className="flex-1 truncate">{opt.name}</span>
-              <span className="text-[11px] tabular-nums text-ink-subtle">{opt.count}</span>
+              <span className="text-[11px] tabular-nums text-white/50">{opt.count}</span>
             </button>
           ))}
         </div>
@@ -209,8 +209,8 @@ export function QualityFilterMenu({
         onClick={() => setOpen((v) => !v)}
         className={`flex h-9 items-center gap-2 rounded-md px-3.5 text-[11.5px] font-semibold tracking-[0.04em] transition-colors ${
           qualityFilter !== "all"
-            ? "bg-elevated text-ink ring-1 ring-edge hover:bg-raised"
-            : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+            ? "bg-accent/18 text-white ring-1 ring-accent/45"
+            : "bg-white/[0.08] text-white/75 hover:bg-white/[0.14] hover:text-white"
         }`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -232,21 +232,21 @@ export function QualityFilterMenu({
         />
       </button>
       {open && (
-        <div className="absolute end-0 top-full z-20 mt-1.5 w-56 overflow-y-auto rounded-md border border-edge bg-elevated p-1.5 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
+        <div className="absolute end-0 top-full z-20 mt-1.5 w-56 overflow-y-auto rounded-md border border-white/12 bg-[#0e1a26]/95 p-1.5 backdrop-blur-xl shadow-[0_18px_44px_-14px_rgba(0,0,0,0.8)]">
           <button
             onClick={() => {
               setQualityFilter("all");
               setOpen(() => false);
             }}
-            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-              qualityFilter === "all" ? "text-ink font-semibold" : "text-ink-muted"
+            className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+              qualityFilter === "all" ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
             }`}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-raised text-ink-subtle">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/[0.08] text-white/55">
               <Gauge size={14} strokeWidth={2.2} />
             </span>
             <span className="flex-1 truncate">{t("Any quality")}</span>
-            <span className="text-[11px] tabular-nums text-ink-subtle">{totalCount}</span>
+            <span className="text-[11px] tabular-nums text-white/50">{totalCount}</span>
           </button>
           {qualityOptions.map((opt) => (
             <button
@@ -255,15 +255,15 @@ export function QualityFilterMenu({
                 setQualityFilter(opt.id);
                 setOpen(() => false);
               }}
-              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors hover:bg-raised ${
-                qualityFilter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[12.5px] transition-colors ${
+                qualityFilter === opt.id ? "bg-accent/18 text-white font-semibold" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               <span className="flex h-7 shrink-0 items-center justify-center">
                 <FormatBadge kind={opt.badge} size="sm" />
               </span>
               <span className="flex-1 truncate">{opt.name}</span>
-              <span className="text-[11px] tabular-nums text-ink-subtle">{opt.count}</span>
+              <span className="text-[11px] tabular-nums text-white/50">{opt.count}</span>
             </button>
           ))}
         </div>

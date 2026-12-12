@@ -11,7 +11,7 @@ export function clamp(n: number, min: number, max: number): number {
 }
 
 export function resolveAccent(settings: Settings): string {
-  return (settings.seekBarColor || "").trim() || "#a8aaad";
+  return (settings.seekBarColor || "").trim() || "#ffffff";
 }
 
 export type SeekSegmentSpan = { startPct: number; endPct: number; color?: string };

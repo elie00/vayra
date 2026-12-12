@@ -71,7 +71,7 @@ export function WatchLocalModal() {
         aria-modal="true"
         aria-labelledby="watch-local-title"
         tabIndex={-1}
-        className="relative flex w-full max-w-[440px] flex-col gap-5 rounded-[24px] border border-edge-soft bg-elevated/95 px-8 py-8 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200"
+        className="relative flex w-full max-w-[440px] flex-col gap-5 rounded-[24px] border border-edge/70 bg-elevated/95 px-8 py-8 backdrop-blur-xl shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200"
       >
         <div className="flex flex-col gap-1.5 text-center">
           <h2 id="watch-local-title" className="text-[19px] font-semibold tracking-[-0.015em] text-ink">
@@ -88,7 +88,7 @@ export function WatchLocalModal() {
                 ref={primaryRef}
                 type="button"
                 onClick={() => choose("local")}
-                className="flex h-12 items-center justify-center gap-2.5 rounded-full bg-ink text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02]"
+                className="flex h-12 items-center justify-center gap-2.5 rounded-full bg-accent text-[14px] font-semibold text-canvas transition-[transform,filter] hover:scale-[1.02] hover:brightness-110"
               >
                 <HardDrive size={16} strokeWidth={2.2} />
                 {state.resumeMs > 0
@@ -109,7 +109,7 @@ export function WatchLocalModal() {
               ref={primaryRef}
               type="button"
               onClick={() => choose("local")}
-              className="flex h-12 items-center justify-center gap-2.5 rounded-full bg-ink text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02]"
+              className="flex h-12 items-center justify-center gap-2.5 rounded-full bg-accent text-[14px] font-semibold text-canvas transition-[transform,filter] hover:scale-[1.02] hover:brightness-110"
             >
               <HardDrive size={16} strokeWidth={2.2} />
               {t("Watch my local copy")}

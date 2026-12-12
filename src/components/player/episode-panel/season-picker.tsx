@@ -40,17 +40,17 @@ export function SeasonPicker({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="flex h-9 items-center gap-1.5 rounded-full bg-elevated ps-3.5 pe-2.5 text-[13px] font-semibold text-ink ring-1 ring-edge-soft transition-colors hover:bg-raised"
+        className="flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] ps-3.5 pe-2.5 text-[13px] font-semibold text-white ring-1 ring-white/12 transition-colors hover:bg-white/[0.14]"
       >
         {t("Season {n}", { n: active })}
         <ChevronDown
           size={15}
           strokeWidth={2.4}
-          className={`text-ink-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`text-white/65 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
       </button>
       {open && (
-        <div className="absolute end-0 top-full z-30 mt-2 max-h-[52vh] w-44 overflow-y-auto rounded-2xl border border-edge bg-elevated p-1.5 shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)] animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="absolute end-0 top-full z-30 mt-2 max-h-[52vh] w-44 overflow-y-auto rounded-2xl border border-white/12 bg-[#0e1a26]/95 p-1.5 backdrop-blur-xl shadow-[0_18px_44px_-14px_rgba(0,0,0,0.8)] animate-in fade-in slide-in-from-top-1 duration-150">
           {seasons.map((n) => (
             <button
               key={n}
@@ -60,8 +60,8 @@ export function SeasonPicker({
               }}
               className={`flex w-full items-center rounded-xl px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
                 n === active
-                  ? "bg-accent font-semibold text-canvas"
-                  : "text-ink-muted hover:bg-raised hover:text-ink"
+                  ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
+                  : "text-white/75 hover:bg-white/10 hover:text-white"
               }`}
             >
               {t("Season {n}", { n })}

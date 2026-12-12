@@ -61,14 +61,14 @@ export function MobileMoreSheet({ ctx, onClose }: { ctx: ControlContext; onClose
         role="dialog"
         aria-modal="true"
         aria-label={t("More options")}
-        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[75%] flex-col rounded-t-[28px] bg-elevated pb-[var(--vayra-safe-bottom,0px)] text-ink landscape:inset-y-0 landscape:start-auto landscape:w-[min(380px,45%)] landscape:max-h-none landscape:rounded-none landscape:rounded-s-[28px] landscape:pe-[var(--vayra-safe-right,0px)]"
+        className="vayra-sheet absolute inset-x-0 bottom-0 flex max-h-[75%] flex-col rounded-t-[28px] border-t border-white/12 bg-[#0e1a26]/95 pb-[var(--vayra-safe-bottom,0px)] text-white backdrop-blur-xl landscape:inset-y-0 landscape:start-auto landscape:w-[min(380px,45%)] landscape:max-h-none landscape:rounded-none landscape:rounded-s-[28px] landscape:border-t-0 landscape:border-s landscape:pe-[var(--vayra-safe-right,0px)]"
       >
         <div aria-hidden className="flex shrink-0 justify-center pt-2.5 landscape:hidden">
-          <span className="h-1 w-8 rounded-full bg-ink-subtle/40" />
+          <span className="h-1 w-8 rounded-full bg-white/25" />
         </div>
         <header className="flex h-16 shrink-0 items-center justify-between ps-6 pe-2">
-          <h2 className="type-title-3 font-semibold">{t("More options")}</h2>
-          <button type="button" onClick={close} aria-label={t("common.close")} className="flex h-12 w-12 items-center justify-center rounded-full active:bg-raised">
+          <h2 className="type-title-3 font-semibold text-white">{t("More options")}</h2>
+          <button type="button" onClick={close} aria-label={t("common.close")} className="flex h-12 w-12 items-center justify-center rounded-full text-white/75 active:bg-white/10">
             <X size={22} />
           </button>
         </header>
@@ -181,12 +181,12 @@ function Row({
         onClick={onClick}
         disabled={disabled}
         aria-expanded={children ? expanded : undefined}
-        className="flex h-14 w-full items-center gap-4 px-6 text-start active:bg-raised disabled:opacity-50"
+        className="flex h-14 w-full items-center gap-4 px-6 text-start text-white active:bg-white/10 disabled:opacity-50"
       >
-        <span className="text-ink-muted">{icon}</span>
+        <span className="text-white/65">{icon}</span>
         <span className="min-w-0 flex-1 truncate type-callout">{label}</span>
-        {value && <span className="type-footnote text-ink-subtle">{value}</span>}
-        {children && <ChevronDown size={18} className={`text-ink-subtle transition-transform ${expanded ? "rotate-180" : ""}`} />}
+        {value && <span className="type-footnote text-white/50">{value}</span>}
+        {children && <ChevronDown size={18} className={`text-white/50 transition-transform ${expanded ? "rotate-180" : ""}`} />}
       </button>
       {children && expanded && <div className="px-6 pb-3 ps-[64px]">{children}</div>}
     </div>
@@ -205,7 +205,7 @@ function Choices({ options, current, onPick }: { options: { id: string; label: s
             onPick(o.id);
           }}
           aria-pressed={o.id === current}
-          className={`flex h-10 min-w-12 items-center justify-center rounded-full px-3.5 type-footnote font-medium transition-colors active:scale-95 ${o.id === current ? "bg-ink text-canvas" : "bg-raised text-ink"}`}
+          className={`flex h-10 min-w-12 items-center justify-center rounded-full px-3.5 type-footnote font-medium transition-colors active:scale-95 ${o.id === current ? "bg-accent/18 text-white ring-1 ring-accent/45" : "bg-white/10 text-white/80"}`}
         >
           {o.label}
         </button>

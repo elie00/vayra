@@ -234,7 +234,10 @@ export function ShellLayer({
         if (ok) rememberSubChoice({ lang: code });
         return ok ? { ok: true } : { ok: false, error: tt("Could not apply translated track") };
       }}
-      onAudioDelay={(s) => bridgeRef.current?.setAudioDelay(s)}
+      onAudioDelay={(s) => {
+        bridgeRef.current?.setAudioDelay(s);
+        writePlayerPrefs(metaId, { audioDelaySec: s });
+      }}
       onAddSubtitle={(url, lang, title2) => {
         const p = bridgeRef.current?.addSubtitle(url, lang, title2) ?? Promise.resolve(false);
         void p.then((ok) => {

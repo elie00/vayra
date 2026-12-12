@@ -133,12 +133,12 @@ export function NewRecordingView({
 
         <Section icon={<FolderOpen size={14} strokeWidth={2.1} />} label={t("Save to")}>
           <div className="flex items-center gap-2">
-            <div className="flex h-10 flex-1 items-center truncate rounded-lg border border-edge-soft bg-canvas/60 px-3 text-[13px] text-ink-muted">
+            <div className="flex h-10 flex-1 items-center truncate rounded-lg border border-white/12 bg-white/[0.06] px-3 text-[13px] text-white/70">
               {dir || t("Choose a folder...")}
             </div>
             <button
               onClick={handleBrowse}
-              className="flex h-10 items-center rounded-lg bg-raised px-3 text-[13px] font-semibold text-ink transition-colors hover:bg-raised/70"
+              className="flex h-10 items-center rounded-lg bg-white/10 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-white/18"
             >
               {t("Browse")}
             </button>
@@ -148,7 +148,7 @@ export function NewRecordingView({
             value={filename}
             onChange={(e) => setFilename(e.target.value)}
             placeholder={t("Filename")}
-            className="h-10 rounded-lg border border-edge-soft bg-canvas/60 px-3 text-[13px] text-ink outline-none transition-colors focus:border-edge"
+            className="h-10 rounded-lg border border-white/12 bg-white/[0.06] px-3 text-[13px] text-white outline-none transition-colors placeholder:text-white/40 focus:border-white/50"
           />
         </Section>
       </div>
@@ -157,7 +157,7 @@ export function NewRecordingView({
           {error ? (
             <span className="truncate text-info" title={error}>{error}</span>
           ) : (
-            <span className="text-ink-subtle">{t("Saved as .ts (works in mpv, VLC, ffmpeg)")}</span>
+            <span className="text-white/55">{t("Saved as .ts (works in mpv, VLC, ffmpeg)")}</span>
           )}
         </div>
         <button
@@ -189,20 +189,20 @@ function ChoiceRow({
       onClick={onSelect}
       className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-start transition-colors ${
         selected
-          ? "border-ink bg-canvas/70"
-          : "border-edge-soft bg-canvas/40 hover:bg-canvas/60"
+          ? "border-white/45 bg-accent/18 ring-1 ring-accent/45"
+          : "border-white/12 bg-white/[0.05] hover:bg-white/[0.08]"
       }`}
     >
       <span
         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-          selected ? "border-ink" : "border-edge"
+          selected ? "border-white" : "border-white/30"
         }`}
       >
-        {selected && <span className="h-2 w-2 rounded-full bg-ink" />}
+        {selected && <span className="h-2 w-2 rounded-full bg-white" />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13.5px] font-semibold text-ink">{choice.label}</span>
-        <span className="truncate text-[12px] text-ink-muted">{choice.caption}</span>
+        <span className="truncate text-[13.5px] font-semibold text-white">{choice.label}</span>
+        <span className="truncate text-[12px] text-white/65">{choice.caption}</span>
       </div>
       {renderTrailing}
     </button>
@@ -229,9 +229,9 @@ function CustomMinutes({
         value={value}
         onChange={(e) => onChange(Math.max(5, Math.min(720, Number(e.target.value) || 5)))}
         onClick={(e) => e.stopPropagation()}
-        className="h-8 w-16 rounded-md border border-edge-soft bg-canvas px-2 text-end text-[13px] font-mono tabular-nums text-ink outline-none focus:border-edge"
+        className="h-8 w-16 rounded-md border border-white/12 bg-[#0c141b]/80 px-2 text-end text-[13px] font-mono tabular-nums text-white outline-none focus:border-white/50"
       />
-      <span className="text-[12px] text-ink-muted">{t("min")}</span>
+      <span className="text-[12px] text-white/65">{t("min")}</span>
     </div>
   );
 }

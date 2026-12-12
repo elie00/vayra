@@ -66,13 +66,13 @@ export function FontMenu({
       <button
         ref={btnRef}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 min-w-[120px] shrink-0 items-center justify-between gap-2 px-3 text-[14px] font-semibold text-ink transition-colors hover:bg-elevated"
+        className="flex h-11 min-w-[120px] shrink-0 items-center justify-between gap-2 px-3 text-[14px] font-semibold text-white transition-colors hover:bg-white/[0.08]"
         style={{ fontFamily: previewFamily(value) }}
       >
         <span className="truncate">
           {current.id.startsWith("custom:") ? current.label : t(current.label)}
         </span>
-        <ChevronDown size={15} className="shrink-0 text-ink-subtle" />
+        <ChevronDown size={15} className="shrink-0 text-white/55" />
       </button>
       {open &&
         pos &&
@@ -87,8 +87,12 @@ export function FontMenu({
             />
             <div
               ref={menuRef}
-              className="fixed z-[320] max-h-[min(60vh,380px)] w-[208px] overflow-y-auto rounded-[14px] border border-edge bg-elevated p-1.5 shadow-[0_24px_60px_-14px_rgba(0,0,0,0.8)] backdrop-blur-md [scrollbar-width:thin]"
-              style={{ top: pos.top, left: pos.left }}
+              className="fixed z-[320] max-h-[min(60vh,380px)] w-[208px] overflow-y-auto rounded-[14px] border border-white/12 bg-[#0e1a26]/94 p-1.5 text-white shadow-[0_24px_60px_-14px_rgba(0,0,0,0.85)] backdrop-blur-xl [scrollbar-width:thin]"
+              style={{
+                top: pos.top,
+                left: pos.left,
+                "--color-accent": "#ffffff",
+              } as React.CSSProperties}
             >
               {items.map((it) => {
                 const active = it.id === value;
@@ -100,14 +104,14 @@ export function FontMenu({
                       setOpen(false);
                     }}
                     className={`flex w-full items-center justify-between gap-2 rounded-[9px] px-3 py-2.5 text-start text-[15px] transition-colors ${
-                      active ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
+                      active ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/75 hover:bg-white/[0.08] hover:text-white"
                     }`}
                     style={{ fontFamily: previewFamily(it.id) }}
                   >
                     <span className="truncate">
                       {it.id.startsWith("custom:") ? it.label : t(it.label)}
                     </span>
-                    {active && <Check size={15} className="shrink-0 text-ink" />}
+                    {active && <Check size={15} className="shrink-0 text-white" />}
                   </button>
                 );
               })}
@@ -136,7 +140,7 @@ export function SizeStepper({ value, onChange }: { value: number; onChange: (n: 
   };
   return (
     <div className="flex h-11 shrink-0 items-stretch">
-      <button aria-label={t("Smaller")} onClick={() => onChange(value - 1)} className="flex w-9 items-center justify-center text-ink-muted transition-colors hover:bg-elevated hover:text-ink">
+      <button aria-label={t("Smaller")} onClick={() => onChange(value - 1)} className="flex w-9 items-center justify-center text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white">
         <span className="text-[13px] font-bold">A</span>
       </button>
       <button
@@ -144,11 +148,11 @@ export function SizeStepper({ value, onChange }: { value: number; onChange: (n: 
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        className="flex min-w-[48px] cursor-ew-resize touch-none items-center justify-center px-1 font-mono text-[14px] tabular-nums text-ink"
+        className="flex min-w-[48px] cursor-ew-resize touch-none items-center justify-center px-1 font-mono text-[14px] tabular-nums text-white"
       >
         {value}
       </button>
-      <button aria-label={t("Larger")} onClick={() => onChange(value + 1)} className="flex w-9 items-center justify-center text-ink-muted transition-colors hover:bg-elevated hover:text-ink">
+      <button aria-label={t("Larger")} onClick={() => onChange(value + 1)} className="flex w-9 items-center justify-center text-white/70 transition-colors hover:bg-white/[0.08] hover:text-white">
         <span className="text-[17px] font-bold">A</span>
       </button>
     </div>
@@ -165,7 +169,7 @@ export function BoldToggle({ on, onToggle }: { on: boolean; onToggle: () => void
       aria-label={t("Bold")}
       title={t("Bold")}
       className={`m-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[16px] font-bold transition-colors ${
-        on ? "bg-elevated text-ink ring-1 ring-edge" : "text-ink-subtle hover:text-ink"
+        on ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/60 hover:text-white"
       }`}
     >
       B
@@ -193,7 +197,7 @@ export function ColorRow({
           aria-label={swatchLabel ? swatchLabel(c) : t("Subtitle color {color}", { color: c })}
           onClick={() => onChange(c)}
           className={`h-6 w-6 rounded-full transition-transform hover:scale-110 ${
-            value.toUpperCase() === c ? "ring-2 ring-ink" : "ring-1 ring-edge-soft"
+            value.toUpperCase() === c ? "ring-2 ring-white" : "ring-1 ring-white/16"
           }`}
           style={{ background: c }}
         />

@@ -77,14 +77,14 @@ export function SourceErrorCard({
   const statusName = STATUS_TEXT[error.status];
 
   return (
-    <div className="animate-fade-in absolute inset-0 z-40 flex items-center justify-center bg-canvas/85 p-6 backdrop-blur-md">
+    <div className="animate-fade-in absolute inset-0 z-40 flex items-center justify-center bg-[linear-gradient(180deg,rgba(24,43,62,0.88)_0%,rgba(17,31,44,0.92)_54%,rgba(12,20,27,0.96)_100%)] p-6 backdrop-blur-md">
       <div
         ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="source-error-title"
         tabIndex={-1}
-        className="animate-modal-in flex w-[min(94vw,452px)] flex-col items-center gap-5 rounded-[26px] border border-white/12 bg-[#111215]/94 px-7 py-8 text-center shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-2xl"
+        className="animate-modal-in flex w-[min(94vw,452px)] flex-col items-center gap-5 rounded-[26px] border border-white/12 bg-[#0e1a26]/94 px-7 py-8 text-center shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-xl"
       >
         <div className="flex h-13 w-13 items-center justify-center rounded-2xl border border-rose-400/20 bg-rose-500/12 text-rose-300">
           {info.offline ? <WifiOff size={24} strokeWidth={2} /> : <ServerCrash size={24} strokeWidth={2} />}
@@ -121,7 +121,7 @@ export function SourceErrorCard({
           <button
             type="button"
             onClick={onChoose}
-            className="flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-full bg-white text-[13.5px] font-semibold text-[#0a0b0d] transition-opacity hover:opacity-90"
+            className="flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-full bg-white text-[13.5px] font-semibold text-[#0c141b] transition-opacity hover:opacity-90"
           >
             <ListVideo size={16} strokeWidth={2.2} />
             {t("Choose another source")}

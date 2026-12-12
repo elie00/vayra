@@ -103,9 +103,9 @@ export function SyncDrawer(props: {
       role="dialog"
       aria-label={t("Sync · {count}", { count: room.members.length })}
       data-testid="sync-drawer"
-      className="pointer-events-auto absolute end-4 top-16 z-[135] flex max-h-[calc(100%-10rem)] w-[300px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-white/15 bg-black/85 text-white shadow-[0_24px_64px_-16px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+      className="pointer-events-auto absolute end-4 top-16 z-[135] flex max-h-[calc(100%-10rem)] w-[300px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)] backdrop-blur-xl"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-white/12 px-4 py-3">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
@@ -151,8 +151,8 @@ export function SyncDrawer(props: {
                       {member.displayName}
                     </span>
                     {memberIsHost ? (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/12 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
-                        <Crown className="h-2.5 w-2.5" aria-hidden />
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent/18 px-1.5 py-0.5 text-[10px] font-medium text-white ring-1 ring-accent/45">
+                        <Crown className="h-2.5 w-2.5 text-white" aria-hidden />
                         {t("host")}
                       </span>
                     ) : null}
@@ -175,7 +175,7 @@ export function SyncDrawer(props: {
         </ul>
       </div>
 
-      <div className="flex flex-col gap-1.5 border-t border-white/10 p-3">
+      <div className="flex flex-col gap-1.5 border-t border-white/12 p-3">
         <button
           type="button"
           disabled={busyAction !== null}

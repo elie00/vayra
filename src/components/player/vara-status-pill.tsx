@@ -22,10 +22,10 @@ export function VaraStatusPill(props: {
       aria-label={drawerOpen ? t("Close sync drawer") : t("Open sync drawer")}
       data-testid="vara-status-pill"
       data-state={syncActive ? "active" : "paused"}
-      className={`pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-medium text-white shadow-sm backdrop-blur-md transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+      className={`pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-medium text-white shadow-sm backdrop-blur-xl transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         drawerOpen
-          ? "border-white/30 bg-black/85"
-          : "border-white/15 bg-black/65 hover:border-white/25 hover:bg-black/80"
+          ? "border-accent/45 bg-[#0e1a26]/94 ring-1 ring-accent/45"
+          : "border-white/12 bg-[#0e1a26]/84 hover:border-white/25 hover:bg-[#182b3e]/92"
       }`}
     >
       <span
@@ -42,10 +42,10 @@ export function VaraStatusPill(props: {
       </span>
       {isHost ? (
         <span
-          className="inline-flex items-center gap-1 rounded-full bg-white/12 px-1.5 py-0.5 text-[10.5px] font-medium text-white/90"
+          className="inline-flex items-center gap-1 rounded-full bg-accent/18 px-1.5 py-0.5 text-[10.5px] font-medium text-white ring-1 ring-accent/45"
           title={t("host")}
         >
-          <Crown className="h-3 w-3" aria-hidden />
+          <Crown className="h-3 w-3 text-white" aria-hidden />
           <span>{t("host")}</span>
         </span>
       ) : null}

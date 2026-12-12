@@ -45,11 +45,11 @@ function GenreSelect({
         onClick={() => setOpen((v) => !v)}
         className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium ring-1 transition-colors ${
           active
-            ? "bg-white/[0.14] text-white ring-white/20"
-            : "bg-white/[0.06] text-white/80 ring-white/10 hover:bg-white/10 hover:text-white"
+            ? "bg-accent/18 text-white ring-accent/45"
+            : "bg-white/[0.06] text-white/80 ring-white/12 hover:bg-white/10 hover:text-white"
         }`}
       >
-        <span className="text-white/40">{t(label)}</span>
+        <span className="text-white/45">{t(label)}</span>
         <span>{t(current.label)}</span>
         <ChevronDown
           size={13}
@@ -58,7 +58,7 @@ function GenreSelect({
         />
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-40 max-h-64 w-max min-w-[132px] overflow-y-auto rounded-xl bg-neutral-900 p-1 ring-1 ring-white/12 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] [scrollbar-width:thin]">
+        <div className="absolute left-0 top-[calc(100%+6px)] z-40 max-h-64 w-max min-w-[132px] overflow-y-auto rounded-xl bg-[#0e1a26]/95 p-1 ring-1 ring-white/12 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl [scrollbar-width:thin]">
           {options.map((o) => {
             const selected = o.value === value;
             return (
@@ -71,7 +71,7 @@ function GenreSelect({
                 }}
                 className={`block w-full rounded-lg px-3 py-1.5 text-start text-[13px] transition-colors ${
                   selected
-                    ? "bg-white/[0.14] font-semibold text-white"
+                    ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
                     : "text-white/70 hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
@@ -94,14 +94,14 @@ function MediaToggle({
 }) {
   const t = useT();
   return (
-    <div className="inline-flex shrink-0 gap-0.5 rounded-full bg-white/[0.06] p-1 ring-1 ring-white/10">
+    <div className="inline-flex shrink-0 gap-0.5 rounded-full bg-white/[0.06] p-1 ring-1 ring-white/12">
       {(["movie", "tv"] as const).map((m) => (
         <button
           key={m}
           type="button"
           onClick={() => onMediaType(m)}
           className={`rounded-full px-3.5 py-1 text-[12.5px] font-semibold transition-colors ${
-            mediaType === m ? "bg-white text-black" : "text-white/60 hover:text-white"
+            mediaType === m ? "bg-accent/18 text-white ring-1 ring-accent/45" : "text-white/60 hover:text-white"
           }`}
         >
           {m === "movie" ? t("Movies") : t("Shows")}
@@ -132,8 +132,8 @@ function GenreChips({
             onClick={() => onGenre(name)}
             className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
               active
-                ? "bg-white text-black"
-                : "bg-white/[0.06] text-white/70 ring-1 ring-white/10 hover:bg-white/12 hover:text-white"
+                ? "bg-accent/18 text-white ring-1 ring-accent/45"
+                : "bg-white/[0.06] text-white/70 ring-1 ring-white/12 hover:bg-white/12 hover:text-white"
             }`}
           >
             {t(name)}

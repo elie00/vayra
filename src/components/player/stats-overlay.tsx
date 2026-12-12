@@ -118,15 +118,15 @@ export function StatsOverlay({
   rows.push([tr("Volume"), `${Math.round(snap.volume * 100)}%${snap.muted ? tr(" · muted") : ""}`]);
 
   return (
-    <div className="pointer-events-none absolute start-6 top-20 z-20 max-w-[320px] animate-fade-in rounded-2xl border border-edge-soft bg-canvas/85 p-4 font-mono text-[11.5px] leading-relaxed text-ink shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-md">
-      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-ink-subtle">
+    <div className="pointer-events-none absolute start-6 top-20 z-20 max-w-[320px] animate-fade-in rounded-2xl border border-white/12 bg-[#0e1a26]/90 p-4 font-mono text-[11.5px] leading-relaxed text-white shadow-[0_18px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
         {tr("Playback stats · press I to hide")}
       </p>
       <dl className="flex flex-col gap-0.5">
         {rows.map(([k, v]) => (
           <div key={k} className="flex items-baseline justify-between gap-4">
-            <dt className="text-ink-muted">{k}</dt>
-            <dd className="truncate text-end">{v}</dd>
+            <dt className="text-white/65">{k}</dt>
+            <dd className="truncate text-end text-white">{v}</dd>
           </div>
         ))}
       </dl>

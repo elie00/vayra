@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
+import type { EngineStats } from "@/lib/torrent/engine-stats";
 import { setPlaybackClock } from "@/lib/player/playback-clock";
 import type { PlayerSrc } from "@/lib/view";
 
@@ -126,5 +127,51 @@ it("keeps the loader visible when rendered is false and status is still loading"
     ),
   );
   expect(onShowingChange).toHaveBeenLastCalledWith(true);
+  act(() => root.unmount());
+});
+
+it("displays downloaded size alongside peers and speed when downloaded > 0", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const stats = {
+    peers: 5,
+    unchoked: 3,
+    downloaded: 15 * 1024 ** 2,
+    downloadSpeed: 2.5 * 1024 ** 2,
+    streamProgress: 0.1,
+    streamLen: null,
+    peerSearchRunning: true,
+    peersSeen: null,
+    peersDead: null,
+    peersTrying: null,
+    finished: false,
+    sawData: true,
+  } as EngineStats;
+
+  act(() =>
+    root.render(
+      <CinematicPlayerLoader
+        src={torrent}
+        snap={snap}
+        engineStats={stats}
+        onCancel={vi.fn()}
+      />,
+    ),
+  );
+  expect(host.textContent).toContain("3 peers · 2.5 MB/s · 15.0 MB");
+
+  act(() =>
+    root.render(
+      <CinematicPlayerLoader
+        src={torrent}
+        snap={snap}
+        engineStats={{ ...stats, downloaded: 0 }}
+        onCancel={vi.fn()}
+      />,
+    ),
+  );
+  expect(host.textContent).toContain("3 peers · 2.5 MB/s");
+  expect(host.textContent).not.toContain("0 KB");
   act(() => root.unmount());
 });

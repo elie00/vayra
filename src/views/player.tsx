@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { resolveChromeTheme } from "@/lib/theme";
+import { getThemeById, resolveChromeTheme } from "@/lib/theme";
 import { useActiveKid } from "@/lib/profiles";
 import { isMobileTauri } from "@/lib/platform";
 import { screenBrightness, setScreenBrightness, setSystemVolume, systemVolume } from "@/lib/player/exo/bridge";
@@ -99,6 +99,10 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   const isKid = useActiveKid() != null;
   const t = useT();
   const chromeTheme = resolveChromeTheme(settings.theme, settings.playerChromeTheme);
+  const isLightAppTheme = useMemo(() => {
+    if (settings.theme.preset === "custom") return false;
+    return getThemeById(settings.theme.preset)?.colorScheme === "light";
+  }, [settings.theme.preset]);
   useEffect(() => {
     const root = document.documentElement;
     if (!settings.playerMenuBlack) {
@@ -1073,7 +1077,10 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
       data-vayra-player
       dir="ltr"
       className={`fixed inset-0 z-[100] overflow-hidden ${stageBg}`}
-      style={cursorStyle}
+      style={{
+        ...cursorStyle,
+        ...(isLightAppTheme ? PLAYER_CINEMA_TOKENS : undefined),
+      }}
       // A tap synthesises mouse moves, which would bring back controls the tap just hid.
       onMouseMove={isMobileTauri() ? undefined : wakeChrome}
       onMouseEnter={isMobileTauri() ? undefined : wakeChrome}
@@ -1209,3 +1216,19 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     </main>
   );
 }
+
+const PLAYER_CINEMA_TOKENS = {
+  "--color-canvas": "#0c141b",
+  "--color-surface": "#111f2c",
+  "--color-elevated": "#182b3e",
+  "--color-raised": "#26333d",
+  "--color-ink": "#ffffff",
+  "--color-ink-muted": "#bfd0df",
+  "--color-ink-subtle": "#a4b8ca",
+  "--color-edge": "rgb(180 205 228 / 0.22)",
+  "--color-edge-soft": "rgb(180 205 228 / 0.11)",
+  "--color-accent": "#ffffff",
+  "--color-accent-soft": "rgb(255 255 255 / 0.14)",
+  "--color-danger": "#f87171",
+  colorScheme: "dark",
+} as React.CSSProperties;

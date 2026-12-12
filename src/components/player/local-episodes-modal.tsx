@@ -370,7 +370,7 @@ function GridModal({ payload }: { payload: LocalEpisodesPayload }) {
                     {ep.resolution}
                   </span>
                 )}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors group-hover/ep:bg-ink group-hover/ep:text-canvas">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors group-hover/ep:bg-accent group-hover/ep:text-canvas">
                   <Play size={13} strokeWidth={2.4} fill="currentColor" className="ml-0.5" />
                 </span>
                 {ratio > 0.01 && (
@@ -424,7 +424,7 @@ function SeasonPill({
       type="button"
       onClick={onClick}
       className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
-        active ? "bg-ink text-canvas" : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-raised hover:text-ink"
+        active ? "bg-accent/18 text-ink ring-1 ring-inset ring-accent/45" : "bg-elevated/40 text-ink-muted ring-1 ring-edge-soft/60 hover:bg-raised hover:text-ink"
       }`}
     >
       {children}

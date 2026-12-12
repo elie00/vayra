@@ -102,7 +102,7 @@ export function SearchPanel({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("Search movies, shows, people...")}
-          className="w-full rounded-full bg-white/[0.07] py-3.5 pl-11 pr-11 text-[15px] text-white outline-none ring-1 ring-white/12 transition-shadow placeholder:text-white/40 focus:ring-2 focus:ring-white/30"
+          className="w-full rounded-full bg-white/[0.07] py-3.5 pl-11 pr-11 text-[15px] text-white outline-none ring-1 ring-white/12 transition-shadow placeholder:text-white/40 focus:ring-2 focus:ring-white/55"
         />
         {query && (
           <button
