@@ -9,7 +9,7 @@ export function GuestPickToggle() {
   return (
     <button
       onClick={() => update({ togetherGuestsPick: !on })}
-      className="flex h-12 items-center justify-between gap-2 rounded-lg border border-edge px-3 text-[12.5px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+      className="flex h-12 items-center justify-between gap-2 rounded-lg border border-edge/70 px-3 text-[12.5px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       aria-pressed={on}
     >
       <span className="flex min-w-0 items-center gap-2">
@@ -28,7 +28,7 @@ export function GuestPickToggle() {
         }`}
       >
         <span
-          className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+          className={`block h-4 w-4 rounded-full bg-canvas shadow-sm transition-transform ${
             on ? "translate-x-4 rtl:-translate-x-4" : "translate-x-0"
           }`}
         />

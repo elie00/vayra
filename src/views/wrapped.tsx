@@ -63,7 +63,7 @@ export function WrappedView({ active }: { active: boolean }) {
     <main className="h-full w-full overflow-y-auto bg-canvas px-5 pb-28 pt-24 sm:px-8 lg:px-12 lg:pt-28">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.28em] text-ink-subtle">
+          <span className="vayra-kicker">
             {t("My library")}
           </span>
           <h1 className="font-display text-[40px] font-medium leading-[1.05] tracking-tight text-ink">
@@ -73,7 +73,7 @@ export function WrappedView({ active }: { active: boolean }) {
         {loading ? (
           <div className="flex flex-col gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-40 animate-pulse rounded-3xl bg-elevated/40" />
+              <div key={i} className="h-40 animate-pulse rounded-3xl border border-edge/50 bg-surface/70" />
             ))}
           </div>
         ) : !stats || stats.source === "empty" ? (

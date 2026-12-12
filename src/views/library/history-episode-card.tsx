@@ -112,21 +112,24 @@ export function HistoryEpisodeCard({
             />
           )}
           <div className="absolute inset-0 shadow-[inset_0_0_90px_rgba(0,0,0,0.4)]" />
-          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-canvas/80 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/75 to-transparent" />
           {entry.watched ? (
-            <div className="absolute bottom-2 start-2 flex items-center gap-1.5 rounded-md bg-canvas/95 px-2 py-1 text-[11px]">
-              <RotateCcw size={11} strokeWidth={2.4} className="shrink-0 text-emerald-300" />
-              <span className="shrink-0 font-medium text-emerald-200">{t("Watched")}</span>
+            <div className="absolute bottom-2.5 start-2 flex items-center gap-1.5 rounded-md bg-[#0e1a26]/88 px-2 py-1 text-[11px] text-white backdrop-blur-sm">
+              <RotateCcw size={11} strokeWidth={2.4} className="shrink-0 text-accent" />
+              <span className="shrink-0 font-medium text-white">{t("Watched")}</span>
             </div>
           ) : remaining ? (
-            <div className="absolute bottom-2 start-2 flex items-center gap-1.5 rounded-md bg-canvas/95 px-2 py-1 text-[11px]">
-              <Play size={11} fill="currentColor" className="shrink-0 text-ink" />
-              <span className="shrink-0 text-ink-muted">{remaining}</span>
+            <div className="absolute bottom-2.5 start-2 flex items-center gap-1.5 rounded-md bg-[#0e1a26]/88 px-2 py-1 text-[11px] text-white backdrop-blur-sm">
+              <Play size={11} fill="currentColor" className="shrink-0 text-white" />
+              <span className="shrink-0 text-white/80">{remaining}</span>
             </div>
           ) : null}
           {entry.progress > 0 && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-canvas/40">
-              <div className="h-full bg-accent" style={{ width: `${entry.progress * 100}%` }} />
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-black/55">
+              <div
+                className="h-full rounded-e-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+                style={{ width: `${entry.progress * 100}%` }}
+              />
             </div>
           )}
         </div>
@@ -160,9 +163,9 @@ export function HistoryEpisodeCard({
           }}
           aria-label={t("Play")}
           title={t("Play")}
-          className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-canvas ring-1 ring-white/15 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)] transition-transform duration-150 hover:scale-[1.06]"
+          className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)] transition-transform duration-150 hover:scale-[1.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          <Play size={20} fill="currentColor" className="ml-0.5 text-ink" />
+          <Play size={20} fill="currentColor" className="ml-0.5 text-[#0c141b]" />
         </button>
       </div>
       {onRemove && entry.stremioId && (
@@ -189,10 +192,10 @@ function RemoveButton({ onRemove }: { onRemove: () => void }) {
       }}
       onMouseLeave={() => setConfirm(false)}
       aria-label={confirm ? t("Confirm remove from history") : t("Remove from history")}
-      className={`absolute end-2 top-2 z-10 flex h-7 items-center justify-center gap-1 rounded-full text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[background-color,border-color,color,opacity,box-shadow] duration-200 ${
+      className={`absolute end-2 top-2 z-10 flex h-7 items-center justify-center gap-1 rounded-full text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[background-color,border-color,color,opacity,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         confirm
           ? "bg-danger px-2.5 text-[11px] font-semibold"
-          : "w-7 bg-canvas/70 opacity-0 backdrop-blur-sm hover:bg-canvas/90 group-hover:opacity-100"
+          : "w-7 bg-[#0e1a26]/88 opacity-0 backdrop-blur-sm hover:bg-[#182b3e] group-hover:opacity-100 group-focus-within:opacity-100"
       }`}
     >
       <Trash2 size={12} strokeWidth={2.2} />

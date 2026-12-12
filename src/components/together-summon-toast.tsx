@@ -51,7 +51,7 @@ export function TogetherSummonToast() {
 
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-6 z-[125] flex justify-center px-6">
-      <div className="harbor-together-pill pointer-events-auto flex items-center gap-3 rounded-full border border-edge bg-surface/98 py-2 ps-2 pe-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] animate-popover-in">
+      <div className="harbor-together-pill pointer-events-auto flex items-center gap-3 rounded-full border border-edge/70 bg-surface/95 py-2 ps-2 pe-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl animate-popover-in">
         <span
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold text-canvas"
           style={{ backgroundColor: tint }}
@@ -70,7 +70,7 @@ export function TogetherSummonToast() {
 
         <button
           onClick={handleAccept}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.04]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Sure")}
           <ArrowRight size={13} strokeWidth={2.4} />
@@ -79,7 +79,7 @@ export function TogetherSummonToast() {
         <button
           onClick={dismissSummon}
           aria-label={t("Dismiss")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={15} strokeWidth={2.2} />
         </button>

@@ -25,7 +25,7 @@ function TrackerModalFrame({
   useFocusTrap(dialogRef, trapFocus);
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-center justify-center bg-canvas/80 backdrop-blur-md animate-in fade-in duration-200">
       <button
         type="button"
         aria-label={t("Close")}
@@ -39,7 +39,7 @@ function TrackerModalFrame({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-label={titleId ? undefined : heading}
-        className="relative z-10 flex w-full max-w-[460px] flex-col gap-7 rounded-[24px] border border-edge-soft bg-elevated/95 px-9 py-9 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200"
+        className="relative z-10 flex w-full max-w-[460px] flex-col gap-7 rounded-[24px] border border-edge/70 bg-elevated/95 px-9 py-9 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] backdrop-blur-2xl animate-in zoom-in-95 fade-in duration-200"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-0.5">
@@ -52,7 +52,7 @@ function TrackerModalFrame({
           </div>
           <button
             onClick={onCancel}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/80 text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label={t("Cancel")}
           >
             <X size={16} />
@@ -66,8 +66,8 @@ function TrackerModalFrame({
 
 function SuccessBox({ text }: { text: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl bg-emerald-400/10 px-4 py-3 ring-1 ring-emerald-400/30">
-      <Check size={16} strokeWidth={2.4} className="text-emerald-300" />
+    <div className="flex items-center gap-3 rounded-xl bg-success/12 px-4 py-3 ring-1 ring-success/35">
+      <Check size={16} strokeWidth={2.4} className="text-success" />
       <span className="text-[14px] text-ink">{text}</span>
     </div>
   );
@@ -76,14 +76,14 @@ function SuccessBox({ text }: { text: string }) {
 function ErrorBox({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-red-400/25 bg-red-400/8 p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-danger/35 bg-danger/10 p-4">
       <div className="flex flex-col gap-0.5">
         <span className="text-[14px] font-medium text-ink">{title}</span>
         <span className="text-[12.5px] text-ink-muted">{message}</span>
       </div>
       <button
         onClick={onRetry}
-        className="self-start rounded-lg bg-ink px-3.5 py-1.5 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.97]"
+        className="self-start rounded-lg bg-accent px-3.5 py-1.5 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97]"
       >
         {t("Try again")}
       </button>
@@ -162,7 +162,7 @@ export function TrackerDeviceModalShell({
     >
       {(state.kind === "starting" || state.kind === "idle") && (
         <div className="flex items-center gap-3 text-[13.5px] text-ink-muted">
-          <Loader2 size={14} className="animate-spin" />
+          <Loader2 size={14} className="animate-spin text-accent" />
           {requestingLabel}
         </div>
       )}
@@ -175,7 +175,7 @@ export function TrackerDeviceModalShell({
             </span>
             <button
               onClick={() => openUrl(state.openTargetUrl)}
-              className="flex h-12 items-center justify-between gap-3 rounded-xl border border-edge bg-canvas/40 px-4 text-[14px] font-medium text-ink transition-colors hover:bg-canvas/60"
+              className="flex h-12 items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/75 px-4 text-[14px] font-medium text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="font-mono text-[13.5px] tracking-tight text-ink-muted">
                 {state.verificationUrl}
@@ -189,7 +189,7 @@ export function TrackerDeviceModalShell({
             </span>
             <button
               onClick={onCopy}
-              className="group flex h-16 items-center justify-between gap-4 rounded-xl border border-edge-soft bg-canvas/55 px-5 transition-colors hover:bg-canvas/75"
+              className="group flex h-16 items-center justify-between gap-4 rounded-xl border border-edge/70 bg-surface/75 px-5 transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <span className="font-mono text-[28px] font-semibold tracking-[0.18em] text-ink">
                 {state.userCode}
@@ -210,7 +210,7 @@ export function TrackerDeviceModalShell({
             </button>
           </div>
           <p className="flex items-center gap-2 text-[12.5px] text-ink-subtle">
-            <Loader2 size={12} className="animate-spin" />
+            <Loader2 size={12} className="animate-spin text-accent" />
             {waitingLabel}
           </p>
         </div>
@@ -317,7 +317,7 @@ export function TrackerCodeModalShell({
     >
       {state.kind === "idle" && (
         <p className="flex items-center gap-2 text-[12.5px] text-ink-subtle">
-          <Loader2 size={13} className="animate-spin" />
+          <Loader2 size={13} className="animate-spin text-accent" />
           {openingLabel}
         </p>
       )}
@@ -332,18 +332,18 @@ export function TrackerCodeModalShell({
             autoFocus
             spellCheck={false}
             rows={3}
-            className="resize-none rounded-xl border border-edge bg-elevated px-4 py-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-ink-subtle/55 focus:border-ink"
+            className="resize-none rounded-xl border border-edge/70 bg-canvas/75 px-4 py-3 font-mono text-[12.5px] leading-relaxed text-ink outline-none placeholder:font-sans placeholder:text-ink-subtle/55 focus:border-accent"
           />
           <button
             onClick={() => draftCode.trim() && submitCode(draftCode)}
             disabled={!draftCode.trim()}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-[13.5px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.97] disabled:opacity-40 disabled:hover:scale-100"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-accent text-[13.5px] font-semibold text-canvas transition-transform hover:scale-[1.02] focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.97] disabled:opacity-40 disabled:hover:scale-100"
           >
             {t("Connect")}
           </button>
           <button
             onClick={beginConnect}
-            className="flex items-center gap-1.5 self-start text-[12.5px] text-ink-subtle transition-colors hover:text-ink"
+            className="flex items-center gap-1.5 self-start rounded-md px-1 py-0.5 text-[12.5px] text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {reopenLabel}
             <ExternalLink size={12} strokeWidth={2.2} />
@@ -353,7 +353,7 @@ export function TrackerCodeModalShell({
 
       {state.kind === "verifying" && (
         <p className="flex items-center gap-2 text-[12.5px] text-ink-subtle">
-          <Loader2 size={13} className="animate-spin" />
+          <Loader2 size={13} className="animate-spin text-accent" />
           {verifyingLabel}
         </p>
       )}

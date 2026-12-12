@@ -94,13 +94,13 @@ function GroupCard({
   }, [repo, group.id]);
 
   return (
-    <article className="flex flex-col gap-4 rounded-2xl border border-edge-soft bg-canvas/45 p-5">
+    <article className="vayra-surface flex flex-col gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[15px] font-semibold text-ink">{group.name}</h3>
             {group.archivedAt && (
-              <span className="rounded-full bg-raised px-2 py-0.5 text-[10.5px] font-medium text-ink-subtle">
+              <span className="rounded-full bg-elevated px-2 py-0.5 text-[10.5px] font-medium text-ink-subtle ring-1 ring-edge/60">
                 {t("Archived")}
               </span>
             )}
@@ -115,7 +115,7 @@ function GroupCard({
             type="button"
             disabled={busy}
             onClick={() => onStartInRoom(group.id)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
           >
             <RadioTower size={13} aria-hidden />
             {t("Start in room")}
@@ -124,7 +124,7 @@ function GroupCard({
       </div>
 
       {collections.length > 0 ? (
-        <div className="flex flex-col gap-4 border-t border-edge-soft/60 pt-4">
+        <div className="flex flex-col gap-4 border-t border-edge/60 pt-4">
           {collections.map((col) => {
             const items = itemsByCollection[col.id] ?? [];
             return (
@@ -144,7 +144,7 @@ function GroupCard({
                         onClick={() => openMeta(itemToMeta(item))}
                         className="group flex flex-col gap-1.5 text-start focus-visible:outline-none"
                       >
-                        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-elevated ring-1 ring-edge-soft/70 transition-[transform,border-color] duration-150 group-hover:scale-[1.02] group-hover:ring-edge">
+                        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-elevated ring-1 ring-edge/70 transition-[transform,border-color,box-shadow] duration-150 group-hover:scale-[1.02] group-hover:ring-accent/50 group-focus-visible:ring-2 group-focus-visible:ring-accent/60">
                           {item.posterUrl ? (
                             <img
                               src={item.posterUrl}
@@ -259,7 +259,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
         <button
           type="button"
           onClick={() => setCreating((v) => !v)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Plus size={14} strokeWidth={2.4} aria-hidden />
           {t("New group")}
@@ -267,21 +267,21 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
       </div>
 
       {creating && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-edge-soft bg-elevated/50 p-4">
+        <div className="vayra-surface flex flex-col gap-3 p-4">
           <div className="flex flex-wrap gap-3">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("Group name")}
               maxLength={48}
-              className="h-10 min-w-52 flex-1 rounded-xl border border-edge bg-canvas px-3 text-[13.5px] text-ink outline-none focus:border-ink"
+              className="h-10 min-w-52 flex-1 rounded-xl border border-edge/70 bg-canvas px-3 text-[13.5px] text-ink outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
             />
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("Description (optional)")}
               maxLength={120}
-              className="h-10 min-w-52 flex-1 rounded-xl border border-edge bg-canvas px-3 text-[13.5px] text-ink outline-none focus:border-ink"
+              className="h-10 min-w-52 flex-1 rounded-xl border border-edge/70 bg-canvas px-3 text-[13.5px] text-ink outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -289,14 +289,14 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
               type="button"
               disabled={!name.trim() || isPending("create-group")}
               onClick={() => void createGroup()}
-              className="inline-flex h-9 items-center rounded-xl bg-ink px-4 text-[12.5px] font-semibold text-canvas disabled:opacity-45"
+              className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
             >
               {isPending("create-group") ? t("Saving…") : t("Create group")}
             </button>
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="inline-flex h-9 items-center rounded-xl border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted hover:text-ink"
+              className="inline-flex h-9 items-center rounded-full border border-edge/70 px-3.5 text-[12.5px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Cancel")}
             </button>
@@ -308,13 +308,13 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
 
       {(incomingInvitations.length > 0 || outgoingInvitations.length > 0) && ciraRepo && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+          <h3 className="vayra-kicker">
             {t("Group invitations")}
           </h3>
           {incomingInvitations.map((inv) => (
             <div
               key={inv.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-medium text-ink">{inv.groupName}</p>
@@ -336,7 +336,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
                       inv.id,
                     )
                   }
-                  className="inline-flex h-8 items-center rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas disabled:opacity-45"
+                  className="inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[12px] font-semibold text-canvas disabled:opacity-45"
                 >
                   {t("Accept")}
                 </button>
@@ -363,7 +363,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
           {outgoingInvitations.map((inv) => (
             <div
               key={inv.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-medium text-ink">{inv.groupName}</p>
@@ -384,7 +384,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
                     inv.id,
                   )
                 }
-                className="inline-flex h-8 items-center rounded-lg border border-edge-soft px-3 text-[12px] font-medium text-ink-muted hover:text-ink disabled:opacity-45"
+                className="inline-flex h-8 items-center rounded-lg border border-edge/70 px-3 text-[12px] font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
               >
                 {t("Cancel")}
               </button>
@@ -394,7 +394,7 @@ export function GroupsTab({ onRoomStarted }: { onRoomStarted: () => void }) {
       )}
 
       {groups.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-edge-soft bg-canvas/35 px-6 py-12 text-center">
+        <div className="vayra-surface flex flex-col items-center gap-2 px-6 py-12 text-center">
           <Users size={22} className="text-ink-subtle" aria-hidden />
           <p className="text-[14px] font-medium text-ink">{t("No groups yet")}</p>
           <p className="max-w-md text-[12.5px] text-ink-subtle">

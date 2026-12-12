@@ -53,7 +53,7 @@ export function ListDetail({ listId, onBack }: { listId: string; onBack: () => v
                 type="button"
                 aria-label={t("Remove from list")}
                 onClick={() => removeFromList(list.id, it.id)}
-                className="absolute end-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-canvas/85 text-ink opacity-0 ring-1 ring-edge-soft/70 backdrop-blur-sm transition-opacity hover:bg-canvas hover:text-danger group-hover/item:opacity-100 focus:opacity-100"
+                className="absolute end-1.5 top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white opacity-0 ring-1 ring-white/15 backdrop-blur-sm transition-opacity hover:bg-[#182b3e] hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover/item:opacity-100"
               >
                 <X size={14} strokeWidth={2.4} />
               </button>
@@ -68,7 +68,7 @@ export function ListDetail({ listId, onBack }: { listId: string; onBack: () => v
 function EmptyList() {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge-soft bg-canvas/30 px-8 py-16 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge/70 bg-surface/60 px-8 py-16 text-center">
       <Layers size={26} strokeWidth={1.6} className="text-ink-subtle" />
       <h2 className="text-[15px] font-semibold text-ink">{t("Nothing here yet")}</h2>
       <p className="max-w-md text-[13px] leading-relaxed text-ink-muted">

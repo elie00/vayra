@@ -104,7 +104,7 @@ function EmptyLists({ onCreate }: { onCreate: () => void }) {
   const t = useT();
   return (
     <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
         <Layers size={24} strokeWidth={1.6} />
       </span>
       <div className="flex flex-col gap-1.5">

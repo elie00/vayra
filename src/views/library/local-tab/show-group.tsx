@@ -86,7 +86,7 @@ export function ShowGroupCard({
     <div className="group relative flex flex-col gap-2 text-start" onMouseLeave={() => setConfirm(false)}>
       <div
         data-library-poster
-        className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-xl bg-elevated shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4)] outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-2 focus-visible:ring-ink ${
+        className={`relative aspect-[2/3] cursor-pointer overflow-hidden rounded-xl bg-elevated shadow-[0_2px_8px_-2px_rgba(0,0,0,0.4)] outline-none ring-offset-2 ring-offset-canvas focus-visible:ring-2 focus-visible:ring-accent/60 ${
           isSelected ? "ring-2 ring-accent" : ""
         }`}
       >
@@ -100,7 +100,7 @@ export function ShowGroupCard({
         <button type="button" className="absolute inset-0 rounded-[inherit]"
           aria-label={head.title} onClick={onActivate} aria-pressed={selectMode ? isSelected : undefined} />
         <LocalBadge label={t("local")} className="absolute start-2 top-2" />
-        <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-md bg-canvas/85 px-2 py-0.5 text-[10.5px] font-semibold text-ink backdrop-blur-sm">
+        <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-md bg-[#0e1a26]/88 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-sm">
           <ListVideo size={11} strokeWidth={2.2} />
           {episodes.length}
         </span>
@@ -113,7 +113,7 @@ export function ShowGroupCard({
         {selectMode && (
           <span
             className={`absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-md ${
-              isSelected ? "bg-accent text-canvas" : "bg-canvas/80 text-ink-subtle ring-1 ring-edge-soft"
+              isSelected ? "bg-white text-[#0c141b]" : "bg-[#0e1a26]/88 text-white/85 ring-1 ring-white/20 backdrop-blur-sm"
             }`}
           >
             {isSelected ? <CheckSquare size={14} strokeWidth={2.4} /> : <Square size={14} strokeWidth={2.2} />}
@@ -121,8 +121,8 @@ export function ShowGroupCard({
         )}
         {!selectMode && (
           <>
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/55 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink text-canvas shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#0c141b]/45 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
                 <ListVideo size={18} strokeWidth={2.2} />
               </span>
             </span>
@@ -151,10 +151,10 @@ export function ShowGroupCard({
                     setConfirm(true);
                   }
                 }}
-                className={`flex h-7 w-7 items-center justify-center rounded-full text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[background-color,border-color,color,opacity,box-shadow] duration-200 ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] transition-[background-color,border-color,color,opacity,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   confirm
                     ? "bg-danger"
-                    : "bg-canvas/70 opacity-0 backdrop-blur-sm hover:bg-canvas/90 group-hover:opacity-100 group-focus-within:opacity-100"
+                    : "bg-[#0e1a26]/88 opacity-0 ring-1 ring-white/15 backdrop-blur-sm hover:bg-[#182b3e] group-hover:opacity-100 group-focus-within:opacity-100"
                 }`}
                 aria-label={confirm ? t("Confirm remove") : t("Remove from library")}
               >

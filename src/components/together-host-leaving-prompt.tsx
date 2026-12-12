@@ -69,7 +69,7 @@ export function TogetherHostLeavingPrompt() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-24 z-[140] flex justify-center px-6">
-      <div className="pointer-events-auto flex w-full max-w-md flex-col gap-4 rounded-2xl border border-edge bg-surface p-5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] animate-popover-in">
+      <div className="pointer-events-auto flex w-full max-w-md flex-col gap-4 rounded-2xl border border-edge/70 bg-surface/95 p-5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl animate-popover-in">
         <div className="flex flex-col gap-1.5">
           <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-accent">
             {t("{name} left the video", { name: incomingHostLeaving.name })}
@@ -87,7 +87,7 @@ export function TogetherHostLeavingPrompt() {
             type="checkbox"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
-            className="h-4 w-4 rounded border border-edge bg-canvas accent-accent"
+            className="h-4 w-4 rounded border border-edge/70 bg-canvas accent-accent"
           />
           {t("Remember my choice")}
         </label>
@@ -95,13 +95,13 @@ export function TogetherHostLeavingPrompt() {
         <div className="flex gap-2">
           <button
             onClick={handleLeave}
-            className="flex-1 rounded-full border border-edge bg-elevated px-4 py-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-raised"
+            className="flex-1 rounded-full border border-edge/70 bg-elevated px-4 py-3 text-[13.5px] font-medium text-ink transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Leave the video")}
           </button>
           <button
             onClick={handleStay}
-            className="flex-1 rounded-full bg-ink px-4 py-3 text-[13.5px] font-semibold text-canvas transition-colors hover:opacity-90"
+            className="flex-1 rounded-full bg-ink px-4 py-3 text-[13.5px] font-semibold text-canvas transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Keep watching")}
           </button>

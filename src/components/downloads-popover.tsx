@@ -77,7 +77,7 @@ export function DownloadsButton() {
         aria-controls={open ? panelId : undefined}
         aria-label={t("Downloads")}
         onClick={() => setOpen((v) => !v)}
-        className={`relative h-9 w-9 vayra-chrome-pill ${open ? "border-edge bg-elevated text-ink" : ""}`}
+        className={`relative h-9 w-9 vayra-chrome-pill focus-visible:ring-2 focus-visible:ring-accent/60 ${open ? "border-accent/40 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35" : ""}`}
       >
         <Download size={16} strokeWidth={1.9} />
         {activeCount > 0 && (
@@ -91,9 +91,9 @@ export function DownloadsButton() {
           id={panelId}
           role="region"
           aria-label={t("Downloads")}
-          className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge-soft/85 bg-surface/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
+          className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
         >
-          <div className="flex items-center justify-between border-b border-edge-soft/60 px-4 py-3">
+          <div className="flex items-center justify-between border-b border-edge/70 px-4 py-3">
             <span className="vayra-kicker text-ink">{t("Downloads")}</span>
             <button
               type="button"
@@ -101,7 +101,7 @@ export function DownloadsButton() {
                 setOpen(false);
                 setView("downloads");
               }}
-              className="text-[12px] font-medium text-ink-muted transition-colors hover:text-ink"
+              className="rounded-md px-1.5 py-0.5 text-[12px] font-medium text-ink-muted transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("See all")}
             </button>
@@ -130,13 +130,13 @@ function DownloadRow({ d, t, onOpen, onRemove }: { d: DownloadItem; t: T; onOpen
   const paused = d.status === "paused";
   const resumable = paused || d.status === "interrupted" || d.status === "error";
   return (
-    <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-raised/50">
+    <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-accent/10">
       <button
         onClick={onOpen}
         title={t("Go to show")}
-        className="flex min-w-0 flex-1 items-center gap-3 text-start"
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:ring-2 focus-visible:ring-accent/60"
       >
-        <span className="h-12 w-9 shrink-0 overflow-hidden rounded-md bg-canvas">
+        <span className="h-12 w-9 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-edge/60">
           {d.poster && <img src={d.poster} alt="" className="h-full w-full object-cover" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -144,9 +144,9 @@ function DownloadRow({ d, t, onOpen, onRemove }: { d: DownloadItem; t: T; onOpen
           {d.subtitle && <span className="truncate text-[11px] text-ink-subtle">{d.subtitle}</span>}
           {downloading || paused ? (
             <span className="mt-0.5 flex items-center gap-2">
-              <span className="h-1 flex-1 overflow-hidden rounded-full bg-canvas">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-edge/60">
                 <span
-                  className={`block h-full rounded-full transition-[width] ${paused ? "bg-ink-muted" : "bg-accent"}`}
+                  className={`block h-full rounded-full transition-[width] ${paused ? "bg-accent/45" : "bg-accent"}`}
                   style={{ width: `${pct}%` }}
                 />
               </span>
@@ -219,7 +219,7 @@ function RowBtn({
       aria-label={label}
       title={label}
       onClick={(event) => { event.currentTarget.focus(); onClick(); }}
-      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle opacity-0 transition-[color,background-color,opacity] hover:bg-canvas/60 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-40"
+      className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-subtle opacity-0 transition-[color,background-color,opacity] hover:bg-accent/14 hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100 disabled:opacity-40"
     >
       {children}
     </button>

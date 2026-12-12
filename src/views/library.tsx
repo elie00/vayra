@@ -1,4 +1,4 @@
-import { ArrowUpRight, BarChart3, Bookmark, Clock, Download, HardDrive, Layers } from "lucide-react";
+import { BarChart3, Bookmark, Clock, Download, HardDrive, Layers } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import traktLogo from "@/assets/trakt.svg";
 import anilistLogo from "@/assets/anilist.png";
@@ -14,6 +14,7 @@ import { useTrakt } from "@/lib/trakt/provider";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
 import { watchlistHas } from "@/lib/watchlist";
+import { ProfileHeader } from "./library/profile-header";
 import { TabBtn, type Tab } from "./library/shared";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
@@ -27,6 +28,7 @@ const LocalTab = lazy(() => import("./library/local-tab").then((m) => ({ default
 const SimklTab = lazy(() => import("./library/simkl-tab").then((m) => ({ default: m.SimklTab })));
 const MalTab = lazy(() => import("./library/mal-tab").then((m) => ({ default: m.MalTab })));
 const MyListsTab = lazy(() => import("./library/my-lists-tab").then((m) => ({ default: m.MyListsTab })));
+const StatsView = lazy(() => import("./stats").then((m) => ({ default: m.StatsView })));
 const LetterboxdTab = lazy(() => import("./library/letterboxd-tab").then((m) => ({ default: m.LetterboxdTab })));
 const TraktTab = lazy(() => import("./library/trakt-tab").then((m) => ({ default: m.TraktTab })));
 const WatchlistTab = lazy(() => import("./library/watchlist-tab").then((m) => ({ default: m.WatchlistTab })));
@@ -42,6 +44,7 @@ function readSavedTab(capabilities: ReturnType<typeof currentPlatformCapabilitie
       (v === "downloads" && !unified && tabAvailable("downloads", capabilities)) ||
       v === "history" ||
       (v === "local" && tabAvailable("local", capabilities)) ||
+      v === "stats" ||
       v === "trakt" ||
       v === "anilist" ||
       v === "simkl" ||
@@ -76,7 +79,11 @@ function DesktopLibraryView({ active }: { active: boolean }) {
   const unified = hasNativeDesktopUx();
   const [savedTab, setTab] = useState<Tab>(() => readSavedTab(capabilities, unified));
   const tab: Tab =
-    unified && view === "downloads" && tabAvailable("downloads", capabilities) ? "downloads" : savedTab;
+    unified && view === "downloads" && tabAvailable("downloads", capabilities)
+      ? "downloads"
+      : unified && view === "stats"
+        ? "stats"
+        : savedTab;
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: anilistConnected } = useAnilist();
   const { isConnected: simklConnected } = useSimkl();
@@ -92,7 +99,7 @@ function DesktopLibraryView({ active }: { active: boolean }) {
         return;
       }
       setTab(next);
-      if (unified && view === "downloads") setView("library");
+      if (unified && (view === "downloads" || view === "stats")) setView("library");
     },
     [unified, view, setView],
   );
@@ -140,9 +147,11 @@ function DesktopLibraryView({ active }: { active: boolean }) {
                   ? "Browsing their MyAnimeList library"
                   : tab === "lists"
                     ? "Browsing their lists"
-                    : tab === "letterboxd"
-                      ? "Browsing their Letterboxd library"
-                      : "Browsing their Stremio library";
+                    : tab === "stats"
+                      ? "Viewing their stats"
+                      : tab === "letterboxd"
+                        ? "Browsing their Letterboxd library"
+                        : "Browsing their Stremio library";
     return pushActivityHint({ details: label, state: "Library" });
   }, [active, tab]);
 
@@ -173,6 +182,7 @@ function DesktopLibraryView({ active }: { active: boolean }) {
           {tab === "simkl" && simklConnected && <SimklTab />}
           {tab === "mal" && malConnected && <MalTab />}
           {tab === "lists" && <MyListsTab />}
+          {tab === "stats" && <StatsView active={active} embedded />}
           {tab === "letterboxd" && lb.isActive && <LetterboxdTab />}
         </Suspense>
       </div>
@@ -198,7 +208,6 @@ function Header({
   letterboxdActive: boolean;
 }) {
   const t = useT();
-  const { openStats } = useView();
   const downloads = useDownloads();
   const activeDownloads = useActiveDownloadCount();
   const capabilities = currentPlatformCapabilities();
@@ -208,29 +217,10 @@ function Header({
 
   return (
     <header className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-5">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="vayra-kicker">{t("My library")}</span>
-          <h1 className="mac-page-title">{t("Your collection.")}</h1>
-          <p className="max-w-[64ch] text-[14px] leading-relaxed text-ink-muted">
-            {hasDownloadsTab
-              ? t("Watchlist, history, offline downloads, and local files — all in one place.")
-              : t("Watchlist is what you've saved for later. History is everything you've watched. Local is files on your computer.")}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openStats}
-          className="mac-secondary-button shrink-0"
-        >
-          <BarChart3 size={14} strokeWidth={2.1} />
-          <span>{t("Stats")}</span>
-          <ArrowUpRight size={13} strokeWidth={2} className="text-ink-subtle" />
-        </button>
-      </div>
+      <ProfileHeader hasDownloadsTab={hasDownloadsTab} />
       <div
         role="tablist"
-        aria-label={t("My library")}
+        aria-label={t("Profile")}
         className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div className="vayra-pill-track shrink-0">
@@ -250,18 +240,16 @@ function Header({
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums ${
                     tab === "downloads"
-                      ? "bg-canvas/15 text-canvas"
+                      ? "bg-accent/20 text-accent"
                       : activeDownloads > 0
-                        ? "bg-ink/12 text-ink"
+                        ? "bg-accent/14 text-accent"
                         : "bg-elevated text-ink-subtle"
                   }`}
                 >
                   {activeDownloads > 0 && (
                     <span
                       aria-hidden="true"
-                      className={`h-1.5 w-1.5 rounded-full animate-pulse motion-reduce:animate-none ${
-                        tab === "downloads" ? "bg-canvas" : "bg-ink"
-                      }`}
+                      className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse motion-reduce:animate-none"
                     />
                   )}
                   {downloads.length}
@@ -278,6 +266,10 @@ function Header({
           <TabBtn active={tab === "lists"} onClick={() => onTab("lists")}>
             <Layers size={14} strokeWidth={2.1} />
             {t("My Lists")}
+          </TabBtn>
+          <TabBtn active={tab === "stats"} onClick={() => onTab("stats")}>
+            <BarChart3 size={14} strokeWidth={2.1} />
+            {t("Stats")}
           </TabBtn>
         </div>
         {hasExternalTabs && (

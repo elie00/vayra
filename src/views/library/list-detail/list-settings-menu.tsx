@@ -26,13 +26,13 @@ export function ListSettingsMenu({
         type="button"
         aria-label={t("List settings")}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-edge bg-canvas/80 text-ink transition-colors hover:border-ink-subtle hover:bg-canvas/95"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink transition-colors hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <MoreHorizontal size={18} strokeWidth={2} />
       </button>
 
       <AnchoredMenu anchorRef={anchorRef} open={open} onClose={() => setOpen(false)} width={200}>
-        <div className="animate-popover-in overflow-hidden rounded-xl border border-edge-soft bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.6)]">
+        <div className="animate-popover-in overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.6)] backdrop-blur-xl">
           <MenuItem
             icon={<Pencil size={14} strokeWidth={2} />}
             label={t("Rename list")}
@@ -144,7 +144,7 @@ function RenameModal({
         aria-modal="true"
         aria-label={t("Rename list")}
         onSubmit={submit}
-        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-5 rounded-2xl border border-edge-soft bg-elevated p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-5 rounded-2xl border border-edge/70 bg-elevated/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl"
       >
         <h2 className="font-display text-[22px] font-medium tracking-tight text-ink">
           {t("Rename list")}
@@ -155,7 +155,7 @@ function RenameModal({
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           spellCheck={false}
-          className="h-11 w-full rounded-xl border border-edge bg-canvas px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-ink"
+          className="h-11 w-full rounded-xl border border-edge/70 bg-canvas px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         />
         <div className="flex items-center justify-end gap-2 pt-1">
           <button
@@ -209,7 +209,7 @@ function ConfirmDelete({
         role="dialog"
         aria-modal="true"
         aria-label={t("Delete this list?")}
-        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-4 rounded-2xl border border-edge-soft bg-elevated p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-4 rounded-2xl border border-edge/70 bg-elevated/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-xl"
       >
         <div className="flex flex-col gap-1.5">
           <h2 className="font-display text-[22px] font-medium tracking-tight text-ink">

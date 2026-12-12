@@ -140,7 +140,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
   const summaryCards = items.length > 0 && (
     <div className="download-totals grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div className="vayra-surface flex items-center gap-3.5 px-4 py-3.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-elevated/80 text-success">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge/70 bg-elevated/80 text-success">
           <Check size={17} strokeWidth={2.4} />
         </span>
         <div className="min-w-0">
@@ -149,7 +149,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
         </div>
       </div>
       <div className="vayra-surface flex items-center gap-3.5 px-4 py-3.5">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-elevated/80 ${attention > 0 ? "text-danger" : "text-ink-muted"}`}>
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge/70 bg-elevated/80 ${attention > 0 ? "text-danger" : "text-accent"}`}>
           {attention > 0 ? <AlertTriangle size={17} strokeWidth={2} /> : <DownloadIcon size={17} strokeWidth={2} />}
         </span>
         <div className="min-w-0">
@@ -162,7 +162,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
         </div>
       </div>
       <div className="vayra-surface flex items-center gap-3.5 px-4 py-3.5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-elevated/80 text-ink-muted">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge/70 bg-elevated/80 text-ink-muted">
           <HardDrive size={17} strokeWidth={2} />
         </span>
         <div className="min-w-0">
@@ -223,14 +223,14 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
                 aria-label={t(id === "all" ? "All" : id === "active" ? "Downloading" : id === "ready" ? "Ready to watch" : "Needs attention")}
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
-                className={`rounded-lg px-3.5 py-2 text-[13px] font-medium transition-[background-color,color] duration-150 ${
+                className={`rounded-lg px-3.5 py-2 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   filter === id
-                    ? "bg-ink text-canvas font-semibold shadow-sm"
+                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
                     : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
                 }`}
               >
                 {t(id === "all" ? "All" : id === "active" ? "Downloading" : id === "ready" ? "Ready to watch" : "Needs attention")}
-                <span aria-hidden className="ms-2 text-xs tabular-nums opacity-75">{counts[id]}</span>
+                <span aria-hidden className={`ms-2 text-xs tabular-nums ${filter === id ? "text-accent" : "text-ink-subtle"}`}>{counts[id]}</span>
               </button>
             ))}
           </div>
@@ -346,7 +346,7 @@ function EmptyState() {
   const { setView } = useView();
   return (
     <div className="vayra-surface flex flex-col items-center justify-center gap-4 px-8 py-20 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
         <DownloadIcon size={25} strokeWidth={1.75} />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -409,9 +409,9 @@ function ShowGroup({ group, onRemove, onRemoveMany, onRequestCancel }: { group: 
         <button
           type="button"
           onClick={openShow}
-          className="flex min-w-0 flex-1 items-center gap-3.5 rounded-lg text-start transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className="flex min-w-0 flex-1 items-center gap-3.5 rounded-lg text-start transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          <div className="h-[56px] w-[38px] shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+          <div className="h-[56px] w-[38px] shrink-0 overflow-hidden rounded-lg ring-1 ring-edge/70">
             <Poster src={poster.src} onError={poster.onError} seed={group.metaId} ratio="portrait" />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -440,7 +440,7 @@ function ShowGroup({ group, onRemove, onRemoveMany, onRequestCancel }: { group: 
           </div>
         )}
       </div>
-      <ul className="flex flex-col gap-2 border-t border-edge-soft/60 bg-canvas/35 p-2.5">
+      <ul className="flex flex-col gap-2 border-t border-edge/60 bg-canvas/35 p-2.5">
         {episodes.map((d) => (
           <DownloadRow
             key={d.id}
@@ -488,8 +488,8 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
     <li
       className={`group flex items-center gap-4 rounded-2xl border p-3.5 transition-[background-color,border-color] duration-150 ${
         compact
-          ? "border-edge-soft/65 bg-surface/85 hover:border-edge hover:bg-elevated/80"
-          : "border-edge-soft/75 bg-surface/85 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] hover:border-edge hover:bg-elevated/80"
+          ? "border-edge/65 bg-surface/85 hover:border-edge hover:bg-elevated/80"
+          : "border-edge/70 bg-surface/85 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] hover:border-edge hover:bg-elevated/80"
       }`}
     >
       {selection && (
@@ -503,7 +503,7 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
         />
       )}
       <div
-        className={`${compact ? "h-[46px] w-[32px]" : "h-[70px] w-[48px]"} shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10`}
+        className={`${compact ? "h-[46px] w-[32px]" : "h-[70px] w-[48px]"} shrink-0 overflow-hidden rounded-lg ring-1 ring-edge/70`}
       >
         <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
       </div>
@@ -523,9 +523,9 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
           <>
             <div role="progressbar" aria-label={d.title} aria-valuemin={0} aria-valuemax={100}
               aria-valuenow={d.totalBytes ? Math.max(0, Math.min(100, pct)) : undefined}
-              className="h-2 w-full overflow-hidden rounded-full bg-raised">
+              className="h-2 w-full overflow-hidden rounded-full bg-edge/60">
               <div
-                className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${paused ? "bg-ink-muted" : "bg-ink"}`}
+                className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${paused ? "bg-ink-subtle" : "bg-accent"}`}
                 style={{ width: `${Math.max(2, pct)}%` }}
               />
             </div>
@@ -621,12 +621,12 @@ function RowBtn({
       onClick={(event) => { event.currentTarget.focus(); onClick(); }}
       aria-label={label}
       title={label}
-      className={`flex min-h-10 items-center justify-center gap-2 rounded-xl transition-[background-color,color,opacity,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-45 ${
+      className={`flex min-h-10 items-center justify-center gap-2 rounded-full transition-[background-color,color,opacity,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45 ${
         primary
           ? "bg-ink px-3.5 text-[12.5px] font-semibold text-canvas hover:opacity-90"
           : prominent
-            ? "border border-edge-soft/80 bg-elevated px-3.5 text-[12.5px] font-medium text-ink hover:border-edge hover:bg-raised"
-            : "w-10 border border-transparent text-ink-muted hover:border-edge-soft/75 hover:bg-elevated hover:text-ink"
+            ? "border border-edge/70 bg-elevated px-3.5 text-[12.5px] font-medium text-ink hover:border-edge hover:bg-raised"
+            : "w-10 border border-transparent text-ink-muted hover:border-edge/70 hover:bg-elevated hover:text-ink"
       }`}
     >
       {children}

@@ -99,7 +99,7 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
         disabled={busy}
         onClick={() => void setTo("plan_to_watch")}
         title={t("Add {title} to MyAnimeList", { title })}
-        className="flex h-12 items-center gap-2.5 rounded-full border border-edge bg-canvas/80 px-6 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-200 hover:border-ink-subtle hover:bg-canvas/95 active:scale-[0.98] disabled:opacity-60"
+        className="flex h-12 items-center gap-2.5 rounded-full border border-edge/70 bg-surface/85 px-6 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-[transform,background-color,border-color] duration-200 hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:opacity-60"
       >
         <img src={malLogo} alt="" className="h-[18px] w-[18px] rounded-[4px] object-contain" />
         <Plus size={16} strokeWidth={2.2} className="-ms-1" />
@@ -115,28 +115,28 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
         type="button"
         disabled={busy}
         onClick={() => setMenuOpen((v) => !v)}
-        className="flex h-12 items-center gap-2.5 rounded-full border border-ink bg-ink/10 px-6 text-[15px] font-medium text-ink transition-[transform,background-color,border-color] duration-200 hover:bg-ink/20 active:scale-[0.98] disabled:opacity-60"
+        className="flex h-12 items-center gap-2.5 rounded-full border border-accent/40 bg-accent/14 px-6 text-[15px] font-medium text-ink transition-[transform,background-color,border-color] duration-200 hover:bg-accent/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98] disabled:opacity-60"
       >
         <img src={malLogo} alt="" className="h-[18px] w-[18px] rounded-[4px] object-contain" />
         {t(STATUS_LABELS[status])}
         <ChevronDown
           size={16}
-          className={`text-ink-muted transition-transform ${menuOpen ? "rotate-180" : ""}`}
+          className={`text-accent transition-transform ${menuOpen ? "rotate-180" : ""}`}
         />
       </button>
       <AnchoredMenu anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)} width={224}>
-        <div className="overflow-hidden rounded-2xl border border-edge bg-raised py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)]">
+        <div className="overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl">
           {STATUS_ORDER.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => void setTo(s)}
               className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-[13.5px] transition-colors ${
-                s === status ? "text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                s === status ? "bg-accent/14 font-medium text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
               }`}
             >
               {t(STATUS_LABELS[s])}
-              {s === status && <Check size={15} className="text-ink" />}
+              {s === status && <Check size={15} className="text-accent" />}
             </button>
           ))}
           <div className="my-1 h-px bg-edge-soft" />

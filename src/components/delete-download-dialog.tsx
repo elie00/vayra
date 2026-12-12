@@ -33,7 +33,7 @@ export function DeleteDownloadDialog({ items, onClose, returnFocusRef }: { items
       : t("Delete {n} downloads and files", { n: items.length });
   return <ConfirmationDialog title={single ? t("Delete this download?") : t("Delete {n} downloads?", { n: items.length })} confirmLabel={confirmLabel}
     onConfirm={() => void confirm()} onCancel={onClose} busy={busy} danger returnFocusRef={returnFocusRef}
-    secondaryAction={failed && <button type="button" disabled={busy} className="rounded-lg border border-current px-3 py-2 text-sm text-ink focus-visible:outline-2"
+    secondaryAction={failed && <button type="button" disabled={busy} className="rounded-full border border-edge/70 px-3.5 py-2 text-sm text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
       onClick={() => { if (items.every(item => forgetDownload(item.id))) onClose(); }}>
       {t("Remove from list only and keep files")}
     </button>}

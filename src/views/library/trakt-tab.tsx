@@ -82,31 +82,35 @@ export function TraktTab() {
         />
       )}
       <div className="flex flex-col gap-4">
-        <div className="flex items-baseline gap-3">
+        <div className="flex items-center gap-2.5">
           <h2 className="text-[18px] font-semibold text-ink">{tr("Trakt watchlist")}</h2>
-          <span className="text-[12px] text-ink-muted">{tr("{shown} of {total}", { shown: visibleW.length, total: watchlistEntries.length })}</span>
+          <span className="rounded-full border border-edge/70 bg-surface/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+            {tr("{shown} of {total}", { shown: visibleW.length, total: watchlistEntries.length })}
+          </span>
         </div>
         {status === "loading" ? (
           <p className="text-[13px] text-ink-muted">{tr("Loading…")}</p>
         ) : visibleW.length === 0 ? (
-          <p className="text-[13px] text-ink-muted">
+          <div className="vayra-surface px-6 py-10 text-center text-[13px] text-ink-muted">
             {watchlistEntries.length === 0 ? tr("Nothing saved on Trakt yet.") : tr("No matches for these filters.")}
-          </p>
+          </div>
         ) : (
           <GroupedGrid groups={sortedGroups(visibleW, settings.librarySort)} />
         )}
       </div>
       <div className="flex flex-col gap-4">
-        <div className="flex items-baseline gap-3">
+        <div className="flex items-center gap-2.5">
           <h2 className="text-[18px] font-semibold text-ink">{tr("Trakt history")}</h2>
-          <span className="text-[12px] text-ink-muted">{tr("{shown} of {total}", { shown: visibleH.length, total: historyEntries.length })}</span>
+          <span className="rounded-full border border-edge/70 bg-surface/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+            {tr("{shown} of {total}", { shown: visibleH.length, total: historyEntries.length })}
+          </span>
         </div>
         {status === "loading" ? (
           <p className="text-[13px] text-ink-muted">{tr("Loading…")}</p>
         ) : visibleH.length === 0 ? (
-          <p className="text-[13px] text-ink-muted">
+          <div className="vayra-surface px-6 py-10 text-center text-[13px] text-ink-muted">
             {historyEntries.length === 0 ? tr("No history yet.") : tr("No matches for these filters.")}
-          </p>
+          </div>
         ) : (
           <GroupedGrid groups={sortedGroups(visibleH, settings.librarySort)} />
         )}

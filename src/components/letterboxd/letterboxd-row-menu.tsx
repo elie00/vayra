@@ -40,12 +40,12 @@ export function LetterboxdRowMenu({
           setOpen((v) => !v);
         }}
         title={t("Edit row")}
-        className="flex h-6 w-6 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+        className="flex h-6 w-6 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <Pencil size={13} strokeWidth={2.2} />
       </button>
       {open && (
-        <div className="absolute start-0 top-7 z-50 flex flex-col gap-0.5 rounded-xl border border-edge-soft bg-canvas p-1.5 shadow-xl">
+        <div className="absolute start-0 top-7 z-50 flex flex-col gap-0.5 rounded-xl border border-edge/70 bg-elevated/95 p-1.5 shadow-xl backdrop-blur-xl">
           <button
             type="button"
             onClick={(event) => { event.stopPropagation(); onMoveUp(); setOpen(false); }}
@@ -70,8 +70,8 @@ export function LetterboxdRowMenu({
             onClick={(event) => { event.stopPropagation(); onToggleHidden(); setOpen(false); }}
             className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
               hidden
-                ? "bg-accent/10 text-accent hover:bg-accent/20"
-                : "text-red-300/80 hover:bg-red-400/10 hover:text-red-300"
+                ? "bg-accent/14 text-accent hover:bg-accent/22"
+                : "text-danger/90 hover:bg-danger/12 hover:text-danger"
             }`}
           >
             {hidden ? <Eye size={14} strokeWidth={2.2} /> : <EyeOff size={14} strokeWidth={2.2} />}

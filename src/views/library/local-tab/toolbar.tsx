@@ -88,14 +88,14 @@ export function SortMenu({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex h-9 items-center gap-1.5 rounded-full bg-raised px-3.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-3.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <ArrowDownUp size={13} strokeWidth={2.2} />
           {activeLabel}
           <ChevronDown size={13} className={`transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
         {open && (
-          <div className="absolute end-0 top-[calc(100%+6px)] z-50 w-44 rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in">
+          <div className="absolute end-0 top-[calc(100%+6px)] z-50 w-44 rounded-xl border border-edge/70 bg-elevated/95 p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl animate-popover-in">
             {options.map(([k, label]) => (
               <button
                 key={k}
@@ -105,7 +105,7 @@ export function SortMenu({
                   setOpen(false);
                 }}
                 className={`flex h-9 w-full items-center justify-between gap-3 rounded-lg px-3 text-start text-[13px] transition-colors ${
-                  sortKey === k ? "bg-raised text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
+                  sortKey === k ? "bg-accent/14 font-medium text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
                 }`}
               >
                 <span>{label}</span>
@@ -120,7 +120,7 @@ export function SortMenu({
         onClick={() => setSortDir(sortDir === "asc" ? "desc" : "asc")}
         title={dirLabel}
         aria-label={dirLabel}
-        className="flex h-9 w-9 items-center justify-center rounded-full bg-raised text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-edge/70 bg-surface/85 text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {sortDir === "asc" ? (
           <ArrowUpNarrowWide size={15} strokeWidth={2.2} />
@@ -151,7 +151,7 @@ export function BulkBar({
 }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-elevated/70 px-3.5 py-2.5 ring-1 ring-edge-soft">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface/90 px-3.5 py-2.5 ring-1 ring-edge/70">
       <span className="text-[12.5px] font-semibold text-ink">
         {count === 1 ? t("1 selected") : t("{n} selected", { n: count })}
       </span>

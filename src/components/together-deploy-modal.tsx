@@ -102,7 +102,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
       {phase !== "deploying" && phase !== "done" && (
         <button
           onClick={onClose}
-          className="flex h-8 w-fit items-center gap-1.5 rounded-lg px-2 -ms-2 text-[12.5px] font-medium text-ink-subtle transition-colors hover:bg-elevated/60 hover:text-ink"
+          className="flex h-8 w-fit items-center gap-1.5 rounded-lg px-2 -ms-2 text-[12.5px] font-medium text-ink-subtle transition-colors hover:bg-elevated/60 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden className="dir-icon">
             <path
@@ -143,7 +143,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
                 <img
                   src={cfTokenTutorial}
                   alt={t("Cloudflare token form filled with name 'VAYRA Relay' and one permission row set to Account / Workers Scripts / Edit")}
-                  className="mt-2 w-full rounded-lg border border-edge"
+                  className="mt-2 w-full rounded-lg border border-edge/70"
                 />
                 <span className="mt-2 block text-[12px] text-ink-subtle">
                   <Interpolate text={t("Token name can be anything. The permission row must be exactly {b1} + {b2} + {b3}.")} values={{
@@ -162,14 +162,14 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
             </ol>
             <button
               onClick={() => openUrl("https://dash.cloudflare.com/profile/api-tokens")}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge text-[14px] text-ink transition-colors hover:bg-elevated"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge/70 text-[14px] text-ink transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <ExternalLink size={15} strokeWidth={1.8} />
               {t("Open Cloudflare token page")}
             </button>
             <button
               onClick={() => setPhase("token")}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.01]"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("I have my token")}
               <ArrowRight size={15} strokeWidth={2} />
@@ -187,7 +187,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
                 onChange={(e) => setToken(e.target.value)}
                 placeholder={t("40-character token")}
                 autoFocus
-                className="h-11 rounded-xl border border-edge bg-canvas px-3.5 font-mono text-[13px] text-ink transition-colors focus:border-accent"
+                className="h-11 rounded-xl border border-edge/70 bg-canvas px-3.5 font-mono text-[13px] text-ink outline-none transition-colors focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
               />
             </label>
             {error && (
@@ -196,14 +196,14 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
             <div className="flex gap-2">
               <button
                 onClick={() => setPhase("intro")}
-                className="h-11 flex-1 rounded-xl border border-edge text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+                className="h-11 flex-1 rounded-xl border border-edge/70 text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 {t("Back")}
               </button>
               <button
                 onClick={verifyTokenAndPickAccount}
                 disabled={!token.trim()}
-                className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:hover:scale-100"
+                className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:scale-100"
               >
                 {t("Continue")}
               </button>
@@ -222,7 +222,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
                     setAccountId(a.id);
                     setPhase("deploying");
                   }}
-                  className="flex h-12 items-center justify-between rounded-xl border border-edge px-4 text-start text-[14px] text-ink transition-colors hover:bg-elevated"
+                  className="flex h-12 items-center justify-between rounded-xl border border-edge/70 px-4 text-start text-[14px] text-ink transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <span>{a.name}</span>
                   <span className="font-mono text-[11px] text-ink-subtle">{a.id.slice(0, 8)}…</span>
@@ -244,8 +244,8 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
 
         {phase === "done" && result && (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3 rounded-xl border border-accent/30 bg-accent/10 p-4">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/30 text-accent">
+            <div className="flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/14 p-4">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/25 text-accent">
                 <Check size={18} strokeWidth={2.4} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
@@ -259,14 +259,14 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
                 draggable={false}
               />
             </div>
-            <div className="flex flex-col gap-3 rounded-xl border border-edge bg-canvas/60 p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-edge/70 bg-elevated/55 p-4">
               <span className="text-[11px] uppercase tracking-wider text-ink-subtle">{t("Your relay URL")}</span>
               <p className="break-all font-mono text-[13px] text-ink">{result.url}</p>
               <button
                 onClick={copyUrl}
-                className={`group relative flex h-11 items-center justify-center gap-2 overflow-hidden rounded-lg text-[14px] font-medium transition-[background-color,color] duration-200 ${
+                className={`group relative flex h-11 items-center justify-center gap-2 overflow-hidden rounded-lg text-[14px] font-medium transition-[background-color,color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   copied
-                    ? "bg-accent/20 text-accent"
+                    ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/35"
                     : "bg-ink text-canvas hover:opacity-90"
                 }`}
               >
@@ -293,7 +293,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
             </p>
             <button
               onClick={onClose}
-              className="h-11 rounded-xl border border-edge text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+              className="h-11 rounded-xl border border-edge/70 text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Done")}
             </button>
@@ -323,14 +323,14 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
         tabIndex={-1}
         aria-label={t("common.close")}
         onClick={onClose}
-        className="absolute inset-0 bg-canvas/70 backdrop-blur-md"
+        className="absolute inset-0 bg-black/65 backdrop-blur-md"
       />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="together-deploy-title"
-        className="relative z-10 flex max-h-[88vh] w-[560px] flex-col gap-5 overflow-y-auto rounded-2xl border border-edge bg-surface p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
+        className="relative z-10 flex max-h-[88vh] w-[560px] flex-col gap-5 overflow-y-auto rounded-2xl border border-edge/70 bg-surface/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl"
       >
         {body}
       </div>
@@ -341,7 +341,7 @@ export function TogetherDeployModal({ onClose, inline = false }: { onClose: () =
 function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3">
-      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-elevated text-[12px] font-semibold text-ink-muted">
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-elevated/80 text-[12px] font-semibold text-ink-muted">
         {n}
       </span>
       <div className="text-[13px] leading-snug text-ink">{children}</div>
@@ -371,7 +371,7 @@ function ErrorPanel({
   if (needsSubdomain) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2 rounded-xl border border-edge bg-canvas/60 p-4">
+        <div className="flex flex-col gap-2 rounded-xl border border-edge/70 bg-elevated/55 p-4">
           <span className="text-[13px] font-medium text-ink">{t("One last thing on Cloudflare's side")}</span>
           <p className="text-[13px] leading-snug text-ink-muted">
             <Interpolate text={t("Your account hasn't picked its free {code} address yet. Cloudflare only asks the first time. Quick to set up.")} values={{ code: <span className="font-mono text-ink">workers.dev</span> }} />
@@ -399,7 +399,7 @@ function ErrorPanel({
         </ol>
         <button
           onClick={() => openUrl(dashUrl)}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge text-[14px] text-ink transition-colors hover:bg-elevated"
+          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-edge/70 text-[14px] text-ink transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <ExternalLink size={15} strokeWidth={1.8} />
           {t("Open Cloudflare Workers")}
@@ -407,13 +407,13 @@ function ErrorPanel({
         <div className="flex gap-2">
           <button
             onClick={onClose}
-            className="h-11 flex-1 rounded-xl border border-edge text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+            className="h-11 flex-1 rounded-xl border border-edge/70 text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Close")}
           </button>
           <button
             onClick={onRetry}
-            className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02]"
+            className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Try deploy again")}
           </button>
@@ -429,13 +429,13 @@ function ErrorPanel({
       <div className="flex gap-2">
         <button
           onClick={onClose}
-          className="h-11 flex-1 rounded-xl border border-edge text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="h-11 flex-1 rounded-xl border border-edge/70 text-[14px] text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Close")}
         </button>
         <button
           onClick={onEditToken}
-          className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02]"
+          className="h-11 flex-1 rounded-xl bg-ink text-[14px] font-medium text-canvas transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {t("Try again")}
         </button>
@@ -451,7 +451,7 @@ function linkifyMessage(text: string): React.ReactNode {
       <button
         key={i}
         onClick={() => openUrl(part)}
-        className="underline underline-offset-2 hover:text-ink"
+        className="rounded-sm underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {part}
       </button>

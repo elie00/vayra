@@ -20,7 +20,7 @@ describe("library tabs by platform", () => {
   it("leaves the service tabs alone on every platform", () => {
     for (const platform of ["desktop", "web", "mobile-native"] as const) {
       const caps = capabilitiesFor(platform);
-      for (const tab of ["watchlist", "history", "trakt", "simkl", "mal", "lists", "letterboxd"] as const) {
+      for (const tab of ["watchlist", "history", "stats", "trakt", "simkl", "mal", "lists", "letterboxd"] as const) {
         expect(tabAvailable(tab, caps)).toBe(true);
       }
     }

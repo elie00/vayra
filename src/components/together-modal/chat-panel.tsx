@@ -39,7 +39,7 @@ export function ChatPanel({
       <span className="text-[10.5px] uppercase tracking-wider text-ink-subtle">{t("Chat")}</span>
       <div
         ref={chatRef}
-        className="flex h-36 flex-col gap-1.5 overflow-y-auto rounded-lg border border-edge bg-canvas/60 p-2.5"
+        className="flex h-36 flex-col gap-1.5 overflow-y-auto rounded-lg border border-edge/70 bg-surface/75 p-2.5"
       >
         {chat.length === 0 && <p className="m-auto text-[11.5px] text-ink-subtle">{t("Say hi.")}</p>}
         {chat.map((m, i) => {
@@ -66,12 +66,12 @@ export function ChatPanel({
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
           placeholder={t("Message")}
-          className="h-9 flex-1 rounded-lg border border-edge bg-canvas px-2.5 text-[12.5px] text-ink focus:border-accent"
+          className="h-9 flex-1 rounded-lg border border-edge/70 bg-surface/85 px-2.5 text-[12.5px] text-ink outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         />
         <button
           onClick={send}
           disabled={!draft.trim()}
-          className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink text-canvas transition-transform hover:scale-[1.05] disabled:opacity-40 disabled:hover:scale-100"
+          className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink text-canvas transition-transform hover:scale-[1.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 disabled:hover:scale-100"
           aria-label={t("Send")}
         >
           <Send size={13} strokeWidth={2.2} />

@@ -75,7 +75,7 @@ export function WatchlistTab() {
             <div
               key={idx}
               aria-hidden
-              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge-soft/60"
+              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge/70"
             />
           ))}
         </div>
@@ -117,8 +117,10 @@ function ViewModeToggle({ flat, onToggle }: { flat: boolean; onToggle: () => voi
         type="button"
         aria-pressed={!flat}
         onClick={() => flat && onToggle()}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          !flat ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          !flat
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("Grouped")}
@@ -127,8 +129,10 @@ function ViewModeToggle({ flat, onToggle }: { flat: boolean; onToggle: () => voi
         type="button"
         aria-pressed={flat}
         onClick={() => !flat && onToggle()}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          flat ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          flat
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("One list")}

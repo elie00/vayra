@@ -6,12 +6,12 @@ export function DownloadPolicyControls() {
   const policy = useDownloadPolicy();
   const stored = useDownloads().reduce((sum, d) => sum + d.receivedBytes, 0);
   return (
-    <section aria-label={t("Download limits")} className="rounded-xl border border-edge-soft/65 bg-canvas/45 p-4">
+    <section aria-label={t("Download limits")} className="rounded-xl border border-edge/70 bg-canvas/45 p-4">
       <div className="flex flex-wrap gap-5">
         <label className="flex items-center gap-3 text-[13px] font-medium text-ink-muted">
           {t("Simultaneous downloads")}
           <select
-            className="min-h-10 rounded-xl border border-edge-soft/80 bg-elevated px-3 text-[13px] font-medium tabular-nums text-ink outline-none transition-colors hover:border-edge"
+            className="min-h-10 rounded-xl border border-edge/70 bg-elevated px-3 text-[13px] font-medium tabular-nums text-ink outline-none transition-colors hover:border-edge focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
             value={policy.concurrent}
             onChange={(e) => configureDownloads({ concurrent: Number(e.target.value) })}
           >
@@ -23,7 +23,7 @@ export function DownloadPolicyControls() {
         <label className="flex items-center gap-3 text-[13px] font-medium text-ink-muted">
           {t("Download storage budget")}
           <select
-            className="min-h-10 rounded-xl border border-edge-soft/80 bg-elevated px-3 text-[13px] font-medium tabular-nums text-ink outline-none transition-colors hover:border-edge"
+            className="min-h-10 rounded-xl border border-edge/70 bg-elevated px-3 text-[13px] font-medium tabular-nums text-ink outline-none transition-colors hover:border-edge focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
             value={policy.quotaGiB}
             onChange={(e) => configureDownloads({ quotaGiB: Number(e.target.value) })}
           >

@@ -40,13 +40,13 @@ export function TrackerSyncToast({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[130] flex justify-center px-6">
-      <div className="harbor-together-pill flex items-center gap-2.5 rounded-full border border-edge bg-surface/98 py-2 ps-2.5 pe-4 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] animate-popover-in">
+      <div className="harbor-together-pill flex items-center gap-2.5 rounded-full border border-edge/70 bg-elevated/95 py-2 ps-2.5 pe-4 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-2xl animate-popover-in">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
             good
-              ? "bg-emerald-400/15 text-emerald-300"
+              ? "bg-accent/16 text-accent"
               : syncing
-                ? "text-ink-muted"
+                ? "text-accent"
                 : "bg-info/15 text-info"
           }`}
         >

@@ -7,9 +7,9 @@ export function ReturnToVideo({ media, onReturn }: { media: SyncState; onReturn:
   return (
     <button
       onClick={onReturn}
-      className="group flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 p-2 text-start transition-colors hover:bg-accent/15"
+      className="group flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/14 p-2 text-start transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div className="relative h-12 w-8 shrink-0 overflow-hidden rounded-md bg-canvas/60 ring-1 ring-edge-soft/60">
+      <div className="relative h-12 w-8 shrink-0 overflow-hidden rounded-md bg-elevated ring-1 ring-edge/70">
         {media.posterUrl ? (
           <img
             src={media.posterUrl}
@@ -35,7 +35,7 @@ export function ReturnToVideo({ media, onReturn }: { media: SyncState; onReturn:
           </span>
         )}
       </div>
-      <span className="me-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-canvas transition-transform group-hover:scale-105">
+      <span className="me-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-canvas transition-transform group-hover:scale-105">
         <Play size={14} strokeWidth={2.4} className="translate-x-px" />
       </span>
     </button>

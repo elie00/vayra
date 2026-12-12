@@ -37,10 +37,10 @@ export function TogetherLeaveForLiveModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="leave-for-live-title"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-edge bg-surface p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] animate-modal-in"
+        className="relative z-10 w-full max-w-md rounded-2xl border border-edge/70 bg-surface/95 p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-modal-in"
       >
         <div className="flex items-start gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-elevated text-ink ring-1 ring-edge/60">
             <Tv size={20} strokeWidth={2} />
           </span>
           <div className="flex flex-col gap-1.5">
@@ -54,14 +54,14 @@ export function TogetherLeaveForLiveModal() {
           <button
             type="button"
             onClick={cancelLeavePartyForLive}
-            className="inline-flex h-11 items-center rounded-xl border border-edge px-5 text-[14px] font-semibold text-ink-muted transition-colors hover:text-ink"
+            className="inline-flex h-11 items-center rounded-xl border border-edge/70 px-5 text-[14px] font-semibold text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Stay in party")}
           </button>
           <button
             type="button"
             onClick={confirmLeavePartyForLive}
-            className="inline-flex h-11 items-center rounded-xl bg-ink px-5 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex h-11 items-center rounded-xl bg-ink px-5 text-[14px] font-semibold text-canvas transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
           >
             {t("Leave & watch live")}
           </button>

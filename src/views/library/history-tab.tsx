@@ -167,7 +167,7 @@ export function HistoryTab() {
   if (!authKey && !traktConnected) {
     return (
       <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
           <Clock size={24} strokeWidth={1.7} />
         </span>
         <div className="flex flex-col gap-1.5">
@@ -217,13 +217,13 @@ export function HistoryTab() {
             <div
               key={idx}
               aria-hidden
-              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge-soft/60"
+              className="aspect-[2/3] animate-pulse rounded-xl bg-elevated/60 ring-1 ring-edge/70"
             />
           ))}
         </div>
       ) : merged.length === 0 ? (
         <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
             <Clock size={24} strokeWidth={1.7} />
           </span>
           <div className="flex flex-col gap-1.5">
@@ -267,8 +267,10 @@ function ViewModeToggle({ flat, onToggle }: { flat: boolean; onToggle: () => voi
         type="button"
         aria-pressed={!flat}
         onClick={() => flat && onToggle()}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          !flat ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          !flat
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("Grouped")}
@@ -277,8 +279,10 @@ function ViewModeToggle({ flat, onToggle }: { flat: boolean; onToggle: () => voi
         type="button"
         aria-pressed={flat}
         onClick={() => !flat && onToggle()}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          flat ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          flat
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("One list")}
@@ -301,8 +305,10 @@ function HistoryViewToggle({
         type="button"
         aria-pressed={view === "posters"}
         onClick={() => view !== "posters" && onChange("posters")}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          view === "posters" ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          view === "posters"
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("Posters")}
@@ -311,8 +317,10 @@ function HistoryViewToggle({
         type="button"
         aria-pressed={view === "episodes"}
         onClick={() => view !== "episodes" && onChange("episodes")}
-        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
-          view === "episodes" ? "bg-ink text-canvas font-semibold" : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
+        className={`rounded-lg px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          view === "episodes"
+            ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+            : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
         }`}
       >
         {t("Episodes")}
@@ -333,9 +341,15 @@ function EpisodesGrid({
     <div className="flex flex-col gap-7">
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-3">
-          <h3 className="text-[11px] font-bold uppercase tracking-[0.24em] text-ink-subtle">
-            {t(g.label)} <span className="ms-1 text-ink-subtle/70">{g.items.length}</span>
-          </h3>
+          <div className="flex items-center gap-3">
+            <h3 className="vayra-kicker shrink-0">
+              {t(g.label)}
+            </h3>
+            <span className="rounded-full border border-edge/70 bg-surface/85 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ink-subtle">
+              {g.items.length}
+            </span>
+            <div className="vayra-header-rule flex-1" aria-hidden="true" />
+          </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {g.items.map((it) => (
               <HistoryEpisodeCard key={it.key} entry={it} onRemove={onRemove} />

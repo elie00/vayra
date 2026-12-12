@@ -34,7 +34,7 @@ export function CreateListModal({
   };
 
   return createPortal(
-    <div className="animate-fade-in fixed inset-0 z-[230] flex items-center justify-center bg-canvas/80">
+    <div className="animate-fade-in fixed inset-0 z-[230] flex items-center justify-center bg-canvas/80 backdrop-blur-md">
       <button
         type="button"
         aria-label={t("Close")}
@@ -47,7 +47,7 @@ export function CreateListModal({
         aria-modal="true"
         aria-label={t("New list")}
         onSubmit={submit}
-        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-5 rounded-2xl border border-edge-soft bg-elevated p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]"
+        className="animate-modal-in relative z-10 flex w-[min(92vw,380px)] flex-col gap-5 rounded-2xl border border-edge/70 bg-elevated/95 p-7 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)] backdrop-blur-2xl"
       >
         <div className="flex flex-col gap-1.5">
           <h2 className="font-display text-[22px] font-medium tracking-tight text-ink">
@@ -70,7 +70,7 @@ export function CreateListModal({
             onChange={(e) => setName(e.target.value)}
             placeholder={t("Weekend watchlist")}
             spellCheck={false}
-            className="h-11 w-full rounded-xl border border-edge bg-canvas px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-ink disabled:opacity-50"
+            className="h-11 w-full rounded-xl border border-edge/70 bg-canvas/75 px-3.5 text-[14px] text-ink outline-none transition-colors placeholder:text-ink-subtle focus:border-accent disabled:opacity-50"
           />
         </label>
 
@@ -84,14 +84,14 @@ export function CreateListModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-11 items-center rounded-xl px-4 text-[13px] font-medium text-ink-subtle transition-colors hover:text-ink"
+            className="flex h-11 items-center rounded-xl px-4 text-[13px] font-medium text-ink-subtle transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {t("Cancel")}
           </button>
           <button
             type="submit"
             disabled={!name.trim() || atMax}
-            className="flex h-11 items-center rounded-xl border border-edge bg-raised px-5 text-[14px] font-semibold text-ink transition-colors hover:bg-elevated disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-11 items-center rounded-xl bg-accent px-5 text-[14px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t("Create")}
           </button>

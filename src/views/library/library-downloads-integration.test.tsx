@@ -6,7 +6,7 @@ import type { DownloadItem } from "@/lib/download/downloads-store";
 import { LibraryView } from "../library";
 
 const mocks = vi.hoisted(() => ({
-  view: "downloads" as "library" | "downloads",
+  view: "downloads" as "library" | "downloads" | "stats",
   unified: true,
   setView: vi.fn(),
   openStats: vi.fn(),
@@ -101,7 +101,22 @@ vi.mock("@/lib/simkl/provider", () => ({ useSimkl: () => ({ isConnected: false }
 vi.mock("@/lib/mal/provider", () => ({ useMal: () => ({ isConnected: false }) }));
 vi.mock("@/lib/stremboxd/provider", () => ({ useLetterboxd: () => ({ isActive: false }) }));
 vi.mock("@/lib/discord/activity-hint", () => ({ pushActivityHint: () => () => {} }));
-vi.mock("@/lib/watchlist", () => ({ watchlistHas: () => false }));
+vi.mock("@/lib/watchlist", () => ({
+  watchlistHas: () => false,
+  readLocalEntries: () => [],
+  subscribeWatchlist: () => () => {},
+}));
+vi.mock("@/lib/profiles", () => ({ useProfiles: () => ({ activeProfile: null }) }));
+vi.mock("@/lib/vayra-account", () => ({ useVayraAccount: () => ({ user: null, signOut: vi.fn() }) }));
+vi.mock("@/lib/cira/provider", () => ({ useCira: () => ({ me: null }) }));
+vi.mock("@/lib/continue-watching", () => ({ useContinueWatching: () => [] }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ authKey: null, user: null }) }));
+vi.mock("@/components/auth-modal", () => ({ AuthModal: () => null }));
+vi.mock("@/lib/manual-watched", () => ({
+  manualWatchedLibraryItems: () => [],
+  subscribeManualWatched: () => () => {},
+}));
+vi.mock("@/views/home/home-snapshot", () => ({ readLibrarySnapshot: () => null }));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -212,6 +227,20 @@ describe("LibraryView + embedded DownloadsView", () => {
       expect(downloadsSection?.className).toContain("w-full");
       expect(downloadsSection?.className).not.toContain("mx-auto");
       expect(downloadsSection?.className).not.toContain("max-w-4xl");
+    });
+  });
+
+  it("renders embedded Stats when selecting the Stats tab or routing from stats view", async () => {
+    mocks.view = "stats";
+    await act(async () => {
+      root.render(<LibraryView active />);
+    });
+    const statsTab = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) =>
+      b.textContent?.includes("Stats"),
+    );
+    expect(statsTab?.getAttribute("aria-selected")).toBe("true");
+    await vi.waitFor(() => {
+      expect(host.textContent).toContain("No stats yet");
     });
   });
 });

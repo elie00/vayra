@@ -62,7 +62,7 @@ export function SalonsView({ active }: { active: boolean }) {
             {me && (
               <div className="flex items-center gap-2">
                 {activeRoom && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success/12 px-3 py-1 text-[12px] font-medium text-success ring-1 ring-success/25">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/14 px-3 py-1 text-[12px] font-medium text-accent ring-1 ring-accent/40">
                     <RadioTower size={12} aria-hidden />
                     {t("Room active")}
                   </span>
@@ -70,7 +70,7 @@ export function SalonsView({ active }: { active: boolean }) {
                 <button
                   type="button"
                   onClick={() => openSettings("cira")}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/45 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge/70 bg-surface/85 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <SettingsIcon size={13} aria-hidden />
                   {t("Circle settings")}
@@ -83,7 +83,7 @@ export function SalonsView({ active }: { active: boolean }) {
             <div
               role="tablist"
               aria-label={t("nav.salons")}
-              className="flex flex-wrap items-center gap-1.5"
+              className="vayra-pill-track w-fit flex-wrap"
             >
               {tabs.map((item) => {
                 const selected = tab === item.id;
@@ -94,17 +94,17 @@ export function SalonsView({ active }: { active: boolean }) {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setTab(item.id)}
-                    className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-colors ${
+                    className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                       selected
-                        ? "bg-ink text-canvas"
-                        : "bg-elevated/60 text-ink-muted ring-1 ring-edge-soft/70 hover:bg-elevated hover:text-ink"
+                        ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                        : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
                     }`}
                   >
                     <span>{item.label}</span>
                     {item.count != null && item.count > 0 && (
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10.5px] leading-none tabular-nums ${
-                          selected ? "bg-canvas/20 text-canvas" : "bg-ink text-canvas"
+                        className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums ${
+                          selected ? "bg-accent/20 text-accent" : "bg-accent/14 text-accent"
                         }`}
                       >
                         {item.count}
@@ -118,7 +118,7 @@ export function SalonsView({ active }: { active: boolean }) {
         </header>
 
         {status === "signedOut" ? (
-          <section className="flex flex-col items-start gap-3 rounded-2xl border border-edge-soft bg-elevated/40 p-6">
+          <section className="vayra-surface flex flex-col items-start gap-3 p-6">
             <Users size={22} className="text-ink-muted" aria-hidden />
             <div className="flex flex-col gap-1">
               <h2 className="text-[16px] font-semibold text-ink">
@@ -131,13 +131,13 @@ export function SalonsView({ active }: { active: boolean }) {
             <button
               type="button"
               onClick={() => openSettings("account")}
-              className="inline-flex h-10 items-center rounded-xl bg-ink px-4 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90"
+              className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-[13px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Go to Account")}
             </button>
           </section>
         ) : status === "restricted" || status === "unavailable" ? (
-          <section className="flex flex-col items-start gap-3 rounded-2xl border border-edge-soft bg-elevated/40 p-6">
+          <section className="vayra-surface flex flex-col items-start gap-3 p-6">
             <h2 className="text-[16px] font-semibold text-ink">{t("Private beta access")}</h2>
             <p className="max-w-[54ch] text-[13.5px] text-ink-muted">
               {t("Rooms and Circle are currently limited to invited beta accounts.")}
@@ -145,7 +145,7 @@ export function SalonsView({ active }: { active: boolean }) {
             <button
               type="button"
               onClick={() => openSettings("cira")}
-              className="inline-flex h-10 items-center rounded-xl border border-edge-soft bg-canvas/60 px-4 text-[13px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
+              className="inline-flex h-10 items-center rounded-full border border-edge/70 bg-elevated/80 px-4 text-[13px] font-medium text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Circle settings")}
             </button>
@@ -183,19 +183,19 @@ export function SalonsView({ active }: { active: boolean }) {
               <div
                 key={i}
                 aria-hidden
-                className="h-28 animate-pulse rounded-2xl border border-edge-soft bg-elevated/40"
+                className="h-28 animate-pulse rounded-2xl border border-edge/70 bg-surface/70"
               />
             ))}
           </div>
         ) : !me ? (
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-edge-soft bg-elevated/40 p-5">
+          <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-5">
             <p className="text-[13px] text-ink-muted">
               {t("Your Circle identity could not be prepared automatically.")}
             </p>
             <button
               type="button"
               onClick={() => void retryProvision()}
-              className="inline-flex h-9 items-center rounded-xl bg-ink px-4 text-[12.5px] font-semibold text-canvas"
+              className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               {t("Try again")}
             </button>

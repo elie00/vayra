@@ -296,14 +296,14 @@ export function SimklTab() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex gap-2 border-b border-edge-soft/60 pb-3">
+      <div className="vayra-pill-track w-fit">
         <button
           type="button"
           onClick={() => setSubTab("movies")}
-          className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors ${
+          className={`rounded-lg px-4 py-2 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             subTab === "movies"
-              ? "bg-accent/15 text-accent border border-accent/30"
-              : "text-ink-muted hover:text-ink border border-transparent hover:bg-canvas/50"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
           }`}
         >
           {tr("Movies")}
@@ -311,10 +311,10 @@ export function SimklTab() {
         <button
           type="button"
           onClick={() => setSubTab("shows")}
-          className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors ${
+          className={`rounded-lg px-4 py-2 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             subTab === "shows"
-              ? "bg-accent/15 text-accent border border-accent/30"
-              : "text-ink-muted hover:text-ink border border-transparent hover:bg-canvas/50"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
           }`}
         >
           {tr("TV Shows")}
@@ -322,10 +322,10 @@ export function SimklTab() {
         <button
           type="button"
           onClick={() => setSubTab("anime")}
-          className={`rounded-lg px-4 py-2 text-[14px] font-semibold transition-colors ${
+          className={`rounded-lg px-4 py-2 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             subTab === "anime"
-              ? "bg-accent/15 text-accent border border-accent/30"
-              : "text-ink-muted hover:text-ink border border-transparent hover:bg-canvas/50"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+              : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
           }`}
         >
           {tr("Anime")}
@@ -342,14 +342,16 @@ export function SimklTab() {
               key={statusKey}
               type="button"
               onClick={() => setStatusFilter(statusKey)}
-              className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition-[background-color,border-color,color,opacity,box-shadow] ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 isActive
-                  ? "bg-ink text-canvas font-semibold shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
-                  : "bg-canvas/50 border border-edge-soft text-ink-muted hover:border-edge hover:text-ink"
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
+                  : "bg-surface/80 ring-1 ring-inset ring-edge/70 text-ink-muted hover:bg-elevated hover:text-ink"
               }`}
             >
-              {tr(STATUS_LABELS[statusKey])}
-              <span className="ms-1.5 text-[11px] opacity-70">({count})</span>
+              <span>{tr(STATUS_LABELS[statusKey])}</span>
+              <span className={`text-[11px] tabular-nums ${isActive ? "text-accent" : "text-ink-subtle"}`}>
+                ({count})
+              </span>
             </button>
           );
         })}

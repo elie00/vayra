@@ -170,7 +170,7 @@ export function MalTab() {
   }
   if (entries.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge-soft bg-canvas/30 px-8 py-16 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge/70 bg-surface/60 px-8 py-16 text-center">
         <h2 className="text-[16px] font-semibold text-ink">{t("Your MyAnimeList is empty")}</h2>
         <p className="max-w-md text-[13px] leading-relaxed text-ink-muted">
           {t("Add anime to your MyAnimeList and they show up here, grouped by status and ready to edit.")}
@@ -187,9 +187,11 @@ export function MalTab() {
         if (items.length === 0) return null;
         return (
           <div key={section.key} className="flex flex-col gap-4">
-            <div className="flex items-baseline gap-3">
+            <div className="flex items-center gap-2.5">
               <h2 className="text-[18px] font-semibold text-ink">{t(section.title)}</h2>
-              <span className="text-[12px] text-ink-muted">{items.length}</span>
+              <span className="rounded-full border border-edge/70 bg-surface/85 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-ink-subtle">
+                {items.length}
+              </span>
             </div>
             <Grid>
               {items.map((entry) => (

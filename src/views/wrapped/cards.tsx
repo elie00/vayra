@@ -7,8 +7,8 @@ import type { WrappedStats } from "@/lib/wrapped/types";
 function Card({ children, tint }: { children: ReactNode; tint?: boolean }) {
   return (
     <div
-      className={`animate-fade-in rounded-3xl border border-edge-soft/60 p-7 ${
-        tint ? "bg-gradient-to-br from-accent/15 via-elevated/50 to-elevated/30" : "bg-elevated/45"
+      className={`animate-fade-in rounded-3xl border border-edge/70 p-7 ${
+        tint ? "bg-gradient-to-br from-accent/14 via-surface/85 to-elevated/75" : "bg-surface/85"
       }`}
     >
       {children}
@@ -56,9 +56,9 @@ export function SplitCard({ stats }: { stats: WrappedStats }) {
   const { movies, series, anime } = stats.split;
   const total = movies + series + anime || 1;
   const rows = [
-    { icon: Film, label: t("Movies"), n: movies, cls: "bg-sky-400" },
-    { icon: Tv, label: t("Series"), n: series, cls: "bg-violet-400" },
-    { icon: Cat, label: t("Anime"), n: anime, cls: "bg-emerald-400" },
+    { icon: Film, label: t("Movies"), n: movies, cls: "bg-accent" },
+    { icon: Tv, label: t("Series"), n: series, cls: "bg-accent/75" },
+    { icon: Cat, label: t("Anime"), n: anime, cls: "bg-accent/50" },
   ];
   return (
     <Card>
@@ -68,7 +68,7 @@ export function SplitCard({ stats }: { stats: WrappedStats }) {
           <div key={r.label} className="flex items-center gap-3">
             <r.icon size={18} className="shrink-0 text-ink-muted" />
             <span className="w-16 text-[13.5px] text-ink-muted">{r.label}</span>
-            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-canvas/70">
+            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-edge/60">
               <div className={`h-full rounded-full ${r.cls}`} style={{ width: `${(r.n / total) * 100}%` }} />
             </div>
             <span className="w-10 text-end text-[13px] font-semibold tabular-nums text-ink">{r.n}</span>
@@ -89,7 +89,7 @@ export function TopTitlesCard({ stats }: { stats: WrappedStats }) {
         {stats.topTitles.map((tt, i) => (
           <div key={tt.id} className="flex items-center gap-3">
             <span className="w-5 shrink-0 text-end font-display text-[15px] text-ink-subtle">{i + 1}</span>
-            <div className="w-9 shrink-0 overflow-hidden rounded-md">
+            <div className="w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-edge/70">
               <Poster src={stats.posters[tt.id]} seed={tt.id} ratio="portrait" />
             </div>
             <span className="min-w-0 flex-1 truncate text-[14.5px] text-ink">{tt.title}</span>
@@ -114,8 +114,8 @@ export function GenresCard({ stats }: { stats: WrappedStats }) {
         {stats.topGenres.map((g) => (
           <div key={g.genre} className="flex items-center gap-3">
             <span className="w-28 shrink-0 truncate text-[13.5px] text-ink">{g.genre}</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-canvas/70">
-              <div className="h-full rounded-full bg-accent/80" style={{ width: `${(g.count / max) * 100}%` }} />
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-edge/60">
+              <div className="h-full rounded-full bg-accent" style={{ width: `${(g.count / max) * 100}%` }} />
             </div>
           </div>
         ))}
@@ -125,7 +125,7 @@ export function GenresCard({ stats }: { stats: WrappedStats }) {
 }
 
 function heatColor(count: number, max: number): string {
-  if (count === 0) return "bg-canvas/50";
+  if (count === 0) return "bg-edge/45";
   const r = count / (max || 1);
   if (r > 0.75) return "bg-accent";
   if (r > 0.5) return "bg-accent/70";
@@ -167,7 +167,7 @@ export function HeatmapCard({ stats }: { stats: WrappedStats }) {
 export function WrappedEmpty() {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-edge-soft bg-canvas/30 px-8 py-20 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-edge/70 bg-surface/60 px-8 py-20 text-center">
       <BarChart3 size={26} className="text-ink-subtle" />
       <h2 className="font-display text-[22px] font-medium text-ink">{t("Nothing to show yet")}</h2>
       <p className="max-w-sm text-[13.5px] leading-relaxed text-ink-muted">

@@ -34,7 +34,7 @@ export function TogetherRelayBanner() {
   };
 
   return (
-    <div className="flex items-start gap-2.5 rounded-[14px] border border-edge-soft bg-elevated px-3.5 py-3">
+    <div className="flex items-start gap-2.5 rounded-[14px] border border-edge/70 bg-elevated/80 px-3.5 py-3">
       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-info/15 text-info">
         <TriangleAlert size={12} strokeWidth={2.2} />
       </span>

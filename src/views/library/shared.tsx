@@ -8,7 +8,7 @@ import { WatchlistCard } from "./watchlist-card";
 export { WatchlistCard } from "./watchlist-card";
 export { hydrateLibraryMeta, loadLocalIds } from "./hydrate-meta";
 
-export type Tab = "watchlist" | "history" | "downloads" | "local" | "lists" | "trakt" | "anilist" | "simkl" | "letterboxd" | "mal";
+export type Tab = "watchlist" | "history" | "downloads" | "local" | "lists" | "stats" | "trakt" | "anilist" | "simkl" | "letterboxd" | "mal";
 
 export type TypeKey = "all" | "movie" | "series";
 
@@ -29,9 +29,9 @@ export function TabBtn({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-[background-color,color] duration-150 ${
+      className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-ink text-canvas font-semibold shadow-sm"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold [&>svg]:text-accent"
           : "text-ink-muted hover:bg-elevated/75 hover:text-ink"
       }`}
     >
@@ -73,7 +73,7 @@ export function FilterBar({
           </FilterPill>
         </div>
       )}
-      <div className="flex h-10 min-w-[200px] max-w-md flex-1 items-center gap-2 rounded-xl border border-edge-soft/75 bg-canvas/75 px-3 text-ink-subtle transition-colors focus-within:border-edge">
+      <div className="flex h-10 min-w-[200px] max-w-md flex-1 items-center gap-2 rounded-xl border border-edge/70 bg-canvas/75 px-3 text-ink-subtle transition-colors focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/30">
         <Search size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
         <input
           type="search"
@@ -88,7 +88,7 @@ export function FilterBar({
             type="button"
             onClick={() => setQuery("")}
             aria-label={t("Clear")}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-elevated hover:text-ink"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <X size={13} strokeWidth={2.2} />
           </button>
@@ -119,15 +119,15 @@ export function FilterPill({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-[background-color,color] duration-150 ${
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
-          ? "bg-ink text-canvas font-semibold"
+          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
           : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
       }`}
     >
       <span>{children}</span>
       {count != null && (
-        <span className={`text-[11px] tabular-nums ${active ? "text-canvas/70" : "text-ink-subtle"}`}>
+        <span className={`text-[11px] tabular-nums ${active ? "text-accent" : "text-ink-subtle"}`}>
           {count}
         </span>
       )}
@@ -220,9 +220,9 @@ export function SortControl() {
           type="button"
           aria-pressed={settings.librarySort === key}
           onClick={() => update({ librarySort: key })}
-          className={`rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-[background-color,color] duration-150 ${
+          className={`rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             settings.librarySort === key
-              ? "bg-ink text-canvas font-semibold"
+              ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
               : "text-ink-muted hover:bg-elevated/80 hover:text-ink"
           }`}
         >
@@ -251,7 +251,7 @@ export function GroupedGrid<
             <h3 className="vayra-kicker shrink-0">
               {t(g.label)}
             </h3>
-            <span className="rounded-full border border-edge-soft/70 bg-surface/85 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ink-subtle">
+            <span className="rounded-full border border-edge/70 bg-surface/85 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-ink-subtle">
               {g.items.length}
             </span>
             <div className="vayra-header-rule flex-1" aria-hidden="true" />
@@ -276,7 +276,7 @@ export function EmptyWatchlist({ connected }: { connected: boolean }) {
   const { setView } = useView();
   return (
     <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
         <Bookmark size={24} strokeWidth={1.7} />
       </span>
       <div className="flex flex-col gap-1.5">

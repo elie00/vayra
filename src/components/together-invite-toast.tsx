@@ -79,7 +79,7 @@ export function TogetherInviteToast() {
 
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-6 z-[120] flex justify-center px-6">
-      <div className="harbor-together-pill pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-full border border-edge bg-surface/98 px-2 py-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] animate-popover-in">
+      <div className="harbor-together-pill pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-full border border-edge/70 bg-surface/95 px-2 py-2 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl animate-popover-in">
         <div className="relative h-11 w-16 shrink-0 overflow-hidden rounded-full bg-canvas/60 ring-1 ring-edge-soft/60">
           {invite.backgroundUrl || invite.posterUrl ? (
             <img
@@ -107,7 +107,7 @@ export function TogetherInviteToast() {
 
         <button
           onClick={onJoin}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.04]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-transform hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           {guestPick ? t("Choose") : t("Join")} <ArrowRight size={13} strokeWidth={2.4} className="dir-icon" />
         </button>
@@ -115,14 +115,14 @@ export function TogetherInviteToast() {
         <button
           onClick={dismissInvite}
           aria-label={t("Dismiss")}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated hover:text-ink"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <X size={15} strokeWidth={2.2} />
         </button>
 
         <div
           aria-hidden
-          className="absolute inset-x-2 bottom-1 h-[2px] origin-left rtl:origin-right rounded-full bg-accent/70 transition-transform"
+          className="absolute inset-x-2 bottom-1 h-[2px] origin-left rtl:origin-right rounded-full bg-accent transition-transform"
           style={{ transform: `scaleX(${progress})` }}
         />
       </div>

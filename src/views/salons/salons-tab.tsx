@@ -146,18 +146,18 @@ export function SalonsTab() {
       {activeRoom ? (
         <section
           aria-label={t("Active room")}
-          className="flex flex-col gap-4 rounded-2xl border border-edge bg-elevated/60 p-5"
+          className="vayra-surface flex flex-col gap-4 border-accent/35 bg-surface/85 p-5 backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ink/10 text-ink ring-1 ring-edge">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/14 text-accent ring-1 ring-accent/40">
                 <RadioTower size={18} strokeWidth={2} aria-hidden />
               </span>
               <div className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-success" aria-hidden />
+                  <span className="h-2 w-2 rounded-full bg-accent animate-pulse motion-reduce:animate-none" aria-hidden />
                   <h2 className="text-[15px] font-semibold text-ink">{t("Active room")}</h2>
-                  <span className="rounded-full bg-canvas/70 px-2 py-0.5 text-[11px] font-medium text-ink-muted ring-1 ring-edge-soft">
+                  <span className="rounded-full bg-accent/14 px-2 py-0.5 text-[11px] font-semibold text-accent ring-1 ring-accent/40">
                     {isHost ? t("Sync host") : t("Participant")}
                   </span>
                 </div>
@@ -175,7 +175,7 @@ export function SalonsTab() {
                   type="button"
                   disabled={isPending("copy-link")}
                   onClick={() => void run("copy-link", copyRoomLink)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
                 >
                   {copiedLink ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
                   {copiedLink ? t("Copied") : t("Copy invite link")}
@@ -186,7 +186,7 @@ export function SalonsTab() {
                   type="button"
                   disabled={isPending("room")}
                   onClick={() => setInvitePickerOpen((v) => !v)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft bg-canvas/50 px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-edge/70 bg-elevated/80 px-3.5 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <UserPlus size={14} aria-hidden />
                   {t("Invite friend")}
@@ -196,7 +196,7 @@ export function SalonsTab() {
                 type="button"
                 disabled={isPending("room")}
                 onClick={() => void run("room", () => leaveActiveRoom())}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-edge/70 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <LogOut size={14} aria-hidden />
                 {t("Leave")}
@@ -214,7 +214,7 @@ export function SalonsTab() {
                       onConfirm: () => run("room", () => closeActiveRoom()),
                     })
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/30 px-3 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger/10"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-danger/35 px-3 text-[12.5px] font-medium text-danger transition-colors hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <Trash2 size={14} aria-hidden />
                   {t("Close room")}
@@ -235,9 +235,9 @@ export function SalonsTab() {
               return (
                 <div
                   key={m.userId}
-                  className="flex items-center gap-2 rounded-full border border-edge-soft bg-canvas/55 py-1 pe-3 ps-1.5 text-[12.5px] text-ink"
+                  className="flex items-center gap-2 rounded-full border border-edge/70 bg-elevated/75 py-1 pe-3 ps-1.5 text-[12.5px] text-ink"
                 >
-                  <span className="h-6 w-6 overflow-hidden rounded-full bg-elevated">
+                  <span className="h-6 w-6 overflow-hidden rounded-full bg-surface ring-1 ring-edge/60">
                     {memberAvatar ? (
                       <img src={memberAvatar} alt="" className="h-full w-full object-cover" />
                     ) : (
@@ -246,7 +246,7 @@ export function SalonsTab() {
                   </span>
                   <span className="font-medium">{m.displayName}</span>
                   {memberIsHost && (
-                    <Crown size={12} className="text-ink-muted" aria-label={t("Sync host")} />
+                    <Crown size={12} className="text-accent" aria-label={t("Sync host")} />
                   )}
                   {isHost && m.userId !== me?.userId && repo && (
                     <button
@@ -276,7 +276,7 @@ export function SalonsTab() {
           </div>
 
           {invitePickerOpen && repo && (
-            <div className="flex flex-col gap-2 rounded-xl border border-edge-soft bg-canvas/60 p-3.5">
+            <div className="flex flex-col gap-2 rounded-xl border border-edge/70 bg-canvas/50 p-3.5">
               <p className="text-[12px] font-medium text-ink-muted">{t("Invite from your Circle")}</p>
               <div className="flex flex-wrap gap-2">
                 {friends
@@ -293,7 +293,7 @@ export function SalonsTab() {
                           await refresh();
                         }, t("Invitation sent"))
                       }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-edge-soft bg-elevated/60 px-2.5 text-[12px] font-medium text-ink transition-colors hover:border-edge hover:bg-raised"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-edge/70 bg-elevated/80 px-2.5 text-[12px] font-medium text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                     >
                       <UserPlus size={12} aria-hidden />
                       {f.profile.displayName}
@@ -304,7 +304,7 @@ export function SalonsTab() {
           )}
         </section>
       ) : (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-edge-soft bg-elevated/45 p-5">
+        <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="flex flex-col gap-1">
             <h2 className="text-[16px] font-semibold text-ink">{t("Watch together in sync")}</h2>
             <p className="max-w-[54ch] text-[13px] text-ink-muted">
@@ -315,7 +315,7 @@ export function SalonsTab() {
             type="button"
             disabled={isPending("create-room") || !repo}
             onClick={() => void run("create-room", createAndCopyRoom)}
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-ink px-4 text-[13.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-ink px-5 text-[13.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
           >
             <Plus size={15} strokeWidth={2.4} aria-hidden />
             {t("New room")}
@@ -325,17 +325,17 @@ export function SalonsTab() {
 
       {incomingInvitations.length > 0 && repo && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+          <h3 className="vayra-kicker">
             {t("Room invitations")}
           </h3>
           <div className="flex flex-col gap-2">
             {incomingInvitations.map((inv) => (
               <div
                 key={inv.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-accent ring-1 ring-edge/60">
                     <Users size={15} aria-hidden />
                   </span>
                   <div className="min-w-0">
@@ -358,7 +358,7 @@ export function SalonsTab() {
                         activateRoom(joined);
                       }, undefined, inv.id)
                     }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-45"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
                   >
                     <LogIn size={13} aria-hidden />
                     {t("Join")}
@@ -372,7 +372,7 @@ export function SalonsTab() {
                         await refresh();
                       }, undefined, inv.id)
                     }
-                    className="inline-flex h-9 items-center rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
+                    className="inline-flex h-9 items-center rounded-lg border border-edge/70 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t("Decline")}
                   </button>
@@ -385,17 +385,17 @@ export function SalonsTab() {
 
       {outgoingInvitations.length > 0 && repo && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+          <h3 className="vayra-kicker">
             {t("Active invitations")}
           </h3>
           <div className="flex flex-col gap-2">
             {outgoingInvitations.map((inv) => (
               <div
                 key={inv.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/45 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-3"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-elevated text-ink-muted ring-1 ring-edge/60">
                     <Users size={15} aria-hidden />
                   </span>
                   <div className="min-w-0">
@@ -416,7 +416,7 @@ export function SalonsTab() {
                       await refresh();
                     }, undefined, inv.id)
                   }
-                  className="inline-flex h-9 items-center rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink disabled:opacity-45"
+                  className="inline-flex h-9 items-center rounded-lg border border-edge/70 px-3 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45"
                 >
                   {t("Cancel invitation")}
                 </button>
@@ -428,14 +428,14 @@ export function SalonsTab() {
 
       {otherRooms.length > 0 && (
         <section className="flex flex-col gap-2.5">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+          <h3 className="vayra-kicker">
             {t("Your open rooms")}
           </h3>
           <div className="flex flex-col gap-2">
             {otherRooms.map((room) => (
               <div
                 key={room.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge-soft bg-canvas/40 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-edge/70 bg-surface/85 px-4 py-3"
               >
                 <div className="flex items-center gap-2.5">
                   <Link2 size={14} className="text-ink-subtle" aria-hidden />
@@ -452,7 +452,7 @@ export function SalonsTab() {
                       activateRoom(room);
                     })
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge-soft px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-elevated"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-edge/70 bg-elevated/80 px-3 text-[12.5px] font-medium text-ink transition-colors hover:border-edge hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <LogIn size={13} aria-hidden />
                   {t("Open room")}

@@ -147,7 +147,7 @@ export function IdentifyModal({
   };
 
   return createPortal(
-    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-black/72 py-[8vh] backdrop-blur-md animate-in fade-in duration-200">
+    <div className="pointer-events-auto fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-[#0c141b]/72 py-[8vh] backdrop-blur-md animate-in fade-in duration-200">
       <button
         type="button"
         aria-label={t("Close")}
@@ -159,7 +159,7 @@ export function IdentifyModal({
         role="dialog"
         aria-modal="true"
         aria-label={t("What is this title?")}
-        className="relative z-10 flex w-full max-w-[560px] flex-col gap-5 rounded-[24px] border border-edge-soft bg-elevated/95 px-7 py-7 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] animate-in zoom-in-95 fade-in duration-200"
+        className="relative z-10 flex w-full max-w-[560px] flex-col gap-5 rounded-[24px] border border-edge/70 bg-elevated/95 px-7 py-7 shadow-[0_30px_80px_-25px_rgba(0,0,0,0.85)] backdrop-blur-xl animate-in zoom-in-95 fade-in duration-200"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -172,7 +172,7 @@ export function IdentifyModal({
           </div>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-canvas/40 text-ink-subtle transition-colors hover:bg-canvas/60 hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge/70 bg-surface/75 text-ink-subtle transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             aria-label={t("Cancel")}
           >
             <X size={16} />
@@ -185,8 +185,10 @@ export function IdentifyModal({
               key={k}
               type="button"
               onClick={() => setKind(k)}
-              className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors ${
-                kind === k ? "bg-ink text-canvas" : "bg-canvas/50 text-ink-muted ring-1 ring-edge-soft hover:text-ink"
+              className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                kind === k
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                  : "bg-surface/70 text-ink-muted ring-1 ring-edge/70 hover:text-ink"
               }`}
             >
               {k === "movie" ? t("Movie") : t("Series")}
@@ -194,7 +196,7 @@ export function IdentifyModal({
           ))}
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-2xl border border-edge-soft bg-canvas/50 px-3.5">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-edge/70 bg-surface/70 px-3.5 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/30">
           <Search size={16} className="shrink-0 text-ink-subtle" />
           <input
             autoFocus

@@ -89,14 +89,14 @@ export function LetterboxdTab() {
         </p>
       )}
       {status === "ready" && items.length === 0 && (
-        <p className="text-[13px] text-ink-muted">
+        <div className="vayra-surface px-6 py-12 text-center text-[13.5px] text-ink-muted">
           {tr("Your Letterboxd watchlist is empty.")}
-        </p>
+        </div>
       )}
       {status === "ready" && visible.length === 0 && items.length > 0 && (
-        <p className="text-[13px] text-ink-muted">
+        <div className="vayra-surface px-6 py-12 text-center text-[13.5px] text-ink-muted">
           {tr("No matches for these filters.")}
-        </p>
+        </div>
       )}
 
       {visible.length > 0 && (

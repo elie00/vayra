@@ -79,7 +79,7 @@ export function DownloadDirBar() {
   return (
     <section className="vayra-surface flex flex-col gap-3 p-3.5 sm:px-4 sm:py-3.5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-edge/70 bg-elevated/80 text-ink-subtle">
           <FolderOpen size={16} strokeWidth={1.9} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -132,7 +132,7 @@ export function DownloadDirBar() {
               onClick={() => { setActionError(null); update({ downloadDir: "" }); }}
               aria-label={t("Reset to default folder")}
               title={t("Reset to default")}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge-soft/75 bg-surface text-ink-subtle transition-colors hover:border-edge hover:bg-elevated hover:text-ink"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-edge/70 bg-surface text-ink-subtle transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <RotateCcw size={15} strokeWidth={2} />
             </button>
@@ -160,7 +160,7 @@ export function DownloadDirBar() {
       {!current && defaultFailed && <p role="alert" className="rounded-xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-[13px] text-danger">{t("Download folder is unavailable. Choose a folder.")}</p>}
 
       {optionsOpen && (
-        <div className="flex flex-col gap-3 border-t border-edge-soft/60 pt-3.5">
+        <div className="flex flex-col gap-3 border-t border-edge/60 pt-3.5">
           <ToggleRow
             label={t("Organize downloads into folders")}
             note={t("Create a folder by movie or series name")}

@@ -324,7 +324,7 @@ export function LocalTab() {
       />
       <IdentifyModal target={identify} onClose={() => setIdentify(null)} onResolved={onResolveIdentify} />
       {toast && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-[130] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-[12.5px] font-semibold text-canvas shadow-[0_10px_30px_-8px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="pointer-events-none fixed bottom-6 left-1/2 z-[130] -translate-x-1/2 rounded-full border border-edge/70 bg-elevated/95 px-4 py-2 text-[12.5px] font-semibold text-ink shadow-[0_10px_30px_-8px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-in fade-in slide-in-from-bottom-2 duration-200">
           {toast}
         </div>
       )}
@@ -372,10 +372,10 @@ export function LocalTab() {
             <button
               type="button"
               onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors ${
+              className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                 selectMode
-                  ? "bg-ink text-canvas"
-                  : "bg-raised text-ink-muted hover:bg-elevated hover:text-ink"
+                  ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 [&>svg]:text-accent"
+                  : "border border-edge/70 bg-surface/85 text-ink-muted hover:bg-elevated hover:text-ink"
               }`}
             >
               <CheckSquare size={13} strokeWidth={2.2} />
@@ -385,7 +385,7 @@ export function LocalTab() {
               type="button"
               onClick={onAddFolder}
               disabled={busy}
-              className="flex h-9 items-center gap-1.5 rounded-full bg-raised px-3.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink disabled:cursor-wait disabled:opacity-60"
+              className="flex h-9 items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-3.5 text-[12.5px] font-semibold text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-wait disabled:opacity-60"
             >
               {busy ? (
                 <Loader2 size={13} className="animate-spin" />
@@ -482,7 +482,7 @@ function EmptyOwned({
   const t = useT();
   return (
     <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge-soft/75 bg-elevated/80 text-ink-subtle">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
         <HardDrive size={26} strokeWidth={1.6} />
       </span>
       <div className="flex flex-col gap-1.5">
