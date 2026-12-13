@@ -263,7 +263,7 @@ export function HeroActionOverflow({
                       ? t("Saved offline")
                       : failed
                         ? t("Retry download")
-                        : t("Download for offline")
+                        : t("Download")
                 }
                 active={done}
                 onClick={() => {
@@ -304,7 +304,7 @@ function Item({
     <button
       role="menuitem"
       onClick={onClick}
-      className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-start text-[13px] transition-colors hover:bg-raised ${
+      className={`flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 text-start text-[13px] transition-colors hover:bg-raised ${
         active ? "text-accent" : "text-ink"
       }`}
     >

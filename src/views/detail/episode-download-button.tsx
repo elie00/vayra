@@ -121,7 +121,7 @@ export function EpisodeDownloadButton({
               ? t("Download failed, click to retry")
               : cached
                 ? t("In the cache, click to keep this file")
-                : t("Download for offline")
+                : t("Download")
       }
       title={
         downloading
@@ -134,7 +134,7 @@ export function EpisodeDownloadButton({
               ? t("Download failed  ·  click to retry")
               : cached
                 ? t("In the cache  ·  click to keep this file")
-                : t("Download for offline")
+                : t("Download")
       }
       className={wrapperClass}
       style={{ width: dim, height: dim }}
