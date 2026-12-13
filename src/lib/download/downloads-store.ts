@@ -715,8 +715,19 @@ export function removeDownload(id: string): Promise<boolean> {
     if (handle) await handle.promise.catch(() => { /* Writer stopped after cancellation or failure. */ });
     try {
       const root = item.downloadRoot || await resolveDir();
-      const receipt = items.get(id)?.receipt;
-      const folderCleanupSucceeded = await removeDownloadFile(item.path, root, receipt);
+      const current = items.get(id) ?? item;
+      const receipt = current.receipt;
+      const hasReceipt = Boolean(receipt?.file || receipt?.part || receipt?.resume);
+      const expectedBytes = !hasReceipt
+        ? (current.receivedBytes > 0
+            ? current.receivedBytes
+            : current.totalBytes && current.totalBytes > 0
+              ? current.totalBytes
+              : undefined)
+        : undefined;
+      const folderCleanupSucceeded = expectedBytes !== undefined
+        ? await removeDownloadFile(item.path, root, receipt, expectedBytes)
+        : await removeDownloadFile(item.path, root, receipt);
       items.delete(id);
       rebuild();
       if (folderCleanupSucceeded === false) {

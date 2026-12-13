@@ -27,8 +27,18 @@ type DownloadEvent =
  * the backend: the fs plugin is scoped to the app's own folders, so removing a file
  * from the user's download directory is refused there.
  */
-export async function removeDownloadFile(destPath: string, downloadRoot: string, receipt?: DownloadReceipt): Promise<boolean> {
-  return invoke<boolean>("download_remove_file", { dest: destPath, downloadRoot, receipt });
+export async function removeDownloadFile(
+  destPath: string,
+  downloadRoot: string,
+  receipt?: DownloadReceipt,
+  expectedBytes?: number,
+): Promise<boolean> {
+  return invoke<boolean>("download_remove_file", {
+    dest: destPath,
+    downloadRoot,
+    receipt,
+    ...(expectedBytes !== undefined ? { expectedBytes } : {}),
+  });
 }
 
 /** Whether something already sits at this path — same scope reason as above. */

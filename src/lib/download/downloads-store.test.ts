@@ -578,6 +578,20 @@ describe("removing a download", () => {
     expect(mocks.removeDownloadFile).toHaveBeenCalledWith(path, "/dl", undefined);
   });
 
+  it("passes expectedBytes when removing a legacy download without a receipt, but omits it when a receipt exists", async () => {
+    const legacyId = await enqueueDownload({ meta, url: "https://cdn/legacy.mkv", destinationPath: "/dl/legacy.mkv" });
+    lastProgressCallback()({ receivedBytes: 4096, totalBytes: 4096, ratio: 1 });
+    await removeDownload(legacyId);
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/dl/legacy.mkv", "/dl", undefined, 4096);
+
+    mocks.removeDownloadFile.mockClear();
+    const receipt = { file: "dev:ino:123", part: null, resume: null };
+    const stampedId = await enqueueDownload({ meta, url: "https://cdn/stamped.mkv", destinationPath: "/dl/stamped.mkv" });
+    lastProgressCallback()({ receivedBytes: 4096, totalBytes: 4096, ratio: 1, receipt });
+    await removeDownload(stampedId);
+    expect(mocks.removeDownloadFile).toHaveBeenCalledWith("/dl/stamped.mkv", "/dl", receipt);
+  });
+
   it("reserves the name until the old writer stops and deferred deletion finishes", async () => {
     let settleWriter!: (error: Error) => void;
     const abort = vi.fn();

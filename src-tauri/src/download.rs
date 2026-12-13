@@ -135,6 +135,25 @@ fn verify_ownership(path: &str, expected: &Option<String>) -> Result<bool, Strin
     Ok(current.is_some())
 }
 
+fn legacy_file_stamp(
+    path: &str,
+    expected_bytes: Option<u64>,
+    allow_any_regular: bool,
+) -> Result<Option<String>, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => {
+            if allow_any_regular || expected_bytes.is_some_and(|n| n > 0 && meta.len() == n) {
+                Ok(Some(fingerprint(&meta)))
+            } else {
+                Err("File identity changed or unavailable. The file was preserved.".into())
+            }
+        }
+        Ok(_) => Err("The download path no longer points to a regular file".into()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn artifact_paths(dest: &str) -> [String; 2] {
     [format!("{dest}.part"), format!("{dest}.part.vayra-resume.json")]
 }
@@ -354,6 +373,7 @@ pub async fn download_remove_file(
     dest: String,
     download_root: Option<String>,
     receipt: Option<DownloadReceipt>,
+    expected_bytes: Option<u64>,
 ) -> Result<bool, String> {
     let Some(root) = download_root.filter(|s| !s.trim().is_empty()) else {
         return Err("download_root is required".to_string());
@@ -366,7 +386,7 @@ pub async fn download_remove_file(
     .await
     .map_err(|e| e.to_string())??;
 
-    remove_download_files(&dest, &receipt.unwrap_or_default()).await?;
+    remove_download_files(&dest, &receipt.unwrap_or_default(), expected_bytes).await?;
     let tasks = state.tasks.clone();
     let cleanup = tokio::task::spawn_blocking(move || {
         // Collect active folders under lock, then release the mutex before doing
@@ -386,23 +406,36 @@ pub async fn download_remove_file(
     Ok(matches!(cleanup, Ok(Ok(()))))
 }
 
-async fn remove_download_files(dest: &str, receipt: &DownloadReceipt) -> Result<(), String> {
+async fn remove_download_files(
+    dest: &str,
+    receipt: &DownloadReceipt,
+    expected_bytes: Option<u64>,
+) -> Result<(), String> {
     let [part, resume] = artifact_paths(dest);
-    let paths = if receipt.file.is_some() {
-        vec![(dest, &receipt.file)]
+    let owned_targets: Vec<(&str, Option<String>)> = if receipt.file.is_some() {
+        vec![(dest, receipt.file.clone())]
+    } else if receipt.part.is_some() || receipt.resume.is_some() {
+        vec![
+            (part.as_str(), receipt.part.clone()),
+            (resume.as_str(), receipt.resume.clone()),
+        ]
     } else {
-        // Old records have no receipt. Missing files are harmless, but never
-        // adopt a legacy file or a video that won a publication race.
-        if receipt.part.is_none() && receipt.resume.is_none() {
-            verify_ownership(dest, &None)?;
-        }
-        vec![(part.as_str(), &receipt.part), (resume.as_str(), &receipt.resume)]
+        // Legacy records predate receipts: verify regular-file size or VAYRA's
+        // resume sidecar inside the validated download root before unlinking.
+        let dest_stamp = legacy_file_stamp(dest, expected_bytes, false)?;
+        let resume_stamp = legacy_file_stamp(&resume, None, true)?;
+        let part_stamp = legacy_file_stamp(&part, expected_bytes, resume_stamp.is_some())?;
+        vec![
+            (dest, dest_stamp),
+            (part.as_str(), part_stamp),
+            (resume.as_str(), resume_stamp),
+        ]
     };
-    for (path, expected) in &paths {
+    for (path, expected) in &owned_targets {
         verify_ownership(path, expected)?;
     }
-    for (path, expected) in paths {
-        if verify_ownership(path, expected)? {
+    for (path, expected) in owned_targets {
+        if verify_ownership(path, &expected)? {
             std::fs::remove_file(path).map_err(|e| e.to_string())?;
         }
     }
@@ -1538,8 +1571,8 @@ mod tests {
         std::fs::write(dest, b"other").unwrap();
         verify_dest_inside_root(&name, root.path()).unwrap();
         assert!(!download_file_valid(dest.to_owned(), 5, receipt.file.clone()).await);
-        assert!(remove_download_files(dest, &receipt).await.is_err());
-        assert!(remove_download_files(dest, &DownloadReceipt::default()).await.is_err());
+        assert!(remove_download_files(dest, &receipt, None).await.is_err());
+        assert!(remove_download_files(dest, &DownloadReceipt::default(), None).await.is_err());
         assert_eq!(std::fs::read(dest).unwrap(), b"other");
     }
 
@@ -1551,7 +1584,7 @@ mod tests {
         let [part, resume] = artifact_paths(&dest);
         std::fs::write(&resume, b"replacement").unwrap();
         assert!(TransferFiles::claim(&dest, &receipt).is_err());
-        assert!(remove_download_files(&dest, &receipt).await.is_err());
+        assert!(remove_download_files(&dest, &receipt, None).await.is_err());
         assert!(Path::new(&part).exists());
         assert_eq!(std::fs::read(resume).unwrap(), b"replacement");
     }
@@ -1565,7 +1598,7 @@ mod tests {
         let last = folder.join("episode-2.mp4");
         for file in [&first, &last] { std::fs::write(file, b"video").unwrap(); }
         for file in [&first, &last] {
-            remove_download_files(file.to_str().unwrap(), &DownloadReceipt { file: file_stamp(file.to_str().unwrap()).unwrap(), ..Default::default() }).await.unwrap();
+            remove_download_files(file.to_str().unwrap(), &DownloadReceipt { file: file_stamp(file.to_str().unwrap()).unwrap(), ..Default::default() }, None).await.unwrap();
             remove_empty_download_folder(file, &root, std::iter::empty()).unwrap();
             assert_eq!(folder.exists(), file == &first);
         }
@@ -1613,7 +1646,7 @@ mod tests {
         let remove = |video: PathBuf| {
             let root = &root;
             async move {
-                remove_download_files(video.to_str().unwrap(), &DownloadReceipt { file: file_stamp(video.to_str().unwrap()).unwrap(), ..Default::default() }).await.unwrap();
+                remove_download_files(video.to_str().unwrap(), &DownloadReceipt { file: file_stamp(video.to_str().unwrap()).unwrap(), ..Default::default() }, None).await.unwrap();
                 remove_empty_download_folder(&video, root, std::iter::empty()).unwrap();
             }
         };
@@ -1622,6 +1655,65 @@ mod tests {
         assert!(!season.exists());
         assert!(show.is_dir());
         std::fs::remove_dir(show).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn legacy_download_without_receipt_removes_matching_file_and_empty_folder() {
+        let root = fixture_dir("legacy-remove-match");
+        let show = root.join("Fool Night");
+        std::fs::create_dir(&show).unwrap();
+        let file = show.join("ep1.mkv");
+        std::fs::write(&file, b"legacy-video").unwrap();
+        let dest = file.to_str().unwrap();
+
+        remove_download_files(dest, &DownloadReceipt::default(), Some(b"legacy-video".len() as u64)).await.unwrap();
+        remove_empty_download_folder(&file, &root, std::iter::empty()).unwrap();
+        assert!(!file.exists());
+        assert!(!show.exists());
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn legacy_download_without_receipt_preserves_mismatched_and_symlink_files() {
+        let root = fixture_dir("legacy-remove-mismatch");
+        let file = root.join("film.mkv");
+        std::fs::write(&file, b"other-content").unwrap();
+        let dest = file.to_str().unwrap();
+
+        assert!(remove_download_files(dest, &DownloadReceipt::default(), Some(5)).await.is_err());
+        assert!(remove_download_files(dest, &DownloadReceipt::default(), None).await.is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), b"other-content");
+        std::fs::remove_file(&file).unwrap();
+
+        #[cfg(unix)]
+        {
+            let target = root.join("target.mkv");
+            std::fs::write(&target, b"12345").unwrap();
+            std::os::unix::fs::symlink(&target, &file).unwrap();
+            assert!(remove_download_files(dest, &DownloadReceipt::default(), Some(5)).await.is_err());
+            assert!(file.is_symlink() && target.exists());
+            std::fs::remove_file(&file).unwrap();
+            std::fs::remove_file(&target).unwrap();
+        }
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn legacy_partial_without_receipt_removes_sidecar_and_part_files() {
+        let root = fixture_dir("legacy-remove-partial");
+        let file = root.join("episode.mkv");
+        let dest = file.to_str().unwrap();
+        let [part, resume] = artifact_paths(dest);
+
+        std::fs::write(&part, b"preallocated-part-bytes").unwrap();
+        std::fs::write(&resume, br#"{"total":100}"#).unwrap();
+        remove_download_files(dest, &DownloadReceipt::default(), Some(10)).await.unwrap();
+        assert!(!Path::new(&part).exists() && !Path::new(&resume).exists());
+
+        std::fs::write(&part, b"123456").unwrap();
+        remove_download_files(dest, &DownloadReceipt::default(), Some(6)).await.unwrap();
+        assert!(!Path::new(&part).exists());
         std::fs::remove_dir(root).unwrap();
     }
 
