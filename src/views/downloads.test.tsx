@@ -55,7 +55,9 @@ it("confirms before deleting from the full list and makes failed deletion visibl
   expect(host.querySelector('[aria-label="Resume download"]')).toBeNull();
   expect(host.querySelector('[aria-label="Watch offline"]')).toBeNull();
   await click(host.querySelector<HTMLButtonElement>('[aria-label="Retry deletion"]')!);
-  await click(byText("Delete download and file", document.querySelector('[role="dialog"]')!));
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.querySelectorAll("button")).toHaveLength(2);
+  await click(byText("Delete", dialog));
   expect(mocks.remove).toHaveBeenCalledWith("fixture");
 });
 
@@ -117,10 +119,11 @@ it("deletes several episodes of a show together after one confirmation", async (
   await click(byText("Delete selected ({n})"));
   expect(mocks.remove).not.toHaveBeenCalled();
   const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.querySelectorAll("button")).toHaveLength(2);
   expect(dialog.textContent).toContain("S01E01");
   expect(dialog.textContent).toContain("S01E03");
   expect(dialog.textContent).not.toContain("S01E02");
-  await click(byText("Delete {n} downloads and files", dialog));
+  await click(byText("Delete ({n})", dialog));
   expect(mocks.remove.mock.calls.map(([id]) => id).sort()).toEqual(["ep1", "ep3"]);
 });
 

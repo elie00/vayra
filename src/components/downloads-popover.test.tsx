@@ -61,7 +61,7 @@ it("requires explicit deletion and traps focus, with safe initial cancellation a
   const cancel = document.activeElement as HTMLButtonElement;
   expect(cancel.textContent).toBe("Cancel");
   await key("Tab", true);
-  expect(document.activeElement?.textContent).toBe("Delete download and file");
+  expect(document.activeElement?.textContent).toBe("Delete");
   await key("Tab");
   expect(document.activeElement).toBe(cancel);
   await key("Escape");
@@ -82,6 +82,8 @@ it("keeps a failed deletion actionable in the dialog and does not dismiss while 
   expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-busy")).toBe("true");
   await act(async () => finish(false));
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("Check folder permissions");
+  expect(document.querySelectorAll('[role="dialog"] button')).toHaveLength(2);
+  expect(confirm().textContent).toBe("Retry");
   expect(confirm().disabled).toBe(false);
   expect(document.activeElement).toBe(document.querySelector('[role="dialog"]'));
   await key("Tab", true);
@@ -101,6 +103,8 @@ it("recovers from a rejected deletion and allows retry without a stuck busy dial
   await click(confirm());
   expect(document.querySelector('[role="dialog"]')?.getAttribute("aria-busy")).toBe("false");
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("Check folder permissions");
+  expect(document.querySelectorAll('[role="dialog"] button')).toHaveLength(2);
+  expect(confirm().textContent).toBe("Retry");
   expect(confirm().disabled).toBe(false);
   await click(confirm());
   expect(mocks.remove).toHaveBeenCalledTimes(2);

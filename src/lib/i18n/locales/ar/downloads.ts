@@ -12,6 +12,7 @@ const downloads: Record<string, string> = {
   "Interrupted: re-download to finish": "قوطع: أعد التنزيل للإكمال",
   "Cancel download": "إلغاء التنزيل",
   "Delete download and file": "حذف التنزيل والملف",
+  "Delete ({n})": "حذف ({n})",
   Download: "تنزيل",
   "Download video": "تنزيل الفيديو",
   "Download to disk": "التنزيل إلى القرص",

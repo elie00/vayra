@@ -207,6 +207,7 @@ const es: Record<string, string> = {
   "New episodes": "Nuevos episodios",
   "Watch now": "Ver ahora",
   "1 new episode since you last watched": "1 nuevo episodio desde la última vez que viste",
+  "Delete ({n})": "Eliminar ({n})",
 };
 
 export default es;

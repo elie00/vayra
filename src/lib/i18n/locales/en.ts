@@ -199,6 +199,7 @@ const en: Record<string, string> = {
   "1 new episode since you last watched": "1 new episode since you last watched",
   "OK": "OK",
   "Loading...": "Loading...",
+  "Delete ({n})": "Delete ({n})",
 };
 
 export default en;

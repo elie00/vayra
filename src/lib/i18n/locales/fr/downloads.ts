@@ -15,6 +15,7 @@ const downloads: Record<string, string> = {
   "Cancel download": "Annuler le téléchargement",
   "Delete download and file": "Supprimer le téléchargement et le fichier",
   "Delete selected ({n})": "Supprimer la sélection ({n})",
+  "Delete ({n})": "Supprimer ({n})",
   "Delete {n} downloads and files": "Supprimer {n} téléchargements et leurs fichiers",
   "Delete {n} downloads?": "Supprimer {n} téléchargements ?",
   "These video files and any partial downloads will be permanently deleted. This cannot be undone.": "Ces fichiers vidéo et les téléchargements partiels seront supprimés définitivement. Cette action est irréversible.",
