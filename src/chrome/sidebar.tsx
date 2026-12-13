@@ -498,12 +498,6 @@ export function NavItem({
       }`}
     >
       <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute start-0 top-1/2 w-[2.5px] -translate-y-1/2 rounded-full bg-accent transition-[height,opacity] duration-200 motion-reduce:transition-none ${
-          active ? (compact ? "h-4 opacity-100" : "h-5 opacity-100") : "h-0 opacity-0"
-        }`}
-      />
-      <span
         data-nav-icon=""
         className={`relative inline-flex shrink-0 ${gated ? "opacity-70" : active ? "text-ink" : "text-ink-muted group-hover/nav:text-ink"}`}
       >

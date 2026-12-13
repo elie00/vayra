@@ -42,6 +42,7 @@ it("replays selected icon effects on every hover and keyboard focus", async () =
     await act(async () => root.render(<NavItem view="home" label="Home" render={render} active collapsed />));
     const button = host.querySelector("button")!;
     expect(button.getAttribute("aria-current")).toBe("page");
+    expect(button.querySelector(".start-0")).toBeNull();
     expect(render).toHaveBeenLastCalledWith(false);
     for (let i = 0; i < 2; i++) {
       await act(async () => button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
