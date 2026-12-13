@@ -20,10 +20,10 @@
   --cinema-active-fill: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 :root[data-theme-preset="cool-grey"] {
-  --cinema-sidebar-tint: linear-gradient(180deg, rgb(9 18 28 / 0.36) 0%, rgb(6 12 18 / 0.50) 100%);
-  --cinema-drawer-tint: linear-gradient(180deg, rgb(18 33 48 / 0.90) 0%, rgb(12 22 32 / 0.95) 54%, rgb(8 15 22 / 0.98) 100%);
-  --cinema-drawer-fade: rgb(11 20 30 / 0.78);
-  --cinema-drawer-cap: rgb(14 26 38 / 0.94);
+  --cinema-sidebar-tint: transparent;
+  --cinema-drawer-tint: linear-gradient(180deg, rgb(24 43 62 / 0.94) 0%, rgb(21 38 54 / 0.95) 24%, rgb(17 31 44 / 0.96) 54%, rgb(14 24 35 / 0.97) 78%, rgb(12 20 27 / 0.98) 100%);
+  --cinema-drawer-fade: rgb(17 31 44 / 0.78);
+  --cinema-drawer-cap: rgb(24 43 62 / 0.92);
   --cinema-active-fill: rgb(255 255 255 / 0.11);
   --cinema-rule: rgb(255 255 255 / 0.11);
 }

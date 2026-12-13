@@ -187,7 +187,7 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
               ) : (
                 <div
                   aria-hidden="true"
-                  className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_22%,transparent),transparent_58%),linear-gradient(135deg,color-mix(in_srgb,var(--color-elevated)_96%,transparent),color-mix(in_srgb,var(--color-canvas)_92%,transparent))]"
+                  className="h-full w-full [background:radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_58%),var(--vayra-canvas-bg,var(--color-surface))]"
                 />
               )}
               <div

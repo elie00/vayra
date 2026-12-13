@@ -37,7 +37,7 @@ export function AutoPlayTransition({
     return () => window.clearTimeout(timer);
   }, [t]);
   return (
-    <main className={`fixed inset-0 z-[120] overflow-hidden ${kid ? "bg-[#0c4a6e]" : "bg-[#0c141b]"}`}>
+    <main className={`fixed inset-0 z-[120] overflow-hidden ${kid ? "bg-[#0c4a6e]" : "[background:var(--vayra-canvas-bg,linear-gradient(180deg,#182b3e_0%,#152636_24%,#111f2c_54%,#0e1823_78%,#0c141b_100%))]"}`}>
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 z-20 h-16" />
       {backdrop && (
         <img
@@ -53,7 +53,7 @@ export function AutoPlayTransition({
         className={`absolute inset-0 ${
           kid
             ? "bg-gradient-to-b from-[#3aa6c4]/85 via-[#1c789f]/88 to-[#0a3d5c]/94"
-            : "bg-gradient-to-b from-[#0c141b]/75 via-[#111f2c]/65 to-[#0c141b]/90"
+            : "bg-[linear-gradient(180deg,rgba(24,43,62,0.72)_0%,rgba(21,38,54,0.72)_24%,rgba(17,31,44,0.74)_54%,rgba(14,24,35,0.82)_78%,rgba(12,20,27,0.90)_100%)]"
         }`}
       />
       {kid && (

@@ -62,12 +62,12 @@ export function Sidebar() {
         aria-hidden={chromeHidden || (mobile && !drawerOpen)}
         className={
           mobile
-            ? `fixed inset-y-0 start-0 z-[80] flex w-[72px] flex-col border-e border-edge-soft bg-canvas transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            ? `fixed inset-y-0 start-0 z-[80] flex w-[72px] flex-col border-e border-edge-soft [background:var(--vayra-canvas-bg,var(--color-canvas))] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                 drawerOpen && !chromeHidden
                   ? "translate-x-0"
                   : "pointer-events-none -translate-x-full rtl:translate-x-full"
               }`
-            : `relative z-[60] flex w-[72px] shrink-0 flex-col border-e border-edge-soft bg-canvas transition-[opacity,transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] ${
+            : `relative z-[60] flex w-[72px] shrink-0 flex-col border-e border-edge-soft transition-[opacity,transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] ${
                 collapsed ? "" : "min-[960px]:w-[244px]"
               } ${
                 chromeHidden

@@ -126,7 +126,7 @@ export function CinematicPlayerLoader({
     <div
       data-tauri-drag-region
       className={`absolute inset-0 z-[80] overflow-hidden transition-opacity duration-300 ${
-        kid ? "bg-[#0c4a6e]" : "bg-[linear-gradient(180deg,#182b3e_0%,#111f2c_54%,#0c141b_100%)]"
+        kid ? "bg-[#0c4a6e]" : "[background:var(--vayra-canvas-bg,linear-gradient(180deg,#182b3e_0%,#152636_24%,#111f2c_54%,#0e1823_78%,#0c141b_100%))]"
       } ${showing ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
     >
       <Topbar connecting />
@@ -144,7 +144,7 @@ export function CinematicPlayerLoader({
         className={`absolute inset-0 ${
           kid
             ? "bg-gradient-to-b from-[#3aa6c4]/85 via-[#1c789f]/88 to-[#0a3d5c]/94"
-            : "bg-gradient-to-b from-[#182b3e]/60 via-[#111f2c]/58 to-[#0c141b]/88"
+            : "bg-[linear-gradient(180deg,rgba(24,43,62,0.58)_0%,rgba(21,38,54,0.60)_24%,rgba(17,31,44,0.64)_54%,rgba(14,24,35,0.78)_78%,rgba(12,20,27,0.90)_100%)]"
         }`}
       />
       {kid && (

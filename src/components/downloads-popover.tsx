@@ -91,7 +91,7 @@ export function DownloadsButton() {
           id={panelId}
           role="region"
           aria-label={t("Downloads")}
-          className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
+          className="absolute end-0 top-[calc(100%+10px)] z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-edge/70 [background:var(--cinema-drawer-tint,var(--color-elevated))] shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
         >
           <div className="flex items-center justify-between border-b border-edge/70 px-4 py-3">
             <span className="vayra-kicker text-ink">{t("Downloads")}</span>

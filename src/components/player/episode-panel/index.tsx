@@ -190,7 +190,7 @@ export function EpisodePanel({
       <aside
         role="dialog"
         aria-label={t("Up next")}
-        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col bg-[linear-gradient(180deg,rgba(18,33,48,0.92)_0%,rgba(12,22,32,0.96)_54%,rgba(8,15,22,0.98)_100%)] text-white backdrop-blur-2xl transition-transform duration-300 ease-out ${
+        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col bg-[var(--cinema-drawer-tint,linear-gradient(180deg,rgba(24,43,62,0.94)_0%,rgba(21,38,54,0.95)_24%,rgba(17,31,44,0.96)_54%,rgba(14,24,35,0.97)_78%,rgba(12,20,27,0.98)_100%))] text-white backdrop-blur-2xl transition-transform duration-300 ease-out ${
           corner === "top-left" || corner === "bottom-left" ? "left-0" : "right-0"
         } ${
           open
@@ -204,8 +204,8 @@ export function EpisodePanel({
           aria-hidden="true"
           className={`pointer-events-none absolute inset-y-0 w-16 ${
             corner === "top-left" || corner === "bottom-left"
-              ? "left-full bg-gradient-to-r from-[#0b141e]/75 via-[#0b141e]/30 to-transparent"
-              : "right-full bg-gradient-to-l from-[#0b141e]/75 via-[#0b141e]/30 to-transparent"
+              ? "left-full bg-gradient-to-r from-[#111f2c]/78 via-[#111f2c]/32 to-transparent"
+              : "right-full bg-gradient-to-l from-[#111f2c]/78 via-[#111f2c]/32 to-transparent"
           }`}
         />
         {pickingFor ? (

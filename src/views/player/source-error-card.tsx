@@ -77,7 +77,7 @@ export function SourceErrorCard({
   const statusName = STATUS_TEXT[error.status];
 
   return (
-    <div className="animate-fade-in absolute inset-0 z-40 flex items-center justify-center bg-[linear-gradient(180deg,rgba(24,43,62,0.88)_0%,rgba(17,31,44,0.92)_54%,rgba(12,20,27,0.96)_100%)] p-6 backdrop-blur-md">
+    <div className="animate-fade-in absolute inset-0 z-40 flex items-center justify-center bg-[linear-gradient(180deg,rgba(24,43,62,0.92)_0%,rgba(21,38,54,0.93)_24%,rgba(17,31,44,0.94)_54%,rgba(14,24,35,0.96)_78%,rgba(12,20,27,0.97)_100%)] p-6 backdrop-blur-md">
       <div
         ref={dialogRef}
         role="alertdialog"

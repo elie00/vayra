@@ -235,7 +235,7 @@ export function Movies({ active = true }: { active?: boolean }) {
     return (
       <main
         ref={scrollCb}
-        className="relative h-full overflow-y-auto bg-canvas px-4 pb-[var(--harbor-tabbar,0px)] pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]"
+        className="relative h-full overflow-y-auto px-4 pb-[var(--harbor-tabbar,0px)] pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]"
       >
         <ScrollRootContext.Provider value={scrollEl}>
           <div className="flex flex-col gap-8 pt-2">
@@ -268,7 +268,7 @@ export function Movies({ active = true }: { active?: boolean }) {
   }
 
   return (
-    <main ref={scrollCb} className="relative h-full overflow-y-auto bg-canvas">
+    <main ref={scrollCb} className="relative h-full overflow-y-auto">
       <ScrollRootContext.Provider value={scrollEl}>
         <CinemaHero slides={hero} eyebrow={t("Featured tonight")} />
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">

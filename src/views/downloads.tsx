@@ -314,7 +314,7 @@ export function DownloadsView({ embedded = false }: { embedded?: boolean } = {})
   return (
     <main onFocusCapture={(event) => { focusedRef.current = event.target; }}
       onBlurCapture={(event) => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) focusedRef.current = null; }}
-      className={`flex-1 overflow-y-auto bg-canvas px-5 pb-24 sm:px-8 lg:px-12 ${
+      className={`flex-1 overflow-y-auto px-5 pb-24 sm:px-8 lg:px-12 ${
         hasNativeDesktopUx() ? "pt-16 lg:pt-20" : "pt-24 lg:pt-28"
       }`}>
       <div className="flex w-full flex-col gap-6">
@@ -440,7 +440,7 @@ function ShowGroup({ group, onRemove, onRemoveMany, onRequestCancel }: { group: 
           </div>
         )}
       </div>
-      <ul className="flex flex-col gap-2 border-t border-edge/60 bg-canvas/35 p-2.5">
+      <ul className="flex flex-col gap-2 border-t border-edge/60 bg-surface/35 p-2.5">
         {episodes.map((d) => (
           <DownloadRow
             key={d.id}

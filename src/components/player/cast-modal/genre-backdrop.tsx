@@ -85,7 +85,7 @@ export function GenreBackdrop({
           }}
         />
       ))}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#182b3e]/35 via-[#111f2c]/72 to-[#0c141b]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(24,43,62,0.38)_0%,rgba(21,38,54,0.52)_24%,rgba(17,31,44,0.72)_54%,rgba(14,24,35,0.88)_78%,#0c141b_100%)]" />
     </div>
   );
 }

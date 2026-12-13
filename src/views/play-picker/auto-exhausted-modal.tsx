@@ -40,7 +40,7 @@ export function AutoExhaustedModal({
     body,
   }).toString()}`;
   return (
-    <main className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[#0c141b]/92 px-6 backdrop-blur-xl">
+    <main className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-[linear-gradient(180deg,rgba(24,43,62,0.92)_0%,rgba(21,38,54,0.93)_24%,rgba(17,31,44,0.94)_54%,rgba(14,24,35,0.96)_78%,rgba(12,20,27,0.97)_100%)] px-6 backdrop-blur-xl">
       <div
         ref={dialogRef}
         role="dialog"

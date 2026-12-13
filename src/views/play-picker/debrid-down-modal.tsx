@@ -17,7 +17,7 @@ export function DebridDownModal({
   useFocusTrap(dialogRef, true);
   const backdrop = meta.background || meta.poster;
   return (
-    <main className="fixed inset-0 z-[120] overflow-hidden bg-[#0c141b]">
+    <main className="fixed inset-0 z-[120] overflow-hidden [background:var(--vayra-canvas-bg,linear-gradient(180deg,#182b3e_0%,#152636_24%,#111f2c_54%,#0e1823_78%,#0c141b_100%))]">
       {backdrop && (
         <img
           src={backdrop}
@@ -26,7 +26,7 @@ export function DebridDownModal({
           className="absolute inset-0 h-full w-full object-cover opacity-30 blur-[28px] saturate-150"
         />
       )}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#0c141b]/75 via-[#111f2c]/65 to-[#0c141b]/90" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(24,43,62,0.72)_0%,rgba(21,38,54,0.72)_24%,rgba(17,31,44,0.74)_54%,rgba(14,24,35,0.82)_78%,rgba(12,20,27,0.90)_100%)]" />
       <div
         ref={dialogRef}
         role="dialog"

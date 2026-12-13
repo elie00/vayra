@@ -158,8 +158,8 @@ export function CastingOverlay({
   const t = useT();
   const label = connecting ? t("Connecting to") : playing ? t("Casting to") : t("Paused on");
   return (
-    <div className="pointer-events-none absolute inset-0 z-10 flex animate-[harbor-cast-in_240ms_ease-out] items-center justify-center bg-[linear-gradient(180deg,#182b3e_0%,#111f2c_54%,#0c141b_100%)]">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#182b3e]/85 via-[#111f2c]/90 to-[#0c141b]/95" />
+    <div className="pointer-events-none absolute inset-0 z-10 flex animate-[harbor-cast-in_240ms_ease-out] items-center justify-center [background:var(--vayra-canvas-bg,linear-gradient(180deg,#182b3e_0%,#152636_24%,#111f2c_54%,#0e1823_78%,#0c141b_100%))]">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#182b3e]/80 via-[#111f2c]/88 to-[#0c141b]/95" />
       {poster && (
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
