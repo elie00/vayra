@@ -328,9 +328,13 @@ export function StreamSwitcher({
         role="dialog"
         aria-modal="true"
         aria-label={t("Switch stream")}
-        className="relative z-10 m-3 flex h-[calc(100%-1.5rem)] w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col overflow-hidden rounded-2xl border border-white/12 bg-[#0c141b]/94 text-white shadow-[-24px_0_64px_rgba(0,0,0,0.85)] backdrop-blur-xl animate-in fade-in slide-in-from-right-4 duration-150"
+        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col bg-[linear-gradient(180deg,rgba(18,33,48,0.92)_0%,rgba(12,22,32,0.96)_54%,rgba(8,15,22,0.98)_100%)] text-white backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-150"
       >
-        <header className="flex shrink-0 flex-col gap-3 border-b border-white/12 px-5 pb-3.5 pt-4">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-full w-16 bg-gradient-to-l from-[#0b141e]/75 via-[#0b141e]/30 to-transparent"
+        />
+        <header className="flex shrink-0 flex-col gap-3 bg-gradient-to-b from-[#122130]/90 via-[#122130]/55 to-transparent px-5 pb-3.5 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">
@@ -528,7 +532,7 @@ export function StreamSwitcher({
           </div>
         )}
 
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-white/12 px-5 py-2.5 text-[11.5px] text-white/55">
+        <footer className="flex shrink-0 items-center justify-between gap-4 bg-gradient-to-t from-[#080f16]/95 via-[#080f16]/65 to-transparent px-5 py-2.5 text-[11.5px] text-white/55">
           <span className="flex items-center gap-2">
             <MousePointerClick size={13} strokeWidth={2.2} />
             {t("Click any source to swap in place")}

@@ -190,8 +190,8 @@ export function EpisodePanel({
       <aside
         role="dialog"
         aria-label={t("Up next")}
-        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col overflow-hidden bg-[#0c141b]/94 text-white backdrop-blur-xl shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out ${
-          corner === "top-left" || corner === "bottom-left" ? "left-0 border-r border-white/12" : "right-0 border-l border-white/12"
+        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col bg-[linear-gradient(180deg,rgba(18,33,48,0.92)_0%,rgba(12,22,32,0.96)_54%,rgba(8,15,22,0.98)_100%)] text-white backdrop-blur-2xl transition-transform duration-300 ease-out ${
+          corner === "top-left" || corner === "bottom-left" ? "left-0" : "right-0"
         } ${
           open
             ? "translate-x-0"
@@ -200,6 +200,14 @@ export function EpisodePanel({
               : "translate-x-full"
         }`}
       >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-y-0 w-16 ${
+            corner === "top-left" || corner === "bottom-left"
+              ? "left-full bg-gradient-to-r from-[#0b141e]/75 via-[#0b141e]/30 to-transparent"
+              : "right-full bg-gradient-to-l from-[#0b141e]/75 via-[#0b141e]/30 to-transparent"
+          }`}
+        />
         {pickingFor ? (
           <StreamsView
             meta={meta}
@@ -296,7 +304,7 @@ export function EpisodePanel({
                 </button>
               )}
             </div>
-            <footer className="border-t border-white/12 px-6 py-4 text-[12px] text-white/55">
+            <footer className="bg-gradient-to-t from-[#080f16]/95 via-[#080f16]/65 to-transparent px-6 py-4 text-[12px] text-white/55">
               {manualMode
                 ? t("Manual mode: clicking Play opens the source picker here.")
                 : t("Instant Play: clicking Play queues the next stream automatically.")}

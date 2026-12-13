@@ -239,7 +239,7 @@ export function StremioLayout({
                   <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
                     {group.streams.length}
                   </span>
-                  <span aria-hidden className="h-px flex-1 bg-[var(--cinema-rule,var(--color-edge-soft))]" />
+                  <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[var(--cinema-rule,var(--color-edge-soft))] to-transparent rtl:bg-gradient-to-l" />
                 </header>
                 <div className="flex flex-col gap-1.5">
                   {displayedStreams.map((s, i) => (

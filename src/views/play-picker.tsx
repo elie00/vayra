@@ -953,10 +953,10 @@ export function PlayPicker({
         role="dialog"
         aria-modal="true"
         aria-label={isDownload ? t("Download") : t("Choose a source")}
-        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col border-s border-[var(--cinema-rule,var(--color-edge))] bg-surface/94 shadow-[-24px_0_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-200"
+        className="relative z-10 flex h-full w-full max-w-[510px] sm:w-[440px] lg:w-[500px] flex-col bg-surface/94 backdrop-blur-2xl animate-in fade-in slide-in-from-right-4 duration-200"
       >
         <header
-          className={`flex shrink-0 items-start justify-between gap-3 border-b border-[var(--cinema-rule,var(--color-edge-soft))] px-5 pb-3.5 ${
+          className={`flex shrink-0 items-start justify-between gap-3 px-5 pb-3.5 ${
             !fs && !isMacDesktop() ? "pt-12" : "pt-5"
           }`}
         >
@@ -1178,7 +1178,7 @@ export function PlayPicker({
           <PickerScrollTop scrollRef={mainRef} />
         )}
 
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--cinema-rule,var(--color-edge-soft))] px-5 py-2.5 text-[11.5px] text-ink-subtle">
+        <footer className="flex shrink-0 items-center justify-between gap-4 px-5 py-2.5 text-[11.5px] text-ink-subtle">
           <span className="font-medium tabular-nums">
             {loading ? t("Looking for sources…") : t("{n} sources", { n: allCount })}
           </span>
