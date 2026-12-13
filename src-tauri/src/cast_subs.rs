@@ -17,6 +17,8 @@ pub struct CastSub {
     pub format: Option<String>,
     #[serde(default)]
     pub off: bool,
+    #[serde(default)]
+    pub delay_sec: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -365,9 +367,11 @@ pub async fn prepare(
             fresh
         }
     };
-    let path = if seek_start > 1.0 {
-        let shifted = shift_subtitle(&base, seek_start, &dir).await;
-        shifted.unwrap_or(base)
+    let shift = effective_subtitle_shift(seek_start, sub.delay_sec);
+    let path = if shift > 0.05 {
+        shift_subtitle(&base, shift, &dir).await.unwrap_or(base)
+    } else if shift < -0.05 {
+        delay_subtitle(&base, -shift, &dir).await.unwrap_or(base)
     } else {
         base
     };
@@ -375,6 +379,42 @@ pub async fn prepare(
         path,
         force_style: build_force_style(style),
     })
+}
+
+pub fn effective_subtitle_shift(seek_start: f64, delay_sec: f64) -> f64 {
+    let video_seek = if seek_start > 1.0 { seek_start } else { 0.0 };
+    let delay = if delay_sec.is_finite() { delay_sec } else { 0.0 };
+    video_seek - delay
+}
+
+async fn delay_subtitle(input: &Path, delay_sec: f64, dir: &Path) -> Option<PathBuf> {
+    let ffmpeg = crate::transcode::locate_ffmpeg()?;
+    let out = dir.join(format!("{}.srt", Uuid::new_v4()));
+    let mut cmd = tokio::process::Command::new(&ffmpeg);
+    cmd.arg("-hide_banner")
+        .arg("-loglevel")
+        .arg("error")
+        .arg("-y")
+        .arg("-itsoffset")
+        .arg(format!("{:.3}", delay_sec))
+        .arg("-i")
+        .arg(input)
+        .arg("-c:s")
+        .arg("srt")
+        .arg(&out);
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let status = cmd.status().await.ok()?;
+    if status.success() && out.is_file() {
+        Some(out)
+    } else {
+        None
+    }
 }
 
 async fn shift_subtitle(input: &Path, seek_start: f64, dir: &Path) -> Option<PathBuf> {
@@ -467,5 +507,16 @@ mod tests {
     fn zero_border_means_no_outline() {
         let style = CastSubStyle { border_size: 0, ..CastSubStyle::default() };
         assert!(build_force_style(&style).contains(",Outline=0.0,"));
+    }
+
+    #[test]
+    fn effective_subtitle_shift_combines_seek_and_delay_safely() {
+        assert!((super::effective_subtitle_shift(25.0, 0.0) - 25.0).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(0.5, 0.0) - 0.0).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(0.0, 2.5) - -2.5).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(0.0, -1.5) - 1.5).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(25.0, 2.5) - 22.5).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(25.0, f64::NAN) - 25.0).abs() < 1e-6);
+        assert!((super::effective_subtitle_shift(0.5, f64::INFINITY) - 0.0).abs() < 1e-6);
     }
 }

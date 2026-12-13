@@ -14,7 +14,7 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::cast_hls::HlsState;
-use crate::transcode::{handle_transcode, TranscodeProfile};
+use crate::transcode::{handle_transcode, handle_transcode_head, TranscodeProfile};
 
 #[derive(Clone)]
 struct Session {
@@ -24,6 +24,8 @@ struct Session {
     transcode: bool,
     profile: TranscodeProfile,
     burn_sub: Option<(String, String)>,
+    start_time_sec: f64,
+    audio_track_index: Option<u32>,
     created_at: Instant,
 }
 
@@ -62,6 +64,13 @@ pub struct RegisterArgs {
     pub burn_sub_path: Option<String>,
     #[serde(default)]
     pub burn_sub_style: Option<String>,
+    /// Serve continuous MPEG-TS (`/s/{id}.ts`) instead of segmented HLS
+    /// (`.m3u8`) when transcoding. Required for DLNA TVs (e.g. LG webOS),
+    /// whose UPnP AVTransport renderers reject HLS playlists.
+    #[serde(default)]
+    pub prefer_mpegts: bool,
+    #[serde(default)]
+    pub audio_track_index: Option<u32>,
 }
 
 impl ProxyState {
@@ -118,6 +127,8 @@ impl ProxyState {
                     transcode: false,
                     profile: args.profile.unwrap_or_default(),
                     burn_sub: None,
+                    start_time_sec: 0.0,
+                    audio_track_index: None,
                     created_at: Instant::now(),
                 };
                 self.sessions.write().await.insert(id.clone(), session);
@@ -133,6 +144,8 @@ impl ProxyState {
             transcode: args.transcode,
             profile: args.profile.unwrap_or_default(),
             burn_sub: None,
+            start_time_sec: 0.0,
+            audio_track_index: None,
             created_at: Instant::now(),
         };
         self.sessions.write().await.insert(id.clone(), session);
@@ -153,7 +166,7 @@ impl ProxyState {
             .burn_sub_path
             .clone()
             .map(|path| (path, args.burn_sub_style.clone().unwrap_or_default()));
-        if args.transcode {
+        if args.transcode && !args.prefer_mpegts {
             let seek = args.start_time_sec.unwrap_or(0.0).max(0.0);
             match self
                 .hls
@@ -163,6 +176,7 @@ impl ProxyState {
                     seek,
                     burn_sub.clone(),
                     args.profile.clone().unwrap_or_default(),
+                    args.audio_track_index,
                 )
                 .await
             {
@@ -189,6 +203,8 @@ impl ProxyState {
                 transcode: false,
                 profile: args.profile.unwrap_or_default(),
                 burn_sub: None,
+                start_time_sec: 0.0,
+                audio_track_index: None,
                 created_at: Instant::now(),
             };
             self.sessions.write().await.insert(id.clone(), session);
@@ -196,6 +212,12 @@ impl ProxyState {
             let url = format!("http://{}:{}/p/{}/{}{}", host, self.port, id, last_seg, qs);
             return RegisterResult { session_id: id, url, starts_at_sec: 0.0 };
         }
+        let seek = if args.transcode {
+            let s = args.start_time_sec.unwrap_or(0.0).max(0.0);
+            if s > 1.0 { s } else { 0.0 }
+        } else {
+            0.0
+        };
         let session = Session {
             url: args.url.clone(),
             base_url: None,
@@ -203,12 +225,17 @@ impl ProxyState {
             transcode: args.transcode,
             profile: args.profile.unwrap_or_default(),
             burn_sub,
+            start_time_sec: seek,
+            audio_track_index: args.audio_track_index,
             created_at: Instant::now(),
         };
         self.sessions.write().await.insert(id.clone(), session);
         let suffix = if args.transcode { ".ts" } else { "" };
         let url = format!("http://{}:{}/s/{}{}", host, self.port, id, suffix);
-        RegisterResult { session_id: id, url, starts_at_sec: 0.0 }
+        if args.transcode {
+            eprintln!("[harbor::proxy] cast MPEG-TS session: {} (seek={:.1}s)", url, seek);
+        }
+        RegisterResult { session_id: id, url, starts_at_sec: seek }
     }
 
     /// Release a cast session by id, whichever kind it is: a direct proxy entry
@@ -310,6 +337,7 @@ fn guess_ct_from_url(url: &str) -> &'static str {
 }
 
 async fn handle_stream(
+    method: axum::http::Method,
     State(state): State<ProxyState>,
     Path(id_with_ext): Path<String>,
     headers: HeaderMap,
@@ -317,7 +345,7 @@ async fn handle_stream(
     let id = id_with_ext.trim_end_matches(".ts").to_string();
     let ua = headers.get("user-agent").and_then(|v| v.to_str().ok()).unwrap_or("(no-ua)");
     let range = headers.get("range").and_then(|v| v.to_str().ok()).unwrap_or("(no-range)");
-    eprintln!("[harbor::proxy] req id={id} ua={ua} range={range}");
+    eprintln!("[harbor::proxy] req method={method} id={id} ua={ua} range={range}");
     let session = {
         let map = state.sessions.read().await;
         match map.get(&id) {
@@ -329,7 +357,18 @@ async fn handle_stream(
     };
 
     if session.transcode {
-        return handle_transcode(&session.url, &session.headers, &session.profile, session.burn_sub.as_ref()).await;
+        if method == axum::http::Method::HEAD {
+            return handle_transcode_head();
+        }
+        return handle_transcode(
+            &session.url,
+            &session.headers,
+            &session.profile,
+            session.burn_sub.as_ref(),
+            session.start_time_sec,
+            session.audio_track_index,
+        )
+        .await;
     }
 
     forward_upstream(&state, &session, &session.url, &headers).await
@@ -682,6 +721,8 @@ mod tests {
             start_time_sec: None,
             burn_sub_path: None,
             burn_sub_style: None,
+            prefer_mpegts: false,
+            audio_track_index: None,
         }
     }
 
@@ -694,6 +735,23 @@ mod tests {
         assert_eq!(state.sessions.read().await.len(), 1);
         state.release(&res.session_id).await;
         assert_eq!(state.sessions.read().await.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn prefer_mpegts_registers_ts_stream_with_seek_offset() {
+        let state = ProxyState::placeholder();
+        let mut args = register_args("http://127.0.0.1:53878/stream/abc/0", true);
+        args.prefer_mpegts = true;
+        args.start_time_sec = Some(42.5);
+        args.audio_track_index = Some(2);
+        let res = state.register_cast(args).await;
+        assert!(res.url.ends_with(".ts"), "expected .ts URL, got {}", res.url);
+        assert!(!res.url.contains("/cast/hls/"), "DLNA transcode must not serve HLS");
+        assert!((res.starts_at_sec - 42.5).abs() < 1e-6);
+        let guard = state.sessions.read().await;
+        let sess = guard.get(&res.session_id).expect("session registered");
+        assert!((sess.start_time_sec - 42.5).abs() < 1e-6);
+        assert_eq!(sess.audio_track_index, Some(2));
     }
 
     #[tokio::test]

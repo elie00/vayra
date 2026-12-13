@@ -93,8 +93,9 @@ impl HlsState {
         seek_start_sec: f64,
         burn_sub: Option<(String, String)>,
         profile: TranscodeProfile,
+        audio_track_index: Option<u32>,
     ) -> Result<String, String> {
-        let probe = probe_source(&media_url, &headers).await?;
+        let probe = probe_source(&media_url, &headers, audio_track_index).await?;
         let id = Uuid::new_v4().to_string();
         let temp_dir = std::env::temp_dir().join(format!("harbor-hls-{}", id));
         std::fs::create_dir_all(&temp_dir).map_err(|e| format!("mkdir: {}", e))?;
@@ -110,6 +111,7 @@ impl HlsState {
             &profile,
             kill_handle.clone(),
             burn_sub,
+            audio_track_index,
         )
         .await?;
         let session = Arc::new(HlsSession {
@@ -313,7 +315,11 @@ fn clamp_resolution(w: u32, h: u32, max_height: u32) -> (u32, u32) {
     (target_w, target_h)
 }
 
-async fn probe_source(url: &str, headers: &HashMap<String, String>) -> Result<Probe, String> {
+async fn probe_source(
+    url: &str,
+    headers: &HashMap<String, String>,
+    audio_track_index: Option<u32>,
+) -> Result<Probe, String> {
     let ffprobe = crate::transcode::locate_ffprobe().ok_or_else(|| "ffprobe not found".to_string())?;
     let mut cmd = tokio::process::Command::new(&ffprobe);
     cmd.arg("-v").arg("error");
@@ -349,6 +355,8 @@ async fn probe_source(url: &str, headers: &HashMap<String, String>) -> Result<Pr
         fps: 24.0,
         video_bitrate: 4_000_000,
     };
+    let target_audio = audio_track_index.unwrap_or(0);
+    let mut audio_idx = 0u32;
     let mut current_type: Option<String> = None;
     for line in stdout.lines() {
         if let Some(v) = line.strip_prefix("codec_type=") {
@@ -357,7 +365,12 @@ async fn probe_source(url: &str, headers: &HashMap<String, String>) -> Result<Pr
             let name = v.trim().to_lowercase();
             match current_type.as_deref() {
                 Some("video") if probe.video_codec.is_empty() => probe.video_codec = name,
-                Some("audio") if probe.audio_codec.is_empty() => probe.audio_codec = name,
+                Some("audio") => {
+                    if probe.audio_codec.is_empty() || audio_idx == target_audio {
+                        probe.audio_codec = name;
+                    }
+                    audio_idx += 1;
+                }
                 _ => {}
             }
         } else if let Some(v) = line.strip_prefix("width=") {
@@ -395,6 +408,7 @@ async fn probe_source(url: &str, headers: &HashMap<String, String>) -> Result<Pr
     Ok(probe)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn spawn_continuous_ffmpeg(
     media_url: &str,
     headers: &HashMap<String, String>,
@@ -403,6 +417,7 @@ async fn spawn_continuous_ffmpeg(
     profile: &TranscodeProfile,
     kill: Arc<KillHandle>,
     burn_sub: Option<(String, String)>,
+    audio_track_index: Option<u32>,
 ) -> Result<(), String> {
     let ffmpeg = if burn_sub.is_some() {
         crate::transcode::locate_subtitles_ffmpeg()
@@ -445,7 +460,7 @@ async fn spawn_continuous_ffmpeg(
         .arg("-map")
         .arg("0:v:0")
         .arg("-map")
-        .arg("0:a:0?")
+        .arg(format!("0:a:{}?", audio_track_index.unwrap_or(0)))
         .arg("-map_metadata")
         .arg("-1")
         .arg("-map_chapters")

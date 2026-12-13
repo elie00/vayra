@@ -76,6 +76,18 @@ fn detect_audio_only(name: &str, model: &Option<String>, kind: &str) -> bool {
     false
 }
 
+#[derive(Clone)]
+struct DlnaReloadCtx {
+    host: String,
+    url: String,
+    title: Option<String>,
+    headers: HashMap<String, String>,
+    profile: Option<TranscodeProfile>,
+    subtitle: Option<CastSub>,
+    sub_style: Option<CastSubStyle>,
+    audio_track_index: Option<u32>,
+}
+
 enum ActiveSession {
     Chromecast {
         host: String,
@@ -89,6 +101,10 @@ enum ActiveSession {
         control_url: String,
         // DLNA TVs report positions relative to the stream they were given.
         seek_start_sec: f64,
+        // Present for live transcoded MPEG-TS streams so `cast_seek` can
+        // re-register ffmpeg at the target timestamp instead of issuing an
+        // unsupported UPnP Seek on a non-seekable live stream.
+        reload: Option<Box<DlnaReloadCtx>>,
     },
     Roku {
         ecp_base: String,
@@ -552,12 +568,13 @@ pub async fn cast_load(
     profile: Option<TranscodeProfile>,
     subtitle: Option<CastSub>,
     sub_style: Option<CastSubStyle>,
+    audio_track_index: Option<u32>,
 ) -> Result<(), String> {
     let kind_str = kind.unwrap_or_else(|| "chromecast".into());
     let req_headers = headers.unwrap_or_default();
     let burn_sub = match subtitle {
         Some(ref s) if !s.off => {
-            let style = sub_style.unwrap_or_default();
+            let style = sub_style.clone().unwrap_or_default();
             let seek = start_time_sec.unwrap_or(0.0).max(0.0);
             cast_subs::prepare(s, &style, &url, &req_headers, seek).await
         }
@@ -609,13 +626,15 @@ pub async fn cast_load(
     let proxied = proxy_state
         .register_cast(RegisterArgs {
             url: url.clone(),
-            headers: req_headers,
+            headers: req_headers.clone(),
             transcode: do_transcode,
-            profile: effective_profile,
+            profile: effective_profile.clone(),
             target_host: Some(host.clone()),
             start_time_sec,
             burn_sub_path,
             burn_sub_style,
+            prefer_mpegts: kind_str == "dlna",
+            audio_track_index,
         })
         .await;
     eprintln!("[harbor::cast] proxied URL for device: {}", proxied.url);
@@ -635,9 +654,25 @@ pub async fn cast_load(
         };
         // A stream already cut at the start must not be seeked again on the TV.
         let tv_start = if starts_at_sec > 0.0 { None } else { start_time_sec };
-        dlna::load(cu.clone(), cast_url, title, tv_start, ct, do_transcode).await?;
+        dlna::load(cu.clone(), cast_url, title.clone(), tv_start, ct, do_transcode).await?;
+        let reload = do_transcode.then(|| {
+            Box::new(DlnaReloadCtx {
+                host: host.clone(),
+                url,
+                title,
+                headers: req_headers,
+                profile: effective_profile,
+                subtitle,
+                sub_style,
+                audio_track_index,
+            })
+        });
         let mut active = ACTIVE.lock().map_err(|e| format!("lock: {e}"))?;
-        *active = Some(ActiveSession::Dlna { control_url: cu, seek_start_sec: starts_at_sec });
+        *active = Some(ActiveSession::Dlna {
+            control_url: cu,
+            seek_start_sec: starts_at_sec,
+            reload,
+        });
         return Ok(());
     }
     if kind_str == "roku" {
@@ -855,8 +890,17 @@ fn snapshot_dlna() -> Option<String> {
 
 fn snapshot_dlna_with_start() -> Option<(String, f64)> {
     let active = ACTIVE.lock().ok()?;
-    if let Some(ActiveSession::Dlna { control_url, seek_start_sec }) = active.as_ref() {
+    if let Some(ActiveSession::Dlna { control_url, seek_start_sec, .. }) = active.as_ref() {
         Some((control_url.clone(), *seek_start_sec))
+    } else {
+        None
+    }
+}
+
+fn snapshot_dlna_reload() -> Option<(String, f64, Option<Box<DlnaReloadCtx>>)> {
+    let active = ACTIVE.lock().ok()?;
+    if let Some(ActiveSession::Dlna { control_url, seek_start_sec, reload }) = active.as_ref() {
+        Some((control_url.clone(), *seek_start_sec, reload.clone()))
     } else {
         None
     }
@@ -936,8 +980,57 @@ pub async fn cast_pause() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn cast_seek(sec: f64) -> Result<(), String> {
-    if let Some((cu, seek_start)) = snapshot_dlna_with_start() {
+pub async fn cast_seek(
+    proxy_state: tauri::State<'_, ProxyState>,
+    sec: f64,
+) -> Result<(), String> {
+    if let Some((cu, seek_start, reload)) = snapshot_dlna_reload() {
+        if let Some(ctx) = reload {
+            let target = sec.max(0.0);
+            let burn_sub = match ctx.subtitle {
+                Some(ref s) if !s.off => {
+                    let style = ctx.sub_style.clone().unwrap_or_default();
+                    cast_subs::prepare(s, &style, &ctx.url, &ctx.headers, target).await
+                }
+                _ => None,
+            };
+            let burn_sub_path = burn_sub.as_ref().map(|p| p.path.to_string_lossy().to_string());
+            let burn_sub_style = burn_sub.as_ref().map(|p| p.force_style.clone());
+            let proxied = proxy_state
+                .register_cast(RegisterArgs {
+                    url: ctx.url.clone(),
+                    headers: ctx.headers.clone(),
+                    transcode: true,
+                    profile: ctx.profile.clone(),
+                    target_host: Some(ctx.host.clone()),
+                    start_time_sec: Some(target),
+                    burn_sub_path,
+                    burn_sub_style,
+                    prefer_mpegts: true,
+                    audio_track_index: ctx.audio_track_index,
+                })
+                .await;
+            if let Some((prev_proxy, prev_id)) = swap_active_proxy(&proxy_state, &proxied.session_id) {
+                prev_proxy.release(&prev_id).await;
+            }
+            dlna::load(
+                cu.clone(),
+                proxied.url,
+                ctx.title.clone(),
+                None,
+                Some("video/mp2t".to_string()),
+                true,
+            )
+            .await?;
+            if let Ok(mut active) = ACTIVE.lock() {
+                *active = Some(ActiveSession::Dlna {
+                    control_url: cu,
+                    seek_start_sec: proxied.starts_at_sec,
+                    reload: Some(ctx),
+                });
+            }
+            return Ok(());
+        }
         return dlna::seek(cu, (sec - seek_start).max(0.0)).await;
     }
     if let Some((ecp, url, title, ct)) = snapshot_roku_ctx() {
@@ -1180,10 +1273,13 @@ pub struct CastStatus {
 
 fn normalize_player_state(raw: &str) -> String {
     let up = raw.trim().to_uppercase();
+    if up.ends_with("TRANSITIONING") {
+        return "BUFFERING".to_string();
+    }
     match up.as_str() {
         "PLAY" | "PLAYING" => "PLAYING",
         "PAUSE" | "PAUSED" | "PAUSED_PLAYBACK" | "PAUSED_RECORDING" => "PAUSED",
-        "BUFFER" | "BUFFERING" | "TRANSITIONING" | "STARTUP" => "BUFFERING",
+        "BUFFER" | "BUFFERING" | "STARTUP" => "BUFFERING",
         "STOP" | "STOPPED" | "IDLE" | "NO_MEDIA_PRESENT" => "IDLE",
         _ => return up,
     }
@@ -1282,6 +1378,14 @@ mod tests {
         // Same device expressed with a port suffix / bracketed IPv6 must still
         // count as a cache hit so playback doesn't reconnect every tick.
         assert!(conn_matches("[2001:db8::10]:8009", 8009, "2001:db8::10", 8009));
+    }
+
+    #[test]
+    fn normalizes_lg_transitioning_to_buffering() {
+        assert_eq!(normalize_player_state("LG_TRANSITIONING"), "BUFFERING");
+        assert_eq!(normalize_player_state("TRANSITIONING"), "BUFFERING");
+        assert_eq!(normalize_player_state("PLAYING"), "PLAYING");
+        assert_eq!(normalize_player_state("PAUSED_PLAYBACK"), "PAUSED");
     }
 
     #[test]

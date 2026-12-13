@@ -221,7 +221,11 @@ pub struct ProbedCodecs {
     pub audio: Option<String>,
 }
 
-pub async fn probe_codecs(url: &str, headers: &HashMap<String, String>) -> ProbedCodecs {
+pub async fn probe_codecs(
+    url: &str,
+    headers: &HashMap<String, String>,
+    audio_track_index: Option<u32>,
+) -> ProbedCodecs {
     if validate_headers(headers).is_err() {
         eprintln!("[harbor::transcode] rejected invalid headers in probe_codecs");
         return ProbedCodecs::default();
@@ -276,6 +280,8 @@ pub async fn probe_codecs(url: &str, headers: &HashMap<String, String>) -> Probe
             eprintln!("[harbor::transcode][ffprobe] {}", stderr.trim());
         }
         let mut result = ProbedCodecs::default();
+        let target_audio = audio_track_index.unwrap_or(0);
+        let mut audio_idx = 0u32;
         let mut cur_type: Option<String> = None;
         let mut cur_codec: Option<String> = None;
         for line in stdout.lines() {
@@ -287,7 +293,12 @@ pub async fn probe_codecs(url: &str, headers: &HashMap<String, String>) -> Probe
             if let (Some(t), Some(c)) = (&cur_type, &cur_codec) {
                 match t.as_str() {
                     "video" if result.video.is_none() => result.video = Some(c.clone()),
-                    "audio" if result.audio.is_none() => result.audio = Some(c.clone()),
+                    "audio" => {
+                        if result.audio.is_none() || audio_idx == target_audio {
+                            result.audio = Some(c.clone());
+                        }
+                        audio_idx += 1;
+                    }
                     _ => {}
                 }
                 cur_type = None;
@@ -325,11 +336,57 @@ fn scale_filter(max_height: u32) -> String {
     )
 }
 
+pub fn transcode_headers() -> HeaderMap {
+    let mut hmap = HeaderMap::new();
+    hmap.insert("Content-Type", HeaderValue::from_static("video/mp2t"));
+    hmap.insert("Cache-Control", HeaderValue::from_static("no-cache"));
+    hmap.insert("Connection", HeaderValue::from_static("close"));
+    hmap.insert("transferMode.dlna.org", HeaderValue::from_static("Streaming"));
+    hmap.insert(
+        "contentFeatures.dlna.org",
+        HeaderValue::from_static(
+            "DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+        ),
+    );
+    hmap
+}
+
+pub fn handle_transcode_head() -> Response {
+    let mut resp = Response::builder().status(StatusCode::OK);
+    if let Some(h) = resp.headers_mut() {
+        h.extend(transcode_headers());
+    }
+    resp.body(Body::empty()).unwrap_or_else(|_| {
+        (StatusCode::INTERNAL_SERVER_ERROR, "response build failed").into_response()
+    })
+}
+
+fn is_http_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.starts_with("http://") || lower.starts_with("https://")
+}
+
+fn should_reencode_audio(
+    profile: &TranscodeProfile,
+    audio_codec: Option<&str>,
+    reencode_video: bool,
+    seek_start_sec: f64,
+) -> bool {
+    let audio_is_aac = audio_codec == Some("aac");
+    // Copying raw MKV AAC frames into live MPEG-TS alongside video re-encoding
+    // or `-ss` seeking (and non-48 kHz rates like 44.1 kHz) stalls LG webOS
+    // in `LG_TRANSITIONING`. Re-encoding to 48 kHz stereo ADTS AAC is ~1% CPU
+    // and keeps A/V timestamps and framing clean.
+    profile.force_aac || !audio_is_aac || reencode_video || seek_start_sec > 1.0
+}
+
 pub async fn handle_transcode(
     url: &str,
     headers: &HashMap<String, String>,
     profile: &TranscodeProfile,
     burn_sub: Option<&(String, String)>,
+    seek_start_sec: f64,
+    audio_track_index: Option<u32>,
 ) -> Response {
     if validate_headers(headers).is_err() {
         return (StatusCode::BAD_REQUEST, "invalid header").into_response();
@@ -346,16 +403,20 @@ pub async fn handle_transcode(
         }
     };
 
-    let probed = probe_codecs(url, headers).await;
+    let probed = probe_codecs(url, headers, audio_track_index).await;
     eprintln!(
         "[harbor::transcode] probed: video={:?} audio={:?}",
         probed.video, probed.audio
     );
 
     let video_is_h264 = probed.video.as_deref() == Some("h264");
-    let audio_is_aac = probed.audio.as_deref() == Some("aac");
     let reencode_video = profile.force_h264 || !video_is_h264 || burn_sub.is_some();
-    let reencode_audio = profile.force_aac || !audio_is_aac;
+    let reencode_audio = should_reencode_audio(
+        profile,
+        probed.audio.as_deref(),
+        reencode_video,
+        seek_start_sec,
+    );
     eprintln!(
         "[harbor::transcode] plan: reencode_video={} reencode_audio={}",
         reencode_video, reencode_audio
@@ -369,35 +430,42 @@ pub async fn handle_transcode(
         .arg("-fflags")
         .arg("+genpts+nobuffer+discardcorrupt")
         .arg("-flags")
-        .arg("low_delay")
-        .arg("-reconnect")
-        .arg("1")
-        .arg("-reconnect_streamed")
-        .arg("1")
-        .arg("-reconnect_on_network_error")
-        .arg("1")
-        .arg("-reconnect_on_http_error")
-        .arg("5xx,4xx")
-        .arg("-reconnect_delay_max")
-        .arg("8");
+        .arg("low_delay");
 
-    let mut has_ua = false;
-    if let Some((_, ua)) = headers.iter().find(|(k, _)| k.to_lowercase() == "user-agent") {
-        cmd.arg("-user_agent").arg(ua);
-        has_ua = true;
-    }
-    if !has_ua {
-        cmd.arg("-user_agent").arg(default_ua());
-    }
-    let mut header_blob = String::new();
-    for (k, v) in headers {
-        if k.to_lowercase() == "user-agent" {
-            continue;
+    if is_http_url(url) {
+        cmd.arg("-reconnect")
+            .arg("1")
+            .arg("-reconnect_streamed")
+            .arg("1")
+            .arg("-reconnect_on_network_error")
+            .arg("1")
+            .arg("-reconnect_on_http_error")
+            .arg("5xx,4xx")
+            .arg("-reconnect_delay_max")
+            .arg("8");
+
+        let mut has_ua = false;
+        if let Some((_, ua)) = headers.iter().find(|(k, _)| k.to_lowercase() == "user-agent") {
+            cmd.arg("-user_agent").arg(ua);
+            has_ua = true;
         }
-        header_blob.push_str(&format!("{}: {}\r\n", k, v));
+        if !has_ua {
+            cmd.arg("-user_agent").arg(default_ua());
+        }
+        let mut header_blob = String::new();
+        for (k, v) in headers {
+            if k.to_lowercase() == "user-agent" {
+                continue;
+            }
+            header_blob.push_str(&format!("{}: {}\r\n", k, v));
+        }
+        if !header_blob.is_empty() {
+            cmd.arg("-headers").arg(header_blob);
+        }
     }
-    if !header_blob.is_empty() {
-        cmd.arg("-headers").arg(header_blob);
+
+    if seek_start_sec > 1.0 {
+        cmd.arg("-ss").arg(format!("{:.3}", seek_start_sec));
     }
 
     cmd.arg("-analyzeduration")
@@ -407,9 +475,13 @@ pub async fn handle_transcode(
         .arg("-i")
         .arg(url)
         .arg("-map")
-        .arg("0:v?")
+        .arg("0:v:0")
         .arg("-map")
-        .arg("0:a?");
+        .arg(format!("0:a:{}?", audio_track_index.unwrap_or(0)))
+        .arg("-map_metadata")
+        .arg("-1")
+        .arg("-map_chapters")
+        .arg("-1");
 
     if reencode_video {
         let mut vf = scale_filter(profile.max_height);
@@ -427,7 +499,7 @@ pub async fn handle_transcode(
             .arg("-profile:v")
             .arg("high")
             .arg("-level")
-            .arg("4.1")
+            .arg(if profile.max_height > 1080 { "5.1" } else { "4.1" })
             .arg("-pix_fmt")
             .arg("yuv420p")
             .arg("-g")
@@ -450,10 +522,14 @@ pub async fn handle_transcode(
     }
 
     if reencode_audio {
-        cmd.arg("-c:a").arg("aac").arg("-b:a").arg("192k");
-        if profile.force_stereo {
-            cmd.arg("-ac").arg("2");
-        }
+        cmd.arg("-c:a")
+            .arg("aac")
+            .arg("-b:a")
+            .arg("192k")
+            .arg("-ar")
+            .arg("48000")
+            .arg("-ac")
+            .arg("2");
     } else {
         cmd.arg("-c:a").arg("copy");
     }
@@ -461,10 +537,11 @@ pub async fn handle_transcode(
     cmd.arg("-f")
         .arg("mpegts")
         .arg("-mpegts_flags")
-        .arg("+resend_headers+initial_discontinuity")
-        .arg("-mpegts_copyts")
-        .arg("1")
-        .arg("pipe:1");
+        .arg("+resend_headers+initial_discontinuity");
+    if seek_start_sec <= 1.0 && !reencode_video {
+        cmd.arg("-mpegts_copyts").arg("1");
+    }
+    cmd.arg("pipe:1");
 
     cmd.stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
@@ -538,21 +615,9 @@ pub async fn handle_transcode(
         _cancel_tx: cancel_tx,
     });
 
-    let mut hmap = HeaderMap::new();
-    hmap.insert("Content-Type", HeaderValue::from_static("video/mp2t"));
-    hmap.insert("Cache-Control", HeaderValue::from_static("no-cache"));
-    hmap.insert("Connection", HeaderValue::from_static("close"));
-    hmap.insert("transferMode.dlna.org", HeaderValue::from_static("Streaming"));
-    hmap.insert(
-        "contentFeatures.dlna.org",
-        HeaderValue::from_static(
-            "DLNA.ORG_PN=MPEG_TS;DLNA.ORG_OP=00;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000",
-        ),
-    );
-
     let mut resp = Response::builder().status(StatusCode::OK);
     if let Some(h) = resp.headers_mut() {
-        h.extend(hmap);
+        h.extend(transcode_headers());
     }
     resp.body(body).unwrap_or_else(|_| {
         (StatusCode::INTERNAL_SERVER_ERROR, "response build failed").into_response()
@@ -745,11 +810,23 @@ mod tests {
         assert!(validate_headers(&bad_key).is_err());
     }
 
+    #[test]
+    fn transcode_head_returns_ok_with_dlna_streaming_headers() {
+        let resp = super::handle_transcode_head();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(resp.headers().get("content-type").unwrap(), "video/mp2t");
+        assert_eq!(resp.headers().get("transfermode.dlna.org").unwrap(), "Streaming");
+        let features = resp.headers().get("contentfeatures.dlna.org").unwrap().to_str().unwrap();
+        assert!(features.contains("DLNA.ORG_OP=00"));
+        assert!(features.contains("DLNA.ORG_CI=1"));
+        assert!(!features.contains("DLNA.ORG_PN=MPEG_TS;"));
+    }
+
     #[tokio::test]
     async fn handle_transcode_rejects_crlf_headers() {
         let mut bad = HashMap::new();
         bad.insert("Referer".to_string(), "https://x\r\nEvil: 1".to_string());
-        let resp = handle_transcode("https://example.com/v.mp4", &bad, &TranscodeProfile::default(), None).await;
+        let resp = handle_transcode("https://example.com/v.mp4", &bad, &TranscodeProfile::default(), None, 0.0, None).await;
         assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
@@ -793,5 +870,19 @@ mod tests {
         assert_eq!(parsed.subtitles.len(), 1);
         assert_eq!(parsed.subtitles[0].codec, "subrip");
         assert!(parsed.subtitles[0].forced);
+    }
+
+    #[test]
+    fn reencode_audio_activates_on_video_reencode_or_seek_even_for_aac() {
+        let copy_profile = TranscodeProfile {
+            max_height: 1080,
+            force_h264: false,
+            force_aac: false,
+            force_stereo: false,
+            max_video_kbps: None,
+        };
+        assert!(super::should_reencode_audio(&copy_profile, Some("aac"), true, 0.0));
+        assert!(super::should_reencode_audio(&copy_profile, Some("aac"), false, 15.0));
+        assert!(!super::should_reencode_audio(&copy_profile, Some("aac"), false, 0.0));
     }
 }
