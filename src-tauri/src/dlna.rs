@@ -544,10 +544,10 @@ pub async fn load(
     let vendor = recall_vendor(&control_url);
     let mime = content_type.unwrap_or_else(|| pick_vendor_mime(vendor, is_live));
     let metadata = build_didl(&url, &display_title, &mime, is_live, vendor);
-    if matches!(vendor, DlnaVendor::SonyBravia) {
+    if matches!(vendor, DlnaVendor::SonyBravia | DlnaVendor::LgWebos) {
         let pre_stop = soap_envelope("Stop", "<InstanceID>0</InstanceID>".into());
         let _ = soap_action(&control_url, "Stop", &pre_stop).await;
-        tokio::time::sleep(Duration::from_millis(200)).await;
+        tokio::time::sleep(Duration::from_millis(250)).await;
     }
     let set_body = soap_envelope(
         "SetAVTransportURI",
@@ -558,11 +558,51 @@ pub async fn load(
         ),
     );
     soap_action(&control_url, "SetAVTransportURI", &set_body).await?;
-    if matches!(vendor, DlnaVendor::SonyBravia | DlnaVendor::Panasonic) {
-        tokio::time::sleep(Duration::from_millis(400)).await;
+    if matches!(
+        vendor,
+        DlnaVendor::SonyBravia | DlnaVendor::Panasonic | DlnaVendor::LgWebos
+    ) {
+        tokio::time::sleep(Duration::from_millis(350)).await;
     }
     let play_body = soap_envelope("Play", "<InstanceID>0</InstanceID><Speed>1</Speed>".into());
-    soap_action(&control_url, "Play", &play_body).await?;
+    if matches!(vendor, DlnaVendor::LgWebos) {
+        if let Err(err) = soap_post_svc_timeout(
+            &control_url,
+            AVTRANSPORT_URN,
+            "Play",
+            &play_body,
+            Duration::from_secs(4),
+        )
+        .await
+        {
+            if let Some(state) = transport_state(&control_url).await.filter(|s| is_active_transport_state(s)) {
+                eprintln!("[harbor::dlna] Play failed on LgWebos ({err}), but TV state is {state} — treating load as succeeded");
+            } else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                if let Err(retry_err) = soap_post_svc_timeout(
+                    &control_url,
+                    AVTRANSPORT_URN,
+                    "Play",
+                    &play_body,
+                    Duration::from_secs(6),
+                )
+                .await
+                {
+                    if let Some(state) = transport_state(&control_url).await.filter(|s| is_active_transport_state(s)) {
+                        eprintln!("[harbor::dlna] Play retry failed on LgWebos ({retry_err}), but TV state is {state} — treating load as succeeded");
+                    } else {
+                        return Err(retry_err);
+                    }
+                }
+            }
+        }
+    } else if let Err(err) = soap_action(&control_url, "Play", &play_body).await {
+        if let Some(state) = transport_state(&control_url).await.filter(|s| is_active_transport_state(s)) {
+            eprintln!("[harbor::dlna] Play failed ({err}), but TV state is {state} — treating load as succeeded");
+        } else {
+            return Err(err);
+        }
+    }
     if let Some(s) = start_sec {
         if s > 1.0 {
             tokio::time::sleep(Duration::from_millis(1200)).await;
@@ -691,29 +731,98 @@ async fn soap_post(control_url: &str, action: &str, body: &str) -> Result<String
     soap_post_svc(control_url, AVTRANSPORT_URN, action, body).await
 }
 
+fn is_active_transport_state(state: &str) -> bool {
+    let up = state.trim().to_uppercase();
+    up == "PLAYING" || up.ends_with("TRANSITIONING")
+}
+
+fn format_reqwest_err(err: &reqwest::Error) -> String {
+    let mut parts = vec![err.to_string()];
+    if err.is_timeout() {
+        parts.push("timed out".to_string());
+    }
+    if err.is_connect() {
+        parts.push("connect".to_string());
+    }
+    let mut src: Option<&dyn std::error::Error> = std::error::Error::source(err);
+    while let Some(s) = src {
+        parts.push(s.to_string());
+        src = s.source();
+    }
+    parts.join(" | ")
+}
+
+async fn transport_state(control_url: &str) -> Option<String> {
+    let state_body = soap_envelope("GetTransportInfo", "<InstanceID>0</InstanceID>".into());
+    let resp = soap_post_svc_timeout(
+        control_url,
+        AVTRANSPORT_URN,
+        "GetTransportInfo",
+        &state_body,
+        Duration::from_secs(4),
+    )
+    .await
+    .ok()?;
+    extract_xml_tag(&resp, "CurrentTransportState")
+}
+
+fn soap_timeout_for_action(action: &str) -> Duration {
+    match action {
+        "SetAVTransportURI" | "Play" => Duration::from_secs(20),
+        _ => Duration::from_secs(6),
+    }
+}
+
 async fn soap_post_svc(
     control_url: &str,
     service_urn: &str,
     action: &str,
     body: &str,
 ) -> Result<String, String> {
+    soap_post_svc_timeout(
+        control_url,
+        service_urn,
+        action,
+        body,
+        soap_timeout_for_action(action),
+    )
+    .await
+}
+
+async fn soap_post_svc_timeout(
+    control_url: &str,
+    service_urn: &str,
+    action: &str,
+    body: &str,
+    timeout: Duration,
+) -> Result<String, String> {
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(6))
+        .timeout(timeout)
         .build()
         .map_err(|e| format!("client: {e}"))?;
     let action_header = format!("\"{service_urn}#{action}\"");
-    let resp = client
+    let resp = match client
         .post(control_url)
         .header("Content-Type", "text/xml; charset=\"utf-8\"")
         .header("SOAPAction", action_header)
+        .header("Connection", "close")
         .body(body.to_string())
         .send()
         .await
-        .map_err(|e| format!("soap send: {e}"))?;
+    {
+        Ok(r) => r,
+        Err(e) => {
+            let err = format!("soap {action} send: {}", format_reqwest_err(&e));
+            eprintln!("[harbor::dlna] soap {action} failed ({control_url}): {err}");
+            return Err(err);
+        }
+    };
     let status = resp.status();
     let text = resp.text().await.unwrap_or_default();
     if !status.is_success() {
-        return Err(format!("soap {action} status {status}: {text}"));
+        let err = format!("soap {action} status {status}: {text}");
+        eprintln!("[harbor::dlna] soap {action} failed ({control_url}): {err}");
+        return Err(err);
     }
     Ok(text)
 }
@@ -738,17 +847,25 @@ fn pick_vendor_mime(vendor: DlnaVendor, is_live: bool) -> String {
 }
 
 fn build_didl(url: &str, title: &str, mime: &str, is_live: bool, vendor: DlnaVendor) -> String {
-    let class = if is_live { "object.item.videoItem.videoBroadcast" } else { "object.item.videoItem" };
+    let class = if is_live && !matches!(vendor, DlnaVendor::LgWebos) {
+        "object.item.videoItem.videoBroadcast"
+    } else {
+        "object.item.videoItem"
+    };
     let pn = match (vendor, is_live) {
         (DlnaVendor::SonyBravia, true) => "DLNA.ORG_PN=AVC_TS_HD_60_AC3_ISO;",
         (DlnaVendor::SonyBravia, false) => "DLNA.ORG_PN=AVC_MP4_MP_HD_AC3;",
         (DlnaVendor::Panasonic, true) => "DLNA.ORG_PN=MPEG_TS_SD_NA;",
+        // LG webOS GetProtocolInfo advertises `http-get:*:video/mp2t:*` and
+        // `http-get:*:video/mpeg:*` without `DLNA.ORG_PN=MPEG_TS`.
+        (DlnaVendor::LgWebos, true) => "",
         (_, true) => "DLNA.ORG_PN=MPEG_TS;",
         _ => "",
     };
     let op = if is_live { "00" } else { "01" };
+    let ci = if is_live { "1" } else { "0" };
     let extra = format!(
-        ":{pn}DLNA.ORG_OP={op};DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+        ":{pn}DLNA.ORG_OP={op};DLNA.ORG_CI={ci};DLNA.ORG_FLAGS=01700000000000000000000000000000"
     );
     let extra_ns = match vendor {
         DlnaVendor::SonyBravia => " xmlns:av=\"urn:schemas-sony-com:av\"",
@@ -856,6 +973,40 @@ mod tests {
         // real location failed to resolve.
         assert!(should_try_samsung_fallback("", true));
         assert!(should_try_samsung_fallback("Linux UPnP/1.0 LG webOS", true));
+    }
+
+    #[test]
+    fn lg_webos_didl_omits_unrecognized_mpeg_ts_profile_and_uses_video_item() {
+        let didl = build_didl(
+            "http://192.168.1.105:53877/s/abc.ts",
+            "Test Movie",
+            "video/mp2t",
+            true,
+            DlnaVendor::LgWebos,
+        );
+        assert!(didl.contains("<upnp:class>object.item.videoItem</upnp:class>"));
+        assert!(didl.contains("http-get:*:video/mp2t:DLNA.ORG_OP=00;DLNA.ORG_CI=1;"));
+        assert!(!didl.contains("DLNA.ORG_PN=MPEG_TS;"));
+    }
+
+    #[test]
+    fn soap_timeout_gives_load_and_play_actions_twenty_seconds() {
+        assert_eq!(soap_timeout_for_action("Play"), Duration::from_secs(20));
+        assert_eq!(soap_timeout_for_action("SetAVTransportURI"), Duration::from_secs(20));
+        assert_eq!(soap_timeout_for_action("GetTransportInfo"), Duration::from_secs(6));
+    }
+
+    #[test]
+    fn active_transport_state_matches_playing_and_transitioning_variants() {
+        assert!(is_active_transport_state("PLAYING"));
+        assert!(is_active_transport_state("TRANSITIONING"));
+        assert!(is_active_transport_state("LG_TRANSITIONING"));
+        assert!(is_active_transport_state("  lg_transitioning  "));
+        assert!(!is_active_transport_state("STOPPED"));
+        assert!(!is_active_transport_state("PAUSED_PLAYBACK"));
+        assert!(!is_active_transport_state("NO_MEDIA_PRESENT"));
+        assert!(!is_active_transport_state("UNKNOWN"));
+        assert!(!is_active_transport_state(""));
     }
 
     #[test]
