@@ -87,7 +87,7 @@ export const DEFAULT: Settings = {
   customPlaybackSpeeds: [],
   customSleepMinutes: [],
   badgePlacement: "bottom",
-  watchlistBadge: "topEnd",
+  watchlistBadge: "off",
   showWatchedButton: true,
   showPopcornBadge: false,
   episodeLayout: "list",

@@ -741,7 +741,6 @@ export const SETTINGS_OPTIONS: SettingsOption[] = [
   { label: "Mark watched button", section: "library", anchorTitle: "Metadata providers", keywords: ["mark watched", "watched button", "detail page", "trakt sync", "simkl sync", "check"] },
   { label: "Badge position", section: "library", anchorTitle: "Metadata providers", keywords: ["badge placement", "top", "bottom", "score position", "chip position"] },
   { label: "Max badges per card", section: "library", anchorTitle: "Metadata providers", keywords: ["badge limit", "max badges", "number of scores", "2 3 4 5 6", "cap"] },
-  { label: "Watchlist badge", section: "library", anchorTitle: "Metadata providers", keywords: ["bookmark badge", "watchlist icon", "corner", "off", "top left", "top right", "bottom left", "bottom right"] },
   { label: "Hide anime", section: "library", anchorTitle: "Content filters", keywords: ["hide anime", "no anime", "remove anime tab", "anime rows"] },
   { label: "Hide Live TV", section: "library", anchorTitle: "Content filters", keywords: ["hide live tv", "remove tv tab", "no live", "sidebar"] },
   { label: "Hide adult content", section: "library", anchorTitle: "Content filters", keywords: ["adult filter", "nsfw", "xxx", "safe mode", "adult catalogs"] },

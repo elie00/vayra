@@ -1,4 +1,4 @@
-import { Bookmark, Check, Popcorn, RefreshCcw } from "lucide-react";
+import { Check, Popcorn, RefreshCcw } from "lucide-react";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { previewMeta } from "@/mobile/meta-preview";
 import { OfflineMark, useOfflineIds } from "@/mobile/offline-mark";
@@ -35,7 +35,6 @@ import { aniZipByKitsu, aniZipByMal } from "@/lib/providers/anizip";
 import { useView } from "@/lib/view";
 import { observe } from "@/lib/visibility";
 import { prefetchFranchiseRoot } from "@/lib/providers/anime-franchise-root";
-import { useInWatchlist } from "@/lib/watchlist";
 import { useMetaWatched } from "@/lib/watched-flag";
 import { useInLocalLibrary } from "@/lib/local-library";
 import { LocalDot } from "@/components/local-badge";
@@ -55,13 +54,6 @@ import simklLogo from "@/assets/simkl.png";
 /** The poster rises on hover; the hover actions above it rise with it. */
 const LIFT =
   "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] will-change-transform group-hover:[-webkit-transform:translate3d(0,-0.5rem,0)] group-hover:[transform:translate3d(0,-0.5rem,0)]";
-
-const WATCHLIST_POS: Record<string, string> = {
-  topStart: "top-1.5 start-1.5",
-  topEnd: "top-1.5 end-1.5",
-  bottomStart: "bottom-1.5 start-1.5",
-  bottomEnd: "bottom-1.5 end-1.5",
-};
 
 function getTitleFromAniZip(titles: Record<string, string>, lang: "english" | "romaji" | "native"): string | null {
   if (lang === "english") return titles.en || titles.en_jp || titles.ja || null;
@@ -208,7 +200,6 @@ export const PickCard = memo(function PickCard({
   if (settings.showTraktBadge && cardScores?.trakt != null)
     cardBadges.push({ kind: "trakt", value: cardScores.trakt });
   const altIds = useMemo(() => [imdbId], [imdbId]);
-  const inWatchlist = useInWatchlist(meta.id, altIds);
   const watched = useMetaWatched(meta.id, meta.type);
   const inLocalLibrary = useInLocalLibrary(meta.id, altIds);
 
@@ -537,15 +528,6 @@ export const PickCard = memo(function PickCard({
               />
             </>
           )}
-          {inWatchlist && settings.watchlistBadge !== "off" && (
-            <span
-              className={`pointer-events-none absolute flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/15 backdrop-blur-sm ${WATCHLIST_POS[settings.watchlistBadge]}`}
-              title={t("In your watchlist")}
-              aria-label={t("In watchlist")}
-            >
-              <Bookmark size={11} strokeWidth={2.6} fill="currentColor" />
-            </span>
-          )}
           {watched && (
             <span
               className="pointer-events-none absolute bottom-1.5 start-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/90 text-white ring-1 ring-emerald-300/40 backdrop-blur-sm"
@@ -558,7 +540,7 @@ export const PickCard = memo(function PickCard({
           {settings.showLocalLibraryBadge && inLocalLibrary && (
             <LocalDot
               title={t("In your local library")}
-              className={`bottom-1.5 ${settings.watchlistBadge === "bottomStart" ? "start-9" : "start-1.5"}`}
+              className="bottom-1.5 start-1.5"
             />
           )}
           {kids ? (

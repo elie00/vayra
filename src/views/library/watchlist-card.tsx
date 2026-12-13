@@ -1,10 +1,9 @@
-import { Bookmark, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Poster, usePosterChain } from "@/components/poster";
 import { narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { useInWatchlist } from "@/lib/watchlist";
 import { useT } from "@/lib/i18n";
 import { hydrateLibraryMeta } from "./hydrate-meta";
 
@@ -12,7 +11,6 @@ export function WatchlistCard({ meta, onRemove }: { meta: Meta; onRemove?: () =>
   const t = useT();
   const { openMeta } = useView();
   const { settings } = useSettings();
-  const inList = useInWatchlist(meta.id);
   const cardRef = useRef<HTMLDivElement>(null);
   const [hydrated, setHydrated] = useState<Meta | null>(null);
   const [posterFailed, setPosterFailed] = useState(false);
@@ -87,11 +85,6 @@ export function WatchlistCard({ meta, onRemove }: { meta: Meta; onRemove?: () =>
         />
         <button type="button" className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           aria-label={display.name} onClick={open} />
-        {inList && (
-          <span className="absolute start-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#0e1a26]/88 text-white ring-1 ring-white/20 backdrop-blur-sm">
-            <Bookmark size={12} strokeWidth={2.6} fill="currentColor" />
-          </span>
-        )}
         {onRemove && (
           <button
             type="button"

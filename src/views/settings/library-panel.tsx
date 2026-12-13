@@ -30,7 +30,7 @@ import { RtRotten } from "@/components/icons/rt-rotten";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings, type Settings } from "@/lib/settings";
 import { clearAllSnapshots, snapshotCount } from "@/lib/snapshots";
-import { Bookmark, HelpCircle, Popcorn } from "lucide-react";
+import { HelpCircle, Popcorn } from "lucide-react";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { useT } from "@/lib/i18n";
 import { RegionField } from "./region-cascade";
@@ -553,7 +553,6 @@ export function LibraryPanel({
             value={settings.badgePlacement}
             onChange={(v) => update({ badgePlacement: v })}
             flags={badgeFlags}
-            watchlistBadge={settings.watchlistBadge}
             limit={settings.cardBadgeLimit}
           />
           <p className="mb-3 mt-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
@@ -572,21 +571,6 @@ export function LibraryPanel({
           <p className="mt-2 text-[12px] text-ink-subtle">
             {t("{n} score badges enabled.", { n: enabledBadgeCount })}
           </p>
-          <p className="mb-3 mt-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-            {t("Watchlist badge")}
-          </p>
-          <PillChoiceGroup
-            variant="compact"
-            value={settings.watchlistBadge}
-            onChange={(v) => update({ watchlistBadge: v })}
-            options={[
-              { value: "off", label: t("Off") },
-              { value: "topStart", label: t("Top left") },
-              { value: "topEnd", label: t("Top right") },
-              { value: "bottomStart", label: t("Bottom left") },
-              { value: "bottomEnd", label: t("Bottom right") },
-            ]}
-          />
         </div>
       </Section>
 
@@ -818,20 +802,12 @@ function PreviewBadgeRow({ nodes, badgePos, visible }: { nodes: ReactNode[]; bad
   );
 }
 
-const WL_PREVIEW_POS: Record<string, string> = {
-  topStart: "top-1.5 start-1.5",
-  topEnd: "top-1.5 end-1.5",
-  bottomStart: "bottom-1.5 start-1.5",
-  bottomEnd: "bottom-1.5 end-1.5",
-};
-
 function PreviewCard({
   position,
   normalPoster,
   animePoster,
   phase,
   flags,
-  watchlistBadge,
   limit,
 }: {
   position: "top" | "bottom";
@@ -839,7 +815,6 @@ function PreviewCard({
   animePoster: string;
   phase: "normal" | "anime";
   flags: PreviewFlags;
-  watchlistBadge: "off" | "topStart" | "topEnd" | "bottomStart" | "bottomEnd";
   limit: number;
 }) {
   const extras = previewExtras(flags);
@@ -879,13 +854,6 @@ function PreviewCard({
       ))}
       <PreviewBadgeRow nodes={normal.slice(0, cap)} badgePos={badgePos} visible={phase === "normal"} />
       <PreviewBadgeRow nodes={anime.slice(0, cap)} badgePos={badgePos} visible={phase === "anime"} />
-      {watchlistBadge !== "off" && (
-        <span
-          className={`absolute z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-canvas/85 text-ink ring-1 ring-edge-soft/70 ${WL_PREVIEW_POS[watchlistBadge]}`}
-        >
-          <Bookmark size={9} strokeWidth={2.6} fill="currentColor" />
-        </span>
-      )}
     </div>
   );
 }
@@ -978,13 +946,11 @@ function PlacementPicker({
   value,
   onChange,
   flags,
-  watchlistBadge,
   limit,
 }: {
   value: "top" | "bottom";
   onChange: (v: "top" | "bottom") => void;
   flags: PreviewFlags;
-  watchlistBadge: "off" | "topStart" | "topEnd" | "bottomStart" | "bottomEnd";
   limit: number;
 }) {
   const effective: "top" | "bottom" = value === "top" ? "top" : "bottom";
@@ -1017,7 +983,6 @@ function PlacementPicker({
                 animePoster={opt.anime}
                 phase={phase}
                 flags={flags}
-                watchlistBadge={watchlistBadge}
                 limit={limit}
               />
             </div>

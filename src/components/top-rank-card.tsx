@@ -1,5 +1,4 @@
-import { Bookmark } from "lucide-react";
-import { memo, useMemo } from "react";
+import { memo } from "react";
 import { awardSourceMeta, findTopAward, parseAwardYear } from "@/lib/anime-awards";
 import type { Meta } from "@/lib/cinemeta";
 import { useContextMenu } from "@/lib/context-menu";
@@ -9,11 +8,8 @@ import {
   hoverPreviewFocus,
   hoverPreviewLeave,
 } from "@/lib/hover-preview/store";
-import { useT } from "@/lib/i18n";
-import { useTmdbImdbId } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { useInWatchlist } from "@/lib/watchlist";
 import { Poster, usePosterChain } from "./poster";
 
 function AwardDot({ name, year }: { name: string; year?: number }) {
@@ -38,26 +34,10 @@ function AwardDot({ name, year }: { name: string; year?: number }) {
   );
 }
 
-function WatchlistDot() {
-  const t = useT();
-  return (
-    <span
-      className="pointer-events-none absolute end-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/15 backdrop-blur-sm"
-      title={t("In your watchlist")}
-      aria-label={t("In watchlist")}
-    >
-      <Bookmark size={11} strokeWidth={2.6} fill="currentColor" />
-    </span>
-  );
-}
-
 export const TopRankCard = memo(function TopRankCard({ meta, rank }: { meta: Meta; rank: number }) {
   const { openMeta } = useView();
   const { open: openContextMenu } = useContextMenu();
   const { settings } = useSettings();
-  const resolvedImdb = useTmdbImdbId(meta.id);
-  const altIds = useMemo(() => [resolvedImdb], [resolvedImdb]);
-  const inWatchlist = useInWatchlist(meta.id, altIds);
   const poster = usePosterChain(
     settings.rpdbKey,
     meta.id,
@@ -98,7 +78,6 @@ export const TopRankCard = memo(function TopRankCard({ meta, rank }: { meta: Met
           ratio="portrait"
           className="harbor-card-ring rounded-xl shadow-[0_0_0_rgba(0,0,0,0)] transition-shadow duration-300 group-hover:shadow-[0_24px_44px_-14px_rgba(0,0,0,0.6)]"
         />
-        {inWatchlist && <WatchlistDot />}
         <AwardDot name={meta.name} year={parseAwardYear(meta.releaseInfo)} />
       </div>
       <p className="absolute bottom-0 end-0 w-[63%] truncate text-[12px] text-ink-subtle">
@@ -112,9 +91,6 @@ export const AnimeRankCard = memo(function AnimeRankCard({ meta, rank }: { meta:
   const { openMeta } = useView();
   const { open: openContextMenu } = useContextMenu();
   const { settings } = useSettings();
-  const resolvedImdb = useTmdbImdbId(meta.id);
-  const altIds = useMemo(() => [resolvedImdb], [resolvedImdb]);
-  const inWatchlist = useInWatchlist(meta.id, altIds);
   const poster = usePosterChain(
     settings.rpdbKey,
     meta.id,
@@ -154,7 +130,6 @@ export const AnimeRankCard = memo(function AnimeRankCard({ meta, rank }: { meta:
           ratio="portrait"
           className="harbor-card-ring rounded-xl shadow-[0_0_0_rgba(0,0,0,0)] transition-shadow duration-300 group-hover:shadow-[0_24px_44px_-14px_rgba(0,0,0,0.6)]"
         />
-        {inWatchlist && <WatchlistDot />}
         <AwardDot name={meta.name} year={parseAwardYear(meta.releaseInfo)} />
       </div>
       <p className="absolute bottom-0 end-0 w-[63%] truncate text-[12px] text-ink-subtle">
