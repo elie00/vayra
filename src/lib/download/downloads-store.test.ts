@@ -74,6 +74,7 @@ function lastProgressCallback(): (p: {
   receivedBytes: number;
   totalBytes: number | null;
   ratio: number;
+  receipt?: { file: string | null; part: string | null; resume: string | null };
 }) => void {
   const call = mocks.startDownload.mock.calls.at(-1);
   if (!call) throw new Error("no download was started");
