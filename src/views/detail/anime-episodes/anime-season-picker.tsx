@@ -76,7 +76,7 @@ export function AnimeSeasonPicker({
           if (!isActive) onSelectEntry(f.meta.id);
           setMenu(null);
         }}
-        className={`flex w-full items-start gap-3 px-4 py-3 text-start transition-colors ${
+        className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start transition-colors ${
           isActive ? "bg-accent/14 text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
         }`}
       >
@@ -122,9 +122,9 @@ export function AnimeSeasonPicker({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-[360px] max-w-[min(360px,calc(100vw-3rem))] overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl"
+            className="animate-fade-in fixed z-[200] w-[360px] max-w-[min(360px,calc(100vw-3rem))] overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 shadow-2xl backdrop-blur-2xl"
           >
-            <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
+            <div className="flex flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]" style={{ maxHeight: menu.maxH }}>
               {seasonIdxs.map(renderEntry)}
               {extraIdxs.length > 0 && (
                 <div className="mt-1 border-t border-edge-soft/60 px-4 pb-1.5 pt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">

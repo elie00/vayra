@@ -76,7 +76,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
         />
       </button>
       {open && (
-        <div className="animate-fade-in absolute end-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl">
+        <div className="animate-fade-in absolute end-0 top-full z-30 mt-2 flex w-44 flex-col gap-0.5 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 p-1.5 shadow-2xl backdrop-blur-2xl">
           {(["oldest", "newest"] as const).map((s) => (
             <button
               key={s}
@@ -84,7 +84,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
                 onSort(s);
                 setOpen(false);
               }}
-              className={`flex w-full items-center justify-between px-4 py-2.5 text-start text-[13px] transition-colors ${
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-start text-[13px] transition-colors ${
                 sort === s ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
               }`}
             >

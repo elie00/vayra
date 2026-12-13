@@ -298,9 +298,9 @@ function SeasonDropdown({
             ref={menuRef}
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
-            className="animate-fade-in fixed z-[200] w-44 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 shadow-2xl backdrop-blur-2xl"
+            className="animate-fade-in fixed z-[200] w-44 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 shadow-2xl backdrop-blur-2xl"
           >
-            <div className="overflow-y-auto" style={{ maxHeight: menu.maxH }}>
+            <div className="flex flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]" style={{ maxHeight: menu.maxH }}>
               {seasons.map((s) => {
                 const isActive = s === active;
                 return (
@@ -310,7 +310,7 @@ function SeasonDropdown({
                       onChange(s);
                       setMenu(null);
                     }}
-                    className={`flex w-full items-center px-4 py-2.5 text-start text-[13.5px] transition-colors ${
+                    className={`flex w-full items-center rounded-xl px-3 py-2 text-start text-[13.5px] transition-colors ${
                       isActive
                         ? "bg-accent/14 font-semibold text-ink"
                         : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
