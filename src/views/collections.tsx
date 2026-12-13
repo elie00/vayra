@@ -314,12 +314,12 @@ export function CollectionsView() {
                     </div>
                   </div>
                   <div className={gridClass}>
-                    {curated.map((c) => (
+                    {curated.map((c, idx) => (
                       <div
                         key={`${c.id}-${c.name}`}
                         style={{ contentVisibility: "auto", containIntrinsicSize: "auto 230px" }}
                       >
-                        <CollectionCard id={c.id} name={c.name} />
+                        <CollectionCard id={c.id} name={c.name} eager={idx < 8} />
                       </div>
                     ))}
                   </div>

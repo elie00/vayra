@@ -119,4 +119,63 @@ describe("CollectionCard", () => {
     });
     expect(openCollection).toHaveBeenCalledWith(119);
   });
+
+  it("fetches collection and curated images in parallel, uses eager loading, and falls back when curated artwork errors", async () => {
+    let resolveCol!: (value: unknown) => void;
+    mockTmdbCollection.mockReturnValue(
+      new Promise((resolve) => {
+        resolveCol = resolve;
+      }),
+    );
+    mockTmdbCollectionImages.mockResolvedValue({
+      cardBackdrop: "https://image.tmdb.org/t/p/w780/broken-curated.jpg",
+      heroBackdrop: "https://image.tmdb.org/t/p/w1280/broken-curated.jpg",
+      posters: [],
+    });
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(<CollectionCard id={10} name="Star Wars" eager />);
+    });
+
+    // Curated image fetch must start immediately without waiting for tmdbCollection to resolve.
+    expect(mockTmdbCollection).toHaveBeenCalledWith("test-key", 10);
+    expect(mockTmdbCollectionImages).toHaveBeenCalledWith("test-key", 10);
+
+    await act(async () => {
+      resolveCol({
+        id: 10,
+        name: "Star Wars Collection",
+        displayName: "Star Wars",
+        overview: "",
+        cardBackdrop: "https://image.tmdb.org/t/p/w780/fallback-part.jpg",
+        backdrop: "https://image.tmdb.org/t/p/w1280/fallback-part.jpg",
+        posterStack: ["/sw1.jpg"],
+        yearRange: "1977–2019",
+        averageRating: "7.3",
+        releasedCount: 9,
+        parts: [],
+      });
+    });
+    await flushMicrotasks();
+
+    const curatedImg = host.querySelector<HTMLImageElement>(
+      'img[src="https://image.tmdb.org/t/p/w780/broken-curated.jpg"]',
+    )!;
+    expect(curatedImg).not.toBeNull();
+    expect(curatedImg.getAttribute("loading")).toBe("eager");
+
+    await act(async () => {
+      curatedImg.dispatchEvent(new Event("error"));
+    });
+
+    const fallbackImg = host.querySelector<HTMLImageElement>(
+      'img[src="https://image.tmdb.org/t/p/w780/fallback-part.jpg"]',
+    )!;
+    expect(fallbackImg).not.toBeNull();
+    await act(async () => {
+      fallbackImg.dispatchEvent(new Event("load"));
+    });
+    expect(fallbackImg.getAttribute("data-loaded")).toBe("true");
+  });
 });

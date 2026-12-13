@@ -62,10 +62,98 @@ type RawCollectionImages = {
 };
 
 const CACHE_MAX = 400;
+const PERSIST_KEY = "vayra.tmdb.collections.v1";
+const PERSIST_VERSION = 1;
+const PERSIST_TTL_MS = 24 * 60 * 60 * 1000;
+const PERSIST_MAX = 48;
+const PERSIST_DEBOUNCE_MS = 400;
+
 const cache = new Map<string, Promise<TmdbCollection | null>>();
 const resolvedCache = new Map<string, TmdbCollection>();
 const artworkCache = new Map<number, CollectionArtwork>();
 const artworkInflight = new Map<number, Promise<CollectionArtwork | null>>();
+
+type PersistedCollectionsPayload = {
+  v: number;
+  collections: Record<string, { savedAt: number; value: TmdbCollection }>;
+  artworks: Record<string, { savedAt: number; value: CollectionArtwork }>;
+};
+
+let lastHydratedRaw: string | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function compactCollectionForStorage(col: TmdbCollection): TmdbCollection {
+  return {
+    ...col,
+    parts: col.parts.map((p) => ({
+      id: p.id,
+      type: p.type,
+      name: p.name,
+      poster: p.poster,
+      releaseInfo: p.releaseInfo,
+      releaseDate: p.releaseDate,
+    })),
+  };
+}
+
+function hydratePersistedCollections(): void {
+  if (typeof localStorage === "undefined") return;
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(PERSIST_KEY);
+  } catch {
+    return;
+  }
+  if (!raw || raw === lastHydratedRaw) return;
+  lastHydratedRaw = raw;
+  try {
+    const parsed = JSON.parse(raw) as PersistedCollectionsPayload;
+    if (!parsed || parsed.v !== PERSIST_VERSION) return;
+    const now = Date.now();
+    for (const [ck, entry] of Object.entries(parsed.collections ?? {})) {
+      if (!entry || !entry.value || !Number.isFinite(entry.savedAt)) continue;
+      if (now - entry.savedAt > PERSIST_TTL_MS) continue;
+      if (!resolvedCache.has(ck)) lruSet(resolvedCache, ck, entry.value, CACHE_MAX);
+    }
+    for (const [idStr, entry] of Object.entries(parsed.artworks ?? {})) {
+      const id = Number(idStr);
+      if (!Number.isFinite(id) || id <= 0 || !entry || !entry.value || !Number.isFinite(entry.savedAt)) continue;
+      if (now - entry.savedAt > PERSIST_TTL_MS) continue;
+      if (!artworkCache.has(id)) lruSet(artworkCache, id, entry.value, CACHE_MAX);
+    }
+  } catch {
+    /* ignore malformed persisted collection cache */
+  }
+}
+
+function persistCollectionStoreNow(): void {
+  if (typeof localStorage === "undefined") return;
+  const now = Date.now();
+  const collections: PersistedCollectionsPayload["collections"] = {};
+  for (const [ck, col] of [...resolvedCache.entries()].slice(-PERSIST_MAX)) {
+    collections[ck] = { savedAt: now, value: compactCollectionForStorage(col) };
+  }
+  const artworks: PersistedCollectionsPayload["artworks"] = {};
+  for (const [id, art] of [...artworkCache.entries()].slice(-PERSIST_MAX)) {
+    artworks[String(id)] = { savedAt: now, value: art };
+  }
+  try {
+    const serialized = JSON.stringify({ v: PERSIST_VERSION, collections, artworks } satisfies PersistedCollectionsPayload);
+    localStorage.setItem(PERSIST_KEY, serialized);
+    lastHydratedRaw = serialized;
+  } catch {
+    /* ignore storage quota errors for SWR collection cache */
+  }
+}
+
+function schedulePersistCollections(): void {
+  if (typeof localStorage === "undefined") return;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persistCollectionStoreNow();
+  }, PERSIST_DEBOUNCE_MS);
+}
 
 function collectionCacheKey(id: number): string {
   const lang = effectiveTmdbLanguage() || "default";
@@ -166,22 +254,27 @@ function computeAverageRating(parts: RawCollectionPart[]): string | null {
 
 export function peekTmdbCollection(id: number): TmdbCollection | null {
   if (!Number.isFinite(id) || id <= 0) return null;
+  hydratePersistedCollections();
   return resolvedCache.get(collectionCacheKey(id)) ?? null;
 }
 
 export function peekCollectionArtwork(id: number): CollectionArtwork | null {
   if (!Number.isFinite(id) || id <= 0) return null;
+  hydratePersistedCollections();
   return artworkCache.get(id) ?? null;
 }
 
 export function tmdbCollection(key: string, id: number): Promise<TmdbCollection | null> {
   if (!key || !Number.isFinite(id) || id <= 0) return Promise.resolve(null);
+  hydratePersistedCollections();
   const ck = collectionCacheKey(id);
   const existing = cache.get(ck);
   if (existing) return existing;
   const promise = run(key, id).then((col) => {
-    if (col) lruSet(resolvedCache, ck, col, CACHE_MAX);
-    else cache.delete(ck);
+    if (col) {
+      lruSet(resolvedCache, ck, col, CACHE_MAX);
+      schedulePersistCollections();
+    } else cache.delete(ck);
     return col;
   });
   lruSet(cache, ck, promise, CACHE_MAX);
@@ -245,6 +338,7 @@ export async function tmdbCollectionImages(
   id: number,
 ): Promise<CollectionArtwork | null> {
   if (!key || !Number.isFinite(id) || id <= 0) return null;
+  hydratePersistedCollections();
   const cached = artworkCache.get(id);
   if (cached) return cached;
   const inflight = artworkInflight.get(id);
@@ -267,6 +361,7 @@ export async function tmdbCollectionImages(
         posters,
       };
       lruSet(artworkCache, id, art, CACHE_MAX);
+      schedulePersistCollections();
       return art;
     })
     .catch(() => {

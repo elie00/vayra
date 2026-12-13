@@ -1,5 +1,5 @@
 import { Check, Layers, Star } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useCollectionProgress } from "@/lib/collections-progress";
 import { useT } from "@/lib/i18n";
@@ -55,7 +55,7 @@ const FAN_LAYOUT: Record<number, Array<{ base: string; hover: string; z: string 
   ],
 };
 
-function PosterFolioFan({ posters }: { posters: string[] }) {
+function PosterFolioFan({ posters, eager = false }: { posters: string[]; eager?: boolean }) {
   const visible = posters.slice(0, 3);
   if (visible.length === 0) return null;
   const slots = FAN_LAYOUT[visible.length] ?? FAN_LAYOUT[3];
@@ -74,7 +74,7 @@ function PosterFolioFan({ posters }: { posters: string[] }) {
             <img
               src={url}
               alt=""
-              loading="lazy"
+              loading={eager ? "eager" : "lazy"}
               decoding="async"
               draggable={false}
               className="h-full w-full object-cover"
@@ -94,6 +94,7 @@ export function CollectionCard({
   knownPosters,
   knownYearRange,
   knownRating,
+  eager = false,
   onResolved,
 }: {
   id: number;
@@ -103,6 +104,7 @@ export function CollectionCard({
   knownPosters?: string[];
   knownYearRange?: string | null;
   knownRating?: string | null;
+  eager?: boolean;
   onResolved?: (col: TmdbCollection) => void;
 }) {
   const { settings } = useSettings();
@@ -112,13 +114,15 @@ export function CollectionCard({
   const initialCol = id > 0 ? peekTmdbCollection(id) : null;
   const initialArt = id > 0 ? peekCollectionArtwork(id) : null;
 
-  const [inView, setInView] = useState(Boolean(initialCol));
+  const [inView, setInView] = useState(Boolean(initialCol) || Boolean(eager));
   const [col, setCol] = useState<TmdbCollection | null>(initialCol);
   const [curatedBackdrop, setCuratedBackdrop] = useState<string | null>(
     initialArt?.cardBackdrop ?? null,
   );
   const [resolvedId, setResolvedId] = useState<number>(initialCol?.id ?? id);
-  const [backdropLoaded, setBackdropLoaded] = useState(false);
+  const [failedBackdrops, setFailedBackdrops] = useState<Set<string>>(() => new Set());
+  const [displayedBackdrop, setDisplayedBackdrop] = useState<string | null>(null);
+  const [activeLoaded, setActiveLoaded] = useState(false);
 
   useEffect(() => {
     if (inView) return;
@@ -142,11 +146,23 @@ export function CollectionCard({
   }, [inView]);
 
   useEffect(() => {
+    setFailedBackdrops(new Set());
+  }, [id]);
+
+  useEffect(() => {
     if (!inView || !settings.tmdbKey) return;
     let cancelled = false;
+    const colPromise = id > 0 ? tmdbCollection(settings.tmdbKey, id).catch(() => null) : Promise.resolve(null);
+    const artPromise = id > 0 ? tmdbCollectionImages(settings.tmdbKey, id).catch(() => null) : Promise.resolve(null);
+
+    void artPromise.then((art) => {
+      if (!cancelled && art?.cardBackdrop) {
+        setCuratedBackdrop(art.cardBackdrop);
+      }
+    });
+
     void (async () => {
-      let fetched: TmdbCollection | null =
-        id > 0 ? await tmdbCollection(settings.tmdbKey, id).catch(() => null) : null;
+      let fetched: TmdbCollection | null = await colPromise;
       if (!fetched || (id <= 0 && !collectionNameMatches(fetched.name, name))) {
         const healedId = await tmdbSearchCollectionId(settings.tmdbKey, name).catch(() => null);
         if (healedId != null && healedId !== id) {
@@ -158,9 +174,11 @@ export function CollectionCard({
       setResolvedId(fetched.id);
       onResolved?.(fetched);
 
-      const art = await tmdbCollectionImages(settings.tmdbKey, fetched.id);
-      if (!cancelled && art?.cardBackdrop) {
-        setCuratedBackdrop(art.cardBackdrop);
+      if (fetched.id !== id) {
+        const art = await tmdbCollectionImages(settings.tmdbKey, fetched.id).catch(() => null);
+        if (!cancelled && art?.cardBackdrop) {
+          setCuratedBackdrop(art.cardBackdrop);
+        }
       }
     })();
     return () => {
@@ -172,7 +190,17 @@ export function CollectionCard({
   const progress = useCollectionProgress(parts);
 
   const displayTitle = col?.displayName || cleanCollectionTitle(name);
-  const backdrop = curatedBackdrop ?? col?.cardBackdrop ?? knownBackdrop ?? null;
+  const backdropCandidates = useMemo(() => {
+    const out: string[] = [];
+    for (const url of [curatedBackdrop, col?.cardBackdrop, knownBackdrop]) {
+      if (url && !out.includes(url)) out.push(url);
+    }
+    return out;
+  }, [curatedBackdrop, col?.cardBackdrop, knownBackdrop]);
+  const activeBackdrop = useMemo(
+    () => backdropCandidates.find((u) => !failedBackdrops.has(u)) ?? null,
+    [backdropCandidates, failedBackdrops],
+  );
   const posterStack =
     col && col.posterStack.length > 0 ? col.posterStack : (knownPosters ?? []);
   const count = col?.parts.length ?? knownCount ?? null;
@@ -181,9 +209,42 @@ export function CollectionCard({
   const playable = resolvedId > 0;
   const hasFan = posterStack.length > 0;
 
+  const activeBackdropRef = useRef(activeBackdrop);
+  activeBackdropRef.current = activeBackdrop;
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
+  const handleBackdropRef = useCallback((el: HTMLImageElement | null) => {
+    backdropImgRef.current = el;
+    const url = activeBackdropRef.current;
+    if (!el || !url) return;
+    if (el.complete && el.naturalWidth > 0) {
+      setActiveLoaded(true);
+      setDisplayedBackdrop(url);
+    }
+  }, []);
+
   useEffect(() => {
-    setBackdropLoaded(false);
-  }, [backdrop]);
+    if (!activeBackdrop) {
+      setActiveLoaded(false);
+      return;
+    }
+    const el = backdropImgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setActiveLoaded(true);
+      setDisplayedBackdrop(activeBackdrop);
+    } else {
+      setActiveLoaded(false);
+    }
+  }, [activeBackdrop]);
+
+  const failBackdrop = useCallback((url: string) => {
+    setFailedBackdrops((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+    setActiveLoaded(false);
+  }, []);
 
   const countLabel =
     count == null
@@ -223,17 +284,34 @@ export function CollectionCard({
         />
       )}
 
-      {/* Curated widescreen cover artwork */}
-      {backdrop && (
+      {/* Curated widescreen cover artwork (double-buffered so upgrades never flash blank) */}
+      {displayedBackdrop && displayedBackdrop !== activeBackdrop && (
         <img
-          src={backdrop}
+          src={displayedBackdrop}
           alt=""
-          loading="lazy"
+          aria-hidden="true"
           decoding="async"
           draggable={false}
-          data-loaded={backdropLoaded ? "true" : "false"}
-          onLoad={() => setBackdropLoaded(true)}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] data-[loaded=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+        />
+      )}
+      {activeBackdrop && (
+        <img
+          key={activeBackdrop}
+          ref={handleBackdropRef}
+          src={activeBackdrop}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : undefined}
+          decoding="async"
+          draggable={false}
+          data-loaded={activeLoaded ? "true" : "false"}
+          onLoad={() => {
+            setActiveLoaded(true);
+            setDisplayedBackdrop(activeBackdrop);
+          }}
+          onError={() => failBackdrop(activeBackdrop)}
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] data-[loaded=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
         />
       )}
 
@@ -275,7 +353,7 @@ export function CollectionCard({
       </div>
 
       {/* Signature VAYRA Collector's Poster Fan */}
-      <PosterFolioFan posters={posterStack} />
+      <PosterFolioFan posters={posterStack} eager={eager} />
 
       {/* Bottom editorial title & saga metadata */}
       <div

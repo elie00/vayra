@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import {
   cleanCollectionTitle,
@@ -99,5 +100,46 @@ describe("tmdb-collection helpers", () => {
     expect(art?.cardBackdrop).toBe("https://image.tmdb.org/t/p/w780/clean-art.jpg");
     expect(art?.heroBackdrop).toBe("https://image.tmdb.org/t/p/w1280/clean-art.jpg");
     spy.mockRestore();
+  });
+
+  it("persists resolved collections and artwork in localStorage and hydrates synchronously on cold reads", async () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    try {
+      const spy = vi.spyOn(tmdbClient, "get").mockImplementation(async (_key, path) => {
+        if (path === "collection/999002") {
+          return {
+            id: 999002,
+            name: "Dune Collection",
+            overview: "Arrakis.",
+            backdrop_path: "/dune-bg.jpg",
+            parts: [
+              { id: 438631, title: "Dune", poster_path: "/dune1.jpg", backdrop_path: "/d1.jpg", release_date: "2021-09-15", vote_average: 7.8, vote_count: 10000 },
+            ],
+          };
+        }
+        if (path === "collection/999002/images") {
+          return {
+            backdrops: [{ file_path: "/dune-clean.jpg", iso_639_1: null, vote_average: 8.5, vote_count: 20, width: 1920, aspect_ratio: 1.78 }],
+            posters: [],
+          };
+        }
+        return null;
+      });
+
+      await tmdbCollection("test-key", 999002);
+      await tmdbCollectionImages("test-key", 999002);
+      await vi.advanceTimersByTimeAsync(500);
+      spy.mockRestore();
+
+      expect(localStorage.getItem("vayra.tmdb.collections.v1")).toContain("dune-clean.jpg");
+
+      vi.resetModules();
+      const fresh = await import("./tmdb-collection");
+      expect(fresh.peekTmdbCollection(999002)?.displayName).toBe("Dune");
+      expect(fresh.peekCollectionArtwork(999002)?.cardBackdrop).toBe("https://image.tmdb.org/t/p/w780/dune-clean.jpg");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

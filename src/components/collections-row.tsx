@@ -33,8 +33,8 @@ export function CollectionsRow() {
       arrowsAlways
       scrollKey="home:collections"
     >
-      {COLLECTIONS_CATALOG.slice(0, 30).map((c) => (
-        <CollectionCard key={`${c.id}-${c.name}`} id={c.id} name={c.name} />
+      {COLLECTIONS_CATALOG.slice(0, 30).map((c, idx) => (
+        <CollectionCard key={`${c.id}-${c.name}`} id={c.id} name={c.name} eager={idx < 6} />
       ))}
     </Row>
   );
