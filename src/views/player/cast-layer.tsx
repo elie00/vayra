@@ -120,7 +120,10 @@ export function CastLayer({
         </>
       )}
       {cast.castError && (
-        <div className="pointer-events-none absolute end-6 top-20 z-20 rounded-xl border border-rose-300/40 bg-rose-400/15 px-4 py-2 text-[12.5px] text-rose-100">
+        <div
+          role="alert"
+          className="pointer-events-none absolute end-6 top-20 z-20 max-w-[520px] break-words rounded-xl border border-rose-400/55 bg-[#1b0b10]/92 px-4 py-2.5 text-[12.5px] font-medium text-rose-50 shadow-[0_14px_34px_-14px_rgba(0,0,0,0.75)] backdrop-blur-md"
+        >
           {cast.castError}
         </div>
       )}
