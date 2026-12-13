@@ -203,6 +203,10 @@ const es: Record<string, string> = {
   "Build identity and support links for reporting an issue.": "Identidad de la compilación y enlaces de soporte para informar de un problema.",
   "Couldn't reach the VAYRA release service to load earlier builds. Check your connection and try again.": "No se pudo acceder al servicio de versiones de VAYRA. Comprueba tu conexión e inténtalo de nuevo.",
   "Checking the VAYRA release service for a newer build.": "Buscando una compilación más reciente en el servicio de versiones de VAYRA.",
+  "New episode": "Nuevo episodio",
+  "New episodes": "Nuevos episodios",
+  "Watch now": "Ver ahora",
+  "1 new episode since you last watched": "1 nuevo episodio desde la última vez que viste",
 };
 
 export default es;

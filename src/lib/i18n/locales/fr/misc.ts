@@ -208,6 +208,9 @@ const misc: Record<string, string> = {
   "In your watchlist": "Dans votre liste à voir",
   "In watchlist": "Dans la watchlist",
   "Watched on Trakt": "Vu sur Trakt",
+  "New episode": "Nouvel épisode",
+  "New episodes": "Nouveaux épisodes",
+  "Watch now": "Regarder maintenant",
   "New episode released since you last watched":
     "Un nouvel épisode est sorti depuis votre dernier visionnage",
   "Paused on Simkl": "En pause sur Simkl",

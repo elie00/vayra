@@ -193,6 +193,10 @@ const en: Record<string, string> = {
   "Missing TMDB Key": "Missing TMDB Key",
   "This section relies on TMDB discovery features.": "This section relies on TMDB discovery features.",
   "Please add your TMDB API key in the Library & Metadata settings to view this folder.": "Please add your TMDB API key in the Library & Metadata settings to view this folder.",
+  "New episode": "New episode",
+  "New episodes": "New episodes",
+  "Watch now": "Watch now",
+  "1 new episode since you last watched": "1 new episode since you last watched",
   "OK": "OK",
   "Loading...": "Loading...",
 };

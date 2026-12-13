@@ -9,7 +9,7 @@ import { useT } from "@/lib/i18n";
 import { readSnapshot, useSnapshotVersion } from "@/lib/snapshots";
 import { episodeFromVideoId, isAnimeCwItem, libraryMetaType, type LibraryItem } from "@/lib/stremio";
 import { useHasNewEpisode } from "@/lib/new-episodes";
-import { Tooltip } from "@/views/detail/tooltip";
+import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { useView, type PlayEpisode } from "@/lib/view";
@@ -38,7 +38,7 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
   settingsRef.current = settings;
   const { open: openContextMenu } = useContextMenu();
   useSnapshotVersion();
-  const newEpisode = useHasNewEpisode(item);
+  const newEpisode = useHasNewEpisode(item, settings.tmdbKey);
   const snapshot = readSnapshot(item._id);
   const isExternal = item.external === "simkl";
   const dur = item.state?.duration ?? 0;
@@ -229,7 +229,13 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
       };
 
   const displayTitle = translatedTitle || hydratedMeta?.name?.trim() || item.name;
-  const detailLabel = [sub, upNext ? t("Up Next") : episodeTitle || remaining].filter(Boolean).join(" · ");
+  const newEpisodeNote =
+    newEpisode === 1
+      ? t("1 new episode since you last watched")
+      : newEpisode > 1
+        ? t("{n} new episodes since you last watched", { n: newEpisode })
+        : "";
+  const detailLabel = [sub, upNext ? t("Up Next") : episodeTitle || remaining, newEpisodeNote].filter(Boolean).join(" · ");
   const cardAriaLabel = detailLabel ? `${displayTitle} · ${detailLabel}` : displayTitle;
 
   const onClick = () => {
@@ -313,20 +319,16 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
           </span>
         )}
         {newEpisode > 0 && (
-          <span className={`absolute top-2 ${watched ? "start-10" : "start-2"}`}>
-            <Tooltip
-              label={
-                newEpisode === 1
-                  ? t("1 new episode since you last watched")
-                  : t("{n} new episodes since you last watched", { n: newEpisode })
-              }
-              side="bottom"
-            >
-              <span className="flex h-6 items-center rounded-full bg-accent/90 px-2 text-[10px] font-bold tracking-[0.1em] text-canvas">
-                +{newEpisode}
-              </span>
-            </Tooltip>
-          </span>
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-[2] flex justify-center transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0 motion-reduce:transition-none">
+            <NewEpisodeBadge count={newEpisode} />
+          </div>
+        )}
+        {upNext && newEpisode === 0 && sub && (
+          <div className="pointer-events-none absolute bottom-2 start-2 z-[2] flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-md bg-[#0e1a26]/86 px-2 py-1 text-[10.5px] font-semibold text-white ring-1 ring-white/15 backdrop-blur-md transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0 motion-reduce:transition-none">
+            <span className="shrink-0">{sub}</span>
+            <span className="shrink-0 text-white/55">·</span>
+            <span className="truncate text-white/85">{t("Up Next")}</span>
+          </div>
         )}
         {logo && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">

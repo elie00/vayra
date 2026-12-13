@@ -3,11 +3,14 @@ import { Check, Download, Play, Plus, X } from "lucide-react";
 import type { Slide } from "@/components/hero-carousel";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { PickCard } from "@/components/pick-card";
+import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { TopRankCard } from "@/components/top-rank-card";
 import { MOBILE_POSTER_MIN, Row } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
 import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
+import { useHasNewEpisode, useHasNewEpisodeForMeta } from "@/lib/new-episodes";
+import { useSettings } from "@/lib/settings";
 import {
   episodeFromVideoId,
   isAnimeCwItem,
@@ -332,6 +335,7 @@ export function MobileContinueWatching({
   const t = useT();
   const luma = useLuma();
   const offline = useOfflineIds();
+  const { settings } = useSettings();
   const { openPicker, openPlayer } = useView();
   void signedIn;
   const resumes =
@@ -351,25 +355,55 @@ export function MobileContinueWatching({
 
   return (
     <Row title={t("Continue Watching")} min={150} shape="landscape" scrollKey="mobile:cw">
-      {resumes.map((entry) => {
-        const ep = lumaResumeEpisode(entry);
-        return (
-          <ResumeCard
-            key={`luma-${entry.id}`}
-            still={downscaleTmdb(entry.presentation.artwork)}
-            title={entry.presentation.title}
-            label={ep ? `S${ep.season}E${ep.episode}` : ""}
-            progress={entry.durationMs > 0 ? Math.min(1, entry.positionMs / entry.durationMs) : 0}
-            onOpen={() => resumeLuma(entry)}
-            onDismiss={() => lumaStore().clearResume(entry.id)}
-            offline={entry.ref.kind === "local-library" || offline.has(entry.ref.metaId)}
-          />
-        );
-      })}
+      {resumes.map((entry) => (
+        <MobileLumaResumeCard
+          key={`luma-${entry.id}`}
+          entry={entry}
+          tmdbKey={settings.tmdbKey}
+          offline={entry.ref.kind === "local-library" || offline.has(entry.ref.metaId)}
+          onOpen={() => resumeLuma(entry)}
+          onDismiss={() => lumaStore().clearResume(entry.id)}
+        />
+      ))}
       {rest.map((item) => (
         <MobileCwCard key={item._id} item={item} onDismiss={onDismiss} offline={offline.has(item._id)} />
       ))}
     </Row>
+  );
+}
+
+function MobileLumaResumeCard({
+  entry,
+  tmdbKey,
+  offline,
+  onOpen,
+  onDismiss,
+}: {
+  entry: LumaResumeEntry;
+  tmdbKey: string;
+  offline: boolean;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  const ep = lumaResumeEpisode(entry);
+  const catalogRef = entry.ref.kind === "catalog" ? entry.ref : null;
+  const newEpisode = useHasNewEpisodeForMeta(
+    catalogRef?.mediaType === "series" ? catalogRef.metaId : null,
+    catalogRef?.mediaType,
+    entry.updatedAt,
+    tmdbKey,
+  );
+  return (
+    <ResumeCard
+      still={downscaleTmdb(entry.presentation.artwork)}
+      title={entry.presentation.title}
+      label={ep ? `S${ep.season}E${ep.episode}` : ""}
+      progress={entry.durationMs > 0 ? Math.min(1, entry.positionMs / entry.durationMs) : 0}
+      onOpen={onOpen}
+      onDismiss={onDismiss}
+      offline={offline}
+      newEpisode={newEpisode}
+    />
   );
 }
 
@@ -384,15 +418,19 @@ function MobileCwCard({
   onDismiss: (item: LibraryItem) => void;
   offline: boolean;
 }) {
+  const t = useT();
+  const { settings } = useSettings();
   const { openMeta } = useView();
+  const newEpisode = useHasNewEpisode(item, settings.tmdbKey);
   const dur = item.state?.duration ?? 0;
   const off = item.state?.timeOffset ?? 0;
   const ep =
     item.state?.season && item.state?.episode
       ? { season: item.state.season, episode: item.state.episode }
       : episodeFromVideoId(item.state?.video_id);
-  const label =
+  const baseLabel =
     isAnimeCwItem(item) && ep ? `Ep ${ep.episode}` : ep ? `S${ep.season}E${ep.episode}` : "";
+  const label = item.upNext ? (baseLabel ? `${baseLabel} · ${t("Up Next")}` : t("Up Next")) : baseLabel;
   const meta: Meta = {
     id: item._id,
     type: libraryMetaType(item.type),
@@ -409,6 +447,7 @@ function MobileCwCard({
       onOpen={() => openMeta(meta, ep ? { episodeHint: ep } : undefined)}
       onDismiss={() => onDismiss(item)}
       offline={offline}
+      newEpisode={newEpisode}
     />
   );
 }
@@ -423,6 +462,7 @@ function ResumeCard({
   onOpen,
   onDismiss,
   offline,
+  newEpisode = 0,
 }: {
   still?: string;
   title: string;
@@ -432,6 +472,7 @@ function ResumeCard({
   onDismiss: () => void;
   /** Downloaded or in the local library: a small mark, not a label. */
   offline: boolean;
+  newEpisode?: number;
 }) {
   const t = useT();
   return (
@@ -448,6 +489,11 @@ function ResumeCard({
           <span aria-hidden className="absolute inset-0 flex items-center justify-center text-ink-subtle">
             <Play size={22} fill="currentColor" />
           </span>
+        )}
+        {newEpisode > 0 && (
+          <div className="pointer-events-none absolute inset-x-1.5 bottom-1.5 z-[2] flex justify-center">
+            <NewEpisodeBadge count={newEpisode} compact />
+          </div>
         )}
         {offline && <OfflineMark />}
       </button>

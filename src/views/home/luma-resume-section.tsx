@@ -1,7 +1,9 @@
 import { HardDrive, Play, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Row } from "@/components/row";
+import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
+import { useHasNewEpisodeForMeta } from "@/lib/new-episodes";
 import { useContextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
@@ -49,6 +51,12 @@ export function LumaResumeCard({
   const episodeTitle = entry.presentation.episodeTitle?.trim() || null;
 
   const catalogRef = entry.ref.kind === "catalog" ? entry.ref : null;
+  const newEpisode = useHasNewEpisodeForMeta(
+    catalogRef?.mediaType === "series" ? catalogRef.metaId : null,
+    catalogRef?.mediaType,
+    entry.updatedAt,
+    settings.tmdbKey,
+  );
   const [logo, setLogo] = useState<string | undefined>();
   const [metaBg, setMetaBg] = useState<string | undefined>();
   const [hydratedMeta, setHydratedMeta] = useState<Meta | null>(null);
@@ -189,7 +197,13 @@ export function LumaResumeCard({
     ? { ...hydratedMeta, id: baseMeta.id, type: baseMeta.type }
     : baseMeta;
   const displayTitle = hydratedMeta?.name?.trim() || entry.presentation.title;
-  const detailLabel = [sub, episodeTitle || remaining].filter(Boolean).join(" · ");
+  const newEpisodeNote =
+    newEpisode === 1
+      ? t("1 new episode since you last watched")
+      : newEpisode > 1
+        ? t("{n} new episodes since you last watched", { n: newEpisode })
+        : "";
+  const detailLabel = [sub, episodeTitle || remaining, newEpisodeNote].filter(Boolean).join(" · ");
   const cardAriaLabel = detailLabel ? `${displayTitle} · ${detailLabel}` : displayTitle;
 
   const resume = () => {
@@ -242,6 +256,11 @@ export function LumaResumeCard({
             </div>
           )}
           <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.45)]" />
+          {newEpisode > 0 && (
+            <div className="pointer-events-none absolute inset-x-2 bottom-2 z-[2] flex justify-center transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0 motion-reduce:transition-none">
+              <NewEpisodeBadge count={newEpisode} />
+            </div>
+          )}
           {logo && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-6">
               <img
