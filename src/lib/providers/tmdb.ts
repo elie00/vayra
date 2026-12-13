@@ -27,6 +27,7 @@ export {
 
 export {
   tmdbMovieRow,
+  tmdbRecentMovies,
   tmdbSeriesRow,
   tmdbTrending,
   tmdbDiscover,

@@ -3,11 +3,9 @@ import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
 import {
   jikanNewReleases,
   jikanTopAiring,
-  jikanTopPopular,
-  jikanUpcoming,
   stripFranchiseSuffix,
 } from "@/lib/providers/jikan";
-import { tmdbMovieRow, tmdbSeriesRow, tmdbTrending } from "@/lib/providers/tmdb";
+import { tmdbMovieRow, tmdbRecentMovies, tmdbSeriesRow, tmdbTrending } from "@/lib/providers/tmdb";
 import { type Settings } from "@/lib/settings";
 import type { HomeRow, RowSpec } from "./home-types";
 import type { RequestDiagnostics } from "@/lib/request-outcome";
@@ -19,11 +17,9 @@ export function buildTmdbSpecs(settings: Settings, diagnostics?: RequestDiagnost
   const region = settings.region;
   return [
     { key: "tmdb-trending-movies", type: "movie", name: "Trending This Week", fetcher: (p) => tmdbTrending(key, "movie", "week", p, diagnostics) },
-    { key: "tmdb-now-playing", type: "movie", name: "In Theaters Now", noDedup: true, fetcher: (p) => tmdbMovieRow(key, "now_playing", region, p, diagnostics) },
-    { key: "tmdb-popular-movies", type: "movie", name: "Popular Movies", fetcher: (p) => tmdbMovieRow(key, "popular", region, p, diagnostics) },
+    { key: "tmdb-recent-movies", type: "movie", name: "Recent releases", fetcher: (p) => tmdbRecentMovies(key, p, diagnostics) },
     { key: "tmdb-trending-tv", type: "series", name: "Trending Series", fetcher: (p) => tmdbTrending(key, "tv", "week", p, diagnostics) },
-    { key: "tmdb-on-the-air", type: "series", name: "On The Air", noDedup: true, fetcher: (p) => tmdbSeriesRow(key, "on_the_air", p, diagnostics) },
-    { key: "tmdb-popular-tv", type: "series", name: "Popular Series", fetcher: (p) => tmdbSeriesRow(key, "popular", p, diagnostics) },
+    { key: "tmdb-on-the-air", type: "series", name: "On The Air", fetcher: (p) => tmdbSeriesRow(key, "on_the_air", p, diagnostics) },
     { key: "tmdb-top-rated-tv", type: "series", name: "Top Rated Series", fetcher: (p) => tmdbSeriesRow(key, "top_rated", p, diagnostics) },
     { key: "tmdb-top-rated-movies", type: "movie", name: "Top Rated Movies", fetcher: (p) => tmdbMovieRow(key, "top_rated", region, p, diagnostics) },
   ];
@@ -51,7 +47,7 @@ export async function buildTmdbRows(settings: Settings, diagnostics?: RequestDia
   const hero = [
     byKey("tmdb-trending-movies")[0],
     byKey("tmdb-trending-tv")[0],
-    byKey("tmdb-now-playing")[0],
+    byKey("tmdb-recent-movies")[0],
     byKey("tmdb-on-the-air")[0],
   ].filter(Boolean) as Meta[];
   return { rows, hero };
@@ -141,11 +137,9 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
     return out;
   };
   try {
-    const [airing, newest, popular, upcoming] = await Promise.all([
+    const [airing, newest] = await Promise.all([
       fetchMany(jikanTopAiring, 3),
       fetchMany(jikanNewReleases, 3),
-      fetchMany(jikanTopPopular, 3),
-      fetchMany(jikanUpcoming, 3),
     ]);
     const out: HomeRow[] = [];
     if (airing.length >= 6) {
@@ -165,28 +159,6 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
         type: "series",
         name: "New Anime Releases",
         metas: cleanMetas(newest).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    if (popular.length >= 6) {
-      out.push({
-        key: "anime-popular",
-        type: "series",
-        name: "Popular Anime",
-        metas: cleanMetas(popular).slice(0, 60),
-        page: 3,
-        hasMore: false,
-        noDedup: true,
-      });
-    }
-    if (upcoming.length >= 6) {
-      out.push({
-        key: "anime-upcoming",
-        type: "series",
-        name: "Upcoming Anime",
-        metas: cleanMetas(upcoming).slice(0, 60),
         page: 3,
         hasMore: false,
         noDedup: true,

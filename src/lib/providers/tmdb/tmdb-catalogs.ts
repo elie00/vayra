@@ -39,6 +39,26 @@ async function tmdbInCinema(key: string, region: string, page = 1, diagnostics?:
   return (data?.results ?? []).map((m) => ({ ...movieMeta(m), inTheaters: true }));
 }
 
+/** Recent digital, physical, and broadcast film releases (excluding theatrical-only). */
+export async function tmdbRecentMovies(
+  key: string,
+  page = 1,
+  diagnostics?: RequestDiagnostics,
+): Promise<Meta[]> {
+  const day = 24 * 60 * 60 * 1000;
+  const fmt = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const data = await get<Page<RawMovie>>(key, "discover/movie", {
+    with_release_type: "4|5|6",
+    "release_date.gte": fmt(Date.now() - 120 * day),
+    "release_date.lte": fmt(Date.now()),
+    "with_runtime.gte": "60",
+    "vote_count.gte": "25",
+    sort_by: "popularity.desc",
+    page: String(page),
+  }, diagnostics);
+  return (data?.results ?? []).map(movieMeta);
+}
+
 export async function tmdbSeriesRow(
   key: string,
   endpoint: "popular" | "top_rated" | "airing_today" | "on_the_air",
