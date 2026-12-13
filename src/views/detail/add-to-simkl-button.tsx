@@ -164,13 +164,13 @@ export function AddToSimklButton({
             onClose={() => setMenuOpen(false)}
             width={256}
           >
-            <div className="overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge))] bg-surface/95 py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
+            <div className="flex flex-col gap-0.5 overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge))] bg-surface/95 p-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-2xl">
               {order.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => void setTo(s)}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-[13.5px] transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-[13.5px] transition-colors ${
                     s === status ? "bg-accent/14 font-semibold text-ink" : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
                   }`}
                 >
@@ -181,7 +181,7 @@ export function AddToSimklButton({
               {settings.simklEnableUserRatings && (
                 <>
                   <div className="my-1 h-px bg-edge-soft" />
-                  <div className="px-4 pb-1 pt-1.5">
+                  <div className="px-2.5 pb-1 pt-1.5">
                     <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                       {t("Your rating")}
                     </div>
@@ -193,7 +193,7 @@ export function AddToSimklButton({
               <button
                 type="button"
                 onClick={() => void remove()}
-                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger"
               >
                 <Trash2 size={14} />
                 {t("Remove from list")}

@@ -157,7 +157,7 @@ function StatusDropdown({
         />
       </button>
       <AnchoredMenu anchorRef={btnRef} open={open} onClose={() => setOpen(false)} width={168}>
-        <div className="overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 py-1 shadow-[0_18px_44px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+        <div className="flex flex-col gap-0.5 overflow-hidden rounded-xl border border-edge/70 bg-elevated/95 p-1 shadow-[0_18px_44px_-18px_rgba(0,0,0,0.8)] backdrop-blur-xl">
           {STATUS_ORDER.map((s) => (
             <button
               key={s}
@@ -166,7 +166,7 @@ function StatusDropdown({
                 onChange(s);
                 setOpen(false);
               }}
-              className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-[12.5px] transition-colors ${
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[12.5px] transition-colors ${
                 s === value ? "bg-accent/14 font-medium text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
               }`}
             >

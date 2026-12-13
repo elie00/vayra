@@ -424,23 +424,25 @@ function CategoryFab({
   return (
     <div data-filter-fab className="fixed bottom-16 end-5 z-40">
       {open && (
-        <div className="absolute bottom-full end-0 mb-2 max-h-[60vh] w-44 overflow-y-auto rounded-2xl border border-edge-soft/60 bg-canvas py-1.5 shadow-2xl">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                onChange(c);
-                setOpen(false);
-              }}
-              className={`block w-full px-4 py-2 text-start text-[13.5px] transition-colors ${
-                c.id === active.id
-                  ? "bg-accent/14 text-ink font-semibold"
-                  : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
-              }`}
-            >
-              {t(c.label)}
-            </button>
-          ))}
+        <div className="absolute bottom-full end-0 mb-2 w-44 overflow-hidden rounded-2xl border border-edge-soft/60 bg-canvas shadow-2xl">
+          <div className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => {
+                  onChange(c);
+                  setOpen(false);
+                }}
+                className={`block w-full rounded-xl px-3 py-2 text-start text-[13.5px] transition-colors ${
+                  c.id === active.id
+                    ? "bg-accent/14 text-ink font-semibold"
+                    : "text-ink-muted hover:bg-elevated/60 hover:text-ink"
+                }`}
+              >
+                {t(c.label)}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       <button

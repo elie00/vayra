@@ -247,7 +247,7 @@ export function RegionPicker({
               className="h-7 flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-subtle/60 outline-none"
             />
           </div>
-          <div role="listbox" aria-label={t("Region")} className="flex-1 overflow-y-auto py-1.5">
+          <div role="listbox" aria-label={t("Region")} className="flex flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
             {filtered.length === 0 ? (
               <div className="px-4 py-6 text-center text-[13px] text-ink-subtle">{t("No matches")}</div>
             ) : (
@@ -262,7 +262,7 @@ export function RegionPicker({
                       onChange(r.code);
                       setOpen(false);
                     }}
-                    className={`flex h-12 w-full items-center gap-3 px-3 text-start transition-colors ${
+                    className={`flex h-12 w-full items-center gap-3 rounded-xl px-2.5 text-start transition-colors ${
                       selected ? "bg-raised text-ink" : "text-ink-muted hover:bg-canvas/50 hover:text-ink"
                     }`}
                   >

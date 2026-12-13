@@ -44,9 +44,9 @@ export function AddToListMenu({
               {t("Add to list")}
             </span>
           </div>
-          <div className="max-h-[264px] overflow-y-auto py-1.5">
+          <div className="flex max-h-[264px] flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
             {lists.length === 0 && (
-              <p className="px-3.5 py-3 text-[12.5px] leading-snug text-ink-subtle">
+              <p className="px-2.5 py-3 text-[12.5px] leading-snug text-ink-subtle">
                 {t("No lists yet. Create your first one below.")}
               </p>
             )}
@@ -56,7 +56,7 @@ export function AddToListMenu({
                 <button
                   key={l.id}
                   onClick={() => toggle(l.id, l.name)}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+                  className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-raised hover:text-ink"
                 >
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${

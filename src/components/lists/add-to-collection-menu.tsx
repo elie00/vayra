@@ -140,16 +140,16 @@ export function AddToCollectionMenu({
             {t("Add to a group collection")}
           </span>
         </div>
-        <div className="max-h-[300px] overflow-y-auto py-1.5">
+        <div className="flex max-h-[300px] flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
           {rows === null && (
-            <p className="flex items-center gap-2 px-3.5 py-3 text-[12.5px] text-ink-subtle">
+            <p className="flex items-center gap-2 px-2.5 py-3 text-[12.5px] text-ink-subtle">
               <Loader2 size={14} className="animate-spin" />
               {t("Loading…")}
             </p>
           )}
-          {error && <p className="px-3.5 py-3 text-[12.5px] text-danger">{error}</p>}
+          {error && <p className="px-2.5 py-3 text-[12.5px] text-danger">{error}</p>}
           {rows !== null && !error && rows.length === 0 && (
-            <p className="px-3.5 py-3 text-[12.5px] leading-snug text-ink-subtle">
+            <p className="px-2.5 py-3 text-[12.5px] leading-snug text-ink-subtle">
               {t("No collection you can edit. Create one from a CIRA group in Settings.")}
             </p>
           )}
@@ -161,7 +161,7 @@ export function AddToCollectionMenu({
                 key={row.collection.id}
                 disabled={isPending || isAdded}
                 onClick={() => void add(row)}
-                className="flex w-full items-center gap-3 px-3.5 py-2.5 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-60"
+                className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-raised hover:text-ink disabled:opacity-60"
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${

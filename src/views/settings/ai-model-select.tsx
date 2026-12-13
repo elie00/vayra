@@ -56,47 +56,49 @@ export function AiModelSelect({
           />
         </button>
         {open && (
-          <div role="listbox" aria-label={t("Model")} className="absolute inset-x-0 top-[calc(100%+6px)] z-30 flex max-h-[320px] flex-col overflow-y-auto rounded-2xl border border-edge bg-canvas py-1.5 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-xl">
-            {models.map((m) => {
-              const sel = m.id === value;
-              return (
-                <button
-                  role="option"
-                  aria-selected={sel}
-                  key={m.id}
-                  onClick={() => {
-                    onChange(m.id);
-                    setOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 px-3.5 py-2 text-start transition-colors ${
-                    sel ? "bg-elevated" : "hover:bg-elevated/60"
-                  }`}
-                >
-                  <ProviderLogo provider={m.family ?? m.provider} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className={`truncate text-[13px] text-ink ${sel ? "font-semibold" : ""}`}>
-                      {m.label}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1">
-                      {m.recommended && (
-                        <span className="shrink-0 rounded-[5px] bg-accent/15 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-accent">
-                          {t("Recommended")}
+          <div className="absolute inset-x-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-2xl border border-edge bg-canvas shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+            <div role="listbox" aria-label={t("Model")} className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
+              {models.map((m) => {
+                const sel = m.id === value;
+                return (
+                  <button
+                    role="option"
+                    aria-selected={sel}
+                    key={m.id}
+                    onClick={() => {
+                      onChange(m.id);
+                      setOpen(false);
+                    }}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-start transition-colors ${
+                      sel ? "bg-elevated" : "hover:bg-elevated/60"
+                    }`}
+                  >
+                    <ProviderLogo provider={m.family ?? m.provider} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className={`truncate text-[13px] text-ink ${sel ? "font-semibold" : ""}`}>
+                        {m.label}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-1">
+                        {m.recommended && (
+                          <span className="shrink-0 rounded-[5px] bg-accent/15 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-accent">
+                            {t("Recommended")}
+                          </span>
+                        )}
+                        {m.free && (
+                          <span className="shrink-0 rounded-[5px] bg-accent/15 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-accent">
+                            {m.provider === "groq" ? t("Free tier") : t("Free")}
+                          </span>
+                        )}
+                        <span className="text-[10px] uppercase tracking-wider text-ink-subtle">
+                          {PROVIDER_NAME[m.family ?? m.provider]}
                         </span>
-                      )}
-                      {m.free && (
-                        <span className="shrink-0 rounded-[5px] bg-accent/15 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-accent">
-                          {m.provider === "groq" ? t("Free tier") : t("Free")}
-                        </span>
-                      )}
-                      <span className="text-[10px] uppercase tracking-wider text-ink-subtle">
-                        {PROVIDER_NAME[m.family ?? m.provider]}
                       </span>
                     </span>
-                  </span>
-                  {sel && <Check size={14} className="shrink-0 text-accent" />}
-                </button>
-              );
-            })}
+                    {sel && <Check size={14} className="shrink-0 text-accent" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

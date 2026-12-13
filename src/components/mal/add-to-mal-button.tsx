@@ -125,13 +125,13 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
         />
       </button>
       <AnchoredMenu anchorRef={btnRef} open={menuOpen} onClose={() => setMenuOpen(false)} width={224}>
-        <div className="overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 py-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+        <div className="flex flex-col gap-0.5 overflow-hidden rounded-2xl border border-edge/70 bg-elevated/95 p-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl">
           {STATUS_ORDER.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => void setTo(s)}
-              className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-[13.5px] transition-colors ${
+              className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-[13.5px] transition-colors ${
                 s === status ? "bg-accent/14 font-medium text-ink" : "text-ink-muted hover:bg-raised/60 hover:text-ink"
               }`}
             >
@@ -143,7 +143,7 @@ export function AddToMalButton({ harborId, title }: { harborId: string; title: s
           <button
             type="button"
             onClick={() => void remove()}
-            className="flex w-full items-center gap-2.5 px-4 py-2.5 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-[13.5px] text-ink-muted transition-colors hover:bg-danger/15 hover:text-danger"
           >
             <Trash2 size={14} />
             {t("Remove from list")}
