@@ -4,12 +4,13 @@ import { markMalWatching, syncMalProgress } from "@/lib/mal/sync";
 import { profileFromMeta } from "@/lib/discover/profile";
 import { trackEvent } from "@/lib/discover/store";
 import { isExternalPlaylistId } from "@/lib/iptv/vod";
-import { saveLocalCw } from "@/lib/local-cw";
+import { clearLocalCw, saveLocalCw } from "@/lib/local-cw";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { lumaStore } from "@/lib/luma";
-import { isManuallyWatched, recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
+import { recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
+import { isMovieWatchedLocal, setMovieWatchedLocal } from "@/lib/movie-watched";
 import { savePlayback } from "@/lib/playback-history";
-import { saveResumeMs } from "@/lib/resume";
+import { clearResume, saveResumeMs } from "@/lib/resume";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
@@ -19,7 +20,7 @@ import { CLOUD_OK } from "@/lib/stremio";
 const TICK_MS = 4000;
 const MIN_POSITION_SEC = 5;
 const TASTE_MIN_SEC = 90;
-const WATCHED_RATIO = 0.85;
+const FINISHED_RATIO = 0.9;
 const STUB_MAX_SEC = 150;
 
 const isAnimeId = (id: string) =>
@@ -37,8 +38,9 @@ export function useResumeAutosave(params: {
   snap: PlayerSnapshot;
   season: number | undefined;
   episode: number | undefined;
+  castActiveRef?: { current: boolean };
 }) {
-  const { src, snap, season, episode } = params;
+  const { src, snap, season, episode, castActiveRef } = params;
   const { settings } = useSettings();
   const lastSavedRef = useRef(0);
   const taughtRef = useRef<Set<string>>(new Set());
@@ -70,54 +72,72 @@ export function useResumeAutosave(params: {
     const pos = getPlaybackPosition() || lastGoodPosRef.current;
     if (pos < MIN_POSITION_SEC) return;
     const finished =
-      (sn.durationSec > 0 && pos / sn.durationSec >= WATCHED_RATIO) || sn.status === "ended";
-    lastSavedRef.current = pos * 1000;
-    saveResumeMs(id, pos * 1000, se, ep);
+      (sn.durationSec > 0 && pos / sn.durationSec >= FINISHED_RATIO) || sn.status === "ended";
+    const positionMs = Math.floor(pos * 1000);
+    const durationMs = Math.max(0, Math.floor(sn.durationSec * 1000));
+    lastSavedRef.current = positionMs;
+    if (finished) clearResume(id, se, ep);
+    else saveResumeMs(id, positionMs, se, ep);
+
     const lumaMeta = s.localLibraryEntryId
       ? { ...s.meta, id: `local:${s.localLibraryEntryId}` }
       : s.meta;
     lumaStore().recordProgress({
       meta: lumaMeta,
       episode: s.episode,
-      positionMs: Math.floor(pos * 1000),
-      durationMs: Math.max(0, Math.floor(sn.durationSec * 1000)),
+      positionMs,
+      durationMs,
+      finished,
     });
+    if (!s.episode && s.meta.type === "movie") {
+      if (finished) {
+        setMovieWatchedLocal(id, true);
+        clearLocalCw(id);
+      } else if (isMovieWatchedLocal(id)) {
+        setMovieWatchedLocal(id, false);
+      }
+    }
     if (isExternalPlaylistId(id)) return;
     if (s.streamRef) {
       savePlayback(id, { ...s.streamRef, url: s.url, title: s.meta.name }, se, ep);
     } else {
       savePlayback(id, { title: s.meta.name, parsedTitle: s.meta.name }, se, ep);
     }
+    const isSeriesLike = s.meta.type === "series" || s.meta.type === "anime" || isAnimeId(id);
     if (
-      (s.meta.type === "series" || s.meta.type === "anime" || isAnimeId(id)) &&
+      isSeriesLike &&
       typeof se === "number" &&
       typeof ep === "number" &&
-      finished &&
-      !isManuallyWatched(id, se, ep)
+      finished
     ) {
-      recordManualWatchedMeta(id, {
-        type: "series",
-        name: s.meta.name,
-        poster: s.meta.poster,
-        background: s.meta.background,
-      });
-      setManualWatched(id, se, ep, true);
+      const manualKey = `${id}|${se}|${ep}|manual`;
+      if (!taughtRef.current.has(manualKey)) {
+        taughtRef.current.add(manualKey);
+        recordManualWatchedMeta(id, {
+          type: "series",
+          name: s.meta.name,
+          poster: s.meta.poster,
+          background: s.meta.background,
+        });
+        setManualWatched(id, se, ep, true);
+      }
     }
     if (
-      (s.meta.type === "series" || s.meta.type === "movie") &&
+      (s.meta.type === "series" || s.meta.type === "anime" || s.meta.type === "movie") &&
       (!CLOUD_OK.test(id) || isLocalUrl(s.url))
     ) {
       saveLocalCw({
         id,
-        type: s.meta.type,
+        type: s.meta.type === "movie" ? "movie" : "series",
         name: s.meta.name,
         poster: s.meta.poster,
         background: s.meta.background,
         season: se,
         episode: ep,
         videoId: s.episode?.videoId,
-        positionMs: Math.floor(pos * 1000),
-        durationMs: Math.max(0, Math.floor(sn.durationSec * 1000)),
+        positionMs,
+        durationMs,
+        finished,
         t: Date.now(),
       });
     }
@@ -154,10 +174,13 @@ export function useResumeAutosave(params: {
   }, []);
 
   useEffect(() => {
-    if (snap.status !== "playing") return;
-    const id = window.setInterval(() => persistNow(false), TICK_MS);
+    if (snap.status !== "playing" && !castActiveRef) return;
+    const id = window.setInterval(() => {
+      if (latestRef.current.snap.status !== "playing" && !castActiveRef?.current) return;
+      persistNow(false);
+    }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [persistNow, snap.status]);
+  }, [persistNow, snap.status, castActiveRef]);
 
   useEffect(() => {
     if (

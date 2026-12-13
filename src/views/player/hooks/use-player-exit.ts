@@ -1,9 +1,9 @@
 import { useCallback, type RefObject } from "react";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import { clearPlayback, readPlayback, savePlayback, streamMatchesEntry } from "@/lib/playback-history";
-import type { PlayerBridge } from "@/lib/player/bridge";
+import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
-import { saveResumeMs } from "@/lib/resume";
+import { clearResume, saveResumeMs } from "@/lib/resume";
 import type { PartialSyncState } from "@/lib/together/provider";
 import { useView, type PlayerSrc, type PlayerStreamRef } from "@/lib/view";
 import { MAX_AUTORETRY_ATTEMPTS } from "../player-utils";
@@ -14,6 +14,7 @@ export function usePlayerExit(params: {
   src: PlayerSrc;
   season: number | undefined;
   episode: number | undefined;
+  snapRef?: RefObject<PlayerSnapshot>;
   bridgeRef: RefObject<PlayerBridge | null>;
   liveUrl: string;
   liveStreamRef: PlayerStreamRef | undefined;
@@ -34,6 +35,7 @@ export function usePlayerExit(params: {
     src,
     season,
     episode,
+    snapRef,
     bridgeRef,
     liveUrl,
     liveStreamRef,
@@ -55,7 +57,11 @@ export function usePlayerExit(params: {
     await captureExitSnapshot();
     const pos = getPlaybackPosition();
     if (Number.isFinite(pos) && pos > 0) {
-      saveResumeMs(src.meta.id, pos * 1000, season, episode);
+      const sn = snapRef?.current;
+      const finished =
+        sn?.status === "ended" || (sn != null && sn.durationSec > 0 && pos / sn.durationSec >= 0.9);
+      if (finished) clearResume(src.meta.id, season, episode);
+      else saveResumeMs(src.meta.id, pos * 1000, season, episode);
       if (liveStreamRef && pos >= REMEMBER_MIN_SEC) {
         savePlayback(
           src.meta.id,
@@ -80,7 +86,7 @@ export function usePlayerExit(params: {
       clearInvite();
     }
     exitPlayback();
-  }, [captureExitSnapshot, exitPlayback, src.meta.id, src.meta.name, season, episode, inRoom, isHost, notifyHostLeaving, clearInvite, publishState, exitPip, liveStreamRef, liveUrl, src.url, stopCast, castActiveRef]);
+  }, [captureExitSnapshot, exitPlayback, src.meta.id, src.meta.name, season, episode, snapRef, inRoom, isHost, notifyHostLeaving, clearInvite, publishState, exitPip, liveStreamRef, liveUrl, src.url, stopCast, castActiveRef]);
 
   const onStubEject = useCallback(() => {
     const nextAttempt = (src.attempt ?? 0) + 1;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { listLocalCw, subscribeLocalCw } from "@/lib/local-cw";
+import { subscribeMovieWatched } from "@/lib/movie-watched";
 import {
   cwSortKey,
   episodeFromVideoId,
@@ -34,7 +35,8 @@ function localToLibraryItem(e: ReturnType<typeof listLocalCw>[number]): LibraryI
       season: e.season,
       episode: e.episode,
       video_id: e.videoId,
-      flaggedWatched: e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9 ? 1 : 0,
+      flaggedWatched:
+        e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9) ? 1 : 0,
       lastWatched: new Date(e.t).toISOString(),
     },
     removed: false,
@@ -97,6 +99,7 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
   }, [authKey]);
 
   useEffect(() => subscribeLocalCw(() => setLocalVersion((v) => v + 1)), []);
+  useEffect(() => subscribeMovieWatched(() => setLocalVersion((v) => v + 1)), []);
 
   return useMemo(() => {
     void localVersion;

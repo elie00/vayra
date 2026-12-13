@@ -326,8 +326,12 @@ async function writeLibraryItem(
   const durationShrunk =
     !src.episode && priorDuration > 0 && durationMs > 0 && durationMs < priorDuration * 0.7;
   const playedReal = snap.status !== "error" && !durationShrunk;
-  const nowFlagged = durationMs > 0 && watchedRatio > 0.7 && playedReal;
-  const creditsReset = isTerminal && watchedRatio > CREDITS_RATIO && !src.episode && playedReal;
+  const nowFlagged = playedReal && ((durationMs > 0 && watchedRatio > 0.7) || snap.status === "ended");
+  const creditsReset =
+    isTerminal &&
+    ((durationMs > 0 && watchedRatio >= CREDITS_RATIO) || snap.status === "ended") &&
+    !src.episode &&
+    playedReal;
 
   const state: StremioLibraryItemState = {
     lastWatched: now,

@@ -154,6 +154,31 @@ describe("LUMA local store", () => {
     expect(store.getSnapshot().document.resumes).toHaveLength(0);
   });
 
+  it("drops finished entries explicitly, replaces earlier episodes of the same series, and clears by metaId", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-13T10:00:00Z"));
+    const store = new LumaStore("alice");
+    const show: Meta = { id: "tt0944947", type: "series", name: "Game of Thrones" };
+
+    store.recordProgress({ meta: movie, positionMs: 120_000, durationMs: 360_000 });
+    expect(store.getSnapshot().document.resumes).toHaveLength(1);
+    store.recordProgress({ meta: movie, positionMs: 200_000, durationMs: 360_000, finished: true });
+    expect(store.getSnapshot().document.resumes).toHaveLength(0);
+
+    store.recordProgress({ meta: show, episode: { season: 1, episode: 1 }, positionMs: 120_000, durationMs: 1_800_000 });
+    store.recordProgress({ meta: show, episode: { season: 1, episode: 2 }, positionMs: 300_000, durationMs: 1_800_000 });
+    expect(store.getSnapshot().document.resumes).toHaveLength(1);
+    expect(store.getSnapshot().document.resumes[0].ref.episode?.episode).toBe(2);
+
+    store.recordProgress({ meta: show, episode: { season: 1, episode: 2 }, positionMs: 1_700_000, durationMs: 1_800_000, finished: true });
+    expect(store.getSnapshot().document.resumes).toHaveLength(0);
+
+    store.recordProgress({ meta: movie, positionMs: 120_000, durationMs: 360_000 });
+    expect(store.getSnapshot().document.resumes).toHaveLength(1);
+    store.clearResumeForMeta(movie.id);
+    expect(store.getSnapshot().document.resumes).toHaveLength(0);
+  });
+
   it("persists the latest progress on a fixed throttle instead of an endless debounce", () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000);

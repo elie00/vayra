@@ -169,6 +169,7 @@ export function Shows({ active = true }: { active?: boolean }) {
 
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const resurfaceLibrary = useMemo(() => {
+    void manualWatchedVer;
     const manual = manualWatchedLibraryItems().filter((i) => !isAnimeCwItem(i));
     if (manual.length === 0) return items;
     const cwMemberIds = new Set(items.filter(isCwMember).map((i) => i._id));
@@ -176,7 +177,7 @@ export function Shows({ active = true }: { active?: boolean }) {
     if (usable.length === 0) return items;
     const overrideIds = new Set(usable.map((i) => i._id));
     return [...items.filter((i) => !overrideIds.has(i._id)), ...usable];
-  }, [items]);
+  }, [items, manualWatchedVer]);
   const cwItems = useCwAdvance(
     continueWatching,
     settings.tmdbKey,

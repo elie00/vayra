@@ -342,6 +342,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const resurfaceLibrary = useMemo(() => {
+    void manualWatchedVer;
     const manual = manualWatchedLibraryItems().filter(isAnimeCwItem);
     if (manual.length === 0) return libItems;
     const cwMemberIds = new Set(libItems.filter(isCwMember).map((i) => i._id));
@@ -349,7 +350,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     if (usable.length === 0) return libItems;
     const overrideIds = new Set(usable.map((i) => i._id));
     return [...libItems.filter((i) => !overrideIds.has(i._id)), ...usable];
-  }, [libItems]);
+  }, [libItems, manualWatchedVer]);
   useEffect(() => {
     if (!simklConnected) {
       setSimklWatchedMap(new Map());

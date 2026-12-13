@@ -13,3 +13,20 @@ it("merges connected and local history without confusing films and series", () =
   expect(unifiedResumes([local], [item])[0].kind).toBe("connected");
   expect(unifiedResumes([local], [{ ...item, type: "movie" }])).toHaveLength(2);
 });
+it("prefers an upNext connected proposal over a stale local entry on timestamp ties", () => {
+  const at = 1_700_000_000_000;
+  const localTied: LumaResumeEntry = { ...local, updatedAt: at };
+  const upNextItem = {
+    _id: "tt1",
+    name: "Dark Matter",
+    type: "series",
+    removed: false,
+    temp: false,
+    upNext: true,
+    _ctime: "",
+    _mtime: new Date(at).toISOString(),
+  };
+  const merged = unifiedResumes([localTied], [upNextItem]);
+  expect(merged).toHaveLength(1);
+  expect(merged[0].kind).toBe("connected");
+});

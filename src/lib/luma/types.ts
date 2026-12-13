@@ -4,7 +4,7 @@ import type { PlayEpisode } from "@/lib/view";
 export const LUMA_SCHEMA_VERSION = 1 as const;
 export const LUMA_QUEUE_LIMIT = 50;
 export const LUMA_RESUME_LIMIT = 60;
-export const LUMA_FINISHED_RATIO = 0.92;
+export const LUMA_FINISHED_RATIO = 0.9;
 export const LUMA_RESUME_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 
 export type LumaMediaType = "movie" | "series";
@@ -109,10 +109,15 @@ export type LumaProgressInput = LumaMediaInput & {
   positionMs: number;
   durationMs: number;
   updatedAt?: number;
+  finished?: boolean;
 };
 
+export function lumaTitleKey(ref: LumaMediaRef): string {
+  return ref.kind === "catalog" ? `catalog:${ref.metaId}` : `local:${ref.entryId}`;
+}
+
 export function lumaRefKey(ref: LumaMediaRef): string {
-  const base = ref.kind === "catalog" ? `catalog:${ref.metaId}` : `local:${ref.entryId}`;
+  const base = lumaTitleKey(ref);
   return ref.episode ? `${base}:${ref.episode.season}:${ref.episode.episode}` : base;
 }
 

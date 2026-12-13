@@ -1,5 +1,6 @@
 import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { registerEvictable } from "@/lib/maintenance";
+import { isMovieWatchedLocal } from "@/lib/movie-watched";
 import { readResumeEntry } from "@/lib/resume";
 import { isDetectedAnime } from "./anime-detect";
 
@@ -114,15 +115,26 @@ export function cwSortKey(i: LibraryItem): number {
 
 export function isCwMember(i: LibraryItem): boolean {
   if (i.removed && !i.temp) return false;
+  if (i.type === "movie" && isMovieWatchedLocal(i._id)) return false;
   if (!i.state) {
     const local = resumeForItem(i)?.ms ?? 0;
     return local > 0;
   }
-  if (i.state.timeOffset > 0) return true;
+  const duration = i.state.duration ?? 0;
+  const offset = i.state.timeOffset ?? 0;
+  if (i.type === "movie") {
+    if (duration > 0 && offset / duration >= CW_FINISHED_RATIO) return false;
+    if (offset > 0) return true;
+    if ((i.state.flaggedWatched ?? 0) > 0) return false;
+    const local = resumeForItem(i)?.ms ?? 0;
+    if (local <= 0) return false;
+    if (duration > 0 && local / duration >= CW_FINISHED_RATIO) return false;
+    return true;
+  }
+  if (offset > 0) return true;
   if ((i.state.flaggedWatched ?? 0) > 0) return false;
   const local = resumeForItem(i)?.ms ?? 0;
   if (local <= 0) return false;
-  const duration = i.state.duration ?? 0;
   if (duration > 0 && local / duration >= CW_FINISHED_RATIO) return false;
   return true;
 }

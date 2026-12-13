@@ -7,6 +7,7 @@ import {
   LUMA_RESUME_LIMIT,
   LUMA_RESUME_RETENTION_MS,
   lumaRefKey,
+  lumaTitleKey,
   type LumaAuthority,
   type LumaDocumentV1,
   type LumaError,
@@ -221,11 +222,14 @@ export class LumaStore {
     const mapped = lumaInput(input.meta, input.episode);
     if (!mapped) return error("invalid-media", "Cette source n’est pas éligible à la reprise LUMA.");
     const now = input.updatedAt ?? Date.now();
-    const key = lumaRefKey(mapped.ref);
+    const titleKey = lumaTitleKey(mapped.ref);
     const positionMs = Math.max(0, input.positionMs);
     const durationMs = Math.max(0, input.durationMs);
-    let resumes = document.resumes.filter((entry) => lumaRefKey(entry.ref) !== key && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS);
-    if (durationMs >= 150_000 && positionMs / durationMs < LUMA_FINISHED_RATIO && positionMs >= 10_000) {
+    let resumes = document.resumes.filter(
+      (entry) => lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS,
+    );
+    const ratioFinished = durationMs > 0 && positionMs / durationMs >= LUMA_FINISHED_RATIO;
+    if (!input.finished && !ratioFinished && durationMs >= 150_000 && positionMs >= 10_000) {
       resumes.unshift({ id: rid(), ...mapped, positionMs, durationMs, updatedAt: now });
     }
     resumes = resumes.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, LUMA_RESUME_LIMIT);
@@ -292,6 +296,19 @@ export class LumaStore {
     if (blocked) return blocked;
     const document = this.snapshot.document;
     this.commit({ ...document, resumes: document.resumes.filter((entry) => entry.id !== id) });
+    return { ok: true, value: undefined };
+  }
+
+  clearResumeForMeta(metaId: string): LumaResult<undefined> {
+    const blocked = this.blocked();
+    if (blocked) return blocked;
+    const document = this.snapshot.document;
+    const resumes = document.resumes.filter((entry) => {
+      if (entry.ref.kind === "catalog") return entry.ref.metaId !== metaId;
+      return `local:${entry.ref.entryId}` !== metaId && entry.ref.entryId !== metaId;
+    });
+    if (resumes.length === document.resumes.length) return { ok: true, value: undefined };
+    this.commit({ ...document, resumes });
     return { ok: true, value: undefined };
   }
 

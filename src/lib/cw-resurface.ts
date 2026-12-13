@@ -1,4 +1,4 @@
-import { fetchAdjacentEpisodes } from "@/lib/series-episodes";
+import { fetchEpisodeList, nextUnwatchedAfter } from "@/lib/series-episodes";
 import type { Meta } from "@/lib/cinemeta";
 import {
   episodeFromVideoId,
@@ -8,6 +8,7 @@ import {
   type LibraryItem,
 } from "@/lib/stremio";
 import { isCwDismissed } from "@/lib/cw-dismiss";
+import type { PlayEpisode } from "@/lib/view";
 
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
 
@@ -19,9 +20,24 @@ export function isNextAired(isAnime: boolean, airDate: string | undefined): bool
   return !airDate || !Number.isFinite(t) || t <= Date.now();
 }
 
-function resurfaceAired(airDate: string | undefined): boolean {
-  const t = airDate ? Date.parse(airDate) : NaN;
-  return Number.isFinite(t) && t <= Date.now();
+export function nextEpAired(list: PlayEpisode[], nextEp: PlayEpisode, isAnime: boolean): boolean {
+  if (isNextAired(isAnime, nextEp.airDate)) return true;
+  if (!isAnime || nextEp.airDate) return false;
+  const now = Date.now();
+  let boundary = -1;
+  let anyDated = false;
+  for (let k = 0; k < list.length; k++) {
+    const raw = list[k].airDate;
+    const t = raw ? Date.parse(raw) : NaN;
+    if (Number.isFinite(t)) {
+      anyDated = true;
+      if (t <= now) boundary = k;
+    }
+  }
+  if (!anyDated) return true;
+  if (boundary < 0) return false;
+  const idx = list.findIndex((e) => e.season === nextEp.season && e.episode === nextEp.episode);
+  return idx >= 0 && idx <= boundary;
 }
 
 function currentEpisode(i: LibraryItem): { season: number; episode: number } | null {
@@ -39,7 +55,7 @@ function currentEpisode(i: LibraryItem): { season: number; episode: number } | n
 const RESURFACE_TTL = 6 * 3600 * 1000;
 const RECENT_MS = 45 * 864e5;
 
-type CacheVal = { next: { season: number; episode: number } | null; t: number };
+type CacheVal = { next: PlayEpisode | null; t: number };
 const cache = new Map<string, CacheVal>();
 
 export function clearResurfaceCache(): void {
@@ -56,28 +72,28 @@ export async function resurfaceCandidates(
   inCw: Set<string>,
   opts: { tmdbKey: string; animeMode: AnimeMode },
   watchedFor?: WatchedFor,
-): Promise<Map<string, { season: number; episode: number }>> {
+): Promise<Map<string, PlayEpisode>> {
   const now = Date.now();
-  const out = new Map<string, { season: number; episode: number }>();
+  const out = new Map<string, PlayEpisode>();
   const candidates = library.filter((i) => {
-    if (i.type !== "series" && !ANIME_ID.test(i._id)) return false;
+    if (i.type !== "series" && i.type !== "anime" && !ANIME_ID.test(i._id)) return false;
     if (!i.state || (i.removed && !i.temp)) return false;
     if (inCw.has(i._id) || isCwMember(i) || isCwDismissed(i)) return false;
     const anime = isAnimeCwItem(i);
     if (opts.animeMode === "exclude" && anime) return false;
     if (opts.animeMode === "only" && !anime) return false;
-    const lw = Date.parse(i.state.lastWatched ?? "");
+    const lw = Date.parse(i.state.lastWatched ?? i._mtime ?? "");
     if (!Number.isFinite(lw) || now - lw > RECENT_MS) return false;
     const cur = currentEpisode(i);
     if (cur == null) return false;
     if ((i.state.flaggedWatched ?? 0) > 0) return true;
-    return anime && !!watchedFor && watchedFor(i, cur)(cur.season, cur.episode);
+    return !!watchedFor && watchedFor(i, cur)(cur.season, cur.episode);
   });
   for (const i of candidates) {
     const cur = currentEpisode(i)!;
     const key = `${i._id}:${cur.season}:${cur.episode}`;
     const cached = cache.get(key);
-    let nx: { season: number; episode: number } | null;
+    let nx: PlayEpisode | null;
     if (cached && now - cached.t < RESURFACE_TTL) {
       nx = cached.next;
     } else {
@@ -88,12 +104,15 @@ export async function resurfaceCandidates(
         poster: i.poster,
         background: i.background,
       };
-      nx = await fetchAdjacentEpisodes(meta, cur, { tmdbKey: opts.tmdbKey })
-        .then((adj) =>
-          adj.next && resurfaceAired(adj.next.airDate)
-            ? { season: adj.next.season, episode: adj.next.episode }
-            : null,
-        )
+      const isAnime = isAnimeCwItem(i) || ANIME_ID.test(i._id);
+      const isWatched = watchedFor
+        ? watchedFor(i, cur)
+        : (s: number, e: number) => s === cur.season && e === cur.episode;
+      nx = await fetchEpisodeList(meta, { tmdbKey: opts.tmdbKey })
+        .then((list) => {
+          const candidate = nextUnwatchedAfter(list, cur, isWatched);
+          return candidate && nextEpAired(list, candidate, isAnime) ? candidate : null;
+        })
         .catch(() => null);
       cache.set(key, { next: nx, t: now });
     }

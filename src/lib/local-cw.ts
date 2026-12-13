@@ -1,6 +1,6 @@
 const KEY = "harbor.localcw.v1";
 const MAX = 60;
-const FINISHED_RATIO = 0.92;
+const FINISHED_RATIO = 0.9;
 
 export type LocalCwEntry = {
   id: string;
@@ -13,6 +13,7 @@ export type LocalCwEntry = {
   videoId?: string;
   positionMs: number;
   durationMs: number;
+  finished?: boolean;
   t: number;
 };
 
@@ -47,12 +48,21 @@ function writeAll(all: Record<string, LocalCwEntry>): void {
 export function saveLocalCw(entry: LocalCwEntry): void {
   if (!entry.id || (entry.type !== "movie" && entry.type !== "series")) return;
   const all = { ...readAll() };
-  const finished = entry.durationMs > 0 && entry.positionMs / entry.durationMs >= FINISHED_RATIO;
+  const finished =
+    entry.finished === true ||
+    (entry.durationMs > 0 && entry.positionMs / entry.durationMs >= FINISHED_RATIO);
   if (finished && entry.type === "movie") {
     if (!(entry.id in all)) return;
     delete all[entry.id];
   } else {
-    all[entry.id] = entry;
+    const stored: LocalCwEntry = finished
+      ? {
+          ...entry,
+          finished: true,
+          positionMs: entry.durationMs > 0 ? Math.max(entry.positionMs, entry.durationMs) : entry.positionMs,
+        }
+      : entry;
+    all[entry.id] = stored;
     const ids = Object.keys(all);
     if (ids.length > MAX) {
       ids.sort((a, b) => all[a].t - all[b].t);

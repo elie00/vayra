@@ -1,10 +1,13 @@
 import { sendLibraryEvent } from "@/lib/addon-events";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
-import { savePlayback } from "@/lib/playback-history";
 import { pushWatched } from "@/lib/trakt/history";
 import { addToHistory as simklAddToHistory } from "@/lib/simkl/history";
 import { setMovieWatchedLocal } from "@/lib/movie-watched";
 import { recordManualWatchedMeta, setManualWatchedMany } from "@/lib/manual-watched";
+import { clearLocalCw } from "@/lib/local-cw";
+import { lumaStore } from "@/lib/luma";
+import { savePlayback } from "@/lib/playback-history";
+import { clearResume } from "@/lib/resume";
 import { setWatchedFlag } from "@/lib/watched-flag";
 import { readActiveStremioAuthKey } from "@/lib/auth";
 import { cloudWriteId } from "@/lib/stremio";
@@ -16,6 +19,9 @@ export async function markMovieWatched(
   tmdbId?: string | number | null,
 ): Promise<void> {
   setMovieWatchedLocal(meta.id, true);
+  clearLocalCw(meta.id);
+  clearResume(meta.id);
+  lumaStore().clearResumeForMeta(meta.id);
   savePlayback(meta.id, { title: meta.name, parsedTitle: meta.name });
   const imdb = imdbId ?? (meta.id.startsWith("tt") ? meta.id : undefined);
   const tmdb = typeof tmdbId === "string" ? Number(tmdbId) || undefined : tmdbId ?? undefined;
@@ -66,6 +72,9 @@ export async function markMetaWatched(
     background: meta.background,
     markedAt: new Date().toISOString(),
   });
+  clearLocalCw(meta.id);
+  clearResume(meta.id);
+  lumaStore().clearResumeForMeta(meta.id);
   const eps = await releasedEpisodes(meta);
   if (eps.length > 0) setManualWatchedMany(meta.id, eps, true);
   const isAnime = /^(kitsu|mal|anilist|anidb):/.test(meta.id);

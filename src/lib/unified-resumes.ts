@@ -10,7 +10,12 @@ export function unifiedResumes(local: LumaResumeEntry[], connected: LibraryItem[
     ...local.map((entry): UnifiedResume => ({ kind: "local", entry, at: entry.updatedAt })),
     ...connected.map((item): UnifiedResume => ({ kind: "connected", item, at: Date.parse(item.state?.lastWatched ?? item._mtime) || 0 })),
   ];
-  candidates.sort((a, b) => b.at - a.at || (a.kind === "local" ? -1 : 1));
+  candidates.sort((a, b) => {
+    if (b.at !== a.at) return b.at - a.at;
+    if (a.kind === "connected" && a.item.upNext && b.kind !== "connected") return -1;
+    if (b.kind === "connected" && b.item.upNext && a.kind !== "connected") return 1;
+    return a.kind === "local" ? -1 : 1;
+  });
   const ids = new Set<string>();
   const names = new Set<string>();
   return candidates.filter((candidate) => {

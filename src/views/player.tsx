@@ -447,6 +447,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     src,
     season,
     episode,
+    snapRef,
     bridgeRef,
     liveUrl,
     liveStreamRef,

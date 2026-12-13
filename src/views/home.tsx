@@ -32,6 +32,7 @@ import { dismissCw, isCwDismissed, restoreDismissedCw, useCwDismissVersion } fro
 import { emitAppFeedback } from "@/lib/app-feedback";
 import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
+import { movieWatchedVersion, subscribeMovieWatched } from "@/lib/movie-watched";
 import { repairLibraryNames } from "@/lib/stremio-repair";
 import {
   cwSortKey,
@@ -511,6 +512,7 @@ export function Home({ active = true }: { active?: boolean }) {
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
+  const movieWatchedVer = useSyncExternalStore(subscribeMovieWatched, movieWatchedVersion);
   const animeDetectVer = useDetectedAnimeVersion();
   const stremioWatchedIds = useMemo(() => {
     const s = new Set<string>();
@@ -520,6 +522,7 @@ export function Home({ active = true }: { active?: boolean }) {
   const continueWatching = useMemo(() => {
     void localCwVer;
     void cwVersion;
+    void movieWatchedVer;
     void animeDetectVer;
     const localCwItems: LibraryItem[] = listLocalCw().map((e) => ({
       _id: e.id,
@@ -535,7 +538,8 @@ export function Home({ active = true }: { active?: boolean }) {
         video_id:
           e.videoId ??
           (e.season != null && e.episode != null ? `${e.id}:${e.season}:${e.episode}` : undefined),
-        flaggedWatched: e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9 ? 1 : 0,
+        flaggedWatched:
+          e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9) ? 1 : 0,
         lastWatched: new Date(e.t).toISOString(),
       },
       removed: false,
@@ -571,8 +575,9 @@ export function Home({ active = true }: { active?: boolean }) {
       if (out.length >= 15) break;
     }
     return out;
-  }, [items, simklCw, localCwVer, cwVersion, settings.animeOnlyInAnimeRoom, animeDetectVer]);
+  }, [items, simklCw, localCwVer, cwVersion, movieWatchedVer, settings.animeOnlyInAnimeRoom, animeDetectVer]);
   const resurfaceLibrary = useMemo(() => {
+    void manualWatchedVer;
     const manual = manualWatchedLibraryItems();
     if (manual.length === 0) return items;
     const cwMemberIds = new Set(items.filter(isCwMember).map((i) => i._id));
@@ -580,7 +585,7 @@ export function Home({ active = true }: { active?: boolean }) {
     if (usable.length === 0) return items;
     const overrideIds = new Set(usable.map((i) => i._id));
     return [...items.filter((i) => !overrideIds.has(i._id)), ...usable];
-  }, [items]);
+  }, [items, manualWatchedVer]);
   useEffect(() => {
     if (!anilistConnected) {
       setAnilistWatchedMap((prev) => (prev.size ? new Map() : prev));
