@@ -179,15 +179,32 @@ describe("StremioLayout redesigned picker", () => {
     const { host, onPlay } = renderLayout([best4k, second1080, third720, orionErr, peario]);
     const text = host.textContent ?? "";
 
-    // 1. Best choice card at top
+    // 1. Best choice (Cinema) card at top + human-readable speed badge
     const bestSection = host.querySelector('section[aria-label="Best choice"]');
     expect(bestSection).not.toBeNull();
+    expect(bestSection?.textContent).toContain("Cinema");
     expect(bestSection?.textContent).toContain("4K");
     expect(bestSection?.textContent).toContain("DV");
     expect(bestSection?.textContent).toContain("Atmos");
-    expect(bestSection?.textContent).toContain("142");
+    expect(bestSection?.textContent).toContain("Fast speed");
 
-    // 2. Quality-grouped compact rows below (1080p + 720p)
+    // 1b. Secondary Smart picks (Smooth & fast + Compact)
+    const smartSection = host.querySelector('section[aria-label="Smart picks"]');
+    expect(smartSection).not.toBeNull();
+    expect(smartSection?.textContent).toContain("Smooth & fast");
+    expect(smartSection?.textContent).toContain("Steady speed");
+    expect(smartSection?.textContent).toContain("Compact");
+
+    // 2. Full quality-grouped list starts collapsed behind All sources (2)
+    expect(host.querySelector('section[aria-label="1080p"]')).toBeNull();
+    const allSourcesBtn = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("All sources (2)"),
+    );
+    expect(allSourcesBtn).toBeDefined();
+    act(() => {
+      allSourcesBtn?.click();
+    });
+
     const section1080 = host.querySelector('section[aria-label="1080p"]');
     const section720 = host.querySelector('section[aria-label="720p"]');
     expect(section1080).not.toBeNull();
@@ -273,6 +290,13 @@ describe("StremioLayout redesigned picker", () => {
     );
 
     const { host } = renderLayout([best, duplicateBestLowerScore, ...extra4k]);
+    const allSourcesBtn = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("All sources (7)"),
+    );
+    expect(allSourcesBtn).toBeDefined();
+    act(() => {
+      allSourcesBtn?.click();
+    });
     const section4k = host.querySelector('section[aria-label="4K"]');
     expect(section4k).not.toBeNull();
     // 7 distinct 4K alternatives (duplicate dropped): 5 shown initially behind Show 2 more sources.
@@ -287,5 +311,29 @@ describe("StremioLayout redesigned picker", () => {
       toggleBtn?.click();
     });
     expect(section4k?.textContent).toContain("Show less");
+  });
+
+  it("shows backup mirror count inside Track inspector when clones collapse", async () => {
+    const torrentio = makeStream({
+      addonName: "Torrentio",
+      infoHash: "dddddddddddddddddddddddddddddddddddddddd",
+      title: "Dune.2024.2160p.WEB-DL.x265-FLUX.mkv",
+      resolution: "4K",
+      score: 240,
+    });
+    const cometClone = makeStream({
+      addonName: "Comet",
+      infoHash: "dddddddddddddddddddddddddddddddddddddddd",
+      title: "Dune.2024.2160p.WEB-DL.x265-FLUX.mkv",
+      resolution: "4K",
+      score: 180,
+    });
+    const { host } = renderLayout([torrentio, cometClone]);
+    expect(host.textContent).not.toContain("All sources");
+    const inspectBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Inspect tracks"]');
+    await act(async () => {
+      inspectBtn?.click();
+    });
+    expect(host.textContent).toContain("1 backup mirrors available");
   });
 });

@@ -780,6 +780,16 @@ const misc: Record<string, string> = {
   "Comedy": "كوميديا",
   "Animation": "أنميشن",
   "Music": "موسيقى",
+  "Cinema": "سينما",
+  "Smooth & fast": "سلس وسريع",
+  "French audio": "صوت فرنسي",
+  "Smart picks": "اختيارات ذكية",
+  "Fast speed": "سريع",
+  "Steady speed": "مستقر",
+  "Slow speed": "بطيء",
+  "All sources ({n})": "جميع المصادر ({n})",
+  "Hide all sources": "إخفاء جميع المصادر",
+  "{n} backup mirrors available": "{n} مرايا احتياطية متاحة",
 };
 
 export default misc;

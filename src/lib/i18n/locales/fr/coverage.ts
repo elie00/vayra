@@ -1798,6 +1798,14 @@ const coverage: Record<string, string> = {
   "Open your private playback queue and local continuity panel.": "Ouvrir votre file de lecture privée et le panneau de continuité locale.",
   "Imported Kodi skin palette": "Palette importée d’un skin Kodi",
   "Imported Spicetify scheme": "Schéma Spicetify importé",
+  "Smooth & fast": "Fluide & rapide",
+  "French audio": "Version française",
+  "Smart picks": "Choix intelligents",
+  "Fast speed": "Rapide",
+  "Steady speed": "Fluide",
+  "Slow speed": "Lent",
+  "All sources ({n})": "Toutes les sources ({n})",
+  "{n} backup mirrors available": "{n} sources miroirs de secours",
 };
 
 export default coverage;

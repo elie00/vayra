@@ -27,6 +27,7 @@ import { explainScore } from "@/lib/streams/score-reasons";
 import type { ScoredStream } from "@/lib/streams/types";
 import { EditionChip } from "./edition-chip";
 import { isRoughSource } from "./picker-utils";
+import { deriveSpeedTier } from "./smart-picks";
 import { ScoreBreakdown } from "./stream-badges-line";
 import {
   extractReleaseMeta,
@@ -72,6 +73,8 @@ export function CinemaSourceRow({
   debrids = [],
   episodeHint,
   currentUrlOverride,
+  intentLabel,
+  backups,
   onPick,
 }: {
   stream: ScoredStream;
@@ -84,6 +87,8 @@ export function CinemaSourceRow({
   debrids?: DebridStore[];
   episodeHint?: { season?: number | null; episode?: number | null; absolute?: number | null };
   currentUrlOverride?: string;
+  intentLabel?: string;
+  backups?: ScoredStream[];
   onPick: () => void;
 }) {
   const t = useT();
@@ -96,6 +101,44 @@ export function CinemaSourceRow({
   });
 
   const meta = extractReleaseMeta(stream);
+  const speedTier = deriveSpeedTier(meta);
+  const speedBadge = (() => {
+    const title = meta.seeders != null ? t("{n} seeders", { n: meta.seeders }) : undefined;
+    if (speedTier === "instant") {
+      return (
+        <span
+          title={title}
+          className={
+            featured
+              ? "inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 font-semibold text-success ring-1 ring-success/25"
+              : "inline-flex items-center gap-1.5 text-success"
+          }
+        >
+          {featured ? (
+            <Zap size={10} fill="currentColor" strokeWidth={0} aria-hidden />
+          ) : (
+            <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+          )}
+          <span>{t("Instant")}</span>
+        </span>
+      );
+    }
+    if (speedTier === "fast" || speedTier === "steady" || speedTier === "slow") {
+      const label =
+        speedTier === "fast"
+          ? t("Fast speed")
+          : speedTier === "steady"
+            ? t("Steady speed")
+            : t("Slow speed");
+      return (
+        <span title={title} className="inline-flex items-center gap-1.5 text-ink-muted">
+          <span className={`h-1.5 w-1.5 rounded-full ${seederDotClass(meta)}`} aria-hidden />
+          <span>{label}</span>
+        </span>
+      );
+    }
+    return <span className="text-ink-subtle">{t("Direct")}</span>;
+  })();
   const tracks = extractTrackSummary(
     stream,
     settings.preferredLanguages,
@@ -217,6 +260,16 @@ export function CinemaSourceRow({
         <p className="text-[11px] text-ink-subtle">{meta.sourceLabel}</p>
       )}
 
+      {meta.seeders != null && (
+        <p className="text-[11px] text-ink-muted">{t("{n} seeders", { n: meta.seeders })}</p>
+      )}
+
+      {backups && backups.length > 0 && (
+        <p className="text-[11px] text-ink-muted">
+          {t("{n} backup mirrors available", { n: backups.length })}
+        </p>
+      )}
+
       {meta.releaseName && (
         <p className="break-all font-mono text-[10.5px] leading-relaxed text-ink-subtle">
           {meta.releaseName}
@@ -255,6 +308,11 @@ export function CinemaSourceRow({
                 {t("Best choice")}
               </span>
             )}
+            {intentLabel && (
+              <span className="inline-flex items-center rounded-full bg-canvas/55 px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted ring-1 ring-edge-soft/65">
+                {intentLabel}
+              </span>
+            )}
             <HostMatchChip match={match} />
             <EditionChip stream={stream} />
             {isRoughSource(stream) && (
@@ -266,26 +324,7 @@ export function CinemaSourceRow({
           </div>
 
           <div className="flex shrink-0 items-center text-[11px] font-medium tabular-nums">
-            {meta.isCached ? (
-              <span
-                title={meta.seeders != null ? t("{n} seeders", { n: meta.seeders }) : undefined}
-                className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2 py-0.5 font-semibold text-success ring-1 ring-success/25"
-              >
-                <Zap size={10} fill="currentColor" strokeWidth={0} aria-hidden />
-                {t("Instant")}
-                {meta.seeders != null ? ` · ${meta.seeders}` : ""}
-              </span>
-            ) : meta.seeders != null ? (
-              <span
-                title={t("{n} seeders", { n: meta.seeders })}
-                className="inline-flex items-center gap-1.5 text-ink-muted"
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${seederDotClass(meta)}`} aria-hidden />
-                <span>{meta.seeders}</span>
-              </span>
-            ) : (
-              <span className="text-ink-subtle">{t("Direct")}</span>
-            )}
+            {speedBadge}
           </div>
         </div>
 
@@ -364,6 +403,7 @@ export function CinemaSourceRow({
   }
 
   const rough = isRoughSource(stream);
+  const hasTopBadge = Boolean(isCurrent || match || stream.edition || rough || intentLabel);
   const surfaceClass =
     failure != null
       ? "border-danger/45 bg-danger/5"
@@ -375,8 +415,13 @@ export function CinemaSourceRow({
 
   return (
     <div className={`group rounded-xl border transition-colors ${surfaceClass}`}>
-      {(isCurrent || match || stream.edition || rough) && (
+      {hasTopBadge && (
         <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+          {intentLabel && (
+            <span className="inline-flex items-center rounded-full bg-accent/14 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent">
+              {intentLabel}
+            </span>
+          )}
           {isCurrent && (
             <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-success">
               <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
@@ -394,7 +439,7 @@ export function CinemaSourceRow({
         </div>
       )}
 
-      <div className={`flex items-center gap-2 px-3 ${isCurrent ? "pb-2.5 pt-1.5" : "py-2.5"}`}>
+      <div className={`flex items-center gap-2 px-3 ${hasTopBadge ? "pb-2.5 pt-1.5" : "py-2.5"}`}>
         {/* First button inside the row triggers primary pick */}
         <button
           type="button"
@@ -418,21 +463,8 @@ export function CinemaSourceRow({
               )}
             </div>
 
-            <div
-              title={meta.seeders != null ? t("{n} seeders", { n: meta.seeders }) : undefined}
-              className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums"
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${seederDotClass(meta)}`} aria-hidden />
-              {meta.isCached ? (
-                <span className="text-success">
-                  {t("Instant")}
-                  {meta.seeders != null ? ` · ${meta.seeders}` : ""}
-                </span>
-              ) : meta.seeders != null ? (
-                <span className="text-ink-muted">{meta.seeders}</span>
-              ) : (
-                <span className="text-ink-subtle">{t("Direct")}</span>
-              )}
+            <div className="flex shrink-0 items-center text-[11px] font-medium tabular-nums">
+              {speedBadge}
             </div>
           </div>
 

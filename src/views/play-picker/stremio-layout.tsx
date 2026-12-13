@@ -14,12 +14,11 @@ import { FacetMenuRow } from "./facet-menu-row";
 import { FilterBuilder } from "./filter-builder";
 import { addonInstanceKey, buildAddonOptions } from "./picker-utils";
 import { matchesQuickFilter, QuickFilterBar, type QuickFilterKey } from "./quick-filter-bar";
+import { collapseCloneClusters, pickSmartIntents, type SmartIntentKind } from "./smart-picks";
 import { FACET_DIMS, facetOptions, matchesFacets, type FacetState } from "./stream-facets";
 import {
   classifyStreams,
-  dedupePlayableStreams,
   groupPlayableByQuality,
-  pickBestPlayable,
   rankPlayableStreams,
   type QualityBucketKey,
 } from "./stream-presentation";
@@ -58,6 +57,7 @@ export function StremioLayout({
   const [filter, setFilter] = useState<string>("all");
   const [quickFilter, setQuickFilter] = useState<QuickFilterKey>("all");
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [allSourcesOpen, setAllSourcesOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [facet, setFacet] = useState<FacetState>({});
   const { settings, update } = useSettings();
@@ -119,19 +119,51 @@ export function StremioLayout({
     return rankPlayableStreams(filtered, addonRank, isInstantText);
   }, [customFiltered, facet, quickFilter, filter, addonRank, preserveOrder]);
   const classified = useMemo(() => classifyStreams(visibleStreams), [visibleStreams]);
-  const dedupedPlayable = useMemo(
-    () => dedupePlayableStreams(classified.playable),
+  const clusters = useMemo(
+    () => collapseCloneClusters(classified.playable),
     [classified.playable],
   );
-  const { best, rest } = useMemo(
-    () => pickBestPlayable(dedupedPlayable),
-    [dedupedPlayable],
+  const backupsByPrimary = useMemo(() => {
+    const map = new Map<ScoredStream, ScoredStream[]>();
+    for (const c of clusters) map.set(c.primary, c.backups);
+    return map;
+  }, [clusters]);
+  const smartPicks = useMemo(
+    () =>
+      pickSmartIntents(clusters, {
+        preferredLanguages: settings.preferredLanguages,
+        uiLanguage: settings.uiLanguage,
+        failedStreams,
+      }),
+    [clusters, settings.preferredLanguages, settings.uiLanguage, failedStreams],
   );
-  const qualityGroups = useMemo(() => groupPlayableByQuality(rest), [rest]);
+  const cinemaPick = smartPicks[0] ?? null;
+  const secondaryPicks = smartPicks.slice(1);
+  const remainingStreams = useMemo(
+    () =>
+      clusters
+        .filter((c) => c !== cinemaPick?.cluster)
+        .map((c) => c.primary),
+    [clusters, cinemaPick],
+  );
+  const qualityGroups = useMemo(
+    () => groupPlayableByQuality(remainingStreams),
+    [remainingStreams],
+  );
+  const intentLabelFor = (intent: SmartIntentKind) =>
+    intent === "cinema"
+      ? t("Cinema")
+      : intent === "fast"
+        ? t("Smooth & fast")
+        : intent === "french"
+          ? t("French audio")
+          : t("Compact");
   const advancedActiveCount =
     (filter !== "all" ? 1 : 0) +
     (activeFilterId !== null ? 1 : 0) +
     Object.values(facet).filter((v) => v && v !== "all").length;
+  const filtersActive = quickFilter !== "all" || advancedActiveCount > 0;
+  const showAllSources = filtersActive || allSourcesOpen;
   const nothingVisible =
     classified.playable.length === 0 &&
     classified.errors.length === 0 &&
@@ -203,74 +235,119 @@ export function StremioLayout({
         <DownloadPresetsStrip streams={classified.playable} onPick={onPlay} />
       )}
 
-      {best && (
+      {cinemaPick && (
         <section aria-label={t("Best choice")}>
           <CinemaSourceRow
-            stream={best}
+            stream={cinemaPick.cluster.primary}
             mode={download ? "download" : "play"}
             featured
-            failure={failedStreams.get(best) ?? null}
-            match={matchFor ? matchFor(best) : null}
+            intentLabel={intentLabelFor(cinemaPick.intent)}
+            backups={cinemaPick.cluster.backups}
+            failure={failedStreams.get(cinemaPick.cluster.primary) ?? null}
+            match={matchFor ? matchFor(cinemaPick.cluster.primary) : null}
             debrids={debrids}
             episodeHint={episodeHint}
-            onPick={() => onPlay(best)}
+            onPick={() => onPlay(cinemaPick.cluster.primary)}
           />
         </section>
       )}
+      {secondaryPicks.length > 0 && (
+        <section aria-label={t("Smart picks")} className="flex flex-col gap-2">
+          <header className="flex items-center gap-2 px-0.5 pt-0.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+              {t("Smart picks")}
+            </h3>
+            <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[var(--cinema-rule,var(--color-edge-soft))] to-transparent rtl:bg-gradient-to-l" />
+          </header>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {secondaryPicks.map(({ intent, cluster }) => (
+              <CinemaSourceRow
+                key={`${intent}-${cluster.primary.url ?? cluster.primary.infoHash ?? cluster.primary.title}`}
+                stream={cluster.primary}
+                mode={download ? "download" : "play"}
+                intentLabel={intentLabelFor(intent)}
+                backups={cluster.backups}
+                failure={failedStreams.get(cluster.primary) ?? null}
+                match={matchFor ? matchFor(cluster.primary) : null}
+                debrids={debrids}
+                episodeHint={episodeHint}
+                onPick={() => onPlay(cluster.primary)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
       {qualityGroups.length > 0 && (
-        <div className="flex flex-col gap-3.5">
-          {qualityGroups.map((group) => {
-            const isExpanded = Boolean(expandedGroups[group.key]);
-            const hiddenCount = Math.max(0, group.streams.length - INITIAL_GROUP_LIMIT);
-            const displayedStreams =
-              isExpanded || hiddenCount === 0
-                ? group.streams
-                : group.streams.slice(0, INITIAL_GROUP_LIMIT);
-            return (
-              <section
-                key={group.key}
-                aria-label={qualitySectionLabel(group.key, t)}
-                className="flex flex-col gap-1.5"
-              >
-                <header className="flex items-center gap-2 px-0.5 pt-0.5">
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-                    {qualitySectionLabel(group.key, t)}
-                  </h3>
-                  <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
-                    {group.streams.length}
-                  </span>
-                  <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[var(--cinema-rule,var(--color-edge-soft))] to-transparent rtl:bg-gradient-to-l" />
-                </header>
-                <div className="flex flex-col gap-1.5">
-                  {displayedStreams.map((s, i) => (
-                    <CinemaSourceRow
-                      key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
-                      stream={s}
-                      mode={download ? "download" : "play"}
-                      failure={failedStreams.get(s) ?? null}
-                      match={matchFor ? matchFor(s) : null}
-                      debrids={debrids}
-                      episodeHint={episodeHint}
-                      onPick={() => onPlay(s)}
-                    />
-                  ))}
-                </div>
-                {hiddenCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedGroups((prev) => ({ ...prev, [group.key]: !isExpanded }))
-                    }
-                    className="mt-0.5 flex h-8 w-full items-center justify-center rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/55 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+        <div className="flex flex-col gap-3">
+          {!filtersActive && (
+            <button
+              type="button"
+              aria-expanded={showAllSources}
+              onClick={() => setAllSourcesOpen((v) => !v)}
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/55 text-[12px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {allSourcesOpen
+                ? t("Hide all sources")
+                : t("All sources ({n})", { n: remainingStreams.length })}
+            </button>
+          )}
+          {showAllSources && (
+            <div className="flex flex-col gap-3.5">
+              {qualityGroups.map((group) => {
+                const isExpanded = Boolean(expandedGroups[group.key]);
+                const hiddenCount = Math.max(0, group.streams.length - INITIAL_GROUP_LIMIT);
+                const displayedStreams =
+                  isExpanded || hiddenCount === 0
+                    ? group.streams
+                    : group.streams.slice(0, INITIAL_GROUP_LIMIT);
+                return (
+                  <section
+                    key={group.key}
+                    aria-label={qualitySectionLabel(group.key, t)}
+                    className="flex flex-col gap-1.5"
                   >
-                    {isExpanded
-                      ? t("Show less")
-                      : t("Show {n} more sources", { n: hiddenCount })}
-                  </button>
-                )}
-              </section>
-            );
-          })}
+                    <header className="flex items-center gap-2 px-0.5 pt-0.5">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
+                        {qualitySectionLabel(group.key, t)}
+                      </h3>
+                      <span className="text-[11px] font-medium tabular-nums text-ink-subtle/80">
+                        {group.streams.length}
+                      </span>
+                      <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[var(--cinema-rule,var(--color-edge-soft))] to-transparent rtl:bg-gradient-to-l" />
+                    </header>
+                    <div className="flex flex-col gap-1.5">
+                      {displayedStreams.map((s, i) => (
+                        <CinemaSourceRow
+                          key={`${s.url ?? s.infoHash ?? s.title}-${i}`}
+                          stream={s}
+                          mode={download ? "download" : "play"}
+                          backups={backupsByPrimary.get(s)}
+                          failure={failedStreams.get(s) ?? null}
+                          match={matchFor ? matchFor(s) : null}
+                          debrids={debrids}
+                          episodeHint={episodeHint}
+                          onPick={() => onPlay(s)}
+                        />
+                      ))}
+                    </div>
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedGroups((prev) => ({ ...prev, [group.key]: !isExpanded }))
+                        }
+                        className="mt-0.5 flex h-8 w-full items-center justify-center rounded-lg border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/55 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge-soft hover:bg-elevated/60 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+                      >
+                        {isExpanded
+                          ? t("Show less")
+                          : t("Show {n} more sources", { n: hiddenCount })}
+                      </button>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
       {nothingVisible && (

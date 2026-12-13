@@ -210,6 +210,17 @@ const it: Record<string, string> = {
   "Delete ({n})": "Elimina ({n})",
   "Recent releases": "Uscite recenti",
   "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.": "Per impostazione predefinita, la Home mostra solo le file curate di VAYRA e i cataloghi che fissi manualmente. Attiva questa opzione per includere anche i cataloghi dei componenti aggiuntivi installati.",
+  "Cinema": "Cinema",
+  "Smooth & fast": "Fluido e veloce",
+  "French audio": "Audio francese",
+  "Compact": "Compatto",
+  "Smart picks": "Scelte intelligenti",
+  "Fast speed": "Veloce",
+  "Steady speed": "Stabile",
+  "Slow speed": "Lento",
+  "All sources ({n})": "Tutte le fonti ({n})",
+  "Hide all sources": "Nascondi tutte le fonti",
+  "{n} backup mirrors available": "{n} mirror di riserva disponibili",
 };
 
 export default it;
