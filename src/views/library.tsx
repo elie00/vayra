@@ -221,96 +221,91 @@ function Header({
       <div
         role="tablist"
         aria-label={t("Profile")}
-        className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-5 overflow-x-auto border-b border-edge-soft/70 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <div className="vayra-pill-track shrink-0">
-          <TabBtn active={tab === "watchlist"} onClick={() => onTab("watchlist")}>
-            <Bookmark size={14} strokeWidth={2.1} />
-            {t("Watchlist")}
+        <TabBtn active={tab === "watchlist"} onClick={() => onTab("watchlist")}>
+          <Bookmark size={14} strokeWidth={2.1} />
+          {t("Watchlist")}
+        </TabBtn>
+        <TabBtn active={tab === "history"} onClick={() => onTab("history")}>
+          <Clock size={14} strokeWidth={2.1} />
+          {t("History")}
+        </TabBtn>
+        {hasDownloadsTab && (
+          <TabBtn active={tab === "downloads"} onClick={() => onTab("downloads")}>
+            <Download size={14} strokeWidth={2.1} />
+            <span>{t("Downloads")}</span>
+            {downloads.length > 0 && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums ${
+                  tab === "downloads"
+                    ? "bg-accent/20 text-accent"
+                    : activeDownloads > 0
+                      ? "bg-accent/14 text-accent"
+                      : "bg-elevated text-ink-subtle"
+                }`}
+              >
+                {activeDownloads > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse motion-reduce:animate-none"
+                  />
+                )}
+                {downloads.length}
+              </span>
+            )}
           </TabBtn>
-          <TabBtn active={tab === "history"} onClick={() => onTab("history")}>
-            <Clock size={14} strokeWidth={2.1} />
-            {t("History")}
+        )}
+        {tabAvailable("local", capabilities) && (
+          <TabBtn active={tab === "local"} onClick={() => onTab("local")}>
+            <HardDrive size={14} strokeWidth={2.1} />
+            {t("Local")}
           </TabBtn>
-          {hasDownloadsTab && (
-            <TabBtn active={tab === "downloads"} onClick={() => onTab("downloads")}>
-              <Download size={14} strokeWidth={2.1} />
-              <span>{t("Downloads")}</span>
-              {downloads.length > 0 && (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums ${
-                    tab === "downloads"
-                      ? "bg-accent/20 text-accent"
-                      : activeDownloads > 0
-                        ? "bg-accent/14 text-accent"
-                        : "bg-elevated text-ink-subtle"
-                  }`}
-                >
-                  {activeDownloads > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse motion-reduce:animate-none"
-                    />
-                  )}
-                  {downloads.length}
-                </span>
-              )}
-            </TabBtn>
-          )}
-          {tabAvailable("local", capabilities) && (
-            <TabBtn active={tab === "local"} onClick={() => onTab("local")}>
-              <HardDrive size={14} strokeWidth={2.1} />
-              {t("Local")}
-            </TabBtn>
-          )}
-          <TabBtn active={tab === "lists"} onClick={() => onTab("lists")}>
-            <Layers size={14} strokeWidth={2.1} />
-            {t("My Lists")}
-          </TabBtn>
-          <TabBtn active={tab === "stats"} onClick={() => onTab("stats")}>
-            <BarChart3 size={14} strokeWidth={2.1} />
-            {t("Stats")}
-          </TabBtn>
-        </div>
+        )}
+        <TabBtn active={tab === "lists"} onClick={() => onTab("lists")}>
+          <Layers size={14} strokeWidth={2.1} />
+          {t("My Lists")}
+        </TabBtn>
+        <TabBtn active={tab === "stats"} onClick={() => onTab("stats")}>
+          <BarChart3 size={14} strokeWidth={2.1} />
+          {t("Stats")}
+        </TabBtn>
         {hasExternalTabs && (
           <>
-            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-edge-soft/75" />
-            <div className="vayra-pill-track shrink-0">
-              {traktConnected && (
-                <TabBtn active={tab === "trakt"} onClick={() => onTab("trakt")}>
-                  <img src={traktLogo} alt="" className="h-3.5 w-3.5 object-contain" />
-                  Trakt
-                </TabBtn>
-              )}
-              {anilistConnected && (
-                <TabBtn active={tab === "anilist"} onClick={() => onTab("anilist")}>
-                  <img src={anilistLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
-                  AniList
-                </TabBtn>
-              )}
-              {simklConnected && (
-                <TabBtn active={tab === "simkl"} onClick={() => onTab("simkl")}>
-                  <img src={simklLogo} alt="" className="h-3.5 w-3.5 object-contain" />
-                  Simkl
-                </TabBtn>
-              )}
-              {malConnected && (
-                <TabBtn active={tab === "mal"} onClick={() => onTab("mal")}>
-                  <img src={malLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
-                  MAL
-                </TabBtn>
-              )}
-              {letterboxdActive && (
-                <TabBtn active={tab === "letterboxd"} onClick={() => onTab("letterboxd")}>
-                  <img src={letterboxdLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
-                  Letterboxd
-                </TabBtn>
-              )}
-            </div>
+            <span aria-hidden="true" className="h-4 w-px shrink-0 bg-edge-soft/75" />
+            {traktConnected && (
+              <TabBtn active={tab === "trakt"} onClick={() => onTab("trakt")}>
+                <img src={traktLogo} alt="" className="h-3.5 w-3.5 object-contain" />
+                Trakt
+              </TabBtn>
+            )}
+            {anilistConnected && (
+              <TabBtn active={tab === "anilist"} onClick={() => onTab("anilist")}>
+                <img src={anilistLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
+                AniList
+              </TabBtn>
+            )}
+            {simklConnected && (
+              <TabBtn active={tab === "simkl"} onClick={() => onTab("simkl")}>
+                <img src={simklLogo} alt="" className="h-3.5 w-3.5 object-contain" />
+                Simkl
+              </TabBtn>
+            )}
+            {malConnected && (
+              <TabBtn active={tab === "mal"} onClick={() => onTab("mal")}>
+                <img src={malLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
+                MAL
+              </TabBtn>
+            )}
+            {letterboxdActive && (
+              <TabBtn active={tab === "letterboxd"} onClick={() => onTab("letterboxd")}>
+                <img src={letterboxdLogo} alt="" className="h-3.5 w-3.5 rounded-[3px] object-contain" />
+                Letterboxd
+              </TabBtn>
+            )}
           </>
         )}
       </div>
-      <div className="vayra-header-rule" aria-hidden="true" />
     </header>
   );
 }

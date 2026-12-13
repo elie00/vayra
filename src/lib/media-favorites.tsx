@@ -6,5 +6,6 @@ const store = createMediaListStore("harbor.favorites.v1.");
 
 export const MediaFavoritesProvider = store.Provider;
 export const useMediaFavorites = store.useStore;
+export const useOptionalMediaFavorites = store.useOptionalStore;
 export const useIsFavorite = store.useIn;
 export const removeMediaFavorites = store.removeData;

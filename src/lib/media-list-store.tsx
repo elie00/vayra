@@ -109,6 +109,10 @@ export function createMediaListStore(prefix: string) {
     return v;
   }
 
+  function useOptionalStore(): MediaListStore | null {
+    return useContext(Ctx);
+  }
+
   function useIn(id?: string, altIds?: Array<string | null | undefined>): boolean {
     const { items } = useStore();
     if (id && items.has(id)) return true;
@@ -124,5 +128,5 @@ export function createMediaListStore(prefix: string) {
     }
   }
 
-  return { Provider, useStore, useIn, removeData };
+  return { Provider, useStore, useOptionalStore, useIn, removeData };
 }
