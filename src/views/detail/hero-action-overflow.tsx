@@ -153,12 +153,15 @@ export function HeroActionOverflow({
       {menu &&
         createPortal(
           <div
-            role="menu"
             style={{ left: menu.x, top: menu.y }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="fixed z-[320] flex max-h-[min(70vh,480px)] w-[228px] flex-col overflow-y-auto rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 p-1.5 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
+            className="fixed z-[320] w-[228px] overflow-hidden rounded-2xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.82)] backdrop-blur-2xl animate-popover-in"
           >
-            {showSync && (
+            <div
+              role="menu"
+              className="flex max-h-[min(70vh,480px)] flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]"
+            >
+              {showSync && (
               <>
                 <Item
                   icon={
@@ -274,6 +277,7 @@ export function HeroActionOverflow({
                 }}
               />
             )}
+            </div>
           </div>,
           document.body,
         )}

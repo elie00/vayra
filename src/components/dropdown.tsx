@@ -65,12 +65,13 @@ export function Dropdown({
         />
       </button>
       {open && (
-        <div
-          ref={listRef}
-          role="listbox"
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-50 max-h-[min(360px,60vh)] overflow-y-auto rounded-xl border border-edge bg-elevated p-1 shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in"
-        >
-          {options.map((o) => {
+        <div className="absolute inset-x-0 top-[calc(100%+6px)] z-50 overflow-hidden rounded-xl border border-edge bg-elevated shadow-[0_18px_50px_-15px_rgba(0,0,0,0.7)] animate-popover-in">
+          <div
+            ref={listRef}
+            role="listbox"
+            className="flex max-h-[min(360px,60vh)] flex-col gap-0.5 overflow-y-auto p-1 [scrollbar-width:thin]"
+          >
+            {options.map((o) => {
             const active = o.value === value;
             return (
               <button
@@ -91,7 +92,8 @@ export function Dropdown({
                 {active && <Check size={15} strokeWidth={2.4} className="shrink-0 text-accent" />}
               </button>
             );
-          })}
+            })}
+          </div>
         </div>
       )}
     </div>

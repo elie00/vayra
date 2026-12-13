@@ -58,27 +58,29 @@ function GenreSelect({
         />
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+6px)] z-40 max-h-64 w-max min-w-[132px] overflow-y-auto rounded-xl bg-[#0e1a26]/95 p-1 ring-1 ring-white/12 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl [scrollbar-width:thin]">
-          {options.map((o) => {
-            const selected = o.value === value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                onClick={() => {
-                  onChange(o.value);
-                  setOpen(false);
-                }}
-                className={`block w-full rounded-lg px-3 py-1.5 text-start text-[13px] transition-colors ${
-                  selected
-                    ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
-                    : "text-white/70 hover:bg-white/[0.08] hover:text-white"
-                }`}
-              >
-                {t(o.label)}
-              </button>
-            );
-          })}
+        <div className="absolute left-0 top-[calc(100%+6px)] z-40 w-max min-w-[132px] overflow-hidden rounded-xl bg-[#0e1a26]/95 ring-1 ring-white/12 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+          <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto p-1 [scrollbar-width:thin]">
+            {options.map((o) => {
+              const selected = o.value === value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(o.value);
+                    setOpen(false);
+                  }}
+                  className={`block w-full rounded-lg px-3 py-1.5 text-start text-[13px] transition-colors ${
+                    selected
+                      ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
+                      : "text-white/70 hover:bg-white/[0.08] hover:text-white"
+                  }`}
+                >
+                  {t(o.label)}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

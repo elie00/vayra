@@ -196,12 +196,13 @@ function GenreSwitcher({
         </span>
       </button>
       {open && (
-        <div
-          role="listbox"
-          aria-label={t("Genre")}
-          className="absolute start-0 top-[calc(100%+12px)] z-30 grid max-h-[420px] w-[440px] grid-cols-2 gap-1 overflow-y-auto rounded-2xl border border-edge bg-surface/98 p-1.5 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.55)] backdrop-blur-xl"
-        >
-          {names.map((name) => {
+        <div className="absolute start-0 top-[calc(100%+12px)] z-30 w-[440px] overflow-hidden rounded-2xl border border-edge bg-surface/98 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <div
+            role="listbox"
+            aria-label={t("Genre")}
+            className="grid max-h-[420px] grid-cols-2 gap-1 overflow-y-auto p-1.5 [scrollbar-width:thin]"
+          >
+            {names.map((name) => {
             const isActive = name === activeName;
             return (
               <button
@@ -222,7 +223,8 @@ function GenreSwitcher({
                 {t(name)}
               </button>
             );
-          })}
+            })}
+          </div>
         </div>
       )}
     </div>

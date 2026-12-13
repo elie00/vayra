@@ -55,8 +55,9 @@ export function AspectMenu({
         </button>
       </Tooltip>
       {open && (
-        <div className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} flex max-h-[70vh] w-[360px] max-w-[calc(100vw-32px)] flex-col overflow-y-auto rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl`}>
-          <div className="p-3">
+        <div className={`absolute bottom-[calc(100%+12px)] ${side === "start" ? "start-0" : "end-0"} w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-2xl border border-white/12 bg-[#0e1a26]/94 text-white shadow-[0_28px_72px_-20px_rgba(0,0,0,0.92)] backdrop-blur-xl`}>
+          <div className="flex max-h-[70vh] flex-col overflow-y-auto [scrollbar-width:thin]">
+            <div className="p-3">
             <div className="flex items-center justify-between px-1 pb-2">
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-white/50">
                 {t("Picture")}
@@ -121,6 +122,7 @@ export function AspectMenu({
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
       )}

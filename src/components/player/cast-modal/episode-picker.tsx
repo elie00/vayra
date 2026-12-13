@@ -51,24 +51,26 @@ function SeasonDropdown({
         <ChevronDown size={16} strokeWidth={2.4} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1.5 max-h-72 w-56 overflow-y-auto rounded-xl bg-[#0e1a26]/95 p-1.5 ring-1 ring-white/12 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl [scrollbar-width:thin]">
-          {options.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              onClick={() => {
-                onSelect(o.key);
-                setOpen(false);
-              }}
-              className={`flex w-full items-center rounded-lg px-3 py-2 text-start text-[13.5px] transition-colors ${
-                o.key === activeKey
-                  ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
-                  : "text-white/70 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
+        <div className="absolute left-0 top-full z-30 mt-1.5 w-56 overflow-hidden rounded-xl bg-[#0e1a26]/95 ring-1 ring-white/12 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+          <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto p-1.5 [scrollbar-width:thin]">
+            {options.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => {
+                  onSelect(o.key);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center rounded-lg px-3 py-2 text-start text-[13.5px] transition-colors ${
+                  o.key === activeKey
+                    ? "bg-accent/18 font-semibold text-white ring-1 ring-accent/45"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
