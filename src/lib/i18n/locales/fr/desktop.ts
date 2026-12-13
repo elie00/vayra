@@ -73,6 +73,7 @@ const desktop: Record<string, string> = {
   "Anime4K isn't set up yet. Turn it on in Settings under Anime.": "Anime4K n’est pas encore configuré. Activez-le dans Paramètres → Animés.",
   "Build a named filter once, then apply it in the source picker to hide everything that doesn't match. Each filter ANDs its dimensions and ignores any you leave blank.": "Créez un filtre nommé, puis appliquez-le dans le sélecteur de sources. Tous les critères renseignés doivent être respectés ; les champs vides sont ignorés.",
   "By default, addon rails that duplicate the built-in ones (Trending, Popular, Top Rated, etc.) are merged so you don't see the same row twice. Turn this on to show every one, duplicates and all.": "Par défaut, les rangées des extensions qui font doublon avec celles de VAYRA sont fusionnées. Activez cette option pour toutes les afficher, doublons compris.",
+  "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.": "Par défaut, l’Accueil affiche uniquement les rangées VAYRA et les catalogues que vous épinglez. Activez cette option pour inclure aussi les catalogues de vos extensions installées.",
   "Can't decide?": "Vous hésitez ?",
   "Checking account…": "Vérification du compte…",
   "Clear local diagnostic": "Effacer le diagnostic local",

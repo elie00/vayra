@@ -208,6 +208,8 @@ const es: Record<string, string> = {
   "Watch now": "Ver ahora",
   "1 new episode since you last watched": "1 nuevo episodio desde la última vez que viste",
   "Delete ({n})": "Eliminar ({n})",
+  "Recent releases": "Estrenos recientes",
+  "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.": "Por defecto, Inicio muestra solo las filas seleccionadas de VAYRA y los catálogos que fijes manualmente. Activa esta opción para incluir también los catálogos de tus complementos instalados.",
 };
 
 export default es;

@@ -341,24 +341,10 @@ export async function gatherCatalogAddons(authKey: string | null, diagnostics?: 
 
 const NON_CONTENT_TYPES = new Set(["addon_catalog"]);
 
-function requiredCatalogExtras(cat: CatalogDef): Array<{ name: string; value: string }> | null {
-  const required = (cat.extra ?? []).filter((e) => e.isRequired);
-  const out: Array<{ name: string; value: string }> = [];
-  for (const e of required) {
-    if (e.name === "search") return null;
-    const opt = e.options?.[0];
-    if (!opt) return null;
-    out.push({ name: e.name, value: opt });
-  }
-  return out;
-}
-
 function catalogRequestUrl(base: string, cat: CatalogDef): string | null {
-  const extras = requiredCatalogExtras(cat);
-  if (extras === null) return null;
-  if (extras.length === 0) return `${base}/catalog/${cat.type}/${cat.id}.json`;
-  const parts = extras.map((e) => `${encodeURIComponent(e.name)}=${encodeURIComponent(e.value)}`);
-  return `${base}/catalog/${cat.type}/${cat.id}/${parts.join("&")}.json`;
+  // Catalogs with required extras (search, year, language, genre) belong to Discover filters, not Home.
+  if ((cat.extra ?? []).some((e) => e.isRequired)) return null;
+  return `${base}/catalog/${cat.type}/${cat.id}.json`;
 }
 
 export async function loadAddonRows(
@@ -393,7 +379,7 @@ export async function loadAddonRows(
             type: cat.type,
             name: cat.name,
             metas,
-            more: { base, type: cat.type, id: cat.id, extras: requiredCatalogExtras(cat) ?? undefined },
+            more: { base, type: cat.type, id: cat.id },
           };
         } catch {
           if (opts.diagnostics) opts.diagnostics.failed = true;

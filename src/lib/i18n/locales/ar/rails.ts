@@ -4,6 +4,7 @@ const rails: Record<string, string> = {
 
   "In Theaters Now": "في دور العرض الآن",
   "In Theaters": "في دور العرض",
+  "Recent releases": "أحدث الإصدارات",
   "Popular Movies": "أفلام شائعة",
   "Trending Series": "مسلسلات رائجة",
   "On The Air": "تُعرض حاليًا",

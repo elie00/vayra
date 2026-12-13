@@ -168,7 +168,7 @@ export function LibraryPanel({
         <HomeModePicker value={settings.homeMode} onChange={(v) => update({ homeMode: v })} />
         <ToggleList
           items={[
-            boolToggle("homeShowAllAddonRows", t("Show every addon row"), t("By default, addon rails that duplicate the built-in ones (Trending, Popular, Top Rated, etc.) are merged so you don't see the same row twice. Turn this on to show every one, duplicates and all."), { preview: <HomeRowPreview kind="all-addon-rows" /> }),
+            boolToggle("homeShowAllAddonRows", t("Show every addon row"), t("By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons."), { preview: <HomeRowPreview kind="all-addon-rows" /> }),
             boolToggle("libraryBookmarkedOnly", t("Watchlist shows only saved titles"), t("Keep the Library Watchlist tab limited to titles you added in Stremio. Turn this off to also include anything Stremio auto-added when you pressed play."), { preview: <HomeRowPreview kind="watchlist-saved" /> }),
             boolToggle("showPlaylistsTab", t("Show Playlists tab"), t("Adds a Playlists item to the navigation for browsing movies and shows from your M3U or Xtream playlists (the same ones you add for Live TV). Off by default to keep the nav tidy."), { preview: <HomeRowPreview kind="playlists-tab" /> }),
             boolToggle("animeOnlyInAnimeRoom", t("Keep anime in the Anime room only"), t("Hides anime from the Home Continue Watching row. It still appears in the Anime tab's own Continue Watching."), { preview: <HomeRowPreview kind="anime-room" /> }),

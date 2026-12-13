@@ -4,7 +4,8 @@ import type { Settings } from "@/lib/settings";
 import { buildTmdbSpecs } from "./home-rows";
 import type { HomeRow } from "./home-types";
 
-const SNAPSHOT_VERSION = 1;
+const HOME_SNAPSHOT_VERSION = 2;
+const LIBRARY_SNAPSHOT_VERSION = 1;
 const HOME_SNAPSHOT_KEY = "vayra.home.snapshot.v1";
 const LIBRARY_SNAPSHOT_KEY = "vayra.home.library.v1";
 const SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -119,7 +120,7 @@ export function readHomeSnapshot(
     const parsed = JSON.parse(raw) as HomeSnapshotPayload;
     if (
       !parsed ||
-      parsed.v !== SNAPSHOT_VERSION ||
+      parsed.v !== HOME_SNAPSHOT_VERSION ||
       parsed.scope !== homeSnapshotScope(settings, uiLang, account) ||
       !Number.isFinite(parsed.savedAt) ||
       Date.now() - parsed.savedAt > SNAPSHOT_MAX_AGE_MS ||
@@ -174,7 +175,7 @@ export function writeHomeSnapshot(
   const serializedHero = hero.slice(0, MAX_HERO_METAS).map((m) => trimMeta(m, true));
   if (serializedRows.length === 0 && serializedHero.length === 0) return;
   const payload: HomeSnapshotPayload = {
-    v: SNAPSHOT_VERSION,
+    v: HOME_SNAPSHOT_VERSION,
     scope: homeSnapshotScope(settings, uiLang, account),
     savedAt: Date.now(),
     rows: serializedRows,
@@ -204,7 +205,7 @@ export function readLibrarySnapshot(userId: string | undefined): LibraryItem[] |
     const parsed = JSON.parse(raw) as LibrarySnapshotPayload;
     if (
       !parsed ||
-      parsed.v !== SNAPSHOT_VERSION ||
+      parsed.v !== LIBRARY_SNAPSHOT_VERSION ||
       parsed.userId !== userId ||
       !Number.isFinite(parsed.savedAt) ||
       Date.now() - parsed.savedAt > SNAPSHOT_MAX_AGE_MS ||
@@ -224,7 +225,7 @@ export function writeLibrarySnapshot(userId: string | undefined, items: LibraryI
     .sort((a, b) => Date.parse(b._mtime ?? "") - Date.parse(a._mtime ?? ""))
     .slice(0, MAX_LIBRARY_ITEMS);
   const payload: LibrarySnapshotPayload = {
-    v: SNAPSHOT_VERSION,
+    v: LIBRARY_SNAPSHOT_VERSION,
     userId,
     savedAt: Date.now(),
     items: sorted,

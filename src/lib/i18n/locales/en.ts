@@ -200,6 +200,8 @@ const en: Record<string, string> = {
   "OK": "OK",
   "Loading...": "Loading...",
   "Delete ({n})": "Delete ({n})",
+  "Recent releases": "Recent releases",
+  "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.": "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.",
 };
 
 export default en;

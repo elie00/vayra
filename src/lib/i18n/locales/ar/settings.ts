@@ -131,6 +131,8 @@ const settings: Record<string, string> = {
 
   "By default, addon rails that duplicate the built-in ones (Trending, Popular, Top Rated, etc.) are merged so you don't see the same row twice. Turn this on to show every one, duplicates and all.":
     "افتراضيًا، تُدمج صفوف الإضافات التي تكرّر الصفوف المدمجة (الرائج، الشائع، الأعلى تقييمًا، إلخ) حتى لا ترى الصف نفسه مرتين. فعّل هذا لإظهار كل صف، بما في ذلك التكرارات.",
+  "By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons.":
+    "افتراضيًا، تعرض الصفحة الرئيسية صفوف VAYRA المختارة والفهارس التي تثبّتها يدويًا فقط. فعّل هذا الخيار لتضمين فهارس الإضافات المثبّتة أيضًا.",
   "When you back out of a title, VAYRA saves a frame so the Continue Watching card looks like the spot you left. Tune how long they stick around, or wipe them all.":
     "عند خروجك من عنوان، يحفظ VAYRA لقطة لتبدو بطاقة متابعة المشاهدة مثل المكان الذي تركته. اضبط مدة بقائها، أو امسحها جميعًا.",
   "When you finish an episode, the Home Continue Watching card moves on to the next episode instead of sitting at 0 minutes left.":

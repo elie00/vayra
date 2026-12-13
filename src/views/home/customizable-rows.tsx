@@ -36,7 +36,38 @@ function isUnreleased(m: { releaseDate?: string; releaseInfo?: string }): boolea
   return false;
 }
 
-function RowTitle({ row }: { row: HomeRow }) {
+export function resolveDisplayRowTitles(
+  rows: readonly Pick<HomeRow, "key" | "type" | "name">[],
+  translate: (key: string) => string,
+): Map<string, string> {
+  const typesByTitle = new Map<string, Set<HomeRow["type"]>>();
+  const baseLabels = new Map<string, string>();
+  for (const row of rows) {
+    const label = translate(row.name);
+    baseLabels.set(row.key, label);
+    const norm = label.trim().toLowerCase();
+    let types = typesByTitle.get(norm);
+    if (!types) {
+      types = new Set();
+      typesByTitle.set(norm, types);
+    }
+    types.add(row.type);
+  }
+  const out = new Map<string, string>();
+  for (const row of rows) {
+    const label = baseLabels.get(row.key) ?? row.name;
+    const norm = label.trim().toLowerCase();
+    if ((typesByTitle.get(norm)?.size ?? 0) > 1) {
+      const kind = translate(row.type === "series" ? "nav.shows" : "nav.movies");
+      out.set(row.key, `${label} · ${kind}`);
+    } else {
+      out.set(row.key, label);
+    }
+  }
+  return out;
+}
+
+function RowTitle({ row, title }: { row: HomeRow; title: string }) {
   const t = useT();
   const { openGrid } = useView();
   const lb = useLetterboxd();
@@ -60,15 +91,15 @@ function RowTitle({ row }: { row: HomeRow }) {
     />
   ) : null;
 
-  if (!row.fetcher) return <>{t(row.name)}{badge}{menu}</>;
+  if (!row.fetcher) return <>{title}{badge}{menu}</>;
   return (
     <button
       onClick={() =>
-        openGrid({ title: t(row.name), fetcher: row.fetcher!, initial: row.metas })
+        openGrid({ title, fetcher: row.fetcher!, initial: row.metas })
       }
       className="group/see inline-flex items-center gap-1.5 text-ink transition-colors hover:text-ink-muted"
     >
-      {t(row.name)}
+      {title}
       {badge}
       <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-ink-subtle opacity-0 transition-opacity duration-200 group-hover/see:opacity-100">
         {t("See all")}
@@ -132,6 +163,7 @@ export function CustomizableRows({
   stremioWatched?: Set<string>;
   homeLanguages?: string[];
 }) {
+  const t = useT();
   const { settings } = useSettings();
   const hideUnreleased = settings.hideUnreleased;
   const watchedTitleKeys = useMemo(() => {
@@ -143,35 +175,45 @@ export function CustomizableRows({
     }
     return out;
   }, [watchedSet]);
-  const isWatched = (m: { id: string; name?: string }) => {
-    if (stremioWatched?.has(m.id)) return true;
-    const key = metaTitleKey(m);
-    if (key != null && watchedTitleKeys.has(key)) return true;
-    if (localWatched) {
-      if (localWatched.ids.has(m.id)) return true;
-      const tk = watchTitleKey(m.name);
-      if (tk && localWatched.titles.has(tk)) return true;
+  const preparedRows = rows.flatMap((row) => {
+    const hidden = customization.hidden.includes(row.key);
+    if (hidden && !editMode) return [];
+    let metas = row.metas.filter((m) => typeof m.id === "string");
+    if (homeLanguages && homeLanguages.length > 0) {
+      metas = metas.filter((m) => !m.originalLanguage || homeLanguages.includes(m.originalLanguage));
     }
-    return false;
-  };
+    if (hideWatched) {
+      metas = metas.filter((m) => {
+        if (stremioWatched?.has(m.id)) return false;
+        const key = metaTitleKey(m);
+        if (key != null && watchedTitleKeys.has(key)) return false;
+        if (localWatched) {
+          if (localWatched.ids.has(m.id)) return false;
+          const tk = watchTitleKey(m.name);
+          if (tk && localWatched.titles.has(tk)) return false;
+        }
+        return true;
+      });
+    }
+    if (hideUnreleased) metas = metas.filter((m) => !isUnreleased(m));
+    if (
+      (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
+      metas.length === 0 &&
+      !editMode &&
+      !row.sourceRow
+    ) {
+      return [];
+    }
+    return [{ row, hidden, metas }];
+  });
+  const displayTitles = resolveDisplayRowTitles(
+    preparedRows.filter((entry) => !entry.hidden).map((entry) => entry.row),
+    t,
+  );
   return (
     <>
-      {rows.map((row, rowIndex) => {
-        const hidden = customization.hidden.includes(row.key);
-        if (hidden && !editMode) return null;
-        let metas = row.metas.filter((m) => typeof m.id === "string");
-        if (homeLanguages && homeLanguages.length > 0) {
-          metas = metas.filter((m) => !m.originalLanguage || homeLanguages.includes(m.originalLanguage));
-        }
-        if (hideWatched) metas = metas.filter((m) => !isWatched(m));
-        if (hideUnreleased) metas = metas.filter((m) => !isUnreleased(m));
-        if (
-          (hideWatched || hideUnreleased || (homeLanguages && homeLanguages.length > 0)) &&
-          metas.length === 0 &&
-          !editMode &&
-          !row.sourceRow
-        )
-          return null;
+      {preparedRows.map(({ row, hidden, metas }, rowIndex) => {
+        const displayTitle = displayTitles.get(row.key) ?? t(row.name);
         const idx = orderKeys.indexOf(row.key);
         const eager = rowIndex < 2;
         const ranked =
@@ -182,7 +224,7 @@ export function CustomizableRows({
         } else if (ranked) {
           rowEl = (
             <Row
-              title={<RowTitle row={row} />}
+              title={<RowTitle row={row} title={displayTitle} />}
               titleExtra={<RowTitleExtra row={row} />}
               min={180}
               shape="rank"
@@ -196,7 +238,7 @@ export function CustomizableRows({
         } else {
           rowEl = (
             <Row
-              title={<RowTitle row={row} />}
+              title={<RowTitle row={row} title={displayTitle} />}
               titleExtra={<RowTitleExtra row={row} />}
               scrollKey={`home:${row.key}`}
               onEndReached={row.hasMore ? () => onLoadMore(row.key) : undefined}

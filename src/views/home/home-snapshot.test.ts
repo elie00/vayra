@@ -107,4 +107,27 @@ describe("home SWR snapshot", () => {
     expect(readHomeSnapshot(settings, "fr", { authKey: "raw-key-alpha" })).not.toBeNull();
     expect(readHomeSnapshot(settings, "fr", { authKey: "raw-key-beta" })).toBeNull();
   });
+
+  it("ignores stale v1 Home snapshots after bumping HOME_SNAPSHOT_VERSION", () => {
+    const settings = { ...DEFAULT, homeMode: "harbor" as const, tmdbKey: "k" };
+    localStorage.setItem(
+      "vayra.home.snapshot.v1",
+      JSON.stringify({
+        v: 1,
+        scope: `${settings.homeMode}`,
+        savedAt: Date.now(),
+        rows: [{ key: "old", type: "movie", name: "Old", metas: [{ id: "tt1", type: "movie", name: "Old" }] }],
+        hero: [],
+      }),
+    );
+    expect(readHomeSnapshot(settings, "fr")).toBeNull();
+
+    writeHomeSnapshot(
+      settings,
+      "fr",
+      [{ key: "tmdb-recent-movies", type: "movie", name: "Recent releases", metas: [{ id: "tt2", type: "movie", name: "New" }], page: 1, hasMore: true }],
+      [],
+    );
+    expect(readHomeSnapshot(settings, "fr")?.rows[0]?.key).toBe("tmdb-recent-movies");
+  });
 });

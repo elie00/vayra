@@ -169,7 +169,30 @@ it("surfaces handled catalog diagnostics and preserves initial built rows", asyn
   });
   fixture.load.mockResolvedValue([]);
   await mount();
+  expect(fixture.load).not.toHaveBeenCalled();
   expect(content()).toContain("Catalogue partiel");
   expect(content()).toContain("Film local");
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});
+
+it("loads addon catalogs on Harbor Home only when homeShowAllAddonRows is explicitly enabled", async () => {
+  fixture.settings = { ...fixture.settings, homeMode: "harbor", homeShowAllAddonRows: true, tmdbKey: "fixture-only" };
+  fixture.build.mockResolvedValue({
+    rows: [{ key: "top", type: "movie", name: "Top", metas: Array.from({ length: 10 }, (_, i) => ({ id: `top-${i}`, name: `Top ${i}`, type: "movie" })), page: 1, hasMore: false }],
+    hero: [],
+  });
+  fixture.load.mockResolvedValue([{
+    key: "addon-extra",
+    type: "movie",
+    name: "Addon Opt-In",
+    metas: [
+      { id: "m1", name: "Film Addon", type: "movie" },
+      { id: "m2", name: "Film Addon 2", type: "movie" },
+      { id: "m3", name: "Film Addon 3", type: "movie" },
+      { id: "m4", name: "Film Addon 4", type: "movie" },
+    ],
+  }]);
+  await mount();
+  expect(fixture.load).toHaveBeenCalledTimes(1);
+  expect(content()).toContain("Film Addon");
 });

@@ -188,12 +188,13 @@ export function Home({ active = true }: { active?: boolean }) {
     const request = (async () => {
       const currentSettings = settingsRef.current;
       const isClassic = currentSettings.homeMode === "classic";
-      const dedupRows = isClassic ? false : !currentSettings.homeShowAllAddonRows;
-      // Start addon catalogs concurrently with TMDB/Cinemeta instead of waiting
-      // for built-in rows before requesting addon catalogs.
-      const addonsPromise = loadAddonRows(authKey, { dedup: dedupRows, diagnostics }).catch(
-        () => { diagnostics.failed = true; return [] as AddonRow[]; },
-      );
+      const includeAddonCatalogs = isClassic || currentSettings.homeShowAllAddonRows;
+      // Only fetch addon catalogs when classic mode or explicit opt-in is enabled.
+      const addonsPromise = includeAddonCatalogs
+        ? loadAddonRows(authKey, { dedup: !isClassic, diagnostics }).catch(
+            () => { diagnostics.failed = true; return [] as AddonRow[]; },
+          )
+        : Promise.resolve([] as AddonRow[]);
 
       let built: { rows: HomeRow[]; hero: Meta[] } = { rows: [], hero: [] };
       if (!isClassic) {
@@ -214,10 +215,12 @@ export function Home({ active = true }: { active?: boolean }) {
 
       const addons = await addonsPromise;
       if (cancelled) return;
-      const filtered = isClassic
-        ? addons
-        : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
-      const merged = mergeRows(built.rows, filtered, { dedup: dedupRows });
+      const filtered = !includeAddonCatalogs
+        ? []
+        : isClassic
+          ? addons
+          : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
+      const merged = mergeRows(built.rows, filtered, { dedup: !isClassic });
       if (!(diagnostics.failed && merged.length === 0 && rowsRef.current.length > 0)) {
         setRows(merged);
       }
@@ -721,12 +724,14 @@ export function Home({ active = true }: { active?: boolean }) {
     for (const m of top10) seen.add(m.id);
     const rest: HomeRow[] = [];
     for (const row of rows.slice(1)) {
-      const head = row.metas.slice(0, FIRST_PAGE);
-      const tail = row.metas.slice(FIRST_PAGE);
-      const filteredHead = row.noDedup ? head : head.filter((m) => !seen.has(m.id));
-      if (!row.noDedup && filteredHead.length < 4) continue;
-      for (const m of filteredHead) seen.add(m.id);
-      rest.push({ ...row, metas: [...filteredHead, ...tail] });
+      if (row.noDedup) {
+        rest.push(row);
+        continue;
+      }
+      const filtered = row.metas.filter((m) => typeof m.id === "string" && !seen.has(m.id));
+      if (filtered.length < 4) continue;
+      for (const m of filtered) seen.add(m.id);
+      rest.push({ ...row, metas: filtered });
     }
     return { top10, top10Title: firstRow?.name ?? "", rest };
   }, [rows, heroSlides, settings.homeMode]);

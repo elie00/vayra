@@ -50,6 +50,27 @@ describe("addon collection transport outcomes", () => {
     expect(diagnostics.failed).toBe(true);
     expect(rows.map((row) => row.name)).toEqual(["Available"]);
   });
+  it("skips catalogs with required extras such as Year, Language, or search filters", async () => {
+    vi.mocked(loadInstalled).mockReturnValue([{
+      id: "fixture",
+      installedAt: 0,
+      transportUrl: "https://fixture.invalid/manifest.json",
+      manifest: {
+        id: "fixture",
+        name: "Fixture",
+        catalogs: [
+          { id: "board", type: "movie", name: "Board" },
+          { id: "year", type: "movie", name: "Year", extra: [{ name: "genre", isRequired: true, options: ["2026"] }] },
+          { id: "lang", type: "series", name: "Language", extra: [{ name: "genre", isRequired: true, options: ["fr"] }] },
+          { id: "search", type: "movie", name: "Search", extra: [{ name: "search", isRequired: true }] },
+        ],
+      },
+    }]);
+    vi.mocked(safeFetch).mockResolvedValue(new Response(JSON.stringify({ metas: [{ id: "film", name: "Film", type: "movie" }] })));
+    const rows = await loadAddonRows(null);
+    expect(rows.map((row) => row.name)).toEqual(["Board"]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
 });
 
 function torrentio(transportUrl: string): Addon {
