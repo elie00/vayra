@@ -790,6 +790,11 @@ const misc: Record<string, string> = {
   "All sources ({n})": "جميع المصادر ({n})",
   "Hide all sources": "إخفاء جميع المصادر",
   "{n} backup mirrors available": "{n} مرايا احتياطية متاحة",
+  "Catalog": "الفهرس",
+  "Latest": "الأحدث",
+  "Most Popular": "الأكثر شعبية",
+  "Top Airing": "الأعلى عرضًا حاليًا",
+  "Trending Movies": "أفلام رائجة",
 };
 
 export default misc;

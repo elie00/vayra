@@ -3,15 +3,12 @@ import { ChevronDown, ChevronUp, Eye, EyeOff, Home, Pin, PinOff } from "lucide-r
 import type { BrowseCatalog } from "@/lib/catalog-browse";
 import { togglePinnedCatalog, useIsPinned } from "@/lib/pinned-catalogs";
 import { useT } from "@/lib/i18n";
+import {
+  CATEGORY_LABEL_KEYS,
+  localizeCatalogTitle,
+  normalizeCatalogCategory,
+} from "./catalog-categories";
 import type { AddonGroup } from "./use-catalog-list";
-
-const TYPE_LABELS: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-  tv: "TV",
-  channel: "Channels",
-};
 
 export function CatalogManageList({
   filtered,
@@ -140,9 +137,13 @@ function ManageRow({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] font-medium text-ink">{catalog.name}</div>
+        <div className="truncate text-[14px] font-medium text-ink">{localizeCatalogTitle(catalog.name, t)}</div>
         <div className="truncate text-[12px] text-ink-subtle">
-          {catalog.addonName} · {t(TYPE_LABELS[catalog.type] ?? catalog.type)}
+          {catalog.addonName} ·{" "}
+          {(() => {
+            const cat = normalizeCatalogCategory(catalog);
+            return cat ? t(CATEGORY_LABEL_KEYS[cat]) : t("Catalog");
+          })()}
         </div>
       </div>
 

@@ -249,6 +249,23 @@ const en: Record<string, string> = {
   "Series": "Series",
   "No favorites yet": "No favorites yet",
   "Save your favorite movies, series, and anime to find them here.": "Save your favorite movies, series, and anime to find them here.",
+  "Catalog": "Catalog",
+  "Popular": "Popular",
+  "Top": "Top",
+  "Featured": "Featured",
+  "Trending": "Trending",
+  "New": "New",
+  "Latest": "Latest",
+  "Top Rated": "Top Rated",
+  "Now Playing": "Now Playing",
+  "Most Popular": "Most Popular",
+  "Top Airing": "Top Airing",
+  "Popular Movies": "Popular Movies",
+  "Popular Series": "Popular Series",
+  "Trending Movies": "Trending Movies",
+  "Trending Series": "Trending Series",
+  "Top Movies": "Top Movies",
+  "Top Series": "Top Series",
 };
 
 export default en;

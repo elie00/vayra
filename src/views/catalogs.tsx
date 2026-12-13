@@ -9,15 +9,8 @@ import { hasNativeDesktopUx } from "@/lib/platform";
 import { CatalogShelf } from "./catalogs/catalog-shelf";
 import { CatalogManageList } from "./catalogs/catalog-manage-list";
 import { AddonFilterSelect } from "./catalogs/addon-filter-select";
+import { CATEGORY_LABEL_KEYS } from "./catalogs/catalog-categories";
 import { useCatalogList } from "./catalogs/use-catalog-list";
-
-const TYPE_LABELS: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-  tv: "TV",
-  channel: "Channels",
-};
 
 export function Catalogs({ active = true }: { active?: boolean }) {
   const t = useT();
@@ -47,12 +40,23 @@ export function Catalogs({ active = true }: { active?: boolean }) {
 
   const pinned = settings.catalogsPinned ?? [];
   const hidden = settings.catalogsHidden ?? [];
+  const filters = useMemo(
+    () => ({ query, typeFilter, addonFilter }),
+    [query, typeFilter, addonFilter],
+  );
   const { types, addons, filtered, pinnedCats, pinnedSet, hiddenSet, groups } = useCatalogList(
     catalogs,
-    { query, typeFilter, addonFilter },
+    filters,
     pinned,
     hidden,
+    { hideAdult: settings.hideContent.adult },
   );
+
+  useEffect(() => {
+    if (typeFilter !== "all" && !types.includes(typeFilter as (typeof types)[number])) {
+      setTypeFilter("all");
+    }
+  }, [typeFilter, types]);
 
   const togglePin = (key: string) =>
     update({
@@ -132,12 +136,12 @@ export function Catalogs({ active = true }: { active?: boolean }) {
                     </button>
                   )}
                 </div>
-                <div className="vayra-pill-track flex-wrap">
+                <div className="vayra-pill-track shrink-0">
                   <Chip label={t("All")} active={typeFilter === "all"} onClick={() => setTypeFilter("all")} />
                   {types.map((ty) => (
                     <Chip
                       key={ty}
-                      label={t(TYPE_LABELS[ty] ?? ty)}
+                      label={t(CATEGORY_LABEL_KEYS[ty])}
                       active={typeFilter === ty}
                       onClick={() => setTypeFilter(ty)}
                     />

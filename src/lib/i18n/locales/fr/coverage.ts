@@ -1806,6 +1806,10 @@ const coverage: Record<string, string> = {
   "Slow speed": "Lent",
   "All sources ({n})": "Toutes les sources ({n})",
   "{n} backup mirrors available": "{n} sources miroirs de secours",
+  "Latest": "Dernières sorties",
+  "Most Popular": "Les plus populaires",
+  "Top Airing": "Meilleurs en cours",
+  "Trending Movies": "Films tendances",
 };
 
 export default coverage;

@@ -4,14 +4,11 @@ import { FeedShelf } from "@/components/feed-shelf";
 import { browseFetcher, type BrowseCatalog } from "@/lib/catalog-browse";
 import { useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
-
-const TYPE_LABELS: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  anime: "Anime",
-  tv: "TV",
-  channel: "Channels",
-};
+import {
+  CATEGORY_LABEL_KEYS,
+  localizeCatalogTitle,
+  normalizeCatalogCategory,
+} from "./catalog-categories";
 
 export function CatalogShelf({ catalog }: { catalog: BrowseCatalog }) {
   const { openGrid } = useView();
@@ -55,20 +52,24 @@ export function CatalogShelf({ catalog }: { catalog: BrowseCatalog }) {
       .catch(() => {});
   };
 
+  const cat = normalizeCatalogCategory(catalog);
+  const kicker = cat ? t(CATEGORY_LABEL_KEYS[cat]) : t("Catalog");
+  const title = localizeCatalogTitle(catalog.name, t);
+
   return (
     <div ref={ref}>
       <FeedShelf
         shelf={{
           id: catalog.key,
-          title: catalog.name,
-          kicker: t(TYPE_LABELS[catalog.type] ?? catalog.type),
+          title,
+          kicker,
         }}
         items={items}
         onEndReached={loadMore}
         scrollKey={`catalogs:${catalog.key}`}
         onViewAll={() =>
           openGrid({
-            title: catalog.name,
+            title,
             fetcher: browseFetcher(catalog, null),
             initial: items ?? undefined,
           })

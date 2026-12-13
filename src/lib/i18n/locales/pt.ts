@@ -250,6 +250,23 @@ const pt: Record<string, string> = {
   "Series": "Séries",
   "No favorites yet": "Nenhum favorito ainda",
   "Save your favorite movies, series, and anime to find them here.": "Salve seus filmes, séries e animes favoritos para encontrá-los aqui.",
+  "Catalog": "Catálogo",
+  "Popular": "Populares",
+  "Top": "Top",
+  "Featured": "Destaques",
+  "Trending": "Em alta",
+  "New": "Novidades",
+  "Latest": "Mais recentes",
+  "Top Rated": "Mais bem avaliados",
+  "Now Playing": "Em cartaz",
+  "Most Popular": "Mais populares",
+  "Top Airing": "Top em exibição",
+  "Popular Movies": "Filmes populares",
+  "Popular Series": "Séries populares",
+  "Trending Movies": "Filmes em alta",
+  "Trending Series": "Séries em alta",
+  "Top Movies": "Melhores filmes",
+  "Top Series": "Melhores séries",
 };
 
 export default pt;
