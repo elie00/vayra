@@ -28,7 +28,6 @@ vi.mock("@/lib/trakt/provider", () => ({ useTrakt: () => fixture.disconnected })
 vi.mock("@/lib/simkl/provider", () => ({ useSimkl: () => fixture.disconnected }));
 vi.mock("@/lib/anilist/provider", () => ({ useAnilist: () => fixture.disconnected }));
 vi.mock("@/lib/stremboxd/provider", () => ({ useLetterboxd: () => fixture.letterboxd }));
-vi.mock("@/lib/media-favorites", () => ({ useMediaFavorites: () => ({ items: fixture.emptyMap }) }));
 vi.mock("@/lib/local-watchlist", () => ({ useLocalWatchlist: () => ({ items: fixture.emptyMap }) }));
 vi.mock("@/lib/playback-history", () => ({ recentlyPlayed: () => new Set(), subscribePlayback: () => () => {} }));
 vi.mock("@/lib/local-cw", () => ({ listLocalCw: () => fixture.empty, clearLocalCw: vi.fn(), subscribeLocalCw: () => () => {}, localCwVersion: () => 0 }));

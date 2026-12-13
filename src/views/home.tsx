@@ -55,7 +55,7 @@ import { useAnilist } from "@/lib/anilist/provider";
 import { loadAnilistWatchedMap } from "@/lib/anilist/watched-map";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
-import { useMediaFavorites, type MediaEntry } from "@/lib/media-favorites";
+import { type MediaEntry } from "@/lib/media-favorites";
 import { useLocalWatchlist } from "@/lib/local-watchlist";
 import { useScrollMemory, useView } from "@/lib/view";
 import { CustomizableRows } from "./home/customizable-rows";
@@ -652,7 +652,6 @@ export function Home({ active = true }: { active?: boolean }) {
     [authKey, t],
   );
 
-  const { items: favItems } = useMediaFavorites();
   const { items: localItems } = useLocalWatchlist();
   const personalRows = useMemo<HomeRow[]>(() => {
     const toMetas = (m: Map<string, MediaEntry>): Meta[] =>
@@ -660,14 +659,11 @@ export function Home({ active = true }: { active?: boolean }) {
         .sort((a, b) => b.addedAt - a.addedAt)
         .map((e) => ({ id: e.id, type: e.type, name: e.name, poster: e.poster }));
     const out: HomeRow[] = [];
-    if (favItems.size > 0) {
-      out.push({ key: "harbor-favorites", type: "movie", name: "Favorites", metas: toMetas(favItems), page: 1, hasMore: false, noDedup: true });
-    }
     if (localItems.size > 0) {
       out.push({ key: "harbor-watchlist", type: "movie", name: "My Watchlist", metas: toMetas(localItems), page: 1, hasMore: false, noDedup: true });
     }
     return out;
-  }, [favItems, localItems]);
+  }, [localItems]);
 
   const heroSourceRow = useMemo<HomeRow | null>(() => {
     const key = settings.homeRows.heroSource;

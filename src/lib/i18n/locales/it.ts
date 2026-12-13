@@ -255,6 +255,8 @@ const it: Record<string, string> = {
   "Milestone": "Traguardo",
   "Favorites": "Preferiti",
   "Series": "Serie",
+  "No favorites yet": "Nessun preferito al momento",
+  "Save your favorite movies, series, and anime to find them here.": "Salva i tuoi film, serie e anime preferiti per ritrovarli qui.",
 };
 
 export default it;

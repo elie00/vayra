@@ -157,6 +157,8 @@ const library: Record<string, string> = {
   "Curated taste": "ذوق منتقى",
   "Series regular": "متابع مسلسلات",
   "Milestone": "إنجاز",
+  "No favorites yet": "لا توجد مفضّلات بعد",
+  "Save your favorite movies, series, and anime to find them here.": "احفظ أفلامك ومسلسلاتك وأعمال الأنمي المفضّلة لتجدها هنا.",
 };
 
 export default library;

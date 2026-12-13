@@ -247,6 +247,8 @@ const en: Record<string, string> = {
   "Milestone": "Milestone",
   "Favorites": "Favorites",
   "Series": "Series",
+  "No favorites yet": "No favorites yet",
+  "Save your favorite movies, series, and anime to find them here.": "Save your favorite movies, series, and anime to find them here.",
 };
 
 export default en;

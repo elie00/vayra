@@ -1,4 +1,4 @@
-import { BarChart3, Bookmark, Clock, Download, HardDrive, Layers } from "lucide-react";
+import { BarChart3, Bookmark, Clock, Download, HardDrive, Heart, Layers } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import traktLogo from "@/assets/trakt.svg";
 import anilistLogo from "@/assets/anilist.png";
@@ -14,6 +14,7 @@ import { useTrakt } from "@/lib/trakt/provider";
 import { useScrollMemory, useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
 import { watchlistHas } from "@/lib/watchlist";
+import { useOptionalMediaFavorites } from "@/lib/media-favorites";
 import { ProfileHeader } from "./library/profile-header";
 import { TabBtn, type Tab } from "./library/shared";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
@@ -23,6 +24,7 @@ import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 
 const AnilistTab = lazy(() => import("./library/anilist-tab").then((m) => ({ default: m.AnilistTab })));
 const DownloadsView = lazy(() => import("./downloads").then((m) => ({ default: m.DownloadsView })));
+const FavoritesTab = lazy(() => import("./library/favorites-tab").then((m) => ({ default: m.FavoritesTab })));
 const HistoryTab = lazy(() => import("./library/history-tab").then((m) => ({ default: m.HistoryTab })));
 const LocalTab = lazy(() => import("./library/local-tab").then((m) => ({ default: m.LocalTab })));
 const SimklTab = lazy(() => import("./library/simkl-tab").then((m) => ({ default: m.SimklTab })));
@@ -41,6 +43,7 @@ function readSavedTab(capabilities: ReturnType<typeof currentPlatformCapabilitie
     const v = localStorage.getItem(LIBRARY_TAB_KEY);
     if (
       v === "watchlist" ||
+      v === "favorites" ||
       (v === "downloads" && !unified && tabAvailable("downloads", capabilities)) ||
       v === "history" ||
       (v === "local" && tabAvailable("local", capabilities)) ||
@@ -174,6 +177,7 @@ function DesktopLibraryView({ active }: { active: boolean }) {
         />
         <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-surface/60" aria-hidden="true" />}>
           {tab === "watchlist" && <WatchlistTab />}
+          {tab === "favorites" && <FavoritesTab />}
           {tab === "history" && <HistoryTab />}
           {tab === "downloads" && tabAvailable("downloads", capabilities) && <DownloadsView embedded />}
           {tab === "local" && tabAvailable("local", capabilities) && <LocalTab />}
@@ -210,6 +214,8 @@ function Header({
   const t = useT();
   const downloads = useDownloads();
   const activeDownloads = useActiveDownloadCount();
+  const favoritesStore = useOptionalMediaFavorites();
+  const favCount = favoritesStore?.count ?? 0;
   const capabilities = currentPlatformCapabilities();
   const hasDownloadsTab = tabAvailable("downloads", capabilities);
   const hasExternalTabs =
@@ -226,6 +232,21 @@ function Header({
         <TabBtn active={tab === "watchlist"} onClick={() => onTab("watchlist")}>
           <Bookmark size={14} strokeWidth={2.1} />
           {t("Watchlist")}
+        </TabBtn>
+        <TabBtn active={tab === "favorites"} onClick={() => onTab("favorites")}>
+          <Heart size={14} strokeWidth={2.1} />
+          <span>{t("Favorites")}</span>
+          {favCount > 0 && (
+            <span
+              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold leading-none tabular-nums ${
+                tab === "favorites"
+                  ? "bg-accent/20 text-accent"
+                  : "bg-elevated text-ink-subtle"
+              }`}
+            >
+              {favCount}
+            </span>
+          )}
         </TabBtn>
         <TabBtn active={tab === "history"} onClick={() => onTab("history")}>
           <Clock size={14} strokeWidth={2.1} />
