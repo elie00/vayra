@@ -99,6 +99,7 @@ export function loadStoredSettings(rawKey: string = STORAGE_KEY): Settings {
       _anilistSyncOnV1?: boolean;
       _rememberLastStreamOnV1?: boolean;
       _streamSortAddonV1?: boolean;
+      _animeOnHomeV1?: boolean;
       scrapers?: unknown;
       scrapersAcknowledged?: boolean;
       _scrapersV2?: boolean;
@@ -143,6 +144,10 @@ export function loadStoredSettings(rawKey: string = STORAGE_KEY): Settings {
       if (parsed.subBorderSize === 3) parsed.subBorderSize = DEFAULT.subBorderSize;
       if (parsed.subMarginY === 22) parsed.subMarginY = DEFAULT.subMarginY;
       parsed._subStyleV2 = true;
+    }
+    if (!parsed._animeOnHomeV1) {
+      if (parsed.animeOnlyInAnimeRoom === true) parsed.animeOnlyInAnimeRoom = false;
+      parsed._animeOnHomeV1 = true;
     }
     delete parsed.scrapers;
     delete parsed.scrapersAcknowledged;

@@ -1,4 +1,5 @@
 import { createAddonCatalogFetcher, normalizeName, type AddonRow } from "@/lib/addons";
+import { fetchAnilistTopAnime, fetchAnilistTrendingAnime } from "@/lib/anilist/browse";
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
 import {
   jikanNewReleases,
@@ -137,10 +138,22 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
     return out;
   };
   try {
-    const [airing, newest] = await Promise.all([
-      fetchMany(jikanTopAiring, 3),
-      fetchMany(jikanNewReleases, 3),
+    const [jikanAiring, jikanNewest] = await Promise.all([
+      fetchMany(jikanTopAiring, 1),
+      fetchMany(jikanNewReleases, 1),
     ]);
+    const airing =
+      jikanAiring.length >= 6
+        ? jikanAiring
+        : await fetchAnilistTrendingAnime(30).catch(() => jikanAiring);
+    const airingIds = new Set(airing.map((m) => m.id));
+    const newestRaw =
+      jikanNewest.length >= 6
+        ? jikanNewest
+        : (await fetchAnilistTopAnime(30).catch(() => jikanNewest)).filter(
+            (m) => !airingIds.has(m.id),
+          );
+    const newest = newestRaw.length > 0 ? newestRaw : jikanNewest;
     const out: HomeRow[] = [];
     if (airing.length >= 6) {
       out.push({
@@ -148,7 +161,7 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
         type: "series",
         name: "Trending Anime",
         metas: cleanMetas(airing).slice(0, 60),
-        page: 3,
+        page: 1,
         hasMore: false,
         noDedup: true,
       });
@@ -159,7 +172,7 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
         type: "series",
         name: "New Anime Releases",
         metas: cleanMetas(newest).slice(0, 60),
-        page: 3,
+        page: 1,
         hasMore: false,
         noDedup: true,
       });
@@ -168,6 +181,46 @@ export async function buildAnimeHomeRows(): Promise<HomeRow[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Weaves anime curated rows prominently near the top of Home rather than burying
+ * them at the bottom after all movie/series rails.
+ */
+export function interleaveAnimeRows(mainRows: HomeRow[], animeRows: HomeRow[]): HomeRow[] {
+  if (animeRows.length === 0) return mainRows;
+  if (mainRows.length === 0) return animeRows;
+
+  const out = [...mainRows];
+  const insertAt2 = Math.min(2, out.length);
+  out.splice(insertAt2, 0, animeRows[0]);
+  if (animeRows[1]) {
+    const insertAt5 = Math.min(5, out.length);
+    out.splice(insertAt5, 0, animeRows[1]);
+  }
+  if (animeRows.length > 2) {
+    out.push(...animeRows.slice(2));
+  }
+  return out;
+}
+
+/**
+ * Mixes a flagship anime title into slot 2 of the fallback Home hero pool
+ * so the top banner showcases movies, series, and anime together.
+ */
+export function mixAnimeIntoHeroPool(baseHero: Meta[], animeRows: HomeRow[]): Meta[] {
+  if (animeRows.length === 0) return baseHero;
+  const existingIds = new Set(baseHero.map((m) => m.id));
+  const candidates = animeRows.flatMap((r) => r.metas);
+  const pick =
+    candidates.find((m) => !existingIds.has(m.id) && Boolean(m.background)) ??
+    candidates.find((m) => !existingIds.has(m.id) && Boolean(m.poster));
+  if (!pick) return baseHero;
+
+  const out = [...baseHero];
+  const idx = Math.min(2, out.length);
+  out.splice(idx, 0, pick);
+  return out;
 }
 
 const STREAMING_SERVICE_PATTERNS = [

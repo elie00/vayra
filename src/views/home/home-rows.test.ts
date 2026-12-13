@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   jikanTopAiring: vi.fn(),
   jikanNewReleases: vi.fn(),
+  fetchAnilistTopAnime: vi.fn(),
+  fetchAnilistTrendingAnime: vi.fn(),
 }));
 
 vi.mock("@/lib/providers/tmdb/tmdb-client", async (orig) => ({
@@ -19,8 +21,19 @@ vi.mock("@/lib/providers/jikan", async (orig) => ({
   jikanNewReleases: mocks.jikanNewReleases,
 }));
 
+vi.mock("@/lib/anilist/browse", async (orig) => ({
+  ...(await orig<typeof import("@/lib/anilist/browse")>()),
+  fetchAnilistTopAnime: mocks.fetchAnilistTopAnime,
+  fetchAnilistTrendingAnime: mocks.fetchAnilistTrendingAnime,
+}));
+
 import { tmdbRecentMovies } from "@/lib/providers/tmdb/tmdb-catalogs";
-import { buildAnimeHomeRows, buildTmdbSpecs } from "./home-rows";
+import {
+  buildAnimeHomeRows,
+  buildTmdbSpecs,
+  interleaveAnimeRows,
+  mixAnimeIntoHeroPool,
+} from "./home-rows";
 
 describe("Home curated rails", () => {
   beforeEach(() => {
@@ -75,5 +88,72 @@ describe("Home curated rails", () => {
     const rows = await buildAnimeHomeRows();
     expect(rows.map((r) => r.key)).toEqual(["anime-airing", "anime-new"]);
     expect(rows.every((r) => r.noDedup === true)).toBe(true);
+  });
+
+  it("falls back to AniList when Jikan returns empty due to rate limiting", async () => {
+    const makeAnilist = (prefix: string) =>
+      Array.from({ length: 6 }, (_, i) => ({
+        id: `al-${prefix}-${i}`,
+        type: "series" as const,
+        name: `AniList ${prefix} ${i}`,
+      }));
+    mocks.jikanTopAiring.mockResolvedValue([]);
+    mocks.jikanNewReleases.mockResolvedValue([]);
+    mocks.fetchAnilistTrendingAnime.mockResolvedValue(makeAnilist("trend"));
+    mocks.fetchAnilistTopAnime.mockResolvedValue(makeAnilist("top"));
+
+    const rows = await buildAnimeHomeRows();
+    expect(rows.map((r) => r.key)).toEqual(["anime-airing", "anime-new"]);
+    expect(rows[0].metas[0].id).toBe("al-trend-0");
+    expect(rows[1].metas[0].id).toBe("al-top-0");
+  });
+
+  it("interleaves anime rows near the top of Home and mixes anime into hero pool slot 2", () => {
+    const mainRows = Array.from({ length: 6 }, (_, i) => ({
+      key: `main-${i}`,
+      type: "movie" as const,
+      name: `Main ${i}`,
+      metas: [],
+      page: 1,
+      hasMore: false,
+    }));
+    const animeRows = [
+      {
+        key: "anime-airing",
+        type: "series" as const,
+        name: "Trending Anime",
+        metas: [{ id: "mal:1", type: "series" as const, name: "Frieren", background: "https://bg" }],
+        page: 1,
+        hasMore: false,
+      },
+      {
+        key: "anime-new",
+        type: "series" as const,
+        name: "New Anime Releases",
+        metas: [{ id: "mal:2", type: "series" as const, name: "Dandadan", poster: "https://p" }],
+        page: 1,
+        hasMore: false,
+      },
+    ];
+
+    const interleaved = interleaveAnimeRows(mainRows, animeRows);
+    expect(interleaved.map((r) => r.key)).toEqual([
+      "main-0",
+      "main-1",
+      "anime-airing",
+      "main-2",
+      "main-3",
+      "anime-new",
+      "main-4",
+      "main-5",
+    ]);
+
+    const baseHero = [
+      { id: "tt1", type: "movie" as const, name: "Movie 1" },
+      { id: "tt2", type: "series" as const, name: "Series 1" },
+      { id: "tt3", type: "movie" as const, name: "Movie 2" },
+    ];
+    const mixed = mixAnimeIntoHeroPool(baseHero, animeRows);
+    expect(mixed.map((m) => m.id)).toEqual(["tt1", "tt2", "mal:1", "tt3"]);
   });
 });

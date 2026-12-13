@@ -67,9 +67,11 @@ import {
   buildAnimeHomeRows,
   buildCinemetaRows,
   buildTmdbRows,
+  interleaveAnimeRows,
   isStreamingServiceRow,
   MAX_PER_ROW,
   mergeRows,
+  mixAnimeIntoHeroPool,
 } from "./home/home-rows";
 import type { HomeRow } from "./home/home-types";
 import { RowSkeleton } from "./home/row-skeleton";
@@ -673,25 +675,44 @@ export function Home({ active = true }: { active?: boolean }) {
     return hit && hit.metas.some((m) => m.background || m.poster) ? hit : null;
   }, [settings.homeRows.heroSource, personalRows, traktRows, simklRows, letterboxdRows, rows, animeRows]);
 
+  const animeHeroIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of animeRows) {
+      for (const m of r.metas) ids.add(m.id);
+    }
+    return ids;
+  }, [animeRows]);
+
   const heroSlides = useMemo<Slide[]>(() => {
+    const effectivePool =
+      !heroSourceRow && !settings.hideContent.anime
+        ? mixAnimeIntoHeroPool(heroPool, animeRows)
+        : heroPool;
     const pool = (
       heroSourceRow
         ? [
             ...heroSourceRow.metas.filter((m) => m.background),
             ...heroSourceRow.metas.filter((m) => !m.background && m.poster),
           ]
-        : heroPool
+        : effectivePool
     ).filter((m) => typeof m.id === "string");
     const seen = new Set<string>();
     const out: Slide[] = [];
     for (const m of pool) {
       if (seen.has(m.id)) continue;
       seen.add(m.id);
-      out.push({ meta: m, rank: { label: m.type === "series" ? "TV" : "Movies", position: out.length + 1 } });
+      const isAnime = m.type === "anime" || animeHeroIds.has(m.id);
+      out.push({
+        meta: m,
+        rank: {
+          label: isAnime ? "Anime" : m.type === "series" ? "TV" : "Movies",
+          position: out.length + 1,
+        },
+      });
       if (out.length >= 4) break;
     }
     return out;
-  }, [heroPool, heroSourceRow]);
+  }, [heroPool, heroSourceRow, animeRows, animeHeroIds, settings.hideContent.anime]);
 
   const scrollRef = useRef<HTMLElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
@@ -785,7 +806,17 @@ export function Home({ active = true }: { active?: boolean }) {
 
   const pinnedRows = usePinnedRows();
   const allCustomizableRows = useMemo(
-    () => [...sourceRows, ...listHomeRows, ...pinnedRows, ...arabicRows, ...personalRows, ...traktRows, ...simklRows, ...letterboxdRows, ...restRows, ...animeRows],
+    () => [
+      ...sourceRows,
+      ...listHomeRows,
+      ...pinnedRows,
+      ...arabicRows,
+      ...personalRows,
+      ...traktRows,
+      ...simklRows,
+      ...letterboxdRows,
+      ...interleaveAnimeRows(restRows, animeRows),
+    ],
     [sourceRows, listHomeRows, pinnedRows, arabicRows, personalRows, traktRows, simklRows, letterboxdRows, restRows, animeRows],
   );
   const visibleRows = useMemo(

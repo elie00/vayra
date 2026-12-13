@@ -300,7 +300,7 @@ export const DEFAULT: Settings = {
   libraryBookmarkedOnly: true,
   librarySort: "recent",
   preferCustomMetaAddon: false,
-  animeOnlyInAnimeRoom: true,
+  animeOnlyInAnimeRoom: false,
   cwAdvanceNext: true,
   useNativeTitleBar: false,
   closeToTray: false,
