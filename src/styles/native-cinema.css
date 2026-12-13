@@ -49,27 +49,20 @@
   color: var(--color-accent);
 }
 :is([data-os="macos"], [data-os="windows"]) [data-desktop-sidebar] [data-sidebar-search] {
-  background: rgb(255 255 255 / 0.08);
-  border-color: var(--cinema-rule);
-  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  color: var(--color-ink-muted);
+  border-radius: var(--control-corner);
 }
 :is([data-os="macos"], [data-os="windows"]) [data-desktop-sidebar] [data-sidebar-search]:hover {
-  background: rgb(255 255 255 / 0.14);
-  border-color: rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.06);
+  color: var(--color-ink);
 }
 :root[data-color-scheme="light"]:is([data-os="macos"], [data-os="windows"]) [data-desktop-sidebar] [data-sidebar-search] {
-  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
-  border-color: var(--cinema-rule);
+  background: transparent;
 }
 :root[data-color-scheme="light"]:is([data-os="macos"], [data-os="windows"]) [data-desktop-sidebar] [data-sidebar-search]:hover {
   background: var(--color-elevated);
-  border-color: var(--color-edge);
-}
-[data-os="macos"] [data-desktop-sidebar] [data-sidebar-search] {
-  border-radius: 999px;
-}
-[data-os="windows"] [data-desktop-sidebar] [data-sidebar-search] {
-  border-radius: var(--control-corner);
 }
 :is([data-os="macos"], [data-os="windows"]) [data-vayra-topbar]::before {
   content: "";

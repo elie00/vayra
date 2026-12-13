@@ -1,6 +1,7 @@
-import { ChevronDown, Lock, Pin, Search } from "lucide-react";
+import { ChevronDown, Lock, Pin } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HarborMark } from "@/components/icons/harbor-mark";
+import { SidebarSearchIcon } from "@/components/icons/sidebar-search-icon";
 import {
   COLLECTION_NAV_ITEMS,
   PRIMARY_NAV_ITEMS,
@@ -219,7 +220,7 @@ function SidebarSearchTrigger({ collapsed }: { collapsed: boolean }) {
   const kbd = os === "mac" ? "⌘F" : os === "windows" ? "Ctrl F" : formatBindingForDisplay(binding);
 
   return (
-    <div className={`shrink-0 pb-2 pt-1 ${collapsed ? "flex justify-center px-3" : "px-3 min-[960px]:px-3.5"}`}>
+    <div className={`shrink-0 pb-1.5 pt-1 ${collapsed ? "px-3" : "px-3 min-[960px]:px-3.5"}`}>
       <button
         type="button"
         data-sidebar-search=""
@@ -228,14 +229,16 @@ function SidebarSearchTrigger({ collapsed }: { collapsed: boolean }) {
         aria-label={t("common.search")}
         aria-keyshortcuts={os === "mac" ? "Meta+F" : os === "windows" ? "Control+F" : undefined}
         title={`${t("common.search")} (${kbd})`}
-        className={`group flex h-10 items-center justify-center rounded-xl border border-edge-soft/75 bg-white/[0.08] text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-white/[0.14] hover:text-ink ${
-          collapsed ? "w-10" : "w-10 min-[960px]:w-full min-[960px]:justify-start min-[960px]:gap-2.5 min-[960px]:px-3"
+        className={`group flex h-11 w-full items-center justify-center rounded-xl text-ink-muted transition-colors duration-150 hover:bg-white/[0.06] hover:text-ink [&_svg]:h-[20px] [&_svg]:w-[20px] ${
+          collapsed ? "" : "min-[960px]:justify-start min-[960px]:gap-3.5 min-[960px]:px-3.5"
         }`}
       >
-        <Search size={15} strokeWidth={1.9} className="shrink-0 text-ink" aria-hidden="true" />
+        <span className="inline-flex shrink-0 text-ink transition-transform duration-150 group-hover:scale-105">
+          <SidebarSearchIcon />
+        </span>
         {!collapsed && (
           <>
-            <span className="hidden min-w-0 flex-1 truncate text-start text-[13px] font-normal text-ink-muted group-hover:text-ink min-[960px]:inline">
+            <span className="hidden min-w-0 flex-1 truncate text-start text-[14.5px] font-normal tracking-[-0.01em] text-ink-muted group-hover:text-ink min-[960px]:inline">
               {t("common.search")}
             </span>
             <kbd className="hidden shrink-0 rounded-md border border-edge-soft/75 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted min-[960px]:inline">

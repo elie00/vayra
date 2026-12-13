@@ -1,23 +1,21 @@
+/**
+ * Promethee-inspired bold filled home glyph with a crisp arched doorway cutout.
+ */
 export function HomeIcon({ active = false }: { active?: boolean }) {
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <g
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <path d="M4 11 L12 4 L20 11" />
-        <path d="M5.5 10 L5.5 20.5 Q5.5 21 6 21 L18 21 Q18.5 21 18.5 20.5 L18.5 10" />
-        <path d="M9.5 21 L9.5 14.5 Q9.5 14 10 14 L14 14 Q14.5 14 14.5 14.5 L14.5 21" />
-      </g>
-      <circle
-        cx="12"
-        cy="17"
-        r="1.3"
-        fill="var(--color-accent)"
-        className={active ? "animate-home-hearth" : "opacity-0"}
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      className={active ? "text-ink" : undefined}
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        d="M10.75 3.65a2.1 2.1 0 0 1 2.5 0l6.6 4.95A2.4 2.4 0 0 1 20.8 10.52V18.4A2.6 2.6 0 0 1 18.2 21h-3.45a.5.5 0 0 1-.5-.5v-4.95a2.25 2.25 0 1 0-4.5 0v4.95a.5.5 0 0 1-.5.5H5.8A2.6 2.6 0 0 1 3.2 18.4v-7.88a2.4 2.4 0 0 1 .95-1.92l6.6-4.95Z"
       />
     </svg>
   );
