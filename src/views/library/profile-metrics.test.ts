@@ -22,13 +22,10 @@ function makeItem(overrides: Partial<LibraryItem> = {}): LibraryItem {
       lastWatched: "2026-12-10T10:00:00.000Z",
       timeWatched: 7200,
       timeOffset: 0,
-      overallTimeWatched: 7200,
-      timesWatched: 1,
       flaggedWatched: 1,
       duration: 7200,
       video_id: "",
       watched: "",
-      noNotif: false,
     },
     ...overrides,
   };
@@ -102,10 +99,10 @@ describe("computeProfileMetrics", () => {
         state: {
           ...makeItem().state,
           lastWatched: new Date(now - idx * DAY).toISOString(),
+          timeOffset: 0,
           duration: 18_000,
           timeWatched: 18_000,
           flaggedWatched: 1,
-          timesWatched: 1,
         },
       }),
     );

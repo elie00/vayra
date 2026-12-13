@@ -45,7 +45,7 @@ function makeStream(overrides: Partial<ScoredStream> = {}): ScoredStream {
 
 describe("deriveSpeedTier", () => {
   it("maps cached status and seeder thresholds to human speed tiers", () => {
-    expect(deriveSpeedTier(extractReleaseMeta(makeStream({ cached: { realdebrid: true } })))).toBe(
+    expect(deriveSpeedTier(extractReleaseMeta(makeStream({ cached: { rd: true } })))).toBe(
       "instant",
     );
     expect(deriveSpeedTier(extractReleaseMeta(makeStream({ seeders: 80 })))).toBe("fast");
@@ -72,7 +72,7 @@ describe("collapseCloneClusters", () => {
       infoHash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       title: "Movie.2024.2160p.WEB-DL.DV.x265-FLUX.mkv\n⚡ RD 💾 12.00 GB",
       resolution: "4K",
-      cached: { realdebrid: true },
+      cached: { rd: true },
       size: 12 * 1024 ** 3,
       score: 170,
     });
@@ -116,7 +116,7 @@ describe("pickSmartIntents", () => {
       infoHash: "2".repeat(40),
       resolution: "1080p",
       audioLanguages: ["English"],
-      cached: { alldebrid: true },
+      cached: { ad: true },
       size: 4 * 1024 ** 3,
       seeders: 75,
       score: 210,
@@ -151,7 +151,7 @@ describe("pickSmartIntents", () => {
     const fast1080 = makeStream({
       infoHash: "2".repeat(40),
       resolution: "1080p",
-      cached: { realdebrid: true },
+      cached: { rd: true },
       size: 6 * 1024 ** 3,
       seeders: 90,
       score: 210,
