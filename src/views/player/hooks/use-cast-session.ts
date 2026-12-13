@@ -29,6 +29,7 @@ type LoadParams = {
   profile?: TranscodeProfile;
   subtitle?: CastSubInfo | null;
   subStyle?: CastSubStyle | null;
+  audioTrackIndex?: number | null;
 };
 
 function buildActionableCastError(
@@ -166,6 +167,7 @@ export function useCastSession(bridgeRef?: RefObject<PlayerBridge | null>) {
       } else {
         setPendingCastDevice(null);
         const err = res.error ?? `Could not cast to ${device.name}.`;
+        console.error("[cast] load failed", device.kind, device.name, err);
         const actionable = buildActionableCastError(err, device.name, device.kind);
         if (actionable) {
           setCastErrorInfo(actionable);
@@ -308,6 +310,7 @@ export function useCastSession(bridgeRef?: RefObject<PlayerBridge | null>) {
       return;
     }
     if (!res.ok) {
+      console.error("[cast] restyle reload failed", last.device.kind, last.device.name, res.error);
       setCastError(res.error ?? `Could not cast to ${last.device.name}.`);
       setTimeout(() => setCastError(null), 8000);
     }

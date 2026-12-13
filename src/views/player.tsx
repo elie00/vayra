@@ -197,7 +197,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   snapRef.current = snap;
   const [foreignNotice, setForeignNotice] = useState<{ title: string | null; from: string } | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
-  const cast = usePlayerCast({ src, debrids, snapRef, bridgeRef, settings });
+  const cast = usePlayerCast({ src, snapRef, bridgeRef, settings });
   const [now, setNow] = useState(() => Date.now());
   const { pipMode, togglePipMode, exitPip } = usePipMode({ bridgeRef, setChromeHidden });
   const { slowLoad, transcodedUrl, sourceError, clearSourceError, nextSource } = useAutoRetry({

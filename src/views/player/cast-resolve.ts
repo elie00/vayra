@@ -1,21 +1,14 @@
 import {
   checkStreamCompat,
   getDeviceCaps,
-  pickBestCompatStream,
   pickTranscodeProfile,
   type DeviceCaps,
 } from "@/lib/cast/device-caps";
 import { isFfmpegPresent, type CastDeviceInfo, type TranscodeProfile } from "@/lib/cast";
-import { useDebridClients } from "@/lib/debrid/registry";
-import { peekPickerCache } from "@/lib/picker-cache";
-import { registerStreamProxy } from "@/lib/stream-proxy";
-import { resolveStream } from "@/lib/streams/resolve";
-import type { ScoredStream } from "@/lib/streams/types";
 import type { PlayerSrc } from "@/lib/view";
 
 export type CastResolution =
   | { kind: "compat"; url: string; caps: DeviceCaps }
-  | { kind: "swapped"; url: string; alt: ScoredStream; caps: DeviceCaps; reasons: string[] }
   | {
       kind: "transcode";
       url: string;
@@ -23,8 +16,7 @@ export type CastResolution =
       profile: TranscodeProfile;
       reasons: string[];
     }
-  | { kind: "needs-ffmpeg"; caps: DeviceCaps; reasons: string[] }
-  | { kind: "incompatible"; caps: DeviceCaps; reasons: string[]; candidatesChecked: number };
+  | { kind: "needs-ffmpeg"; caps: DeviceCaps; reasons: string[] };
 
 // Last-resort profile for forced transcodes that carry no device-specific
 // profile (live IPTV, or burning subtitles onto an otherwise-compatible
@@ -65,7 +57,6 @@ function urlNeedsRemuxForCast(url: string, kind: string): boolean {
 export async function resolveCompatibleCastUrl(
   src: PlayerSrc,
   device: CastDeviceInfo,
-  debrids: ReturnType<typeof useDebridClients>,
   liveDims: { width: number; height: number },
 ): Promise<CastResolution> {
   const caps = getDeviceCaps(device);
@@ -88,27 +79,6 @@ export async function resolveCompatibleCastUrl(
       }
     }
     return { kind: "compat", url: src.url, caps };
-  }
-  const cached = peekPickerCache(src.meta, src.episode);
-  const candidates: ScoredStream[] = cached?.result.picker.all ?? [];
-  const alt = pickBestCompatStream(candidates, caps);
-  if (alt) {
-    const ac = new AbortController();
-    const r = await resolveStream(alt, debrids, ac.signal, false);
-    if (r.ok) {
-      let url = r.data.url;
-      if (r.data.headers && Object.keys(r.data.headers).length > 0) {
-        try {
-          const proxied = await registerStreamProxy(r.data.url, r.data.headers);
-          url = proxied.url;
-        } catch {
-          url = "";
-        }
-      }
-      if (url) {
-        return { kind: "swapped", url, alt, caps, reasons: currentCompat.reasons };
-      }
-    }
   }
   const ffmpegOk = await isFfmpegPresent();
   if (ffmpegOk) {

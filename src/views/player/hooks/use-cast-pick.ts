@@ -5,7 +5,6 @@ import {
   type CastSubInfo,
   type CastSubStyle,
 } from "@/lib/cast";
-import { useDebridClients } from "@/lib/debrid/registry";
 import type { PlayerBridge, PlayerSnapshot, TrackInfo } from "@/lib/player/bridge";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import type { Settings } from "@/lib/settings";
@@ -17,27 +16,36 @@ type CastSession = ReturnType<typeof useCastSession>;
 
 function subFormatFromTrack(track: TrackInfo): CastSubInfo["format"] {
   const codec = (track.codec ?? "").toLowerCase();
-  const source = `${codec} ${(track.externalFilename ?? "").toLowerCase()}`;
+  const source = `${codec} ${(track.externalFilename ?? track.url ?? "").toLowerCase()}`;
   if (source.includes("ass") || source.includes("ssa")) return "ass";
   if (source.includes("vtt") || source.includes("webvtt")) return "vtt";
   return "srt";
 }
 
-function buildCastSub(tracks: TrackInfo[]): CastSubInfo | null {
+function buildCastSub(tracks: TrackInfo[], delaySec: number): CastSubInfo | null {
   const selected = tracks.find((t) => t.selected);
   if (!selected) return null;
+  const safeDelay = Number.isFinite(delaySec) ? delaySec : 0;
   if (selected.external) {
-    if (!selected.externalFilename) return null;
+    const url = selected.externalFilename || selected.url;
+    if (!url) return null;
     return {
       kind: "external",
-      url: selected.externalFilename,
+      url,
       format: subFormatFromTrack(selected),
       off: false,
+      delay_sec: safeDelay,
     };
   }
   const embeddedIndex = tracks.filter((t) => !t.external).indexOf(selected);
   if (embeddedIndex < 0) return null;
-  return { kind: "embedded", src_index: embeddedIndex, off: false };
+  return { kind: "embedded", src_index: embeddedIndex, off: false, delay_sec: safeDelay };
+}
+
+function selectedAudioIndex(tracks: TrackInfo[]): number | undefined {
+  const embedded = tracks.filter((t) => !t.external);
+  const idx = embedded.findIndex((t) => t.selected);
+  return idx >= 0 ? idx : undefined;
 }
 
 export function buildCastSubStyle(s: Settings): CastSubStyle {
@@ -53,7 +61,6 @@ export function buildCastSubStyle(s: Settings): CastSubStyle {
 
 export function useCastPick(params: {
   src: PlayerSrc;
-  debrids: ReturnType<typeof useDebridClients>;
   snapRef: RefObject<PlayerSnapshot>;
   bridgeRef: RefObject<PlayerBridge | null>;
   settings: Settings;
@@ -62,7 +69,7 @@ export function useCastPick(params: {
   pickCastDevice: CastSession["pickCastDevice"];
   setCastErrorInfo: CastSession["setCastErrorInfo"];
 }) {
-  const { src, debrids, snapRef, bridgeRef, settings, burnSubsOnTv, closeCastMenu, pickCastDevice, setCastErrorInfo } =
+  const { src, snapRef, bridgeRef, settings, burnSubsOnTv, closeCastMenu, pickCastDevice, setCastErrorInfo } =
     params;
   const [castIncompatError, setCastIncompatError] = useState<string | null>(null);
   const [castTranscoding, setCastTranscoding] = useState(false);
@@ -83,19 +90,10 @@ export function useCastPick(params: {
         return;
       }
       const snap = snapRef.current;
-      const resolved = await resolveCompatibleCastUrl(src, device, debrids, {
+      const resolved = await resolveCompatibleCastUrl(src, device, {
         width: snap.videoWidth,
         height: snap.videoHeight,
       });
-      if (resolved.kind === "incompatible") {
-        const hint =
-          resolved.candidatesChecked === 0
-            ? `${resolved.caps.label} can't play this stream (${resolved.reasons.join(", ")}). Click "Pick another" first to load alternatives, then try casting again.`
-            : `${resolved.caps.label} can't play this stream (${resolved.reasons.join(", ")}) and none of the ${resolved.candidatesChecked} available alternatives match its capabilities.`;
-        setCastIncompatError(hint);
-        closeCastMenu();
-        return;
-      }
       if (resolved.kind === "needs-ffmpeg") {
         const installCmd = navigator.userAgent.includes("Mac")
           ? "brew install ffmpeg"
@@ -115,22 +113,22 @@ export function useCastPick(params: {
         closeCastMenu();
         return;
       }
-      if (resolved.kind === "swapped") {
-        console.info(
-          `[cast] swapped stream for ${resolved.caps.label}: ${resolved.reasons.join(", ")} -> ${resolved.alt.parsedTitle ?? resolved.alt.title ?? "alt"}`,
-        );
-      }
       if (resolved.kind === "transcode") {
         console.info(
           `[cast] transcoding for ${resolved.caps.label}: ${resolved.reasons.join(", ")}`,
         );
       }
       const isLiveIptv = src.meta.id?.startsWith("iptv:") ?? false;
-      const burnSub = burnSubsOnTv ? buildCastSub(snap.subtitleTracks) : null;
-      const forceTranscode = resolved.kind === "transcode" || isLiveIptv || burnSub != null;
+      const audioTrackIndex = selectedAudioIndex(snap.audioTracks);
+      const burnSub = burnSubsOnTv ? buildCastSub(snap.subtitleTracks, snap.subDelaySec) : null;
+      const forceTranscode =
+        resolved.kind === "transcode" ||
+        isLiveIptv ||
+        burnSub != null ||
+        (audioTrackIndex != null && audioTrackIndex > 0);
       // Keep the device-tuned profile for transcodes (4K/HEVC/bitrate) instead
       // of flattening to a universal 1080p H.264 profile; fall back only for
-      // forced transcodes that carry no device profile (IPTV, burn-in subs).
+      // forced transcodes that carry no device profile (IPTV, burn-in subs, audio track selection).
       const profile = pickCastTranscodeProfile(resolved, { forceTranscode });
       setCastTranscoding(forceTranscode);
       await pickCastDevice(
@@ -144,17 +142,18 @@ export function useCastPick(params: {
             : guessContentType(resolved.url, src.streamRef?.title ?? src.title),
           startTimeSec: isLiveIptv ? 0 : getPlaybackPosition(),
           headers: isLiveIptv
-            ? { "user-agent": "VLC/3.0.20 LibVLC/3.0.20" }
-            : undefined,
+            ? { ...(src.headers ?? {}), "user-agent": "VLC/3.0.20 LibVLC/3.0.20" }
+            : src.headers,
           transcode: forceTranscode,
           profile,
           subtitle: burnSub,
           subStyle: burnSub ? buildCastSubStyle(settings) : null,
+          audioTrackIndex: audioTrackIndex ?? null,
         },
         () => bridgeRef.current?.pause(),
       );
     },
-    [src, debrids, snapRef, bridgeRef, settings, burnSubsOnTv, closeCastMenu, pickCastDevice, setCastErrorInfo],
+    [src, snapRef, bridgeRef, settings, burnSubsOnTv, closeCastMenu, pickCastDevice, setCastErrorInfo],
   );
 
   return { castIncompatError, setCastIncompatError, castTranscoding, setCastTranscoding, onPickDevice };

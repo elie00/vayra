@@ -4,7 +4,6 @@ import {
   subscribeCastPosition,
 } from "@/lib/player/cast-interp";
 import type { CastSubStyle } from "@/lib/cast";
-import { useDebridClients } from "@/lib/debrid/registry";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import {
   getPlaybackBuffered,
@@ -21,16 +20,14 @@ const CAST_RESTYLE_DELAY_MS = 1200;
 
 export function usePlayerCast(params: {
   src: PlayerSrc;
-  debrids: ReturnType<typeof useDebridClients>;
   snapRef: RefObject<PlayerSnapshot>;
   bridgeRef: RefObject<PlayerBridge | null>;
   settings: Settings;
 }) {
-  const { src, debrids, snapRef, bridgeRef, settings } = params;
+  const { src, snapRef, bridgeRef, settings } = params;
   const session = useCastSession(bridgeRef);
   const pick = useCastPick({
     src,
-    debrids,
     snapRef,
     bridgeRef,
     settings,

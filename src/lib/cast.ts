@@ -48,6 +48,7 @@ export type CastSubInfo = {
   src_index?: number;
   format?: "srt" | "ass" | "ssa" | "vtt";
   off: boolean;
+  delay_sec?: number;
 };
 
 export async function discoverCastDevices(): Promise<CastDeviceInfo[]> {
@@ -75,6 +76,7 @@ export async function castLoad(opts: {
   profile?: TranscodeProfile;
   subtitle?: CastSubInfo | null;
   subStyle?: CastSubStyle | null;
+  audioTrackIndex?: number | null;
 }): Promise<{ ok: boolean; error: string | null }> {
   if (!isTauri) return { ok: false, error: "Casting requires the desktop build." };
   try {
@@ -93,6 +95,7 @@ export async function castLoad(opts: {
       profile: opts.profile ?? null,
       subtitle: opts.subtitle ?? null,
       subStyle: opts.subStyle ?? null,
+      audioTrackIndex: opts.audioTrackIndex ?? null,
     });
     return { ok: true, error: null };
   } catch (e) {
