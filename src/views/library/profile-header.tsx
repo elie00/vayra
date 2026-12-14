@@ -271,21 +271,16 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
                   @{cira.me.handle}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-edge-soft/70 bg-elevated/75 px-2.5 py-0.5 text-[11.5px] font-medium text-ink">
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${vayraUser ? "bg-success" : "bg-ink-subtle/70"}`}
-                />
-                <span>{vayraUser ? t("VAYRA account") : t("Local profile")}</span>
-              </span>
               {lastActiveText && (
                 <span className="text-ink-subtle">
-                  · {t("Last watched {when}", { when: lastActiveText })}
+                  {cira.me?.handle ? "· " : ""}
+                  {t("Last watched {when}", { when: lastActiveText })}
                 </span>
               )}
               {summaryParts.length > 0 && (
                 <span className="tabular-nums text-ink-muted">
-                  · {summaryParts.join(" · ")}
+                  {cira.me?.handle || lastActiveText ? "· " : ""}
+                  {summaryParts.join(" · ")}
                 </span>
               )}
             </div>
