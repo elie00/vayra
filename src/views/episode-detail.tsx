@@ -315,8 +315,8 @@ export function EpisodeDetailView({
                   rating={episodeRating ?? seriesRating}
                   isAnime={Boolean(
                     seed?.isAnime ||
-                      seriesMeta.isAnime ||
-                      /^(kitsu|mal|anilist|anidb):/.test(seriesId),
+                      /^(kitsu|mal|anilist|anidb):/.test(seriesId) ||
+                      /^(kitsu|mal|anilist|anidb):/.test(seriesMeta.id),
                   )}
                   scores={episodeOmdbScores ?? omdbScores}
                   mdblist={null}

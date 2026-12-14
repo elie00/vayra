@@ -37,7 +37,6 @@ const ANIME_META: Meta = {
   id: "kitsu:48899",
   type: "series",
   name: "The Apothecary Diaries Season 3",
-  isAnime: true,
 };
 
 const SETTINGS = { tmdbKey: "test-tmdb-key" } as Settings;

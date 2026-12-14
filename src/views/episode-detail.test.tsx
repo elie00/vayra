@@ -127,7 +127,6 @@ describe("EpisodeDetailView", () => {
       type: "series",
       name: "The Apothecary Diaries Season 3",
       background: "https://media.kitsu.app/bg.jpg",
-      isAnime: true,
     };
 
     await act(async () => {
