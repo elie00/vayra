@@ -171,7 +171,7 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(aside?.className).toContain("opacity-100");
   });
 
-  it("renders simplified Explorer sub-tabs without duplicate Discover or TV/Sports, reveals extras via Plus, and orders Calendar/Salons/Settings below", async () => {
+  it("renders simplified Explorer sub-tabs without duplicate Discover, Catalogs, or TV/Sports, reveals extras via Plus, and orders Calendar/Salons/Settings below", async () => {
     mocks.view = "discover";
     mocks.collapsed = false;
     await act(async () => root.render(<Sidebar />));
@@ -180,8 +180,9 @@ describe("Opale x Obscura sidebar structure", () => {
       (btn) => btn.getAttribute("data-vayra-nav"),
     );
 
-    expect(navButtons).toEqual(["home", "discover", "movies", "shows", "anime", "catalogs", "calendar", "salons", "settings"]);
+    expect(navButtons).toEqual(["home", "discover", "movies", "shows", "anime", "calendar", "salons", "settings"]);
     expect(navButtons.filter((v) => v === "discover")).toHaveLength(1);
+    expect(navButtons).not.toContain("catalogs");
     expect(navButtons).not.toContain("live");
     expect(navButtons).not.toContain("sports");
     expect(navButtons).not.toContain("kids");
@@ -199,7 +200,6 @@ describe("Opale x Obscura sidebar structure", () => {
       "movies",
       "shows",
       "anime",
-      "catalogs",
       "kids",
       "calendar",
       "salons",

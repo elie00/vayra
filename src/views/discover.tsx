@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Film, Layers, LayoutGrid, Sparkles, Tv } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Film, Layers, Sparkles, Tv } from "lucide-react";
 import { BackToTop } from "@/components/back-to-top";
 import { CollectionsRow } from "@/components/collections-row";
 import { CriticsPick } from "@/components/critics-pick";
@@ -277,7 +277,6 @@ export function Discover({ active = true }: { active?: boolean }) {
       { id: "shows", label: "nav.shows", icon: Tv, onClick: () => setView("shows" as View), parentalKey: "shows" },
       { id: "anime", label: "nav.anime", icon: Sparkles, onClick: () => setView("anime" as View), hide: settings.hideContent.anime, parentalKey: "anime" },
       { id: "collections", label: "Collections", icon: Layers, onClick: openCollections, hide: !settings.tmdbKey },
-      { id: "catalogs", label: "nav.catalogs", icon: LayoutGrid, onClick: () => setView("catalogs" as View), parentalKey: "discover" },
     ];
     return items.filter((it) => !it.hide && !(locked && it.parentalKey && hiddenTabs[it.parentalKey]));
   }, [settings.hideContent.anime, settings.tmdbKey, locked, hiddenTabs, setView, openCollections]);
