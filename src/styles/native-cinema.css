@@ -431,6 +431,30 @@ html[data-color-scheme="light"]:is([data-os="macos"], [data-os="windows"]) [data
   mask-image: linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%);
 }
 .vayra-peek-track-mask {
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 0.14) 5%,
+    rgb(0 0 0 / 0.58) 11%,
+    rgb(0 0 0 / 0.94) 16%,
+    #000 19%,
+    #000 81%,
+    rgb(0 0 0 / 0.94) 84%,
+    rgb(0 0 0 / 0.58) 89%,
+    rgb(0 0 0 / 0.14) 95%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    rgb(0 0 0 / 0.14) 5%,
+    rgb(0 0 0 / 0.58) 11%,
+    rgb(0 0 0 / 0.94) 16%,
+    #000 19%,
+    #000 81%,
+    rgb(0 0 0 / 0.94) 84%,
+    rgb(0 0 0 / 0.58) 89%,
+    rgb(0 0 0 / 0.14) 95%,
+    transparent 100%
+  );
 }

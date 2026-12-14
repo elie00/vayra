@@ -13,7 +13,7 @@ import { observe, usePageVisible } from "@/lib/visibility";
 
 const ROTATE_MS = 9500;
 const EASE = "cubic-bezier(0.32, 0.72, 0.24, 1)";
-const CENTER_FRACTION = 0.7;
+const CENTER_FRACTION = 0.64;
 const DRAG_THRESHOLD = 8;
 const SNAP_FRACTION = 0.15;
 const FLICK_VELOCITY = 0.45;
@@ -128,7 +128,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onClickCapture={onClickCapture}
-        className={`vayra-peek-track-mask relative h-[440px] overflow-hidden ${
+        className={`vayra-peek-track-mask relative -my-4 h-[488px] overflow-hidden ${
           dragging ? "cursor-grabbing" : slides.length > 1 ? "cursor-grab" : ""
         } select-none`}
         style={{ touchAction: "pan-y" }}
@@ -222,15 +222,17 @@ function PeekSlide({
   if (!visible) return null;
 
   const dragShiftPct = dragging && trackWidth > 0 ? (dragOffsetPx / trackWidth) * 100 : 0;
-  const translatePct = offset * 75 + dragShiftPct;
-  const scale = active ? 1 : 0.86;
-  const opacity = active ? 1 : 0.45;
+  const translatePct = offset * 32 + dragShiftPct;
+  const scale = active ? 1 : 0.88;
+  const opacity = active ? 1 : 0.62;
   const z = active ? 10 : 5;
 
   return (
     <div
-      className={`absolute left-1/2 top-1/2 h-[420px] w-[920px] overflow-hidden rounded-[20px] ${
-        active ? "shadow-[0_24px_52px_-26px_rgba(6,12,20,0.75)]" : "shadow-none"
+      className={`absolute left-1/2 top-1/2 h-[420px] w-[960px] overflow-hidden rounded-[22px] ring-1 ring-inset ${
+        active
+          ? "ring-white/[0.10] shadow-[0_28px_60px_-18px_rgba(4,10,18,0.82)]"
+          : "ring-white/[0.08] shadow-[0_22px_48px_-18px_rgba(4,10,18,0.68)]"
       }`}
       style={{
         transform: `translate(-50%, -50%) translateX(${translatePct}%) scale(${scale})`,
