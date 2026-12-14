@@ -159,7 +159,7 @@ export const DEFAULT: Settings = {
   playerAnime4kAnimeOnly: true,
   playerAnime4kIndicator: true,
   playerMpvEmbed: true,
-  playerP2pChip: true,
+  playerP2pChip: false,
   playerShowClock: true,
   showQualityInfo: false,
   stremioServerTranscode: false,

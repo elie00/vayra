@@ -386,13 +386,6 @@ export function PlayerLayoutPanel() {
       />
 
       <ToggleRow
-        label={t("Show P2P status chip")}
-        sub={t("Peers, speed and progress while a torrent streams. Sits clear of the exit button, top left.")}
-        value={settings.playerP2pChip}
-        onChange={(v) => update({ playerP2pChip: v })}
-      />
-
-      <ToggleRow
         label={t("Content advisory on start")}
         sub={t("When a movie or episode starts, briefly show its IMDb parental guide (violence, profanity, substances, frightening scenes and more) with severity. Fades on its own.")}
         value={settings.contentAdvisoryToast}

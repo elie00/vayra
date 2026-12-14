@@ -947,7 +947,6 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     cancelToPicker,
     nextSource,
     engineStats,
-    isP2pEngine,
     setLoaderShowing,
     onLoaderRetry: () => {
       const b = bridgeRef.current;

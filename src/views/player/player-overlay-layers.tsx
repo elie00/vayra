@@ -3,7 +3,6 @@ import { useT } from "@/lib/i18n";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
 import { StreamCheckPill } from "@/components/player/stream-check-pill";
 import { AdReportButton } from "@/components/player/ad-report-button";
-import { P2pStatusChip } from "@/components/player/p2p-status-chip";
 import type { VolumeHudPosition, VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { ParentalCategory } from "@/lib/providers/harbor-imdb";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
@@ -68,7 +67,6 @@ export type PlayerOverlayLayersProps = {
   cancelToPicker: () => void;
   nextSource: () => void;
   engineStats: Loader["engineStats"];
-  isP2pEngine: boolean;
   setLoaderShowing: (v: boolean) => void;
   onLoaderRetry: () => void;
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -434,11 +432,6 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
           onPickAnother={p.pickAnotherOrGuide}
         />
       )}
-
-      <P2pStatusChip
-        stats={p.engineStats}
-        visible={p.isP2pEngine && p.showChrome && !p.pipMode && !p.drawMode}
-      />
 
       <LiveLayer
         liveOverlay={p.liveOverlay}

@@ -142,13 +142,6 @@ export function LocalEngineSection() {
       )}
 
       <ToggleRow
-        label={t("Show P2P status overlay")}
-        sub={t("Peers, speed and progress chip on the player during torrent playback. Turn off to keep the player clean.")}
-        value={settings.playerP2pChip}
-        onChange={(v) => update({ playerP2pChip: v })}
-      />
-
-      <ToggleRow
         label={t("Download the whole file while streaming")}
         sub={t("Keeps fetching the full torrent in the background, even when paused, so you can pre-buffer big remuxes and scrub a finished file with no re-downloading. Uses more bandwidth and disk; cleaned up when you switch or close like normal.")}
         value={settings.torrentFullDownload}
