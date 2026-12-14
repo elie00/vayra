@@ -95,7 +95,14 @@ function Skeleton({ shape }: { shape: RowShape }) {
     return <div className="aspect-[260/292] w-full rounded-2xl bg-elevated/30" />;
   }
   if (shape === "tile") {
-    return <div className="aspect-[5/4] w-full rounded-2xl bg-elevated/30" />;
+    return (
+      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-elevated/45 ring-1 ring-inset ring-white/[0.06]">
+        <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2.5">
+          <div className="h-5 w-32 rounded bg-elevated/75" />
+          <div className="h-6 w-6 rounded-full bg-elevated/65" />
+        </div>
+      </div>
+    );
   }
   if (shape === "banner") {
     return (

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { isMobileTauri } from "@/lib/platform";
 import { tmdbDiscover } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { useView } from "@/lib/view";
 import { Row } from "./row";
 
@@ -28,31 +30,82 @@ const LANGS: Lang[] = [
   { iso: "ar", name: "Arabic", endonym: "العربية", hue: 165 },
 ];
 
+const LANG_BACKDROP_STORAGE_KEY = "vayra.discover.lang-backdrops.v1";
+const BACKDROP_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const langBackdropCache = new Map<string, string | null>();
 const usedLangBackdrops = new Set<string>();
+let saveTimer: number | null = null;
+
+function hydrateLangBackdropCache(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    const raw = localStorage.getItem(LANG_BACKDROP_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, { url: string | null; t: number }>;
+    if (!parsed || typeof parsed !== "object") return;
+    const now = Date.now();
+    for (const [k, entry] of Object.entries(parsed)) {
+      if (entry && typeof entry.t === "number" && now - entry.t < BACKDROP_TTL_MS) {
+        langBackdropCache.set(k, entry.url ?? null);
+        if (entry.url) usedLangBackdrops.add(entry.url);
+      }
+    }
+  } catch {
+    /* ignore corrupt cache */
+  }
+}
+
+function scheduleLangBackdropSave(): void {
+  if (typeof window === "undefined" || typeof localStorage === "undefined") return;
+  if (saveTimer != null) window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    const now = Date.now();
+    const out: Record<string, { url: string | null; t: number }> = {};
+    for (const [k, url] of langBackdropCache) {
+      out[k] = { url, t: now };
+    }
+    setItemWithRecovery(LANG_BACKDROP_STORAGE_KEY, JSON.stringify(out));
+  }, 500);
+}
+
+hydrateLangBackdropCache();
 
 export function LanguageTiles() {
   const t = useT();
   return (
-    <Row title={t("Browse by Language")} min={210} shape="tile" scrollKey="discover:languages" alwaysActive>
-      {LANGS.map((l) => (
-        <LanguageTile key={l.iso} lang={l} />
+    <Row
+      title={t("Browse by Language")}
+      min={isMobileTauri() ? 220 : 272}
+      shape="tile"
+      arrowsAlways
+      scrollKey="discover:languages"
+      alwaysActive
+    >
+      {LANGS.map((l, idx) => (
+        <LanguageTile key={l.iso} lang={l} eager={idx < 6} />
       ))}
     </Row>
   );
 }
 
-function LanguageTile({ lang }: { lang: Lang }) {
+function LanguageTile({ lang, eager = false }: { lang: Lang; eager?: boolean }) {
   const { settings } = useSettings();
   const { openFilter } = useView();
   const t = useT();
   const ref = useRef<HTMLButtonElement>(null);
   const cacheKey = `${settings.tmdbKey ? "tmdb" : "none"}:${lang.iso}`;
-  const [inView, setInView] = useState(() => langBackdropCache.has(cacheKey));
+  const [inView, setInView] = useState(() => Boolean(eager) || langBackdropCache.has(cacheKey));
   const [backdrop, setBackdrop] = useState<string | null>(() => langBackdropCache.get(cacheKey) ?? null);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const handleImgRef = useCallback((el: HTMLImageElement | null) => {
+    imgRef.current = el;
+    if (el && el.complete && el.naturalWidth > 0) setLoaded(true);
+  }, []);
+
   const from = `oklch(0.28 0.055 ${lang.hue})`;
   const to = `oklch(0.13 0.025 ${lang.hue})`;
-  const wash = `oklch(0.24 0.06 ${lang.hue} / 0.36)`;
 
   useEffect(() => {
     if (inView) return;
@@ -102,12 +155,28 @@ function LanguageTile({ lang }: { lang: Lang }) {
       const picked = candidates.find((u) => !usedLangBackdrops.has(u)) ?? candidates[0] ?? null;
       if (picked) usedLangBackdrops.add(picked);
       langBackdropCache.set(cacheKey, picked);
+      scheduleLangBackdropSave();
       setBackdrop(picked);
     })();
     return () => {
       cancelled = true;
     };
   }, [inView, cacheKey, lang.iso, settings.tmdbKey]);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (backdrop && el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [backdrop]);
+
+  const displayName = t(lang.name);
+  const pillLabel =
+    lang.endonym.toLowerCase() !== displayName.toLowerCase()
+      ? lang.endonym
+      : lang.iso.toUpperCase();
 
   return (
     <button
@@ -116,44 +185,37 @@ function LanguageTile({ lang }: { lang: Lang }) {
       onClick={() =>
         openFilter({ kind: "language", mediaType: "movie", name: lang.name, iso: lang.iso })
       }
-      className="group relative aspect-[5/4] w-full cursor-pointer overflow-hidden rounded-2xl border border-edge/70 text-start shadow-[0_4px_18px_-10px_rgba(0,0,0,0.5)] ring-1 ring-inset ring-white/0 transition-[border-color,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0.24,1)] hover:-translate-y-0.5 hover:border-accent/50 hover:ring-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-      style={{ background: `linear-gradient(150deg, ${from}, ${to})` }}
+      className="group/tile relative aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-xl bg-elevated text-start shadow-[0_14px_32px_-18px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-inset ring-white/[0.08] transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:ring-white/[0.18] hover:shadow-[0_22px_44px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none motion-reduce:hover:translate-y-0"
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `linear-gradient(150deg, ${from}, ${to})` }}
+      />
       {backdrop && (
         <img
+          ref={handleImgRef}
           src={backdrop}
           alt=""
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={eager ? "high" : undefined}
           decoding="async"
           draggable={false}
-          className="absolute inset-0 h-full w-full object-cover opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04] data-[on=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          onLoad={(e) => e.currentTarget.setAttribute("data-on", "true")}
+          data-on={loaded ? "true" : "false"}
+          onLoad={() => setLoaded(true)}
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/tile:scale-[1.035] data-[on=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover/tile:scale-100"
         />
       )}
       <div
-        aria-hidden
-        className="absolute inset-0 transition-opacity duration-300 group-hover:opacity-75 motion-reduce:transition-none"
-        style={{ background: `linear-gradient(150deg, ${wash}, rgba(10, 11, 13, 0.25))` }}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[68%] bg-gradient-to-t from-[#0c141b]/95 via-[#0c141b]/48 to-transparent"
       />
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/32 to-transparent"
-      />
-      <span
-        className="pointer-events-none absolute end-4 top-3.5 max-w-[calc(100%-2rem)] truncate select-none text-end font-display text-[26px] font-medium leading-none tracking-tight text-white/25 drop-shadow-[0_1px_10px_rgba(0,0,0,0.35)]"
-        aria-hidden
-      >
-        {lang.endonym}
-      </span>
-      <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-2">
-        <h3 className="min-w-0 flex-1 line-clamp-2 font-display text-[22px] font-medium leading-[1.15] tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)]">
-          {t(lang.name)}
+      <div className="absolute inset-x-4 bottom-3.5 z-10 flex items-end justify-between gap-2.5 max-sm:inset-x-3 max-sm:bottom-2.5">
+        <h3 className="min-w-0 flex-1 line-clamp-2 font-display text-[19px] font-semibold leading-[1.15] tracking-[-0.022em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)] max-sm:text-[15.5px] max-sm:leading-[1.2]">
+          {displayName}
         </h3>
-        <span
-          className="dir-icon shrink-0 text-[18px] leading-none text-white/80 transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-          aria-hidden
-        >
-          ›
+        <span className="inline-flex shrink-0 items-center rounded-full bg-white/[0.12] px-2.5 py-0.5 text-[11.5px] font-medium leading-snug text-white/92 ring-1 ring-inset ring-white/[0.1] backdrop-blur-md max-sm:px-2 max-sm:text-[10.5px]">
+          {pillLabel}
         </span>
       </div>
     </button>
