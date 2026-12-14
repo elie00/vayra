@@ -22,7 +22,7 @@ export async function cinemetaEpisodeDetail(
   try {
     // Find the matching video/episode in the series metadata
     const video = meta.videos?.find(
-      (v) => v.season === season && v.episode === episode
+      (v) => (v.season ?? 1) === season && (v.episode ?? v.number) === episode,
     );
     
     if (!video) {
@@ -35,7 +35,7 @@ export async function cinemetaEpisodeDetail(
       episodeNumber: episode,
       seasonNumber: season,
       name: video.name || video.title || `Episode ${episode}`,
-      overview: "", // Cinemeta doesn't provide episode descriptions
+      overview: video.overview || video.description || "",
       stillPath: video.thumbnail || null,
       airDate: video.released || video.firstAired || null,
       runtime: null, // Not available in Cinemeta

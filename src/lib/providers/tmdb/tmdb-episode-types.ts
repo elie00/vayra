@@ -36,6 +36,20 @@ export type StillImage = {
   voteAverage: number;
 };
 
+export type EpisodeDetailSeed = {
+  name?: string;
+  overview?: string;
+  stillPath?: string | null;
+  airDate?: string | null;
+  runtime?: number | null;
+  voteAverage?: number | null;
+  imdbId?: string | null;
+  imdbSeason?: number;
+  imdbEpisode?: number;
+  kitsuStreamId?: string;
+  isAnime?: boolean;
+};
+
 /**
  * Complete episode information fetched from TMDB API
  */
