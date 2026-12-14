@@ -1,5 +1,13 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AnimeGenrePicker } from "@/components/anime-genre-picker";
 import { PeekHero } from "@/components/peek-hero";
 import { BackToTop } from "@/components/back-to-top";
@@ -48,7 +56,7 @@ import {
   type HeroBuilt,
 } from "./anime/hero-build";
 import { fetchHostedHero, peekHostedHero, type HostedHeroItem } from "@/lib/anime-hosted-hero";
-import { fetchAnilistTrendingAnime } from "@/lib/anilist/browse";
+import { useAnilistTrending } from "@/lib/use-anilist-top";
 import { useSettings } from "@/lib/settings";
 import { isAdultAnime } from "@/lib/addons-store/adult-filter";
 import { isAnimeCwItem, isCwMember, library, type LibraryItem } from "@/lib/stremio";
@@ -75,51 +83,70 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const { settings, update } = useSettings();
   const [rowsByKey, setRowsByKey] = useState<Record<string, RowState>>(() => {
     const init: Record<string, RowState> = {};
-    for (const s of SPECS) init[s.key] = EMPTY_ROW;
+    for (const s of SPECS) {
+      const hit = s.peek?.();
+      if (hit && hit.metas.length > 0) {
+        init[s.key] = {
+          metas: hit.metas,
+          page: 1,
+          hasMore: hit.metas.length >= ROW_MIN_VISIBLE,
+          ready: true,
+        };
+      } else {
+        init[s.key] = EMPTY_ROW;
+      }
+    }
     return init;
   });
   const rowsRef = useRef(rowsByKey);
   const loadingRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+  const requestedRef = useRef<Set<string> | null>(null);
+  if (requestedRef.current === null) {
+    requestedRef.current = new Set(SPECS.filter((s) => s.peek?.()?.fresh).map((s) => s.key));
+  }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     rowsRef.current = rowsByKey;
   }, [rowsByKey]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const BATCH = 6;
-      const GAP_MS = 350;
-      for (let i = 0; i < SPECS.length; i += BATCH) {
-        if (cancelled) return;
-        const batch = SPECS.slice(i, i + BATCH);
-        await Promise.all(
-          batch.map(async (s) => {
-            try {
-              const metas = await s.fetcher(1);
-              if (cancelled) return;
-              setRowsByKey((prev) => ({
-                ...prev,
-                [s.key]: { metas, page: 1, hasMore: metas.length >= ROW_MIN_VISIBLE, ready: true },
-              }));
-            } catch {
-              if (cancelled) return;
-              setRowsByKey((prev) => ({
-                ...prev,
-                [s.key]: { metas: [], page: 1, hasMore: false, ready: true },
-              }));
-            }
-          }),
-        );
-        if (i + BATCH < SPECS.length) {
-          await new Promise((r) => setTimeout(r, GAP_MS));
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const ensureSpecLoaded = useCallback((key: string) => {
+    if (requestedRef.current?.has(key)) return;
+    const spec = SPECS.find((s) => s.key === key);
+    if (!spec) return;
+    requestedRef.current?.add(key);
+    spec
+      .fetcher(1)
+      .then((metas) => {
+        if (!mountedRef.current) return;
+        setRowsByKey((prev) => ({
+          ...prev,
+          [spec.key]: { metas, page: 1, hasMore: metas.length >= ROW_MIN_VISIBLE, ready: true },
+        }));
+      })
+      .catch(() => {
+        if (!mountedRef.current) return;
+        setRowsByKey((prev) => ({
+          ...prev,
+          [spec.key]: prev[spec.key]?.ready
+            ? prev[spec.key]
+            : { metas: [], page: 1, hasMore: false, ready: true },
+        }));
+      });
   }, []);
+
+  useEffect(() => {
+    for (const s of SPECS) {
+      if (s.eager) ensureSpecLoaded(s.key);
+    }
+  }, [ensureSpecLoaded]);
 
   const loadMore = useCallback((key: string) => {
     if (loadingRef.current.has(key)) return;
@@ -147,7 +174,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
           };
         });
       })
-      .catch(() => {})
+      .catch(() => undefined)
       .finally(() => {
         loadingRef.current.delete(key);
       });
@@ -160,7 +187,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const heroResolvedRef = useRef(false);
   const heroBuildingRef = useRef(false);
   const filtersInitRef = useRef(true);
-  const [anilistTrending, setAnilistTrending] = useState<Meta[]>([]);
+  const anilistTrending = useAnilistTrending();
   const [hostedHero, setHostedHero] = useState<HostedHeroItem[] | null>(() => peekHostedHero());
   useEffect(() => {
     if (!active) return;
@@ -169,19 +196,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .then((h) => {
         if (!cancelled && h) setHostedHero(h);
       })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [active]);
-  useEffect(() => {
-    if (!active) return;
-    let cancelled = false;
-    fetchAnilistTrendingAnime(30)
-      .then((m) => {
-        if (!cancelled) setAnilistTrending(m);
-      })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -229,7 +244,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         cacheHero(resolved, filterSig);
       }
     })
-      .catch(() => {})
+      .catch(() => undefined)
       .finally(() => {
         heroBuildingRef.current = false;
       });
@@ -283,7 +298,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .then((cw) => {
         if (!cancelled) setSimklCw(cw.filter(isAnimeCwItem));
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -362,12 +377,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .then((m) => {
         if (!cancelled) setSimklWatchedMap(m);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     loadSimklStatusMap()
       .then((m) => {
         if (!cancelled) setSimklStatusMap(m);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -379,7 +394,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       .then((m) => {
         if (!cancelled) setAnilistWatchedMap(m);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -414,6 +429,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   });
   const [picksEnriched, setPicksEnriched] = useState<Meta[]>([]);
   useEffect(() => {
+    if (settings.animeExcludeOrigins.length === 0) {
+      setPicksEnriched([]);
+      return;
+    }
     let cancelled = false;
     void enrichAnimeCountry(topPicksRaw).then((e) => {
       if (!cancelled) setPicksEnriched(e);
@@ -421,7 +440,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [topPicksRaw]);
+  }, [topPicksRaw, settings.animeExcludeOrigins.length]);
   const topPicks = useMemo(() => {
     const opts: AnimeFilterOpts = {
       excludeOrigins: settings.animeExcludeOrigins,
@@ -521,6 +540,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     for (const spec of SPECS) {
+      if (!requestedRef.current?.has(spec.key)) continue;
       const raw = rowsByKey[spec.key];
       if (!raw?.ready || !raw.hasMore || raw.page >= ROW_MAX_PAGES) continue;
       const shown = filteredRowsByKey[spec.key];
@@ -712,7 +732,13 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 initial: r.metas,
               });
             return (
-              <div key={spec.key} data-scroll-anchor={`row:${spec.key}`}>
+              <LazySpecRow
+                key={spec.key}
+                specKey={spec.key}
+                eager={spec.eager}
+                scrollRoot={scrollEl}
+                onVisible={ensureSpecLoaded}
+              >
                 {!r.ready ? (
                   <RowSkeleton
                     title={
@@ -745,7 +771,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                     ))}
                   </Row>
                 )}
-              </div>
+              </LazySpecRow>
             );
           })}
           {dedupedAddonRows.map((row) => (
@@ -789,6 +815,48 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         />
       )}
     </main>
+  );
+}
+
+function LazySpecRow({
+  specKey,
+  eager,
+  scrollRoot,
+  onVisible,
+  children,
+}: {
+  specKey: string;
+  eager?: boolean;
+  scrollRoot: HTMLElement | null;
+  onVisible: (key: string) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (eager) return;
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      onVisible(specKey);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          onVisible(specKey);
+          io.disconnect();
+        }
+      },
+      { root: scrollRoot ?? undefined, rootMargin: "700px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [eager, specKey, scrollRoot, onVisible]);
+
+  return (
+    <div ref={ref} data-scroll-anchor={`row:${specKey}`}>
+      {children}
+    </div>
   );
 }
 

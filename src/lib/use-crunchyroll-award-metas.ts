@@ -72,7 +72,7 @@ async function resolveAll(onProgress: () => void): Promise<void> {
       if (fk in cache) continue;
       try {
         const query = stripAwardSequelNumber(stripFranchiseSuffix(win.title)).trim() || win.title;
-        const results = await jikanSearchByTitle(query, 10);
+        const results = await jikanSearchByTitle(query, 10, "low");
         const matches = results.filter((m) => awardFranchiseKey(m.name) === fk);
         const exact = matches.find(
           (m) => stripAwardSequelNumber(stripFranchiseSuffix(m.name)).trim() === m.name.trim(),
@@ -100,12 +100,15 @@ export function useCrunchyrollAwardMetas(): AwardWinnerEntry[] {
 
   useEffect(() => {
     let cancelled = false;
-    void resolveAll(() => {
-      if (cancelled) return;
-      setTick((t) => t + 1);
-    });
+    const timer = window.setTimeout(() => {
+      void resolveAll(() => {
+        if (cancelled) return;
+        setTick((t) => t + 1);
+      });
+    }, 2500);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 

@@ -557,6 +557,47 @@ function useCalendarStartupPrewarm() {
   }, [authKey, traktConnected, simklConnected, settings.calendarSource, settings.tmdbKey]);
 }
 
+function useAnimeStartupPrewarm() {
+  const { settings } = useSettings();
+  const chunkWarmedRef = useRef(false);
+  const dataWarmedRef = useRef(false);
+
+  useEffect(() => {
+    if (settings.hideContent.anime || chunkWarmedRef.current) return;
+    const timer = window.setTimeout(() => {
+      chunkWarmedRef.current = true;
+      void importAnime().catch(() => undefined);
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [settings.hideContent.anime]);
+
+  useEffect(() => {
+    if (settings.hideContent.anime || dataWarmedRef.current) return;
+    const timer = window.setTimeout(() => {
+      dataWarmedRef.current = true;
+      void Promise.all([
+        import("@/lib/use-anilist-top"),
+        import("@/lib/providers/jikan"),
+      ])
+        .then(async ([anilistMod, jikanMod]) => {
+          const jobs: Array<Promise<unknown>> = [];
+          if (!anilistMod.peekAnilistBrowse("trending")?.fresh) {
+            jobs.push(anilistMod.prefetchAnilistBrowse("trending").catch(() => undefined));
+          }
+          if (!jikanMod.peekJikanAiringNow(1)?.fresh) {
+            jobs.push(jikanMod.jikanAiringNow(1).catch(() => undefined));
+          }
+          if (!jikanMod.peekJikanTopAiring(1)?.fresh) {
+            jobs.push(jikanMod.jikanTopAiring(1).catch(() => undefined));
+          }
+          await Promise.all(jobs);
+        })
+        .catch(() => undefined);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [settings.hideContent.anime]);
+}
+
 function filterReactKey(f: MetaFilter): string {
   if (f.kind === "year" || f.kind === "runtime") return `filter-${f.kind}-${f.mediaType}-${f.value}`;
   if (f.kind === "country" || f.kind === "language") return `filter-${f.kind}-${f.mediaType}-${f.iso}`;
@@ -828,6 +869,7 @@ function Shell() {
   }, []);
 
   useCalendarStartupPrewarm();
+  useAnimeStartupPrewarm();
 
   useEffect(() => {
     let dispose: (() => void) | null = null;

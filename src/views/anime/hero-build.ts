@@ -177,8 +177,9 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 }
 
 async function pickHeroRoots(built: HeroBuilt, filterOpts: AnimeFilterOpts): Promise<HeroPick[]> {
-  const enriched = await enrichAnimeCountry(built.metas);
-  const filtered = enriched.filter((m) => !animeFiltered(m, filterOpts));
+  const source =
+    filterOpts.excludeOrigins.length > 0 ? await enrichAnimeCountry(built.metas) : built.metas;
+  const filtered = source.filter((m) => !animeFiltered(m, filterOpts));
   const seen = new Set<string>();
   const picks: HeroPick[] = [];
   for (const m of filtered) {
@@ -189,23 +190,6 @@ async function pickHeroRoots(built: HeroBuilt, filterOpts: AnimeFilterOpts): Pro
     picks.push({ meta: m, rootId, src: built.trending[m.id] });
   }
   return picks.slice(0, 6);
-}
-
-function preloadImage(url?: string): Promise<void> {
-  if (!url || typeof Image === "undefined") return Promise.resolve();
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    const img = new Image();
-    img.onload = finish;
-    img.onerror = finish;
-    img.src = url;
-    setTimeout(finish, 1500);
-  });
 }
 
 async function hydrateSlide(tmdbKey: string, pick: HeroPick): Promise<{ meta: Meta; src?: string }> {
@@ -225,11 +209,10 @@ async function hydrateSlide(tmdbKey: string, pick: HeroPick): Promise<{ meta: Me
   const hasBanner = !!slide.background && slide.background !== slide.poster;
   const art: HeroArt = await withTimeout(
     resolveHeroArt(tmdbKey, slide).catch(() => ({}) as HeroArt),
-    hasBanner ? 2200 : 4000,
+    hasBanner ? 1400 : 2200,
     {},
   );
   const background = (hasBanner ? slide.background : art.background) ?? slide.background ?? slide.poster;
-  await preloadImage(background);
   return { meta: { ...slide, background, logo: art.logo ?? slide.logo }, src: pick.src };
 }
 
@@ -241,6 +224,19 @@ export async function resolveHeroSlides(
 ): Promise<void> {
   const picks = await pickHeroRoots(built, filterOpts);
   if (picks.length === 0) return;
+
+  // Instant fast-path for slides that already carry banners while TMDB/Kitsu artwork hydrates.
+  const readyFast = picks.filter((p) => p.meta.background).slice(0, 3);
+  if (readyFast.length > 0) {
+    const fastTrending: Record<string, string> = {};
+    const fastMetas = readyFast.map((p) => {
+      const m = p.rootId !== p.meta.id ? { ...p.meta, id: p.rootId } : p.meta;
+      if (p.src) fastTrending[m.id] = p.src;
+      return m;
+    });
+    onProgress({ metas: fastMetas, trending: fastTrending });
+  }
+
   const slides: Meta[] = [];
   const trending: Record<string, string> = {};
   const emit = () => onProgress({ metas: [...slides], trending: { ...trending } });

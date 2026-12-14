@@ -65,7 +65,9 @@ function readCachedPicks(): Meta[] {
 function writeCachedPicks(metas: Meta[]): void {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(metas.slice(0, CAP)));
-  } catch {}
+  } catch {
+    /* ignore quota */
+  }
 }
 
 function cleanName(m: Meta): Meta {
@@ -145,25 +147,50 @@ export function useAnimeTopPicks(input: {
   const cwKey = continueWatching.map((i) => i._id).join(",");
   const recsKey = watchHistoryRecs.map((m) => m.id).join(",");
   const genreKey = favoriteGenres.join(",");
+  const heroKey = heroMetas
+    .map((m) => m.id)
+    .slice(0, 6)
+    .join(",");
+
+  const latestRef = useRef({
+    libItems,
+    continueWatching,
+    heroMetas,
+    watchHistoryRecs,
+    favoriteGenres,
+  });
+  latestRef.current = {
+    libItems,
+    continueWatching,
+    heroMetas,
+    watchHistoryRecs,
+    favoriteGenres,
+  };
 
   useEffect(() => {
     let cancelled = false;
     const seed = seedRef.current;
-    (async () => {
-      const genres = animeSeedGenres(favoriteGenres);
-      const { seeds } = finishedFranchises(libItems);
+    const run = async () => {
+      const cur = latestRef.current;
+      const cold = picksRef.current.length === 0;
+      const genres = animeSeedGenres(cur.favoriteGenres);
+      const { seeds } = finishedFranchises(cur.libItems);
       const pageSeed = dayIndex();
       const [airing, fresh, ...genreLists] = await Promise.all([
-        jikanTopAiring(pageFor("airing", pageSeed)).catch(() => [] as Meta[]),
+        jikanTopAiring(cold ? 1 : pageFor("airing", pageSeed)).catch(() => [] as Meta[]),
         jikanNewReleases(pageFor("new", pageSeed)).catch(() => [] as Meta[]),
         ...genres.map((id) =>
           jikanByGenre(id, pageFor(`g${id}`, pageSeed)).catch(() => [] as Meta[]),
         ),
       ]);
       if (cancelled) return;
-      const recs = watchHistoryRecs;
+      const recs = cur.watchHistoryRecs;
 
-      const { skip } = buildExclusion({ heroMetas, continueWatching, libItems });
+      const { skip } = buildExclusion({
+        heroMetas: cur.heroMetas,
+        continueWatching: cur.continueWatching,
+        libItems: cur.libItems,
+      });
       const byFranchise = new Map<string, PickEntry>();
       const add = (m: Meta, source: PickSource, idx = 0, len = 0) => {
         if (skip(m)) return;
@@ -226,11 +253,21 @@ export function useAnimeTopPicks(input: {
         setPicks(ranked);
         writeCachedPicks(ranked);
       }
-    })();
+    };
+
+    if (picksRef.current.length > 0) {
+      const timer = window.setTimeout(() => void run(), 1200);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timer);
+      };
+    }
+
+    void run();
     return () => {
       cancelled = true;
     };
-  }, [version, finishedKey, cwKey, recsKey, genreKey, favoriteGenres, libItems, watchHistoryRecs, heroMetas, continueWatching]);
+  }, [version, finishedKey, cwKey, recsKey, genreKey, heroKey]);
 
   return picks;
 }
