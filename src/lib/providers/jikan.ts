@@ -27,6 +27,14 @@ function getArmMem(): ArmCache {
   return armMem;
 }
 
+export function cachedKitsuIdForMal(malId: number): number | undefined {
+  const hit = getArmMem()[malId];
+  if (hit && !hit.neg && Date.now() - hit.t < ARM_TTL_MS && hit.kitsu) {
+    return hit.kitsu;
+  }
+  return undefined;
+}
+
 export type JikanAnime = {
   mal_id: number;
   title?: string;
@@ -162,12 +170,8 @@ export function metasFromJikan(items: JikanAnime[]): Meta[] {
     if (anchor) ordered.push(anchor);
   }
 
-  const arm = getArmMem();
-  const now = Date.now();
   const mapped = ordered.map((a) => {
-    const hit = arm[a.mal_id];
-    const kitsuId =
-      hit && !hit.neg && now - hit.t < ARM_TTL_MS && hit.kitsu ? hit.kitsu : undefined;
+    const kitsuId = cachedKitsuIdForMal(a.mal_id);
     const id = kitsuId ? `kitsu:${kitsuId}` : `mal:${a.mal_id}`;
     return toMeta(a, id);
   });

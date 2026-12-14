@@ -1,7 +1,7 @@
 import type { Meta } from "@/lib/cinemeta";
 import { adultContentHidden, isAdultText } from "@/lib/addons-store/adult-filter";
 import { registerEvictable } from "@/lib/maintenance";
-import { animeFranchiseKey } from "@/lib/providers/jikan";
+import { animeFranchiseKey, cachedKitsuIdForMal } from "@/lib/providers/jikan";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { anilistRequest } from "./client";
 import { anilistMediaToMeta } from "./to-meta";
@@ -142,13 +142,18 @@ function mapMediaList(list: AnilistMedia[] | undefined | null): Meta[] {
   const seenFranchise = new Set<string>();
   for (const item of list) {
     const meta = anilistMediaToMeta(item);
-    if (!meta || seenIds.has(meta.id)) continue;
-    if (hideAdult && isAdultText(meta.name, item.title.native)) continue;
-    const fk = animeFranchiseKey(meta.name);
+    if (!meta) continue;
+    const kitsuId = item.idMal != null ? cachedKitsuIdForMal(item.idMal) : undefined;
+    const resolvedMeta = kitsuId
+      ? { ...meta, id: `kitsu:${kitsuId}`, malId: item.idMal ?? meta.malId }
+      : meta;
+    if (seenIds.has(resolvedMeta.id)) continue;
+    if (hideAdult && isAdultText(resolvedMeta.name, item.title.native)) continue;
+    const fk = animeFranchiseKey(resolvedMeta.name);
     if (fk && seenFranchise.has(fk)) continue;
-    seenIds.add(meta.id);
+    seenIds.add(resolvedMeta.id);
     if (fk) seenFranchise.add(fk);
-    out.push(meta);
+    out.push(resolvedMeta);
   }
   return out;
 }

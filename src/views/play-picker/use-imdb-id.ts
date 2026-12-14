@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { narrowMediaType, isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
 import { animeKitsuMeta } from "@/lib/providers/anime-kitsu-addon";
-import { kitsuToImdb } from "@/lib/providers/anime-mapping";
+import { externalToKitsu, kitsuToImdb } from "@/lib/providers/anime-mapping";
 import { tmdbImdbCached, tmdbImdbId } from "@/lib/providers/tmdb";
 import { cinemetaImdbFallback } from "./picker-utils";
 
-export type ResolvedImdb = { id: string | null; verified: boolean };
+export type ResolvedImdb = { id: string | null; verified: boolean; kitsuId?: string | null };
 
 const UNRESOLVED: ResolvedImdb = { id: null, verified: false };
 
@@ -15,6 +15,7 @@ function initialImdb(meta: Meta): ResolvedImdb {
     const cached = tmdbImdbCached(meta.id);
     if (cached) return { id: cached, verified: true };
   }
+  if (meta.id.startsWith("kitsu:")) return { id: null, verified: false, kitsuId: meta.id };
   return UNRESOLVED;
 }
 
@@ -36,20 +37,45 @@ export function useImdbId(meta: Meta, tmdbKey: string | undefined): ResolvedImdb
         return;
       }
     }
-    if (meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:")) {
+    if (/^(kitsu|mal|anilist|anidb):/.test(meta.id)) {
       (async () => {
-        const kitsuNum = meta.id.startsWith("kitsu:")
-          ? parseInt(meta.id.slice("kitsu:".length), 10)
-          : NaN;
-        const [addonRes, fromXml] = await Promise.all([
+        const [scheme, rawNum] = meta.id.split(":");
+        const parsedNum = parseInt(rawNum ?? "", 10);
+        const initialKitsuNum = scheme === "kitsu" ? parsedNum : NaN;
+        const [addonRes, initialFromXml, mappedKitsuNum] = await Promise.all([
           animeKitsuMeta(meta.id).catch(() => null),
-          Number.isFinite(kitsuNum) ? kitsuToImdb(kitsuNum).catch(() => null) : Promise.resolve(null),
+          Number.isFinite(initialKitsuNum) ? kitsuToImdb(initialKitsuNum).catch(() => null) : Promise.resolve(null),
+          scheme !== "kitsu" && Number.isFinite(parsedNum)
+            ? externalToKitsu(scheme, parsedNum).catch(() => null)
+            : Promise.resolve(null),
         ]);
+        const resolvedKitsuId =
+          scheme === "kitsu"
+            ? meta.id
+            : addonRes?.id?.startsWith("kitsu:")
+              ? addonRes.id
+              : mappedKitsuNum != null
+                ? `kitsu:${mappedKitsuNum}`
+                : null;
         if (addonRes?.imdb_id) {
-          set({ id: addonRes.imdb_id, verified: true });
+          set({ id: addonRes.imdb_id, verified: true, kitsuId: resolvedKitsuId });
           return;
         }
-        set(fromXml ? { id: fromXml, verified: true } : UNRESOLVED);
+        if (initialFromXml) {
+          set({ id: initialFromXml, verified: true, kitsuId: resolvedKitsuId });
+          return;
+        }
+        if (resolvedKitsuId && scheme !== "kitsu") {
+          const kNum = parseInt(resolvedKitsuId.slice("kitsu:".length), 10);
+          const fallbackImdb = Number.isFinite(kNum) ? await kitsuToImdb(kNum).catch(() => null) : null;
+          set(
+            fallbackImdb
+              ? { id: fallbackImdb, verified: true, kitsuId: resolvedKitsuId }
+              : { id: null, verified: false, kitsuId: resolvedKitsuId },
+          );
+          return;
+        }
+        set({ id: null, verified: false, kitsuId: resolvedKitsuId });
       })();
       return () => {
         cancelled = true;

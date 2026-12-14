@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearJikanCacheForTest } from "@/lib/providers/jikan";
 import {
   clearAnimeShelvesCacheForTest,
   fetchAllAnimeShelves,
@@ -37,11 +38,13 @@ describe("anilist batched anime shelves", () => {
   beforeEach(() => {
     localStorage.clear();
     clearAnimeShelvesCacheForTest();
+    clearJikanCacheForTest();
     vi.restoreAllMocks();
   });
 
   afterEach(() => {
     clearAnimeShelvesCacheForTest();
+    clearJikanCacheForTest();
   });
 
   it("loads all 20 anime shelves in at most 4 batched requests, persists cache, and serves instant fresh hits", async () => {
@@ -81,5 +84,32 @@ describe("anilist batched anime shelves", () => {
     const cached = await fetchAllAnimeShelves();
     expect(spy).toHaveBeenCalledTimes(4);
     expect(Object.keys(cached)).toHaveLength(20);
+  });
+
+  it("reuses cached ARM kitsu IDs from harbor.armcache when mapping AniList shelves", async () => {
+    localStorage.setItem(
+      "harbor.armcache",
+      JSON.stringify({
+        110: { kitsu: 4444, t: Date.now() },
+      }),
+    );
+
+    vi.spyOn(client, "anilistRequest").mockImplementation(async (query) => {
+      const out: Record<string, { media: AnilistMedia[] }> = {};
+      const aliasMatches = query.matchAll(/\b(s_[a-z0-9_]+)\s*:\s*Page/g);
+      let idx = 1;
+      for (const m of aliasMatches) {
+        const alias = m[1];
+        out[alias] = {
+          media: [makeMedia(idx * 100 + 1, idx === 1 ? 110 : idx * 100 + 10, `Title ${alias}`)],
+        };
+        idx += 1;
+      }
+      return out as never;
+    });
+
+    const all = await fetchAllAnimeShelves();
+    expect(all["airing"]?.[0]?.id).toBe("kitsu:4444");
+    expect(all["airing"]?.[0]?.malId).toBe(110);
   });
 });

@@ -127,7 +127,7 @@ export function usePipelineResult({
         : meta.type === "series"
           ? "series"
           : "movie";
-    const animeReq = streamIds.some((id) => id.startsWith("kitsu:") || id.startsWith("mal:"));
+    const animeReq = streamIds.some((id) => /^(kitsu|mal|anilist|anidb):/.test(id));
     const effSeason = episode?.imdbSeason ?? episode?.season;
     const effEpisode = episode?.imdbEpisode ?? episode?.episode;
     const prevGroup =

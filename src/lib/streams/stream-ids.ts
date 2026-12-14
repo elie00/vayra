@@ -5,6 +5,7 @@ export function buildStreamIds(
   episode: PlayEpisode | undefined,
   imdbId: string | null,
   defaultVideoId?: string | null,
+  resolvedKitsuId?: string | null,
 ): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -20,7 +21,7 @@ export function buildStreamIds(
   const animeMeta = /^(kitsu|mal|anilist|anidb):/.test(metaId) || episode?.kitsuStreamId != null;
   const mappedImdb =
     episode?.imdbSeason != null && episode?.imdbEpisode != null ? (episode.imdbId ?? imdbId) : null;
-  const imdbEpAligned = !animeMeta || episode!.episode === episode!.imdbEpisode;
+  const imdbEpAligned = !animeMeta || (episode != null && episode.episode === episode.imdbEpisode);
   if (mappedImdb && mappedImdb.startsWith("tt") && imdbEpAligned) {
     push(`${mappedImdb}:${episode!.imdbSeason}:${episode!.imdbEpisode}`);
   }
@@ -30,6 +31,15 @@ export function buildStreamIds(
   } else if (metaId.startsWith("kitsu:") && episode) {
     push(`kitsu:${metaId.split(":")[1]}:${episode.episode}`);
   } else if ((metaId.startsWith("kitsu:") || metaId.startsWith("mal:")) && !episode) {
+    push(metaId);
+  }
+
+  if (resolvedKitsuId && resolvedKitsuId.startsWith("kitsu:")) {
+    if (episode) push(`kitsu:${resolvedKitsuId.split(":")[1]}:${episode.episode}`);
+    else push(resolvedKitsuId);
+  }
+
+  if (/^(mal|anilist|anidb):/.test(metaId) && !episode) {
     push(metaId);
   } else if (metaId.startsWith("tt") && episode) {
     if (!animeMeta) push(`${metaId}:${episode.season}:${episode.episode}`);
@@ -41,7 +51,7 @@ export function buildStreamIds(
     } else {
       push(metaId);
     }
-  } else {
+  } else if (!/^(kitsu|mal|anilist|anidb):/.test(metaId)) {
     if (episode) push(`${metaId}:${episode.season}:${episode.episode}`);
     else push(metaId);
   }

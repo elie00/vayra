@@ -7,11 +7,12 @@ export function useStreamIds(
   meta: Meta,
   episode: PlayEpisode | undefined,
   imdbId: string | null,
+  resolvedKitsuId?: string | null,
 ): string[] | null {
   const [streamIds, setStreamIds] = useState<string[] | null>(null);
   useEffect(() => {
-    const out = buildStreamIds(meta.id, episode, imdbId, meta.behaviorHints?.defaultVideoId);
+    const out = buildStreamIds(meta.id, episode, imdbId, meta.behaviorHints?.defaultVideoId, resolvedKitsuId);
     setStreamIds(out.length > 0 ? out : null);
-  }, [meta.id, meta.behaviorHints?.defaultVideoId, imdbId, episode]);
+  }, [meta.id, meta.behaviorHints?.defaultVideoId, imdbId, episode, resolvedKitsuId]);
   return streamIds;
 }
