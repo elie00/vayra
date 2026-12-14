@@ -25,7 +25,7 @@ export function P2pConfirmModal({
   const title = stream.parsedTitle || stream.title || stream.name || t("This source");
   const summary = streamSummaryParts(stream).filter((p) => !/seed/i.test(p));
   return (
-    <main className="fixed inset-0 z-[120] overflow-hidden bg-[#0c141b]">
+    <main className="fixed inset-0 z-[120] overflow-hidden [background:var(--vayra-canvas-bg,linear-gradient(180deg,#182b3e_0%,#152636_24%,#111f2c_54%,#0e1823_78%,#0c141b_100%))]">
       {backdrop && (
         <img
           src={backdrop}

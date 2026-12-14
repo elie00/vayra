@@ -1294,10 +1294,12 @@ function Shell() {
             <WindowControls />
           </div>
         )}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 z-30 h-24 bg-gradient-to-b from-canvas/85 via-canvas/40 to-transparent"
-        />
+        {!hasNativeDesktopUx() && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 z-30 h-24 [background:linear-gradient(to_bottom,color-mix(in_srgb,var(--vayra-top-bg,var(--color-canvas))_85%,transparent)_0%,color-mix(in_srgb,var(--vayra-top-bg,var(--color-canvas))_40%,transparent)_50%,transparent_100%)]"
+          />
+        )}
         {!immersive && (themeHasTopbar || (settingsTop && layout !== "minui" && layout !== "custom")) && <Topbar />}
         {!immersive && layout === "rail" && !settingsTop && (
           <div

@@ -425,7 +425,7 @@ function ScrollableNav({
         <div data-tauri-drag-region className="min-h-2 flex-1" />
       </nav>
       {overflow.top && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-canvas to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-6 [background:linear-gradient(to_bottom,var(--vayra-top-bg,var(--color-canvas)),transparent)]" />
       )}
       {overflow.bottom && (
         <>
