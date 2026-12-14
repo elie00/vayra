@@ -25,6 +25,7 @@ import { ANCHOR_AWARDS, ANCHOR_TOP_RATED } from "@/lib/feed/daily-rows-anchors";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { RowControls } from "@/views/home/row-controls";
 import { useT } from "@/lib/i18n";
+import { translateFeedText } from "@/lib/feed/localize-shelf";
 import {
   applyPageRows,
   hasPageRowChanges,
@@ -364,7 +365,7 @@ export function Discover({ active = true }: { active?: boolean }) {
                 return (
                   <div key={item.key}>
                     <RowControls
-                      name={t(item.title)}
+                      name={translateFeedText(item.title, t)}
                       hidden={hidden}
                       canMoveUp={idx > 0}
                       canMoveDown={idx >= 0 && idx < orderKeys.length - 1}

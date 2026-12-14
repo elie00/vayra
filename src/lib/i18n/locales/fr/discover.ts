@@ -103,6 +103,59 @@ const discover: Record<string, string> = {
 
   "Sagas": "Sagas",
   "Superheroes": "Super-héros",
+
+  // Dynamic feed shelf templates (Explorer, Films, Séries)
+  "Top Rated {genre}": "Les mieux notés · {genre}",
+  "New in {genre}": "Nouveautés · {genre}",
+  "{a} + {b}": "{a} + {b}",
+  "Hidden Gems from the {decade}s": "Pépites des années {decade}",
+  "Quietly great, {decade}s": "Discrets et remarquables, années {decade}",
+  "Best of the {decade}s": "Le meilleur des années {decade}",
+  "Hidden Gems · {decade}s": "Pépites · Années {decade}",
+  "From the {decade}s": "Des années {decade}",
+  "A Short Tonight: {genre} Under 90": "Film court ce soir · {genre} (-90 min)",
+  "New {genre} Series": "Nouvelles séries · {genre}",
+  "Top Rated {genre} Series": "Séries les mieux notées · {genre}",
+  "On {service}, picked for you": "Sur {service}, choisi pour vous",
+  "More from {name}": "Plus de {name}",
+  "Starring {name}": "Avec {name}",
+  "{session} · {mood}": "{session} · {mood}",
+  "Top {genre}": "Top {genre}",
+
+  // Missing Explorer anchor, country, TV, critic & TMDB genre labels
+  "Award Winning": "Films primés",
+  "Best Picture winners": "Lauréats du Meilleur film",
+  "Critically acclaimed, all time": "Acclamés par la critique, de tous temps",
+  "Documentaries Worth Your Night": "Documentaires à voir ce soir",
+  "Highly rated, real life": "Très bien notés, histoires vraies",
+  "Recently Released": "Sorties récentes",
+  "Last 90 days": "Ces 90 derniers jours",
+  "From the region": "De la région",
+  "Fresh on TV": "Nouveautés TV",
+  "Critically acclaimed TV": "Séries acclamées par la critique",
+  "A standout this week.": "Une œuvre remarquable cette semaine.",
+
+  // Regional film shelves
+  "Japanese Films": "Films japonais",
+  "Korean Films": "Films coréens",
+  "French Films": "Films français",
+  "Italian Films": "Films italiens",
+  "German Films": "Films allemands",
+  "Swedish Films": "Films suédois",
+  "Danish Films": "Films danois",
+  "Chinese Films": "Films chinois",
+  "Indian Films": "Films indiens",
+  "Spanish-Language Films": "Films en espagnol",
+  "Portuguese-Language Films": "Films en portugais",
+
+  // Additional TMDB genre names
+  "Science Fiction": "Science-fiction",
+  "War & Politics": "Guerre et politique",
+  "TV Movie": "Téléfilm",
+  "Kids": "Jeunesse",
+  "News": "Actualités",
+  "Soap": "Feuilleton",
+  "Talk": "Talk-show",
 };
 
 export default discover;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PickCard } from "@/components/pick-card";
 import type { Meta } from "@/lib/cinemeta";
+import { translateFeedText } from "@/lib/feed/localize-shelf";
 import { useT } from "@/lib/i18n";
 import { haptic } from "@/mobile/haptics";
 import { MobileHeroCard } from "@/mobile/home";
@@ -91,7 +92,7 @@ export function MobileDiscover({
                       : "bg-ink/[0.08] text-ink-muted"
                   }`}
                 >
-                  {t(r.title)}
+                  {translateFeedText(r.title, t)}
                 </button>
               );
             })}

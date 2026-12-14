@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { RailDef } from "@/lib/feed";
 import { FeedShelf } from "@/components/feed-shelf";
+import { translateFeedText } from "@/lib/feed/localize-shelf";
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
 
@@ -30,8 +31,8 @@ export function Rail({
   const items = deduped[railId] ?? null;
   const shelf = {
     ...def.shelf,
-    title: t(titleOverride ?? def.shelf.title),
-    kicker: def.shelf.kicker ? t(def.shelf.kicker) : def.shelf.kicker,
+    title: translateFeedText(titleOverride ?? def.shelf.title, t),
+    kicker: def.shelf.kicker ? translateFeedText(def.shelf.kicker, t) : def.shelf.kicker,
   };
   return (
     <FeedShelf

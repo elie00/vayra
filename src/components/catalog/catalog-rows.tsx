@@ -5,6 +5,7 @@ import { PickCard } from "@/components/pick-card";
 import { Row } from "@/components/row";
 import { RowControls } from "@/views/home/row-controls";
 import type { Meta } from "@/lib/cinemeta";
+import { translateFeedText } from "@/lib/feed/localize-shelf";
 import { useT } from "@/lib/i18n";
 import {
   applyPageRows,
@@ -27,15 +28,16 @@ export type CatalogRow = {
 function RowTitle({ row, kids = false }: { row: CatalogRow; kids?: boolean }) {
   const t = useT();
   const { openGrid } = useView();
-  if (!row.fetcher) return <>{t(row.title)}</>;
+  const localizedTitle = translateFeedText(row.title, t);
+  if (!row.fetcher) return <>{localizedTitle}</>;
   return (
     <button
-      onClick={() => openGrid({ title: t(row.title), fetcher: row.fetcher!, initial: row.metas })}
+      onClick={() => openGrid({ title: localizedTitle, fetcher: row.fetcher!, initial: row.metas })}
       className={`group/see inline-flex items-center gap-1.5 transition-colors ${
         kids ? "text-[#0e3a43] hover:text-[#1f8f88]" : "text-ink hover:text-ink-muted"
       }`}
     >
-      {t(row.title)}
+      {localizedTitle}
       <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-ink-subtle opacity-0 transition-opacity duration-200 group-hover/see:opacity-100">
         {t("See all")}
         <ChevronRight size={14} strokeWidth={2.4} className="dir-icon" />
@@ -70,6 +72,7 @@ export function CatalogRows({
   /** Narrowest poster width, before the poster-size setting. */
   min?: number;
 }) {
+  const t = useT();
   const allKeys = useMemo(() => rows.map((r) => r.key), [rows]);
   const display = useMemo(() => applyPageRows(rows, custom, editMode), [rows, custom, editMode]);
   const orderKeys = useMemo(() => orderedRowKeys(allKeys, custom), [allKeys, custom]);
@@ -99,7 +102,7 @@ export function CatalogRows({
           <div key={row.key} data-scroll-anchor={`row:${row.key}`}>
             {editMode && (
               <RowControls
-                name={row.title}
+                name={translateFeedText(row.title, t)}
                 hidden={hidden}
                 canMoveUp={idx > 0}
                 canMoveDown={idx >= 0 && idx < orderKeys.length - 1}

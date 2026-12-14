@@ -100,7 +100,7 @@ export function CriticsPick({ meta }: { meta: Meta }) {
   const activeReview: CriticReview | null = reviews[reviewIdx] ?? null;
   const quote = activeReview
     ? excerptReview(activeReview.content)
-    : tagline || (overview ? overview.split(/(?<=[.!?])\s+/)[0] : "A standout this week.");
+    : tagline || (overview ? overview.split(/(?<=[.!?])\s+/)[0] : t("A standout this week."));
 
   const linkablePeople = useMemo<PersonRef[]>(() => {
     if (!data) return [];
@@ -432,7 +432,7 @@ export function CriticsPick({ meta }: { meta: Meta }) {
                       key={g}
                       className="rounded-full border border-edge-soft px-2.5 py-0.5 text-[11px] text-ink-muted"
                     >
-                      {g}
+                      {t(g)}
                     </span>
                   ))}
                 </div>

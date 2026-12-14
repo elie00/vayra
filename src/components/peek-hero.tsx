@@ -312,7 +312,7 @@ function PeekSlide({
                 </span>
               ) : null}
               {meta.genres && meta.genres.length > 0 && (
-                <span>{meta.genres.slice(0, 2).join(" · ")}</span>
+                <span>{meta.genres.slice(0, 2).map((g) => t(g)).join(" · ")}</span>
               )}
             </div>
             <div className="flex items-center gap-2.5 pt-1">
