@@ -1,4 +1,5 @@
 import type { AddonRow } from "@/lib/addons";
+import { fetchAnimeShelfPage, peekAnimeShelf } from "@/lib/anilist/anime-shelves";
 import type { Meta } from "@/lib/cinemeta";
 import {
   GENRE,
@@ -36,51 +37,70 @@ export type Spec = {
   pool?: RowPool;
 };
 
+function anilistSpec(
+  key: string,
+  title: string,
+  jikanFetcher: (page: number) => Promise<Meta[]>,
+  jikanPeek: () => { metas: Meta[]; fresh: boolean } | null,
+  opts?: { eager?: boolean; rank?: boolean; pool?: RowPool },
+): Spec {
+  return {
+    key,
+    title,
+    ...opts,
+    peek: () => peekAnimeShelf(key) ?? jikanPeek(),
+    fetcher: (page = 1) =>
+      fetchAnimeShelfPage(key, page)
+        .then((ms) => (ms.length > 0 ? ms : jikanFetcher(page)))
+        .catch(() => jikanFetcher(page)),
+  };
+}
+
 export const SPECS: Spec[] = [
-  { key: "airing", title: "Airing Now", fetcher: jikanAiringNow, peek: () => peekJikanAiringNow(1), eager: true },
-  { key: "top-airing", title: "Top Airing on MAL", fetcher: jikanTopAiring, peek: () => peekJikanTopAiring(1), eager: true, rank: true },
-  { key: "upcoming", title: "Upcoming Season", fetcher: jikanUpcoming, peek: () => peekJikanUpcoming(1), eager: true },
-  { key: "top-tv", title: "Top Series on MAL", fetcher: jikanTopTv, peek: () => peekJikanTopTv(1), eager: true, rank: true },
-  { key: "top-movies", title: "Top Movies on MAL", fetcher: jikanTopMovies, peek: () => peekJikanTopMovies(1), eager: true },
-  { key: "popular", title: "Most Popular on MAL", fetcher: jikanTopPopular, peek: () => peekJikanTopPopular(1), eager: true },
-  { key: "all-time", title: "Top Rated on MAL", fetcher: jikanTopAnime, peek: () => peekJikanTopAnime(1) },
-  { key: "gems", title: "Hidden Gems on MAL", fetcher: jikanUnderratedGems, peek: () => peekJikanUnderratedGems(1) },
-  {
-    key: "era-2020s",
-    title: "2020s Hits",
-    pool: "era",
-    fetcher: (p) => jikanByEra("2020-01-01", "2029-12-31", p),
-    peek: () => peekJikanByEra("2020-01-01", "2029-12-31", 1),
-  },
-  {
-    key: "era-2010s",
-    title: "2010s Classics",
-    pool: "era",
-    fetcher: (p) => jikanByEra("2010-01-01", "2019-12-31", p),
-    peek: () => peekJikanByEra("2010-01-01", "2019-12-31", 1),
-  },
-  {
-    key: "era-2000s",
-    title: "2000s Era",
-    pool: "era",
-    fetcher: (p) => jikanByEra("2000-01-01", "2009-12-31", p),
-    peek: () => peekJikanByEra("2000-01-01", "2009-12-31", 1),
-  },
-  {
-    key: "era-1990s",
-    title: "Foundation Years (90s)",
-    pool: "era",
-    fetcher: (p) => jikanByEra("1990-01-01", "1999-12-31", p),
-    peek: () => peekJikanByEra("1990-01-01", "1999-12-31", 1),
-  },
-  { key: "genre-action", title: "Action & Adventure", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Action, p), peek: () => peekJikanByGenre(GENRE.Action, 1) },
-  { key: "genre-romance", title: "Romance", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Romance, p), peek: () => peekJikanByGenre(GENRE.Romance, 1) },
-  { key: "genre-slice", title: "Slice of Life", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.SliceOfLife, p), peek: () => peekJikanByGenre(GENRE.SliceOfLife, 1) },
-  { key: "genre-mecha", title: "Mecha", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Mecha, p), peek: () => peekJikanByGenre(GENRE.Mecha, 1) },
-  { key: "genre-fantasy", title: "Fantasy", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Fantasy, p), peek: () => peekJikanByGenre(GENRE.Fantasy, 1) },
-  { key: "genre-scifi", title: "Sci-Fi", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.SciFi, p), peek: () => peekJikanByGenre(GENRE.SciFi, 1) },
-  { key: "genre-psych", title: "Psychological", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Psychological, p), peek: () => peekJikanByGenre(GENRE.Psychological, 1) },
-  { key: "genre-horror", title: "Horror & Supernatural", pool: "genre", fetcher: (p) => jikanByGenre(GENRE.Horror, p), peek: () => peekJikanByGenre(GENRE.Horror, 1) },
+  anilistSpec("airing", "Airing Now", jikanAiringNow, () => peekJikanAiringNow(1), { eager: true }),
+  anilistSpec("top-airing", "Top Airing on MAL", jikanTopAiring, () => peekJikanTopAiring(1), { eager: true, rank: true }),
+  anilistSpec("upcoming", "Upcoming Season", jikanUpcoming, () => peekJikanUpcoming(1), { eager: true }),
+  anilistSpec("top-tv", "Top Series on MAL", jikanTopTv, () => peekJikanTopTv(1), { eager: true, rank: true }),
+  anilistSpec("top-movies", "Top Movies on MAL", jikanTopMovies, () => peekJikanTopMovies(1), { eager: true }),
+  anilistSpec("popular", "Most Popular on MAL", jikanTopPopular, () => peekJikanTopPopular(1), { eager: true }),
+  anilistSpec("all-time", "Top Rated on MAL", jikanTopAnime, () => peekJikanTopAnime(1)),
+  anilistSpec("gems", "Hidden Gems on MAL", jikanUnderratedGems, () => peekJikanUnderratedGems(1)),
+  anilistSpec(
+    "era-2020s",
+    "2020s Hits",
+    (p) => jikanByEra("2020-01-01", "2029-12-31", p),
+    () => peekJikanByEra("2020-01-01", "2029-12-31", 1),
+    { pool: "era" },
+  ),
+  anilistSpec(
+    "era-2010s",
+    "2010s Classics",
+    (p) => jikanByEra("2010-01-01", "2019-12-31", p),
+    () => peekJikanByEra("2010-01-01", "2019-12-31", 1),
+    { pool: "era" },
+  ),
+  anilistSpec(
+    "era-2000s",
+    "2000s Era",
+    (p) => jikanByEra("2000-01-01", "2009-12-31", p),
+    () => peekJikanByEra("2000-01-01", "2009-12-31", 1),
+    { pool: "era" },
+  ),
+  anilistSpec(
+    "era-1990s",
+    "Foundation Years (90s)",
+    (p) => jikanByEra("1990-01-01", "1999-12-31", p),
+    () => peekJikanByEra("1990-01-01", "1999-12-31", 1),
+    { pool: "era" },
+  ),
+  anilistSpec("genre-action", "Action & Adventure", (p) => jikanByGenre(GENRE.Action, p), () => peekJikanByGenre(GENRE.Action, 1), { pool: "genre" }),
+  anilistSpec("genre-romance", "Romance", (p) => jikanByGenre(GENRE.Romance, p), () => peekJikanByGenre(GENRE.Romance, 1), { pool: "genre" }),
+  anilistSpec("genre-slice", "Slice of Life", (p) => jikanByGenre(GENRE.SliceOfLife, p), () => peekJikanByGenre(GENRE.SliceOfLife, 1), { pool: "genre" }),
+  anilistSpec("genre-mecha", "Mecha", (p) => jikanByGenre(GENRE.Mecha, p), () => peekJikanByGenre(GENRE.Mecha, 1), { pool: "genre" }),
+  anilistSpec("genre-fantasy", "Fantasy", (p) => jikanByGenre(GENRE.Fantasy, p), () => peekJikanByGenre(GENRE.Fantasy, 1), { pool: "genre" }),
+  anilistSpec("genre-scifi", "Sci-Fi", (p) => jikanByGenre(GENRE.SciFi, p), () => peekJikanByGenre(GENRE.SciFi, 1), { pool: "genre" }),
+  anilistSpec("genre-psych", "Psychological", (p) => jikanByGenre(GENRE.Psychological, p), () => peekJikanByGenre(GENRE.Psychological, 1), { pool: "genre" }),
+  anilistSpec("genre-horror", "Horror & Supernatural", (p) => jikanByGenre(GENRE.Horror, p), () => peekJikanByGenre(GENRE.Horror, 1), { pool: "genre" }),
 ];
 
 export const HERO_KEYS = new Set(["airing", "top-airing", "upcoming", "popular"]);

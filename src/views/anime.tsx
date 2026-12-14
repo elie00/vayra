@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
 import { AnimeGenrePicker } from "@/components/anime-genre-picker";
 import { PeekHero } from "@/components/peek-hero";
@@ -17,7 +16,7 @@ import { PickCard } from "@/components/pick-card";
 import { Row, ScrollRootContext } from "@/components/row";
 import { AnimeRankCard } from "@/components/top-rank-card";
 import { useAuth } from "@/lib/auth";
-import { createAddonCatalogFetcher, loadAddonRows, normalizeName, type AddonRow } from "@/lib/addons";
+import { fetchAllAnimeShelves } from "@/lib/anilist/anime-shelves";
 import type { Meta } from "@/lib/cinemeta";
 import { awardFranchiseKey, uniqueWinnerFranchisesAcrossSources } from "@/lib/anime-awards";
 import { publishResumeStates } from "@/lib/hover-preview/store";
@@ -34,12 +33,10 @@ import { MalRowControls } from "./anime/mal-row-controls";
 import { AnilistTopRow, AnilistTrendingRow } from "./anime/anilist-top-row";
 import {
   EMPTY_ROW,
-  ROW_MAX_PAGES,
   ROW_MIN_VISIBLE,
   RowSkeleton,
   SPECS,
   TOP_PICKS_KEY,
-  isAnimeRow,
   type RowPool,
   type RowState,
 } from "./anime/anime-rows";
@@ -58,7 +55,6 @@ import {
 import { fetchHostedHero, peekHostedHero, type HostedHeroItem } from "@/lib/anime-hosted-hero";
 import { useAnilistTrending } from "@/lib/use-anilist-top";
 import { useSettings } from "@/lib/settings";
-import { isAdultAnime } from "@/lib/addons-store/adult-filter";
 import { isAnimeCwItem, isCwMember, library, type LibraryItem } from "@/lib/stremio";
 import { clearLocalCw } from "@/lib/local-cw";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
@@ -143,9 +139,41 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   }, []);
 
   useEffect(() => {
-    for (const s of SPECS) {
-      if (s.eager) ensureSpecLoaded(s.key);
-    }
+    let cancelled = false;
+    void fetchAllAnimeShelves((partial) => {
+      if (cancelled || !mountedRef.current) return;
+      setRowsByKey((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const [key, metas] of Object.entries(partial)) {
+          if (metas.length === 0) continue;
+          requestedRef.current?.add(key);
+          const cur = prev[key];
+          if (!cur?.ready || cur.metas.length === 0) {
+            next[key] = {
+              metas,
+              page: 1,
+              hasMore: metas.length >= ROW_MIN_VISIBLE,
+              ready: true,
+            };
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    })
+      .catch(() => undefined)
+      .finally(() => {
+        if (cancelled || !mountedRef.current) return;
+        for (const s of SPECS) {
+          if (!rowsRef.current[s.key]?.ready || rowsRef.current[s.key]?.metas.length === 0) {
+            ensureSpecLoaded(s.key);
+          }
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [ensureSpecLoaded]);
 
   const loadMore = useCallback((key: string) => {
@@ -265,11 +293,9 @@ export function AnimeView({ active = true }: { active?: boolean }) {
   const [simklWatchedMap, setSimklWatchedMap] = useState<Map<string, Set<string>>>(() => new Map());
   const [simklStatusMap, setSimklStatusMap] = useState<Map<string, WatchlistStatus>>(() => new Map());
   const [anilistWatchedMap, setAnilistWatchedMap] = useState<Map<string, Set<string>>>(() => new Map());
-  const [addonRows, setAddonRows] = useState<AddonRow[]>([]);
   useEffect(() => {
     if (!authKey) {
       setLibItems([]);
-      setAddonRows([]);
       return;
     }
     const load = () => {
@@ -278,9 +304,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         .catch(() => setLibItems([]));
     };
     load();
-    loadAddonRows(authKey)
-      .then((rows) => setAddonRows(rows.filter(isAnimeRow)))
-      .catch(() => setAddonRows([]));
     const refresh = () => {
       if (document.visibilityState === "visible") load();
     };
@@ -542,29 +565,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     for (const spec of SPECS) {
       if (!requestedRef.current?.has(spec.key)) continue;
       const raw = rowsByKey[spec.key];
-      if (!raw?.ready || !raw.hasMore || raw.page >= ROW_MAX_PAGES) continue;
+      if (!raw?.ready || !raw.hasMore || raw.page >= 2) continue;
       const shown = filteredRowsByKey[spec.key];
-      if (!shown || shown.metas.length >= ROW_MIN_VISIBLE) continue;
+      if (!shown || shown.metas.length >= 8) continue;
       loadMore(spec.key);
     }
   }, [rowsByKey, filteredRowsByKey, loadMore]);
-
-  const dedupedAddonRows = useMemo(() => {
-    const seen = new Set<string>();
-    for (const s of SPECS) seen.add(normalizeName(s.title, "anime"));
-    const out: AddonRow[] = [];
-    for (const r of addonRows) {
-      const key = normalizeName(r.name, "anime");
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(
-        settings.hideContent.adult
-          ? { ...r, metas: r.metas.filter((m) => !isAdultAnime(m)) }
-          : r,
-      );
-    }
-    return out;
-  }, [addonRows, settings.hideContent.adult]);
 
   const scrollRef = useRef<HTMLElement>(null);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
@@ -732,13 +738,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 initial: r.metas,
               });
             return (
-              <LazySpecRow
-                key={spec.key}
-                specKey={spec.key}
-                eager={spec.eager}
-                scrollRoot={scrollEl}
-                onVisible={ensureSpecLoaded}
-              >
+              <div key={spec.key} data-scroll-anchor={`row:${spec.key}`}>
                 {!r.ready ? (
                   <RowSkeleton
                     title={
@@ -771,34 +771,9 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                     ))}
                   </Row>
                 )}
-              </LazySpecRow>
+              </div>
             );
           })}
-          {dedupedAddonRows.map((row) => (
-            <div key={row.key} data-scroll-anchor={`row:${row.key}`}>
-              <Row
-                title={row.name}
-                scrollKey={`anime:addon:${row.key}`}
-                onViewAll={
-                  row.more && row.metas.length > 0
-                    ? () =>
-                        openGrid({
-                          title: row.name,
-                          fetcher: createAddonCatalogFetcher(row.more!, {
-                            initialPageSize: row.metas.length,
-                            mapMeta: cleanMeta,
-                          }),
-                          initial: row.metas.map(cleanMeta),
-                        })
-                    : undefined
-                }
-              >
-                {row.metas.map((m, i) => (
-                  <PickCard key={`${m.id}-${i}`} meta={cleanMeta(m)} />
-                ))}
-              </Row>
-            </div>
-          ))}
         </div>
       </ScrollRootContext.Provider>
       <BackToTop scrollRef={scrollRef} />
@@ -815,48 +790,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         />
       )}
     </main>
-  );
-}
-
-function LazySpecRow({
-  specKey,
-  eager,
-  scrollRoot,
-  onVisible,
-  children,
-}: {
-  specKey: string;
-  eager?: boolean;
-  scrollRoot: HTMLElement | null;
-  onVisible: (key: string) => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (eager) return;
-    const el = ref.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === "undefined") {
-      onVisible(specKey);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          onVisible(specKey);
-          io.disconnect();
-        }
-      },
-      { root: scrollRoot ?? undefined, rootMargin: "700px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [eager, specKey, scrollRoot, onVisible]);
-
-  return (
-    <div ref={ref} data-scroll-anchor={`row:${specKey}`}>
-      {children}
-    </div>
   );
 }
 

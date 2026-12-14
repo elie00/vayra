@@ -80,4 +80,27 @@ describe("jikan cache & priority scheduler", () => {
       "https://api.jikan.moe/v4/low-1",
     ]);
   });
+
+  it("does not abort a queued request while waiting in the throttle queue when timeoutMs is provided", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}", { status: 200 }));
+      const ac0 = new AbortController();
+      const ac1 = new AbortController();
+      const ac2 = new AbortController();
+
+      // Queue 3 requests: req 2 waits ~700ms in queue (longer than a 200ms network timeout).
+      const p0 = throttledJikanFetch("https://api.jikan.moe/v4/q0", ac0.signal, "high", 200);
+      const p1 = throttledJikanFetch("https://api.jikan.moe/v4/q1", ac1.signal, "high", 200);
+      const p2 = throttledJikanFetch("https://api.jikan.moe/v4/q2", ac2.signal, "high", 200);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      const [r0, r1, r2] = await Promise.all([p0, p1, p2]);
+      expect(r0.status).toBe(200);
+      expect(r1.status).toBe(200);
+      expect(r2.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

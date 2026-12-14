@@ -17,6 +17,7 @@ export function anilistMediaToMeta(m: AnilistMedia): Meta | null {
     id,
     type: m.format === "MOVIE" ? "movie" : "series",
     name,
+    malId: m.idMal ?? undefined,
     poster: m.coverImage.extraLarge ?? m.coverImage.large ?? undefined,
     background: m.bannerImage ?? undefined,
     description: m.description ? stripHtml(m.description) : undefined,

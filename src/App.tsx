@@ -577,18 +577,17 @@ function useAnimeStartupPrewarm() {
       dataWarmedRef.current = true;
       void Promise.all([
         import("@/lib/use-anilist-top"),
-        import("@/lib/providers/jikan"),
+        import("@/lib/anilist/anime-shelves"),
       ])
-        .then(async ([anilistMod, jikanMod]) => {
-          const jobs: Array<Promise<unknown>> = [];
+        .then(async ([anilistMod, shelvesMod]) => {
+          const jobs: Array<Promise<unknown>> = [
+            shelvesMod.fetchAllAnimeShelves().catch(() => undefined),
+          ];
           if (!anilistMod.peekAnilistBrowse("trending")?.fresh) {
             jobs.push(anilistMod.prefetchAnilistBrowse("trending").catch(() => undefined));
           }
-          if (!jikanMod.peekJikanAiringNow(1)?.fresh) {
-            jobs.push(jikanMod.jikanAiringNow(1).catch(() => undefined));
-          }
-          if (!jikanMod.peekJikanTopAiring(1)?.fresh) {
-            jobs.push(jikanMod.jikanTopAiring(1).catch(() => undefined));
+          if (!anilistMod.peekAnilistBrowse("top")?.fresh) {
+            jobs.push(anilistMod.prefetchAnilistBrowse("top").catch(() => undefined));
           }
           await Promise.all(jobs);
         })

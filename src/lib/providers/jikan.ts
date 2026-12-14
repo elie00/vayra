@@ -257,6 +257,7 @@ const MIN_INTERVAL_MS = 350;
 type QueuedFetch = {
   url: string;
   signal: AbortSignal;
+  timeoutMs?: number;
   resolve: (r: Response) => void;
   reject: (e: unknown) => void;
 };
@@ -264,6 +265,7 @@ type QueuedFetch = {
 const highQueue: QueuedFetch[] = [];
 const lowQueue: QueuedFetch[] = [];
 let lastStartAt = 0;
+let pauseUntil = 0;
 let drainTimer: ReturnType<typeof setTimeout> | null = null;
 
 function nextLiveEntry(): QueuedFetch | null {
@@ -286,7 +288,8 @@ function runPump(): void {
   if (drainTimer != null) return;
   if (!hasQueuedEntries()) return;
 
-  const wait = Math.max(0, lastStartAt + MIN_INTERVAL_MS - Date.now());
+  const nextSlotAt = Math.max(lastStartAt + MIN_INTERVAL_MS, pauseUntil);
+  const wait = Math.max(0, nextSlotAt - Date.now());
   if (wait > 0) {
     drainTimer = setTimeout(() => {
       drainTimer = null;
@@ -299,12 +302,39 @@ function runPump(): void {
   if (!entry) return;
 
   lastStartAt = Date.now();
-  void fetch(entry.url, { signal: entry.signal }).then(entry.resolve, entry.reject);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let signal: AbortSignal = entry.signal;
+  if (entry.timeoutMs != null) {
+    const localAc = new AbortController();
+    const onParentAbort = () => localAc.abort(entry.signal.reason);
+    if (entry.signal.aborted) {
+      localAc.abort(entry.signal.reason);
+    } else {
+      entry.signal.addEventListener("abort", onParentAbort, { once: true });
+    }
+    timer = setTimeout(() => localAc.abort(new DOMException("Timeout", "AbortError")), entry.timeoutMs);
+    signal = localAc.signal;
+  }
+
+  void fetch(entry.url, { signal })
+    .then((res) => {
+      if (timer != null) clearTimeout(timer);
+      if (res.status === 429) {
+        pauseUntil = Math.max(pauseUntil, Date.now() + 1500);
+      }
+      entry.resolve(res);
+    })
+    .catch((err) => {
+      if (timer != null) clearTimeout(timer);
+      entry.reject(err);
+    });
+
   if (hasQueuedEntries()) {
+    const nextWait = Math.max(MIN_INTERVAL_MS, pauseUntil - Date.now());
     drainTimer = setTimeout(() => {
       drainTimer = null;
       runPump();
-    }, MIN_INTERVAL_MS);
+    }, nextWait);
   }
 }
 
@@ -316,6 +346,7 @@ export function throttledJikanFetch(
   url: string,
   signal: AbortSignal,
   priority: JikanPriority = "high",
+  timeoutMs?: number,
 ): Promise<Response> {
   if (signal.aborted) {
     return Promise.reject(new DOMException("Aborted", "AbortError"));
@@ -328,6 +359,7 @@ export function throttledJikanFetch(
     const wrapped: QueuedFetch = {
       url,
       signal,
+      timeoutMs,
       resolve: (res) => {
         signal.removeEventListener("abort", onAbort);
         resolve(res);
@@ -384,9 +416,8 @@ async function jikanQuery(
     const url = `${JIKAN}${path}${queryStr ? `?${queryStr}` : ""}`;
     for (let attempt = 0; attempt < 4; attempt++) {
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 12000);
       try {
-        const r = await throttledJikanFetch(url, ac.signal, priority);
+        const r = await throttledJikanFetch(url, ac.signal, priority, 12000);
         if (r.status === 429) {
           const backoff = 2000 * Math.pow(2, attempt);
           await new Promise((resolve) => setTimeout(resolve, backoff));
@@ -401,8 +432,6 @@ async function jikanQuery(
         return metas;
       } catch {
         return [];
-      } finally {
-        clearTimeout(timer);
       }
     }
     return [];
@@ -502,17 +531,14 @@ export async function jikanResolveMalId(
 ): Promise<number | null> {
   const url = `${JIKAN}/anime?q=${encodeURIComponent(title)}&limit=1&sfw=true&order_by=popularity&sort=desc`;
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 12000);
   try {
-    const r = await throttledJikanFetch(url, ac.signal, priority);
+    const r = await throttledJikanFetch(url, ac.signal, priority, 12000);
     if (!r.ok) return null;
     const j = await r.json();
     const items: Array<{ mal_id?: number }> = j?.data ?? [];
     return items[0]?.mal_id ?? null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -522,9 +548,8 @@ export async function jikanRecommendationsForMalId(
 ): Promise<Meta[]> {
   const url = `${JIKAN}/anime/${malId}/recommendations`;
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 12000);
   try {
-    const r = await throttledJikanFetch(url, ac.signal, priority);
+    const r = await throttledJikanFetch(url, ac.signal, priority, 12000);
     if (!r.ok) return [];
     const j = await r.json();
     const items: Array<{ entry?: JikanAnime; votes?: number }> = j?.data ?? [];
@@ -537,8 +562,6 @@ export async function jikanRecommendationsForMalId(
     return metasFromJikan(animes);
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -585,9 +608,8 @@ async function fetchRawAnimePage(
   const url = `${JIKAN}/anime?${qs.toString()}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 8000);
     try {
-      const r = await throttledJikanFetch(url, ac.signal, priority);
+      const r = await throttledJikanFetch(url, ac.signal, priority, 8000);
       if (r.status === 429) {
         await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
         continue;
@@ -597,8 +619,6 @@ async function fetchRawAnimePage(
       return (j?.data ?? []) as JikanAnime[];
     } catch {
       return [];
-    } finally {
-      clearTimeout(timer);
     }
   }
   return [];
@@ -683,6 +703,7 @@ export function clearJikanCacheForTest(): void {
   highQueue.length = 0;
   lowQueue.length = 0;
   lastStartAt = 0;
+  pauseUntil = 0;
   if (drainTimer != null) {
     clearTimeout(drainTimer);
     drainTimer = null;
