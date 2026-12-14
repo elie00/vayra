@@ -1,9 +1,11 @@
 import { Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ImdbIcon } from "@/components/icons/imdb-icon";
+import { MalLogo } from "@/components/icons/mal-logo";
 import { MetaAwardsCorner } from "@/components/meta-awards-corner";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
+import { useMalRating } from "@/lib/mal-rating";
 import { tmdbLogo, useTmdbImdbId } from "@/lib/providers/tmdb";
 import { useImdbRating } from "@/lib/imdb-rating";
 import { useSettings } from "@/lib/settings";
@@ -53,7 +55,9 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
 
   if (slides.length === 0) {
     return (
-      <div className="flex h-[440px] animate-pulse items-center justify-center rounded-[24px] border border-edge/60 bg-elevated/65" />
+      <div className="relative -my-4 flex h-[488px] items-center justify-center">
+        <div className="h-[420px] w-[960px] max-w-[64%] animate-pulse rounded-[22px] border border-white/[0.08] bg-white/[0.04]" />
+      </div>
     );
   }
 
@@ -196,6 +200,13 @@ function PeekSlide({
   const { openMeta, openPicker } = useView();
   const resolvedImdb = useTmdbImdbId(meta.id);
   const imdbRating = useImdbRating(meta, resolvedImdb);
+  const isAnimeSlide =
+    meta.id.startsWith("mal:") ||
+    meta.id.startsWith("kitsu:") ||
+    meta.id.startsWith("anilist:") ||
+    meta.id.startsWith("anidb:");
+  const malRating = useMalRating(isAnimeSlide ? meta : undefined);
+  const isMovie = meta.type === "movie";
   const [logo, setLogo] = useState<string | undefined>(meta.logo);
   const [logoLoaded, setLogoLoaded] = useState(false);
   const bg = upsizeTmdb(meta.background || meta.poster);
@@ -285,14 +296,21 @@ function PeekSlide({
           <>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] uppercase tracking-[0.18em] text-white/70">
               {meta.releaseInfo && <span>{meta.releaseInfo}</span>}
-              {imdbRating && (
+              {imdbRating ? (
                 <span className="flex items-center gap-1.5 normal-case tracking-normal">
                   <ImdbIcon className="h-[14px] w-auto rounded-[2px] shadow-[0_1px_3px_rgba(0,0,0,0.4)]" />
                   <span className="text-[13px] font-semibold text-white">
                     {imdbRating}
                   </span>
                 </span>
-              )}
+              ) : isAnimeSlide && malRating ? (
+                <span className="flex items-center gap-1.5 normal-case tracking-normal">
+                  <MalLogo className="h-[12px] w-auto text-white/80" />
+                  <span className="text-[13px] font-semibold text-white">
+                    {malRating}
+                  </span>
+                </span>
+              ) : null}
               {meta.genres && meta.genres.length > 0 && (
                 <span>{meta.genres.slice(0, 2).join(" · ")}</span>
               )}
@@ -315,7 +333,7 @@ function PeekSlide({
                 }}
                 className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[0.10] px-5 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
-                {t("Episodes")}
+                {isMovie ? t("More info") : t("Episodes")}
               </button>
             </div>
           </>

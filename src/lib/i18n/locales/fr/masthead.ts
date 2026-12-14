@@ -114,6 +114,40 @@ const masthead: Record<string, string> = {
   "While the world's asleep": "Pendant que le monde dort",
   "Series with the patience to match your late-night hours.":
     "Des séries avec la patience de vos heures nocturnes.",
+
+  "Morning Cinema": "Matinée cinéma",
+  "Feature openers": "Séance du matin",
+  "Bright cinema and timeless classics to start the day.":
+    "Des films lumineux et grands classiques pour démarrer la journée.",
+  Matinee: "Séance de l'après-midi",
+  "Afternoon features": "Films de l'après-midi",
+  "Crowd-pleasers, sharp adventures, and cinema worth pausing for.":
+    "Grands divertissements, aventures rythmées et pépites pour l'après-midi.",
+  "Tonight in Cinema": "À l'affiche ce soir",
+  "Tonight's feature": "Le film de ce soir",
+  "Big-screen premieres, acclaimed gems, and cinema made for prime time.":
+    "Sorties remarquées, chefs-d'œuvre acclamés et cinéma taillé pour la soirée.",
+  "Late Screening": "Séance de minuit",
+  "After-hours cinema": "Cinéma d'après minuit",
+  "Atmospheric thrillers, neo-noirs, and late-night favorites.":
+    "Thrillers atmosphériques, films noirs et incontournables nocturnes.",
+
+  "Morning Anime": "Matinée animés",
+  "Fresh arcs": "Nouveaux arcs",
+  "Vibrant worlds and crisp episodes to start the day.":
+    "Mondes vibrants et épisodes rythmés pour démarrer la journée.",
+  "Afternoon Anime": "Sélection de l'après-midi",
+  "Midday worlds": "Parenthèse animée",
+  "Action, slice-of-life, and standout seasons ready to stream.":
+    "Action, tranches de vie et saisons phares prêtes à lancer.",
+  "Prime Anime": "Sélection du soir",
+  "Tonight's anime": "Animés de ce soir",
+  "Top-rated arcs, seasonal hits, and studio landmarks.":
+    "Arcs cultes, succès de la saison et incontournables des grands studios.",
+  "Late Night Anime": "Tard dans la nuit",
+  "Midnight arcs": "Animés d'après minuit",
+  "Dark fantasy, sci-fi epics, and late-night masterpieces.":
+    "Dark fantasy, sagas sci-fi et chefs-d'œuvre nocturnes.",
 };
 
 export default masthead;

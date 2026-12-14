@@ -1,7 +1,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimeGenrePicker } from "@/components/anime-genre-picker";
-import { AnimeHero, AnimeHeroSkeleton } from "@/components/anime-hero";
+import { PeekHero } from "@/components/peek-hero";
 import { BackToTop } from "@/components/back-to-top";
 import { ContinueCard } from "@/components/continue-card";
 import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
@@ -61,6 +61,7 @@ import { useSimkl } from "@/lib/simkl/provider";
 import { useScrollMemory, useView } from "@/lib/view";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { heroSlides, MobileContinueWatching, MobileHeroRow } from "@/mobile/home";
+import { dayBucket, type BucketCopy, type DayBucket } from "./shows/hero-curation";
 
 export { isAnimeRow } from "./anime/anime-rows";
 
@@ -234,7 +235,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
       });
   }, [rowsByKey, heroSeed, hero.metas.length, anilistTrending, settings.tmdbKey, filterSig, hostedHero, settings.animeExcludeOrigins, settings.animeHideWatchedPicks]);
   const heroMetas = hero.metas;
-  const heroTrending = hero.trending;
 
   const { openGrid } = useView();
   const favoriteGenres = settings.animeFavoriteGenres;
@@ -614,12 +614,12 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         mobile
           ? "px-4 pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]"
           : hasNativeDesktopUx()
-            ? "px-8 pt-16 pb-16 sm:px-12 lg:pt-20"
-            : "px-12 pt-28 pb-14"
+            ? "px-8 pt-16 pb-32 sm:px-12 lg:pt-20"
+            : "px-8 pt-28 pb-32 sm:px-12"
       }`}
     >
       <ScrollRootContext.Provider value={scrollEl}>
-        <div data-tauri-drag-region className={`flex flex-col ${mobile ? "gap-8 pt-2" : "gap-12"}`}>
+        <div data-tauri-drag-region className={`flex flex-col ${mobile ? "gap-8 pt-2" : "gap-10"}`}>
           {mobile ? (
             <div data-scroll-anchor="hero" className="flex flex-col gap-3">
               {heroMetas.length > 0 ? (
@@ -641,35 +641,37 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 )}
               </button>
             </div>
-          ) : heroMetas.length > 0 ? (
-            <div data-scroll-anchor="hero" className="relative harbor-anime-hero">
-              <AnimeHero slides={heroMetas} topPicks={topPicks} trendingByMetaId={heroTrending} />
-              <button
-                type="button"
-                onClick={() => setShowPicker(true)}
-                title={t("Tune anime")}
-                aria-label={t("Tune anime")}
-                className="group absolute end-[-3rem] top-[34%] z-10 flex flex-col items-center gap-2.5 rounded-s-xl border border-e-0 border-edge/70 bg-surface/85 py-4 pe-2 ps-2 text-ink-subtle opacity-65 backdrop-blur-md transition-[background-color,border-color,color,opacity] duration-300 hover:border-accent/45 hover:bg-elevated hover:text-ink hover:opacity-100 hover:ps-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-              >
-                <SlidersHorizontal
-                  size={15}
-                  strokeWidth={2}
-                  className="text-ink-muted transition-colors group-hover:text-accent"
-                />
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] [writing-mode:vertical-rl]">
-                  {t("Tune")}
-                </span>
-                {favoriteGenres.length > 0 && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-accent/20 text-[9px] font-bold leading-none text-accent">
-                    {favoriteGenres.length}
-                  </span>
-                )}
-              </button>
-            </div>
           ) : (
-            <div className="harbor-anime-hero">
-              <AnimeHeroSkeleton />
-            </div>
+            <>
+              <AnimePageMast
+                favoriteCount={favoriteGenres.length}
+                onTune={() => setShowPicker(true)}
+              />
+              <div data-scroll-anchor="hero">
+                <PeekHero slides={heroMetas} />
+              </div>
+              <section className="flex flex-col gap-4">
+                <h2 className="text-[20px] font-medium tracking-tight text-ink">
+                  {t("Top Picks for You")}
+                </h2>
+                {topPicks.length > 0 ? (
+                  <Row scrollKey="anime:topPicks">
+                    {topPicks.map((m) => (
+                      <PickCard key={m.id} meta={m} />
+                    ))}
+                  </Row>
+                ) : (
+                  <div className="flex gap-4 overflow-hidden">
+                    {Array.from({ length: 7 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="aspect-[2/3] w-36 shrink-0 animate-pulse rounded-xl border border-edge-soft/40 bg-elevated/70"
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
           )}
           {mobile ? (
             <MobileContinueWatching items={cwItems} signedIn={!!authKey} onDismiss={onDismissCw} />
@@ -787,5 +789,66 @@ export function AnimeView({ active = true }: { active?: boolean }) {
         />
       )}
     </main>
+  );
+}
+
+const ANIME_MAST_COPY: Record<DayBucket, BucketCopy> = {
+  morning: {
+    kicker: "Morning Anime",
+    title: "Fresh arcs",
+    subtitle: "Vibrant worlds and crisp episodes to start the day.",
+  },
+  afternoon: {
+    kicker: "Afternoon Anime",
+    title: "Midday worlds",
+    subtitle: "Action, slice-of-life, and standout seasons ready to stream.",
+  },
+  evening: {
+    kicker: "Prime Anime",
+    title: "Tonight's anime",
+    subtitle: "Top-rated arcs, seasonal hits, and studio landmarks.",
+  },
+  night: {
+    kicker: "Late Night Anime",
+    title: "Midnight arcs",
+    subtitle: "Dark fantasy, sci-fi epics, and late-night masterpieces.",
+  },
+};
+
+function AnimePageMast({
+  favoriteCount,
+  onTune,
+}: {
+  favoriteCount: number;
+  onTune: () => void;
+}) {
+  const t = useT();
+  const copy = ANIME_MAST_COPY[dayBucket()];
+  return (
+    <header data-tauri-drag-region className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="vayra-kicker">{t(copy.kicker)}</span>
+          <h1 className="mac-page-title">{t(copy.title)}</h1>
+          <p className="max-w-2xl text-[14.5px] leading-relaxed text-ink-muted">
+            {t(copy.subtitle)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onTune}
+          className="flex h-9 items-center gap-1.5 rounded-xl border border-edge/70 bg-surface/90 px-3 text-[12.5px] font-medium text-ink-muted backdrop-blur-md transition-[color,background-color,border-color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <SlidersHorizontal size={13} strokeWidth={2.2} />
+          <span>{t("Tune anime")}</span>
+          {favoriteCount > 0 && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent/20 px-1 text-[10px] font-bold leading-none tabular-nums text-accent">
+              {favoriteCount}
+            </span>
+          )}
+        </button>
+      </div>
+      <div className="vayra-header-rule" aria-hidden="true" />
+    </header>
   );
 }

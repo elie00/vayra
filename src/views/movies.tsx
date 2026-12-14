@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
-import { CinemaHero } from "@/components/cinema-hero";
+import { PeekHero } from "@/components/peek-hero";
 import { MOBILE_POSTER_MIN, Row, ScrollRootContext } from "@/components/row";
 import { TopRankCard } from "@/components/top-rank-card";
 import { PickCard } from "@/components/pick-card";
@@ -14,13 +14,14 @@ import { listPager } from "@/lib/list-pager";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useSettings } from "@/lib/settings";
 import { useScrollMemory, useView } from "@/lib/view";
-import { isMobileTauri } from "@/lib/platform";
+import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { heroSlides, MobileHeroRow, MobileRail } from "@/mobile/home";
 import { useLetterboxd } from "@/lib/stremboxd/provider";
 import { buildLetterboxdHomeRows } from "@/lib/stremboxd/home-rails";
 import { LetterboxdRowMenu } from "@/components/letterboxd/letterboxd-row-menu";
 import type { HomeRow } from "./home/home-types";
 import { buildMovieHero, HERO_POOL_TARGET, movieSpecs, rotateDaily } from "./movies/movie-specs";
+import { dayBucket, type BucketCopy, type DayBucket } from "./shows/hero-curation";
 
 const MAX_PER_ROW = 30;
 
@@ -270,14 +271,18 @@ export function Movies({ active = true }: { active?: boolean }) {
   return (
     <main ref={scrollCb} className="relative h-full overflow-y-auto">
       <ScrollRootContext.Provider value={scrollEl}>
-        <CinemaHero slides={hero} eyebrow={t("Featured tonight")} />
-        <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
-          <CatalogCustomizeBar
+        <div
+          className={`relative flex w-full flex-col gap-10 px-8 pb-32 sm:px-12 ${
+            hasNativeDesktopUx() ? "pt-16 lg:pt-20" : "pt-28"
+          }`}
+        >
+          <MoviePageMast
             editMode={pageRows.editMode}
             hasChanges={hasPageRowChanges(pageRows.custom)}
             onToggleEdit={() => pageRows.setEditMode((v) => !v)}
             onReset={() => pageRows.persist(resetPageRows())}
           />
+          <PeekHero slides={hero} />
           {!settings.tmdbKey && <TmdbNudge />}
           {letterboxdRows.map((row, i) => {
             const catalogId = row.key.replace("letterboxd-", "");
@@ -353,5 +358,63 @@ export function Movies({ active = true }: { active?: boolean }) {
         <BackToTop scrollRef={scrollRef} />
       </ScrollRootContext.Provider>
     </main>
+  );
+}
+
+const MOVIE_MAST_COPY: Record<DayBucket, BucketCopy> = {
+  morning: {
+    kicker: "Morning Cinema",
+    title: "Feature openers",
+    subtitle: "Bright cinema and timeless classics to start the day.",
+  },
+  afternoon: {
+    kicker: "Matinee",
+    title: "Afternoon features",
+    subtitle: "Crowd-pleasers, sharp adventures, and cinema worth pausing for.",
+  },
+  evening: {
+    kicker: "Tonight in Cinema",
+    title: "Tonight's feature",
+    subtitle: "Big-screen premieres, acclaimed gems, and cinema made for prime time.",
+  },
+  night: {
+    kicker: "Late Screening",
+    title: "After-hours cinema",
+    subtitle: "Atmospheric thrillers, neo-noirs, and late-night favorites.",
+  },
+};
+
+function MoviePageMast({
+  editMode,
+  hasChanges,
+  onToggleEdit,
+  onReset,
+}: {
+  editMode: boolean;
+  hasChanges: boolean;
+  onToggleEdit: () => void;
+  onReset: () => void;
+}) {
+  const t = useT();
+  const copy = MOVIE_MAST_COPY[dayBucket()];
+  return (
+    <header data-tauri-drag-region className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="vayra-kicker">{t(copy.kicker)}</span>
+          <h1 className="mac-page-title">{t(copy.title)}</h1>
+          <p className="max-w-2xl text-[14.5px] leading-relaxed text-ink-muted">
+            {t(copy.subtitle)}
+          </p>
+        </div>
+        <CatalogCustomizeBar
+          editMode={editMode}
+          hasChanges={hasChanges}
+          onToggleEdit={onToggleEdit}
+          onReset={onReset}
+        />
+      </div>
+      <div className="vayra-header-rule" aria-hidden="true" />
+    </header>
   );
 }
