@@ -22,6 +22,7 @@ import { DayModal } from "./calendar/day-modal";
 import { EmptyState, ErrorState, NoKeyState, NotSignedInState } from "./calendar/empty-states";
 import { MonthGrid } from "./calendar/month-grid";
 import { SourceSwitcher } from "./calendar/source-switcher";
+import { UpcomingRail } from "./calendar/upcoming-rail";
 import {
   buildLibraryNameSet,
   buildMonthCells,
@@ -35,7 +36,7 @@ import {
 export function CalendarView() {
   const t = useT();
   const { settings, update } = useSettings();
-  const { authKey } = useAuth();
+  const { authKey, user } = useAuth();
   const { openSettings, openMeta } = useView();
   const today = useMemo(() => new Date(), []);
   const [year, setYear] = useState(today.getFullYear());
@@ -51,9 +52,10 @@ export function CalendarView() {
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
 
-  const { items, loading, error } = useCalendarData({
+  const { items, loading, refreshing, error } = useCalendarData({
     source,
     authKey,
+    userId: user?._id,
     traktConnected,
     simklConnected,
     settings,
@@ -71,7 +73,7 @@ export function CalendarView() {
       .then((rows) => {
         if (!cancelled) setLibraryItems(rows);
       })
-      .catch(() => {});
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -126,6 +128,19 @@ export function CalendarView() {
   };
 
   const todayISO = todayLocalISO();
+  const upcoming = useMemo(() => {
+    const seen = new Set<string>();
+    return filtered
+      .filter((item) => item.releaseDate >= todayISO)
+      .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+      .slice(0, 8);
+  }, [filtered, todayISO]);
+
   const dayModalItems = dayModal ? grouped.get(dayModal) ?? [] : [];
 
   const showAllControls = source === "all";
@@ -144,21 +159,24 @@ export function CalendarView() {
     body = <EmptyState source={source} filter={filter} watchlistOnly={watchlistOnly} />;
   } else {
     body = (
-      <MonthGrid
-        cells={cells}
-        grouped={grouped}
-        todayISO={todayISO}
-        weekStartsMonday={settings.weekStartsMonday}
-        onOpenItem={openItem}
-        onOpenDay={(iso) => setDayModal(iso)}
-      />
+      <div className="flex flex-col gap-6">
+        <UpcomingRail items={upcoming} todayISO={todayISO} onOpen={openItem} />
+        <MonthGrid
+          cells={cells}
+          grouped={grouped}
+          todayISO={todayISO}
+          weekStartsMonday={settings.weekStartsMonday}
+          onOpenItem={openItem}
+          onOpenDay={(iso) => setDayModal(iso)}
+        />
+      </div>
     );
   }
 
   return (
     <main className="flex h-full flex-col overflow-hidden">
       <header
-        className={`shrink-0 border-b border-edge-soft/65 px-8 pb-5 sm:px-12 max-sm:px-4 max-sm:pb-3 max-sm:pt-[calc(4.5rem+var(--harbor-status-bar,1.75rem))] ${
+        className={`shrink-0 px-8 pb-0 sm:px-12 max-sm:px-4 max-sm:pt-[calc(4.5rem+var(--harbor-status-bar,1.75rem))] ${
           hasNativeDesktopUx() ? "pt-16 lg:pt-20" : "pt-24"
         }`}
       >
@@ -167,37 +185,68 @@ export function CalendarView() {
             <span className="vayra-kicker">
               {t("Releases")}
             </span>
-            <h1 className="mac-page-title max-sm:type-title-1">
-              {t("Calendar")}
-            </h1>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h1 className="mac-page-title max-sm:type-title-1">
+                {t("Calendar")}
+              </h1>
+              {!loading && !error && filtered.length > 0 && (
+                <span className="text-[12.5px] font-medium tabular-nums text-ink-subtle">
+                  {filtered.length === 1
+                    ? t("{n} release", { n: 1 })
+                    : t("{n} releases", { n: filtered.length })}
+                </span>
+              )}
+              {refreshing && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/[0.09] bg-ink/[0.045] px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+                  {t("Updating…")}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
-            <button
-              type="button"
-              onClick={goPrev}
-              className="vayra-chrome-pill h-9 w-9"
-              aria-label={t("Previous month")}
-            >
-              <ChevronLeft size={15} strokeWidth={2.2} className="dir-icon" />
-            </button>
-            <button
-              type="button"
-              onClick={goToday}
-              className="vayra-chrome-pill h-9 px-3.5 text-[12.5px] font-semibold"
-            >
-              {t("Today")}
-            </button>
-            <div className="flex h-9 min-w-[148px] items-center justify-center gap-2 rounded-full border border-edge/70 bg-surface/90 px-4 text-[13.5px] font-semibold text-ink max-sm:min-w-0 max-sm:flex-1 max-sm:px-3">
-              <CalendarIcon size={13} strokeWidth={2} className="text-accent" />
-              {t(MONTH_NAMES[month])} {year}
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full">
+            <div className="inline-flex items-center gap-1 rounded-full border border-ink/[0.1] bg-ink/[0.05] p-1 backdrop-blur-md max-sm:flex-1">
+              <button
+                type="button"
+                onClick={goPrev}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/[0.1] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                aria-label={t("Previous month")}
+              >
+                <ChevronLeft size={15} strokeWidth={2.2} className="dir-icon" />
+              </button>
+              <div className="flex min-w-[144px] items-center justify-center gap-2 px-2.5 text-[13px] font-semibold text-ink max-sm:min-w-0 max-sm:flex-1">
+                <CalendarIcon size={13} strokeWidth={2} className="text-accent" />
+                {t(MONTH_NAMES[month])} {year}
+              </div>
+              <button
+                type="button"
+                onClick={goNext}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/[0.1] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                aria-label={t("Next month")}
+              >
+                <ChevronRight size={15} strokeWidth={2.2} className="dir-icon" />
+              </button>
             </div>
             <button
               type="button"
-              onClick={goNext}
-              className="vayra-chrome-pill h-9 w-9"
-              aria-label={t("Next month")}
+              onClick={goToday}
+              className="vayra-chrome-pill h-9 px-3.5 text-[12.5px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
             >
-              <ChevronRight size={15} strokeWidth={2.2} className="dir-icon" />
+              {t("Today")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.weekStartsMonday}
+              title={t(settings.weekStartsMonday ? "Week starts Monday" : "Week starts Sunday")}
+              aria-label={t(settings.weekStartsMonday ? "Week starts Monday" : "Week starts Sunday")}
+              onClick={() => update({ weekStartsMonday: !settings.weekStartsMonday })}
+              className={`vayra-chrome-pill h-9 px-3.5 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                settings.weekStartsMonday
+                  ? "border-accent/40 bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
+                  : ""
+              }`}
+            >
+              {t(settings.weekStartsMonday ? "Mon" : "Sun")}
             </button>
           </div>
         </div>
@@ -208,18 +257,6 @@ export function CalendarView() {
             traktConnected={traktConnected}
             simklConnected={simklConnected}
           />
-          <button
-            type="button"
-            aria-pressed={settings.weekStartsMonday}
-            onClick={() => update({ weekStartsMonday: !settings.weekStartsMonday })}
-            className={`h-8.5 rounded-xl px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-              settings.weekStartsMonday
-                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
-                : "border border-edge/70 bg-surface/85 font-medium text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
-            }`}
-          >
-            {t("Start week on Monday")}
-          </button>
           {source === "custom" && (
             <CustomCalendarBar
               tmdbKey={settings.tmdbKey}
@@ -230,8 +267,8 @@ export function CalendarView() {
           )}
           {showAllControls && (
             <>
-              <span className="mx-0.5 h-5 w-px bg-edge-soft/75" />
-              <div className="vayra-pill-track flex-wrap max-sm:flex-nowrap">
+              <span className="mx-0.5 h-5 w-px bg-ink/[0.08]" />
+              <div className="vayra-pill-track flex-wrap rounded-full border-ink/[0.09] bg-ink/[0.045] max-sm:flex-nowrap">
                 {FILTERS.map((f) => {
                   const active = filter === f.id;
                   const count =
@@ -244,10 +281,10 @@ export function CalendarView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(f.id)}
-                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                         active
-                          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
-                          : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
+                          ? "bg-ink/[0.13] text-ink ring-1 ring-inset ring-ink/[0.14] font-semibold"
+                          : "font-medium text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                       }`}
                     >
                       {t(f.label)}
@@ -267,10 +304,10 @@ export function CalendarView() {
                   onClick={() => authKey && setWatchlistOnly((v) => !v)}
                   disabled={!authKey}
                   title={!authKey ? t("Sign in to filter by your library") : undefined}
-                  className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-not-allowed disabled:opacity-50 ${
                     watchlistOnly
-                      ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
-                      : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
+                      ? "bg-ink/[0.13] text-ink ring-1 ring-inset ring-ink/[0.14] font-semibold"
+                      : "font-medium text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                   }`}
                 >
                   <Star
@@ -285,8 +322,8 @@ export function CalendarView() {
           )}
           {showPremiereFilters && (
             <>
-              <span className="mx-0.5 h-5 w-px bg-edge-soft/75" />
-              <div className="vayra-pill-track flex-wrap max-sm:flex-nowrap">
+              <span className="mx-0.5 h-5 w-px bg-ink/[0.08]" />
+              <div className="vayra-pill-track flex-wrap rounded-full border-ink/[0.09] bg-ink/[0.045] max-sm:flex-nowrap">
                 {FILTERS.map((f) => {
                   const active = filter === f.id;
                   const count =
@@ -297,10 +334,10 @@ export function CalendarView() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setFilter(f.id)}
-                      className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                         active
-                          ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
-                          : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
+                          ? "bg-ink/[0.13] text-ink ring-1 ring-inset ring-ink/[0.14] font-semibold"
+                          : "font-medium text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                       }`}
                     >
                       {t(f.label)}
@@ -318,6 +355,7 @@ export function CalendarView() {
             </>
           )}
         </nav>
+        <div className="vayra-header-rule mt-5" aria-hidden="true" />
       </header>
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-8 py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-12 max-sm:px-4 max-sm:py-4">{body}</div>

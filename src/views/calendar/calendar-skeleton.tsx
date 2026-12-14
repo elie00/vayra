@@ -15,27 +15,27 @@ export function CalendarSkeleton() {
   const t = useT();
   const { settings } = useSettings();
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-7 gap-2">
+    <div className="overflow-hidden rounded-2xl border border-ink/[0.09] bg-ink/[0.02] backdrop-blur-sm">
+      <div className="grid grid-cols-7 border-b border-ink/[0.08] bg-ink/[0.03]">
         {orderedWeekdayNames(settings.weekStartsMonday).map((d) => (
           <div
             key={d}
-            className="px-2 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-subtle"
+            className="px-3 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle"
           >
             {t(d)}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-2">
+      <div className="grid grid-cols-7 gap-px bg-ink/[0.06]">
         {CHIPS_PER_CELL.map((chips, i) => (
           <div
             key={i}
-            className="flex min-h-[112px] flex-col gap-1.5 rounded-xl border border-edge/60 bg-surface/60 p-2"
+            className="flex min-h-[120px] flex-col gap-1.5 bg-canvas/75 p-2.5"
           >
-            <span className="h-3 w-5 animate-pulse rounded bg-ink/[0.08]" />
+            <span className="h-3.5 w-5 animate-pulse rounded bg-ink/[0.08]" />
             <div className="flex flex-col gap-1.5">
               {Array.from({ length: chips }).map((_, j) => (
-                <span key={j} className="h-5 w-full animate-pulse rounded-md bg-ink/[0.06]" />
+                <span key={j} className="h-7 w-full animate-pulse rounded-lg bg-ink/[0.055]" />
               ))}
             </div>
           </div>

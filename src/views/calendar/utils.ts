@@ -93,3 +93,28 @@ export function formatDateLong(iso: string): string {
     year: "numeric",
   });
 }
+
+export function splitCalendarTitle(name: string): { title: string; episodeTag: string | null } {
+  const m = name.match(/^(.+?)\s+(S\d+E\d+)(?::\s*(.*))?$/i);
+  if (m) return { title: m[1].trim(), episodeTag: m[2].toUpperCase() };
+  return { title: name, episodeTag: null };
+}
+
+export function formatRelativeReleaseDate(
+  iso: string,
+  todayISO: string,
+  t: (key: string) => string,
+): string {
+  if (iso === todayISO) return t("Today");
+  const [y, m, d] = todayISO.split("-").map(Number);
+  const tom = new Date(y, (m ?? 1) - 1, (d ?? 1) + 1);
+  const tomorrowISO = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, "0")}-${String(tom.getDate()).padStart(2, "0")}`;
+  if (iso === tomorrowISO) return t("Tomorrow");
+  const [iy, im, id] = iso.split("-").map(Number);
+  const date = new Date(iy, (im ?? 1) - 1, id ?? 1);
+  return date.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}

@@ -5,7 +5,7 @@ import type { CalendarItem } from "@/lib/calendar";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
-import { formatDateLong } from "./utils";
+import { formatDateLong, splitCalendarTitle } from "./utils";
 
 export function DayModal({
   dateISO,
@@ -43,9 +43,9 @@ export function DayModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="day-modal-title"
-        className="relative z-10 flex max-h-[80vh] w-[min(92vw,560px)] animate-modal-in flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)]"
+        className="relative z-10 flex max-h-[80vh] w-[min(92vw,560px)] animate-modal-in flex-col overflow-hidden rounded-2xl border border-ink/[0.12] bg-elevated/95 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.75)] backdrop-blur-2xl"
       >
-        <header className="flex items-center justify-between gap-4 border-b border-edge/60 px-6 py-5">
+        <header className="flex items-center justify-between gap-4 border-b border-ink/[0.08] px-6 py-5">
           <div className="flex flex-col">
             <span className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-ink-subtle">
               {t("Releases")}
@@ -93,19 +93,20 @@ function DayModalRow({
     item.poster ?? undefined,
     item.type === "tv" ? "series" : "movie",
   );
+  const { title, episodeTag } = splitCalendarTitle(item.name);
   const tag = item.isAnime ? t("Anime") : item.type === "movie" ? t("Movie") : t("TV");
   const tagClass = item.isAnime
-    ? "bg-rose-500/15 text-rose-500"
+    ? "bg-rose-500/15 text-rose-400"
     : item.type === "movie"
-      ? "bg-elevated text-ink-muted ring-1 ring-edge/60"
+      ? "bg-ink/[0.08] text-ink-muted"
       : "bg-accent/16 text-accent";
   return (
     <button
       type="button"
       onClick={() => onOpen(item)}
-      className="flex items-start gap-3 rounded-xl border border-edge/60 bg-surface/80 p-3 text-start transition-colors hover:border-accent/45 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="flex items-start gap-3 rounded-xl border border-ink/[0.08] bg-ink/[0.04] p-3 text-start transition-colors hover:border-ink/[0.18] hover:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div className="h-[78px] w-[52px] shrink-0 overflow-hidden rounded-md bg-elevated ring-1 ring-edge/60">
+      <div className="h-[78px] w-[52px] shrink-0 overflow-hidden rounded-md bg-elevated ring-1 ring-ink/[0.1]">
         {item.poster ? (
           <Poster
             src={poster.src}
@@ -123,13 +124,18 @@ function DayModalRow({
           >
             {tag}
           </span>
+          {episodeTag && (
+            <span className="rounded bg-accent/16 px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-accent">
+              {episodeTag}
+            </span>
+          )}
           {item.voteAverage > 0 && (
             <span className="text-[11px] text-ink-muted">
               <span className="text-accent">★</span> {item.voteAverage.toFixed(1)}
             </span>
           )}
         </div>
-        <p className="text-[14px] font-semibold leading-tight text-ink">{item.name}</p>
+        <p className="text-[14px] font-semibold leading-tight text-ink">{title}</p>
         {item.overview && (
           <p className="line-clamp-2 text-[12px] leading-relaxed text-ink-muted">{item.overview}</p>
         )}

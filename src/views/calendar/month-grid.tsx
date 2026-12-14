@@ -22,42 +22,48 @@ export function MonthGrid({
   const t = useT();
   const weekdays = orderedWeekdayNames(weekStartsMonday);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-7 gap-2">
+    <div className="overflow-hidden rounded-2xl border border-ink/[0.09] bg-ink/[0.02] shadow-[0_24px_60px_-32px_rgba(0,0,0,0.65)] backdrop-blur-sm">
+      <div className="grid grid-cols-7 border-b border-ink/[0.08] bg-ink/[0.03]">
         {weekdays.map((d) => (
           <div
             key={d}
-            className="px-2 text-[11px] font-bold uppercase tracking-[0.16em] text-ink-subtle"
+            className="px-3 py-2.5 text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle"
           >
             {t(d)}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-2">
+      <div className="grid grid-cols-7 gap-px bg-ink/[0.06]">
         {cells.map((cell) => {
           const events = grouped.get(cell.iso) ?? [];
           const isToday = cell.iso === todayISO;
           return (
             <div
               key={cell.iso}
-              className={`flex min-h-[112px] flex-col gap-1.5 rounded-xl border p-2 transition-colors ${
+              className={`flex min-h-[120px] flex-col gap-1.5 p-2.5 transition-colors ${
                 cell.inMonth
                   ? isToday
-                    ? "border-accent/60 bg-accent/10"
-                    : "border-edge/60 bg-surface/75"
-                  : "border-edge-soft/40 bg-surface/30 opacity-55"
+                    ? "bg-accent/[0.08] shadow-[inset_0_2px_0_0_var(--color-ink)]"
+                    : "bg-canvas/[0.78] hover:bg-surface/65"
+                  : "bg-canvas/45 opacity-45"
               }`}
             >
-              <div className="flex items-baseline justify-between">
-                <span
-                  className={`text-[12.5px] font-semibold tabular-nums ${
-                    isToday ? "font-bold text-accent" : cell.inMonth ? "text-ink-muted" : "text-ink-subtle"
-                  }`}
-                >
-                  {cell.date.getDate()}
-                </span>
+              <div className="flex items-center justify-between">
+                {isToday ? (
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-[11.5px] font-bold tabular-nums text-canvas">
+                    {cell.date.getDate()}
+                  </span>
+                ) : (
+                  <span
+                    className={`text-[12.5px] font-semibold tabular-nums ${
+                      cell.inMonth ? "text-ink-muted" : "text-ink-subtle"
+                    }`}
+                  >
+                    {cell.date.getDate()}
+                  </span>
+                )}
                 {events.length > 0 && (
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-subtle">
+                  <span className="rounded-full bg-ink/[0.07] px-1.5 py-px text-[10px] font-semibold tabular-nums text-ink-subtle">
                     {events.length}
                   </span>
                 )}
@@ -70,7 +76,7 @@ export function MonthGrid({
                   <button
                     type="button"
                     onClick={() => onOpenDay(cell.iso)}
-                    className="self-start rounded px-1 text-start text-[11px] font-medium text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                    className="self-start rounded-md px-1.5 py-0.5 text-start text-[11px] font-medium text-accent transition-colors hover:bg-accent/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                   >
                     {t("+{n} more", { n: events.length - 3 })}
                   </button>

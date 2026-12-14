@@ -4,7 +4,7 @@ import { Poster, usePosterChain } from "@/components/poster";
 import type { CalendarItem } from "@/lib/calendar";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
-import { formatDateLong } from "./utils";
+import { formatDateLong, splitCalendarTitle } from "./utils";
 
 export function CalendarChip({
   item,
@@ -23,11 +23,12 @@ export function CalendarChip({
   );
   const [hovered, setHovered] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  const { title, episodeTag } = splitCalendarTitle(item.name);
   const tag = item.isAnime ? t("Anime") : item.type === "movie" ? t("Movie") : t("TV");
   const tagClass = item.isAnime
-    ? "bg-rose-500/15 text-rose-500"
+    ? "bg-rose-500/15 text-rose-400"
     : item.type === "movie"
-      ? "bg-elevated text-ink-muted ring-1 ring-edge/60"
+      ? "bg-ink/[0.08] text-ink-muted"
       : "bg-accent/16 text-accent";
   return (
     <button
@@ -39,9 +40,9 @@ export function CalendarChip({
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group relative flex min-w-0 items-center gap-2 rounded-md border border-edge-soft/50 bg-elevated/75 p-1 pe-2 text-start transition-colors hover:border-edge hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="group relative flex min-w-0 items-center gap-2 rounded-lg border border-ink/[0.07] bg-ink/[0.045] p-1 pe-2 text-start transition-colors hover:border-ink/[0.18] hover:bg-ink/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
-      <div className="h-7 w-5 shrink-0 overflow-hidden rounded-[3px] bg-elevated/50">
+      <div className="h-8 w-[22px] shrink-0 overflow-hidden rounded-[4px] bg-ink/[0.06] ring-1 ring-ink/[0.08]">
         {item.poster ? (
           <Poster
             src={poster.src}
@@ -52,12 +53,18 @@ export function CalendarChip({
           />
         ) : null}
       </div>
-      <span className="flex-1 truncate text-[11.5px] font-medium text-ink">{item.name}</span>
-      <span
-        className={`hidden shrink-0 rounded-sm px-1 py-px text-[9px] font-bold uppercase tracking-[0.12em] xl:inline ${tagClass}`}
-      >
-        {tag}
-      </span>
+      <span className="flex-1 truncate text-[11.5px] font-medium text-ink">{title}</span>
+      {episodeTag ? (
+        <span className="shrink-0 rounded bg-accent/16 px-1.5 py-px font-mono text-[9.5px] font-semibold tabular-nums text-accent">
+          {episodeTag}
+        </span>
+      ) : (
+        <span
+          className={`hidden shrink-0 rounded px-1.5 py-px text-[9px] font-bold uppercase tracking-[0.11em] xl:inline ${tagClass}`}
+        >
+          {tag}
+        </span>
+      )}
       {hovered && <ChipTooltip item={item} anchorRef={ref} />}
     </button>
   );
@@ -101,6 +108,7 @@ function ChipTooltip({
     setPos({ left, top, ready: true });
   }, [anchorRef, item.id]);
 
+  const { title, episodeTag } = splitCalendarTitle(item.name);
   const tag = item.isAnime ? t("Anime") : item.type === "movie" ? t("Movie") : t("TV");
   const dateLabel = formatDateLong(item.releaseDate);
 
@@ -109,10 +117,10 @@ function ChipTooltip({
       ref={tipRef}
       onClick={(e) => e.stopPropagation()}
       style={{ left: pos.left, top: pos.top, opacity: pos.ready ? 1 : 0 }}
-      className="pointer-events-none fixed z-[200] flex w-[320px] flex-col gap-3 rounded-2xl border border-edge/70 bg-elevated/95 p-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.7)] backdrop-blur-md transition-opacity duration-100"
+      className="pointer-events-none fixed z-[200] flex w-[320px] flex-col gap-3 rounded-2xl border border-ink/[0.12] bg-elevated/95 p-4 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.75)] backdrop-blur-2xl transition-opacity duration-100"
     >
       <div className="flex items-start gap-3">
-        <div className="h-[120px] w-[80px] shrink-0 overflow-hidden rounded-lg bg-surface ring-1 ring-edge/60">
+        <div className="h-[120px] w-[80px] shrink-0 overflow-hidden rounded-lg bg-surface ring-1 ring-ink/[0.1]">
           {item.poster ? (
             <Poster
               src={poster.src}
@@ -124,10 +132,17 @@ function ChipTooltip({
           ) : null}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle">
-            {tag}
-          </span>
-          <p className="text-[14px] font-semibold leading-tight text-ink">{item.name}</p>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-ink-subtle">
+              {tag}
+            </span>
+            {episodeTag && (
+              <span className="rounded bg-accent/16 px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-accent">
+                {episodeTag}
+              </span>
+            )}
+          </div>
+          <p className="text-[14px] font-semibold leading-tight text-ink">{title}</p>
           <p className="text-[12px] text-ink-muted">{dateLabel}</p>
           {item.voteAverage > 0 && (
             <p className="text-[11.5px] text-ink-muted">

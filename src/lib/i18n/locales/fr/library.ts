@@ -174,6 +174,12 @@ const library: Record<string, string> = {
   "Milestone": "Palier",
   "No favorites yet": "Aucun favori pour l’instant",
   "Save your favorite movies, series, and anime to find them here.": "Ajoutez vos films, séries et animés favoris pour les retrouver ici.",
+  "Upcoming releases": "Prochaines sorties",
+  Tomorrow: "Demain",
+  "{n} release": "{n} sortie",
+  "{n} releases": "{n} sorties",
+  "Week starts Monday": "Semaine dès le lundi",
+  "Week starts Sunday": "Semaine dès le dimanche",
 };
 
 export default library;

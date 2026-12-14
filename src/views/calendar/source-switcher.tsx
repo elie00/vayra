@@ -86,7 +86,7 @@ export function SourceSwitcher({
       (o.id !== "simkl-anticipated" || simklConnected),
   );
   return (
-    <div className="flex items-center gap-1 rounded-full border border-edge/70 bg-surface/90 p-1">
+    <div className="inline-flex items-center gap-1 rounded-full border border-ink/[0.09] bg-ink/[0.045] p-1 backdrop-blur-md">
       {visible.map((opt) => {
         const active = value === opt.id;
         return (
@@ -97,8 +97,8 @@ export function SourceSwitcher({
             title={t(opt.hint)}
             className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
               active
-                ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35 font-semibold"
-                : "font-medium text-ink-muted hover:bg-elevated hover:text-ink"
+                ? "bg-ink/[0.13] text-ink ring-1 ring-inset ring-ink/[0.14] font-semibold shadow-[0_4px_14px_-8px_rgba(0,0,0,0.5)]"
+                : "font-medium text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
             }`}
           >
             <span className={active ? "text-accent" : undefined}>{opt.icon()}</span>

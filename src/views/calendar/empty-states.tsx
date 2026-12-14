@@ -16,7 +16,7 @@ function EmptyShell({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge/70 bg-surface/60 px-8 py-16 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-ink/[0.08] bg-ink/[0.025] px-8 py-16 text-center backdrop-blur-sm">
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/25 bg-accent/12 text-accent">
         <CalendarIcon size={24} strokeWidth={1.7} />
       </span>
