@@ -257,7 +257,21 @@ function EpisodePreview({
             size={36}
           />
           <button
-            onClick={() => openEpisodeDetail(meta.id, g.season, g.number, meta)}
+            onClick={() =>
+              openEpisodeDetail(meta.id, g.season, g.number, meta, {
+                name: g.title,
+                overview: g.overview,
+                stillPath: g.stills[0] ?? null,
+                airDate: g.airDate,
+                runtime: g.runtime,
+                voteAverage: g.rating ?? null,
+                imdbId: g.imdbId ?? null,
+                imdbSeason: g.imdbSeason,
+                imdbEpisode: g.imdbEpisode,
+                kitsuStreamId: g.kitsuStreamId,
+                isAnime: g.isAnime,
+              })
+            }
             aria-label={t("Episode details")}
             title={t("Episode details")}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-edge-soft text-ink-muted transition-colors hover:border-edge hover:text-ink"

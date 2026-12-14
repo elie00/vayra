@@ -9,6 +9,7 @@ import { franchiseRoot, franchiseRootSync } from "./providers/anime-franchise-ro
 import { currentPlatformCapabilities } from "./platform-capabilities";
 import { playbackReturnStack } from "./navigation-return";
 import { runNavGuard } from "./nav-guard";
+import type { EpisodeDetailSeed } from "./providers/tmdb/tmdb-episode-types";
 
 const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
 
@@ -112,7 +113,7 @@ export type Frame =
   | { kind: "stats" }
   | { kind: "service"; service: StreamingService }
   | { kind: "meta"; meta: Meta; liveContext?: boolean; episodeHint?: { season: number; episode: number }; seasonEntryId?: string }
-  | { kind: "episode-detail"; seriesId: string; season: number; episode: number; seriesMeta?: Meta }
+  | { kind: "episode-detail"; seriesId: string; season: number; episode: number; seriesMeta?: Meta; seed?: EpisodeDetailSeed }
   | { kind: "person"; id: number }
   | { kind: "collection"; id: number }
   | { kind: "collections" }
@@ -158,8 +159,8 @@ type ViewValue = {
   metaEpisodeHint: { season: number; episode: number } | null;
   metaSeasonEntryId: string | null;
   openMeta: (m: Meta | null, opts?: { liveContext?: boolean; episodeHint?: { season: number; episode: number }; seasonEntryId?: string; exact?: boolean }) => void;
-  episodeDetail: { seriesId: string; season: number; episode: number; seriesMeta?: Meta } | null;
-  openEpisodeDetail: (seriesId: string, season: number, episode: number, seriesMeta?: Meta) => void;
+  episodeDetail: { seriesId: string; season: number; episode: number; seriesMeta?: Meta; seed?: EpisodeDetailSeed } | null;
+  openEpisodeDetail: (seriesId: string, season: number, episode: number, seriesMeta?: Meta, seed?: EpisodeDetailSeed) => void;
   matchDetailGame: SportsGame | null;
   openMatchDetail: (game: SportsGame) => void;
   openStats: () => void;
@@ -412,7 +413,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const episodeDetail = useMemo(
     () =>
       top.kind === "episode-detail"
-        ? { seriesId: top.seriesId, season: top.season, episode: top.episode, seriesMeta: top.seriesMeta }
+        ? { seriesId: top.seriesId, season: top.season, episode: top.episode, seriesMeta: top.seriesMeta, seed: top.seed }
         : null,
     [top],
   );
@@ -763,7 +764,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }, [setNavStack]);
 
   const openEpisodeDetail = useCallback(
-    (seriesId: string, season: number, episode: number, seriesMeta?: Meta) => {
+    (seriesId: string, season: number, episode: number, seriesMeta?: Meta, seed?: EpisodeDetailSeed) => {
       setNavStack((cur) => {
         const t = cur[cur.length - 1];
         if (
@@ -774,7 +775,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         ) {
           return cur;
         }
-        return pushFrame(cur, { kind: "episode-detail", seriesId, season, episode, seriesMeta });
+        return pushFrame(cur, { kind: "episode-detail", seriesId, season, episode, seriesMeta, seed });
       });
     },
     [setNavStack],

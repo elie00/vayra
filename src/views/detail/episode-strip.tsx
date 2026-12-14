@@ -61,6 +61,7 @@ export function EpisodeStrip({
           rating: ep.imdbRating ?? ep.voteAverage ?? undefined,
           ratingIsImdb: ep.imdbRating != null,
           upcoming: isUpcomingDate(ep.airDate),
+          imdbId: seriesImdbId ?? undefined,
           play: () =>
             playLocalAware({
               meta,
@@ -251,7 +252,17 @@ function EpisodeStripCard({
           />
           <button
             type="button"
-            onClick={() => openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta)}
+            onClick={() =>
+              openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta, {
+                name: ep.name || t("Episode {n}", { n: ep.episodeNumber }),
+                overview: ep.overview || undefined,
+                stillPath: still ?? null,
+                airDate: ep.airDate ?? null,
+                runtime: ep.runtime ?? null,
+                voteAverage: ratingValue ?? null,
+                imdbId: seriesImdbId ?? null,
+              })
+            }
             aria-label={t("Episode details")}
             title={t("Episode details")}
             className="flex items-center justify-center rounded-full p-1.5 text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"

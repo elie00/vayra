@@ -171,7 +171,17 @@ export function EpisodeRow({
       </button>
       <button
         type="button"
-        onClick={() => openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta)}
+        onClick={() =>
+          openEpisodeDetail(meta.id, ep.seasonNumber, ep.episodeNumber, meta, {
+            name: ep.name || t("Episode {n}", { n: ep.episodeNumber }),
+            overview: ep.overview || undefined,
+            stillPath: still ?? null,
+            airDate: ep.airDate ?? null,
+            runtime: ep.runtime ?? null,
+            voteAverage: ratingValue ?? null,
+            imdbId: seriesImdbId ?? resolvedImdbId ?? null,
+          })
+        }
         aria-label={t("Episode details")}
         title={t("Episode details")}
         className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"

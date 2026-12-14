@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Eye, Play } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
-import type { EpisodeDetail } from "@/lib/providers/tmdb/tmdb-episode-types";
+import type { EpisodeDetail, EpisodeDetailSeed } from "@/lib/providers/tmdb/tmdb-episode-types";
 import type { CastEntry } from "@/lib/providers/tmdb";
-import { fetchEpisodeData } from "@/lib/episode-data-fetcher";
+import { fetchEpisodeData, seedToEpisodeDetail } from "@/lib/episode-data-fetcher";
 import { meta as fetchCinemetaMeta } from "@/lib/cinemeta";
 import { useSettings, type Settings } from "@/lib/settings";
 import { useScrollMemory, useView, type PlayEpisode } from "@/lib/view";
@@ -30,6 +30,7 @@ export interface EpisodeDetailViewProps {
   season: number;
   episode: number;
   seriesMeta?: Meta;
+  seed?: EpisodeDetailSeed;
 }
 
 export function EpisodeDetailView({
@@ -37,14 +38,17 @@ export function EpisodeDetailView({
   season,
   episode,
   seriesMeta: initialSeriesMeta,
+  seed,
 }: EpisodeDetailViewProps) {
   const t = useT();
   const { settings } = useSettings();
   const { openPicker, openMeta, goBack } = useView();
 
   const [seriesMeta, setSeriesMeta] = useState<Meta | null>(initialSeriesMeta || null);
-  const [episodeData, setEpisodeData] = useState<EpisodeDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [episodeData, setEpisodeData] = useState<EpisodeDetail | null>(() =>
+    seed ? seedToEpisodeDetail(season, episode, seed) : null,
+  );
+  const [loading, setLoading] = useState(!seed);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLElement>(null);
 
@@ -58,7 +62,7 @@ export function EpisodeDetailView({
   const blurred = episodePageBlurred(settings, { started }) && !revealed;
 
   const resolvedImdb = useTmdbImdbId(seriesMeta?.id);
-  const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : null);
+  const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : seed?.imdbId ?? null);
   const omdbScores = useOmdbScores(imdbId ?? undefined);
   const episodeImdbId = episodeData?.imdbId ?? undefined;
   const episodeOmdbScores = useOmdbScores(episodeImdbId);
@@ -91,33 +95,56 @@ export function EpisodeDetailView({
   const episodeKey = `${seriesId}:${season}:${episode}`;
   const { tmdbKey } = settings;
 
+  const seedRef = useRef(seed);
+  seedRef.current = seed;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    const tr = tRef.current;
+    const currentSeed = seedRef.current;
+    const fallbackDetail = currentSeed ? seedToEpisodeDetail(season, episode, currentSeed) : null;
+    setLoading(!fallbackDetail);
     setError(null);
-    setEpisodeData(null);
+    setEpisodeData(fallbackDetail);
 
     (async () => {
       try {
         let meta: Meta | undefined = initialSeriesMeta;
         if (!meta) {
-          const fetched = await fetchCinemetaMeta("series", seriesId);
-          if (cancelled || !fetched) return;
-          meta = fetched;
+          const fetched = await fetchCinemetaMeta("series", seriesId).catch(() => null);
+          if (cancelled) return;
+          if (!fetched) {
+            if (!fallbackDetail) {
+              setError(tr("Episode information is not available"));
+              return;
+            }
+            meta = { id: seriesId, type: "series", name: seriesId };
+          } else {
+            meta = fetched;
+          }
           setSeriesMeta(meta);
         }
 
-        const data = await fetchEpisodeData(seriesId, meta, season, episode, { tmdbKey } as Settings);
+        const data = await fetchEpisodeData(
+          seriesId,
+          meta,
+          season,
+          episode,
+          { tmdbKey } as Settings,
+          currentSeed,
+        );
         if (cancelled) return;
 
         if (data) {
           setEpisodeData(data);
-        } else {
-          setError(t("Episode information is not available"));
+        } else if (!fallbackDetail) {
+          setError(tr("Episode information is not available"));
         }
       } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : t("An unexpected error occurred"));
+        if (!cancelled && !fallbackDetail) {
+          setError(err instanceof Error ? err.message : tr("An unexpected error occurred"));
         }
       } finally {
         if (!cancelled) {
@@ -127,7 +154,7 @@ export function EpisodeDetailView({
     })();
 
     return () => { cancelled = true; };
-  }, [episode, episodeKey, initialSeriesMeta, season, seriesId, t, tmdbKey]);
+  }, [episode, episodeKey, initialSeriesMeta, season, seriesId, tmdbKey]);
 
   const getImageUrl = (path: string | null | undefined, size = "original"): string | undefined => {
     if (!path) return undefined;
@@ -168,9 +195,13 @@ export function EpisodeDetailView({
       name: episodeData.name,
       still: getImageUrl(episodeData.stillPath, "w300") || undefined,
       overview: episodeData.overview || undefined,
+      kitsuStreamId: seed?.kitsuStreamId,
+      imdbId: seed?.imdbId ?? undefined,
+      imdbSeason: seed?.imdbSeason,
+      imdbEpisode: seed?.imdbEpisode,
     };
     openPicker(seriesMeta, playEpisode, { autoPlay: settings.instantPlay });
-  }, [seriesMeta, episodeData, openPicker, settings.instantPlay]);
+  }, [seriesMeta, episodeData, seed, openPicker, settings.instantPlay]);
 
   const handleSeriesClick = useCallback(() => {
     if (seriesMeta) openMeta(seriesMeta);
@@ -272,7 +303,7 @@ export function EpisodeDetailView({
               />
 
               <div className="mt-6 flex flex-wrap items-center gap-3 text-[13px] font-medium text-ink-muted">
-                {episodeData.airDate && (
+                {episodeData.airDate && !Number.isNaN(Date.parse(episodeData.airDate)) && (
                   <Pill>
                     {t("Aired {date}", { date: new Date(episodeData.airDate).toLocaleDateString() })}
                   </Pill>
@@ -282,7 +313,11 @@ export function EpisodeDetailView({
                 )}
                 <HeroRatings
                   rating={episodeRating ?? seriesRating}
-                  isAnime={false}
+                  isAnime={Boolean(
+                    seed?.isAnime ||
+                      seriesMeta.isAnime ||
+                      /^(kitsu|mal|anilist|anidb):/.test(seriesId),
+                  )}
                   scores={episodeOmdbScores ?? omdbScores}
                   mdblist={null}
                   imdbId={episodeImdbId ?? imdbId}
@@ -331,28 +366,34 @@ export function EpisodeDetailView({
           </section>
         )}
 
-        {episodeData.stills && episodeData.stills.length > 0 && (
-          <section>
-            <h2 className="mb-6 text-[20px] font-bold text-ink">{t("Stills")}</h2>
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-              {episodeData.stills.slice(0, 12).map((still, idx) => (
-                <div
-                  key={still.filePath}
-                  className="group relative aspect-video overflow-hidden rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-[#0c141b]"
-                >
-                  <img
-                    src={getImageUrl(still.filePath, "w780")}
-                    alt={`${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`}
-                    loading="lazy"
-                    className={`h-full w-full object-cover transition-[transform,filter] duration-300 ${
-                      blurred ? "scale-[1.04] blur-[18px]" : "group-hover:scale-105"
-                    }`}
-                  />
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        {(() => {
+          const galleryStills = (episodeData.stills ?? []).filter(
+            (still, _idx, arr) => arr.length > 1 || still.filePath !== seriesMeta.background,
+          );
+          if (galleryStills.length === 0) return null;
+          return (
+            <section>
+              <h2 className="mb-6 text-[20px] font-bold text-ink">{t("Stills")}</h2>
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+                {galleryStills.slice(0, 12).map((still, idx) => (
+                  <div
+                    key={still.filePath}
+                    className="group relative aspect-video overflow-hidden rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-[#0c141b]"
+                  >
+                    <img
+                      src={getImageUrl(still.filePath, "w780")}
+                      alt={`${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`}
+                      loading="lazy"
+                      className={`h-full w-full object-cover transition-[transform,filter] duration-300 ${
+                        blurred ? "scale-[1.04] blur-[18px]" : "group-hover:scale-105"
+                      }`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {settings.showTraktComments === true && <TraktComments resolution={traktResolution} />}
       </div>

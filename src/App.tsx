@@ -1212,6 +1212,7 @@ function Shell() {
                   season={episodeDetail.season}
                   episode={episodeDetail.episode}
                   seriesMeta={episodeDetail.seriesMeta}
+                  seed={episodeDetail.seed}
                 />
               </Suspense>
             </SectionErrorBoundary>

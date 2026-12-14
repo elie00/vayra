@@ -18,5 +18,10 @@ export type GridEpisode = {
   upcoming?: boolean;
   meta?: Meta;
   sourceMetaId?: string;
+  imdbId?: string;
+  imdbSeason?: number;
+  imdbEpisode?: number;
+  kitsuStreamId?: string;
+  isAnime?: boolean;
   play: () => void;
 };

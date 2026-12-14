@@ -1,4 +1,4 @@
-import { Check, Play } from "lucide-react";
+import { Check, Eye, Play } from "lucide-react";
 import { Poster } from "@/components/poster";
 import type { Meta } from "@/lib/cinemeta";
 import { formatAirDate } from "@/lib/dates";
@@ -38,7 +38,7 @@ export function AnimeEpisodeRow({
   showSeason?: boolean;
 }) {
   const t = useT();
-  const { openPicker } = useView();
+  const { openPicker, openEpisodeDetail } = useView();
   const { settings } = useSettings();
   const epMeta = metaForEp ? metaForEp(ep) : meta;
   const watchedAgo = progress.startedAt > 0 ? formatRelativeWatched(progress.startedAt) : "";
@@ -134,6 +134,29 @@ export function AnimeEpisodeRow({
             </p>
           )}
         </div>
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          openEpisodeDetail(epMeta.id, animeSeasonKey(ep), ep.number, epMeta, {
+            name: ep.title || t("Episode {n}", { n: ep.number }),
+            overview: ep.synopsis || undefined,
+            stillPath: ep.thumbnail ?? ep.thumbnailFallback ?? meta.background ?? null,
+            airDate: ep.airdate,
+            runtime: ep.length,
+            voteAverage: ep.rating ?? null,
+            imdbId: ep.imdbId ?? null,
+            imdbSeason: ep.imdbSeason,
+            imdbEpisode: ep.imdbEpisode,
+            kitsuStreamId: ep.streamId,
+            isAnime: true,
+          })
+        }
+        aria-label={t("Episode details")}
+        title={t("Episode details")}
+        className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <Eye size={18} strokeWidth={2} />
       </button>
       <EpisodeDownloadButton meta={epMeta} episode={playEpisode} />
     </div>

@@ -69,6 +69,11 @@ export function AnimeEpisodeStrip({
           upcoming: isUpcomingDate(ep.airdate),
           meta: epMeta,
           sourceMetaId: ep.sourceMetaId,
+          imdbId: ep.imdbId,
+          imdbSeason: ep.imdbSeason,
+          imdbEpisode: ep.imdbEpisode,
+          kitsuStreamId: ep.streamId,
+          isAnime: true,
           play: () =>
             openPicker(
               epMeta,
@@ -238,7 +243,21 @@ function AnimeEpisodeStripCard({
         </button>
         <button
           type="button"
-          onClick={() => openEpisodeDetail(meta.id, animeSeasonKey(ep), ep.number, meta)}
+          onClick={() =>
+            openEpisodeDetail(meta.id, animeSeasonKey(ep), ep.number, meta, {
+              name: ep.title || t("Episode {n}", { n: ep.number }),
+              overview: ep.synopsis || undefined,
+              stillPath: ep.thumbnail ?? ep.thumbnailFallback ?? meta.background ?? null,
+              airDate: ep.airdate,
+              runtime: ep.length,
+              voteAverage: ep.rating ?? null,
+              imdbId: ep.imdbId ?? null,
+              imdbSeason: ep.imdbSeason,
+              imdbEpisode: ep.imdbEpisode,
+              kitsuStreamId: ep.streamId,
+              isAnime: true,
+            })
+          }
           aria-label={t("Episode details")}
           title={t("Episode details")}
           className="flex shrink-0 items-center justify-center rounded-full p-1.5 text-ink-subtle transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
