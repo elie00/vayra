@@ -97,15 +97,18 @@ afterEach(async () => {
 });
 
 describe("Opale x Obscura sidebar structure", () => {
-  it("places CollapseToggle at the bottom after <nav> in both collapsed and expanded states", async () => {
+  it("places CollapseToggle at the top before <nav> and ProfileChip at the bottom after <nav> in both states", async () => {
     for (const collapsed of [true, false]) {
       mocks.collapsed = collapsed;
       await act(async () => root.render(<Sidebar />));
       const toggle = host.querySelector('[data-testid="collapse-toggle"]');
+      const profile = host.querySelector('[data-testid="profile-chip"]');
       const nav = host.querySelector("nav");
       expect(toggle).not.toBeNull();
+      expect(profile).not.toBeNull();
       expect(nav).not.toBeNull();
-      expect(nav!.compareDocumentPosition(toggle!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(nav!.compareDocumentPosition(toggle!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(nav!.compareDocumentPosition(profile!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
   });
 

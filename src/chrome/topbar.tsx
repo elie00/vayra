@@ -1,8 +1,9 @@
-import { ArrowLeft, Menu, PanelLeftOpen, Search, Users } from "lucide-react";
+import { ArrowLeft, Menu, Search, Users } from "lucide-react";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { BackChrome } from "@/chrome/back-chrome";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { SidebarSearchIcon } from "@/components/icons/sidebar-search-icon";
+import { SidebarToggleIcon } from "@/components/icons/sidebar-toggle-icon";
 import { DownloadsButton } from "@/components/downloads-popover";
 import { RecordingPill } from "@/chrome/recording-pill";
 import {
@@ -129,7 +130,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
                 title={`${t("Expand sidebar")} (${desktopUx() === "mac" ? "⌘B" : "Ctrl B"})`}
                 className="vayra-chrome-pill h-9 w-9 shrink-0 focus-visible:ring-2 focus-visible:ring-accent/60"
               >
-                <PanelLeftOpen size={16} strokeWidth={1.9} className="dir-icon" />
+                <SidebarToggleIcon collapsed size={17} className="dir-icon" />
               </button>
               {searchInSidebar && view !== "addons" && (
                 <button

@@ -212,6 +212,7 @@ it("shows topbar reopen and quick search pills and clears sidebar offset when de
   const reopen = host.querySelector<HTMLButtonElement>("button[data-sidebar-reopen]");
   const searchBtn = host.querySelector<HTMLButtonElement>("button[data-topbar-search-icon]");
   expect(reopen).not.toBeNull();
+  expect(reopen?.querySelector('[data-sidebar-icon-state="collapsed"]')).not.toBeNull();
   expect(searchBtn).not.toBeNull();
   expect(host.innerHTML).not.toContain("ps-[84px]");
 

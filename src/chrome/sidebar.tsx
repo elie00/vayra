@@ -115,8 +115,10 @@ export function Sidebar() {
         {!mobile && isMacDesktop() && !fullscreen && <div data-tauri-drag-region className="h-9 shrink-0" />}
         <div
           data-tauri-drag-region
-          className={`flex h-16 shrink-0 items-center justify-center px-3 pt-1 text-ink ${
-            collapsed ? "" : "min-[960px]:justify-start min-[960px]:ps-5 min-[960px]:pe-3.5"
+          className={`flex shrink-0 flex-col items-center justify-center gap-1.5 px-3 py-2 text-ink ${
+            collapsed
+              ? "h-16 flex-row py-0 pt-1"
+              : "min-[960px]:h-16 min-[960px]:flex-row min-[960px]:justify-between min-[960px]:py-0 min-[960px]:pt-1 min-[960px]:ps-5 min-[960px]:pe-3.5"
           }`}
         >
           <button
@@ -155,6 +157,7 @@ export function Sidebar() {
                 </span>
               ))}
           </button>
+          {!mobile && <CollapseToggle collapsed={desktopHidden} compact />}
         </div>
         {!mobile && hasNativeDesktopUx() && <SidebarSearchTrigger collapsed={collapsed} />}
         <ScrollableNav
@@ -221,11 +224,6 @@ export function Sidebar() {
             )
           ) : (
             <ProfileChip collapsed={collapsed} onNavigate={mobile ? () => setNavDrawer(false) : undefined} />
-          )}
-          {!mobile && (
-            <div className="flex justify-center min-[960px]:justify-start">
-              <CollapseToggle collapsed={desktopHidden} />
-            </div>
           )}
         </div>
         </div>
