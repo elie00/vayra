@@ -10,15 +10,20 @@ const mocks = vi.hoisted(() => ({
   openMeta: vi.fn(),
   goBack: vi.fn(),
   fetchEpisodeData: vi.fn(),
+  saveImageToDisk: vi.fn(async (_url: string, _name: string) => ({
+    saved: true,
+    path: "/tmp/still.jpg",
+  })),
+  updateSettings: vi.fn(),
+  translate: (key: string, vars?: Record<string, string | number>) =>
+    vars
+      ? Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), key)
+      : key,
 }));
 
-const translate = (key: string, vars?: Record<string, string | number>) =>
-  vars
-    ? Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), key)
-    : key;
-
 vi.mock("@/lib/i18n", () => ({
-  useT: () => translate,
+  t: mocks.translate,
+  useT: () => mocks.translate,
 }));
 
 vi.mock("@/lib/settings", () => ({
@@ -28,7 +33,26 @@ vi.mock("@/lib/settings", () => ({
       omdbKey: "",
       instantPlay: false,
       showTraktComments: false,
+      theme: {},
     },
+    update: mocks.updateSettings,
+  }),
+}));
+
+vi.mock("@/lib/download/save-binary", () => ({
+  saveImageToDisk: (...args: [string, string]) => mocks.saveImageToDisk(...args),
+}));
+
+vi.mock("@/lib/platform-capabilities", () => ({
+  currentPlatformCapabilities: () => ({
+    browserPlayback: true,
+    localFiles: true,
+    mpvPlayback: true,
+    nativeDownloads: true,
+    nativeTorrent: true,
+    social: true,
+    systemCast: true,
+    systemIntegration: true,
   }),
 }));
 
@@ -106,6 +130,8 @@ beforeEach(() => {
   mocks.openMeta.mockReset();
   mocks.goBack.mockReset();
   mocks.fetchEpisodeData.mockReset();
+  mocks.saveImageToDisk.mockClear();
+  mocks.updateSettings.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
 });
@@ -186,5 +212,133 @@ describe("EpisodeDetailView", () => {
       }),
       { autoPlay: false },
     );
+  });
+
+  it("triggers episode download via the hero download icon button", async () => {
+    mocks.fetchEpisodeData.mockResolvedValue(null);
+    const seriesMeta: Meta = {
+      id: "kitsu:48899",
+      type: "series",
+      name: "The Apothecary Diaries Season 3",
+      background: "https://media.kitsu.app/bg.jpg",
+    };
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(
+        <EpisodeDetailView
+          seriesId="kitsu:48899"
+          season={3}
+          episode={2}
+          seriesMeta={seriesMeta}
+          seed={{
+            name: "The Fire-Rat Cloak",
+            overview: "Synopsis",
+            stillPath: "https://media.kitsu.app/ep2.jpg",
+            imdbId: "tt26743760",
+            imdbSeason: 3,
+            imdbEpisode: 2,
+            kitsuStreamId: "kitsu:48899:2",
+            isAnime: true,
+          }}
+        />,
+      );
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const downloadBtn = host.querySelector<HTMLButtonElement>('button[aria-label="Download"]');
+    expect(downloadBtn).not.toBeNull();
+    act(() => {
+      downloadBtn?.click();
+    });
+
+    expect(mocks.openPicker).toHaveBeenCalledWith(
+      seriesMeta,
+      expect.objectContaining({
+        season: 3,
+        episode: 2,
+        kitsuStreamId: "kitsu:48899:2",
+        imdbId: "tt26743760",
+      }),
+      { intent: "download" },
+    );
+  });
+
+  it("lets users open episode stills in MediaLightbox and download them", async () => {
+    const seriesMeta: Meta = {
+      id: "tmdb:tv:123",
+      type: "series",
+      name: "The Apothecary Diaries",
+      background: "/series-bg.jpg",
+    };
+    mocks.fetchEpisodeData.mockResolvedValue({
+      id: 99,
+      episodeNumber: 8,
+      seasonNumber: 1,
+      name: "La Paille",
+      overview: "Synopsis",
+      stillPath: "/ep8-main.jpg",
+      airDate: "2023-11-26",
+      runtime: 23,
+      voteAverage: 7.3,
+      voteCount: 40,
+      imdbId: null,
+      guestStars: [],
+      crew: [],
+      stills: [
+        { aspectRatio: 16 / 9, filePath: "/ep8-main.jpg", height: 1080, width: 1920, voteAverage: 8 },
+        { aspectRatio: 16 / 9, filePath: "/ep8-alt.jpg", height: 1080, width: 1920, voteAverage: 7 },
+      ],
+    });
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(
+        <EpisodeDetailView
+          seriesId="tmdb:tv:123"
+          season={1}
+          episode={8}
+          seriesMeta={seriesMeta}
+        />,
+      );
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const viewStillsBtn = host.querySelector<HTMLButtonElement>('button[aria-label="View stills"]');
+    expect(viewStillsBtn).not.toBeNull();
+
+    const firstStillBtn = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="La Paille — Still 1"]',
+    );
+    expect(firstStillBtn).not.toBeNull();
+    act(() => {
+      firstStillBtn?.click();
+    });
+
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    const img = dialog?.querySelector<HTMLImageElement>("img");
+    expect(img?.getAttribute("src")).toBe("https://image.tmdb.org/t/p/original/ep8-main.jpg");
+
+    const lightboxDlBtn = dialog?.querySelector<HTMLButtonElement>('button[aria-label="Download"]');
+    expect(lightboxDlBtn).not.toBeNull();
+    await act(async () => {
+      lightboxDlBtn?.click();
+      await Promise.resolve();
+    });
+
+    expect(mocks.saveImageToDisk).toHaveBeenCalledWith(
+      "https://image.tmdb.org/t/p/original/ep8-main.jpg",
+      "the-apothecary-diaries-s1e8-still-1",
+    );
+    expect(document.body.textContent).toContain("Saved to disk");
   });
 });

@@ -19,8 +19,6 @@ import { rememberSeriesSeason } from "@/lib/season-memory";
 import { useT } from "@/lib/i18n";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 
-const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
-
 export function EpisodeDownloadButton({
   meta,
   episode,
@@ -36,7 +34,8 @@ export function EpisodeDownloadButton({
   const { openPicker } = useView();
   useDownloads();
   const cachedFiles = useCachedEngineFiles();
-  if (!PLATFORM_CAPABILITIES.nativeDownloads) return null;
+  const platformCapabilities = currentPlatformCapabilities();
+  if (!platformCapabilities.nativeDownloads) return null;
   const tmdbMatch = meta.id.match(/^tmdb:(?:movie|tv):(\d+)$/);
   const tmdbId = tmdbMatch ? parseInt(tmdbMatch[1], 10) : null;
   const imdbId = meta.id.startsWith("tt") ? meta.id : null;
@@ -93,15 +92,15 @@ export function EpisodeDownloadButton({
       ? isBar
         ? "text-accent"
         : "text-accent hover:bg-elevated"
-    : failed
-      ? isBar
-        ? "text-danger"
-        : "text-danger hover:bg-danger/10"
-      : isBar
-        ? "text-ink"
-        : "text-ink-subtle hover:bg-elevated hover:text-ink active:scale-90";
+      : failed
+        ? isBar
+          ? "text-danger"
+          : "text-danger hover:bg-danger/10"
+        : isBar
+          ? "text-white"
+          : "text-ink-subtle hover:bg-elevated hover:text-ink active:scale-90";
   const wrapperClass = isBar
-    ? `group/dl relative flex shrink-0 items-center justify-center rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/82 backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.96] ${stateTone}`
+    ? `group/dl relative flex shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#0e1a26]/78 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-white/28 hover:bg-[#182b3e]/92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.96] ${stateTone}`
     : `group/dl relative flex shrink-0 items-center justify-center self-start rounded-full transition-[opacity,background-color,transform] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-accent/60 ${
         persistent ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
       } ${stateTone}`;
@@ -152,9 +151,9 @@ export function EpisodeDownloadButton({
               cy={dim / 2}
               r={r}
               fill="none"
-              className="text-ink"
+              className={isBar ? "text-white" : "text-ink"}
               stroke="currentColor"
-              strokeOpacity="0.15"
+              strokeOpacity={isBar ? "0.2" : "0.15"}
               strokeWidth={stroke}
             />
             <circle
@@ -170,14 +169,20 @@ export function EpisodeDownloadButton({
               strokeDashoffset={circ * (1 - Math.min(1, Math.max(0.03, ratio)))}
             />
           </svg>
-          <span className="absolute text-[9.5px] font-semibold tabular-nums text-ink-muted transition-opacity duration-150 group-hover/dl:opacity-0">
+          <span
+            className={`absolute text-[9.5px] font-semibold tabular-nums transition-opacity duration-150 group-hover/dl:opacity-0 ${
+              isBar ? "text-white/80" : "text-ink-muted"
+            }`}
+          >
             {pct}
           </span>
           <Pause
             size={dim * 0.34}
             strokeWidth={2.6}
             fill="currentColor"
-            className="absolute text-ink opacity-0 transition-opacity duration-150 group-hover/dl:opacity-100"
+            className={`absolute opacity-0 transition-opacity duration-150 group-hover/dl:opacity-100 ${
+              isBar ? "text-white" : "text-ink"
+            }`}
           />
         </>
       ) : paused ? (

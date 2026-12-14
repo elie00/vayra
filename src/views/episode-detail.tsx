@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Eye, Play } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Check, Download, Eye, Images, Play } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import type { EpisodeDetail, EpisodeDetailSeed } from "@/lib/providers/tmdb/tmdb-episode-types";
 import type { CastEntry } from "@/lib/providers/tmdb";
@@ -14,6 +15,9 @@ import { harborImdbEpisodes } from "@/lib/providers/harbor-imdb";
 import { useTmdbImdbId } from "@/lib/providers/tmdb";
 import { HeroRatings } from "@/views/detail/hero-ratings";
 import { CastCard } from "@/views/detail/cast-card";
+import { EpisodeDownloadButton } from "@/views/detail/episode-download-button";
+import { MediaLightbox } from "@/views/detail/media-lightbox";
+import { saveImageToDisk } from "@/lib/download/save-binary";
 import { Row } from "@/components/row";
 import { BackToTop } from "@/components/back-to-top";
 import { Synopsis } from "@/views/detail/synopsis";
@@ -33,6 +37,12 @@ export interface EpisodeDetailViewProps {
   seed?: EpisodeDetailSeed;
 }
 
+function getEpisodeImageUrl(path: string | null | undefined, size = "original"): string | undefined {
+  if (!path) return undefined;
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  return `https://image.tmdb.org/t/p/${size}${path}`;
+}
+
 export function EpisodeDetailView({
   seriesId,
   season,
@@ -41,7 +51,7 @@ export function EpisodeDetailView({
   seed,
 }: EpisodeDetailViewProps) {
   const t = useT();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const { openPicker, openMeta, goBack } = useView();
 
   const [seriesMeta, setSeriesMeta] = useState<Meta | null>(initialSeriesMeta || null);
@@ -71,11 +81,13 @@ export function EpisodeDetailView({
     setHarborEpisodeRating(undefined);
     if (!imdbId || !imdbId.startsWith("tt")) return;
     let cancelled = false;
-    void harborImdbEpisodes(imdbId).then((map) => {
-      if (cancelled) return;
-      const r = map.get(`${season}:${episode}`);
-      if (r != null) setHarborEpisodeRating(r.toFixed(1));
-    }).catch(() => {});
+    void harborImdbEpisodes(imdbId)
+      .then((map) => {
+        if (cancelled) return;
+        const r = map.get(`${season}:${episode}`);
+        if (r != null) setHarborEpisodeRating(r.toFixed(1));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -156,13 +168,7 @@ export function EpisodeDetailView({
     return () => { cancelled = true; };
   }, [episode, episodeKey, initialSeriesMeta, season, seriesId, tmdbKey]);
 
-  const getImageUrl = (path: string | null | undefined, size = "original"): string | undefined => {
-    if (!path) return undefined;
-    if (path.startsWith("http://") || path.startsWith("https://")) return path;
-    return `https://image.tmdb.org/t/p/${size}${path}`;
-  };
-
-  const background = getImageUrl(episodeData?.stillPath, "original") ?? seriesMeta?.background ?? undefined;
+  const background = getEpisodeImageUrl(episodeData?.stillPath, "original") ?? seriesMeta?.background ?? undefined;
 
   // Episode rating: hosted IMDb → OMDB (via episode IMDb ID) → TMDB vote_average → none
   const episodeRating = harborEpisodeRating ??
@@ -186,22 +192,100 @@ export function EpisodeDetailView({
     (target as { ids?: { tmdb?: number; imdb?: string } }).ids = epIds;
   }
 
-  const handlePlay = useCallback(() => {
-    if (!seriesMeta || !episodeData) return;
-    const playEpisode: PlayEpisode = {
+  const playEpisode = useMemo<PlayEpisode | null>(() => {
+    if (!episodeData) return null;
+    return {
       season: episodeData.seasonNumber,
       episode: episodeData.episodeNumber,
       runtime: episodeData.runtime ?? undefined,
       name: episodeData.name,
-      still: getImageUrl(episodeData.stillPath, "w300") || undefined,
+      still: getEpisodeImageUrl(episodeData.stillPath, "w300") || undefined,
       overview: episodeData.overview || undefined,
       kitsuStreamId: seed?.kitsuStreamId,
       imdbId: seed?.imdbId ?? undefined,
       imdbSeason: seed?.imdbSeason,
       imdbEpisode: seed?.imdbEpisode,
     };
+  }, [episodeData, seed]);
+
+  const galleryStills = useMemo(() => {
+    if (!episodeData) return [];
+    const seen = new Set<string>();
+    const raw: Array<{ filePath: string }> = [];
+    if (episodeData.stillPath && !seen.has(episodeData.stillPath)) {
+      seen.add(episodeData.stillPath);
+      raw.push({ filePath: episodeData.stillPath });
+    }
+    for (const s of episodeData.stills ?? []) {
+      if (!s?.filePath || seen.has(s.filePath)) continue;
+      seen.add(s.filePath);
+      raw.push({ filePath: s.filePath });
+    }
+    const filtered = raw.filter(
+      (s, _idx, arr) => arr.length > 1 || s.filePath !== seriesMeta?.background,
+    );
+    return filtered.slice(0, 12).flatMap((s) => {
+      const thumbUrl = getEpisodeImageUrl(s.filePath, "w780");
+      const fullUrl = getEpisodeImageUrl(s.filePath, "original");
+      if (!thumbUrl || !fullUrl) return [];
+      return [{ filePath: s.filePath, thumbUrl, fullUrl }];
+    });
+  }, [episodeData, seriesMeta?.background]);
+
+  const fullStillUrls = useMemo(() => galleryStills.map((s) => s.fullUrl), [galleryStills]);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setLightboxIndex(null);
+  }, [seriesId, season, episode]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const flash = useCallback((text: string) => {
+    setToast(text);
+    if (toastTimerRef.current != null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToast((cur) => (cur === text ? null : cur));
+    }, 2400);
+  }, []);
+
+  const downloadStill = useCallback(
+    (url: string, idx: number) => {
+      if (!episodeData) return;
+      const slug =
+        (seriesMeta?.name ?? "episode")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "episode";
+      const fileBase = `${slug}-s${episodeData.seasonNumber}e${episodeData.episodeNumber}-still-${idx + 1}`;
+      saveImageToDisk(url, fileBase)
+        .then((r) => {
+          if (r.saved) flash(t("Saved to disk"));
+        })
+        .catch(() => flash(t("Download failed")));
+    },
+    [episodeData, seriesMeta?.name, flash, t],
+  );
+
+  const handleSetBackdrop = useCallback(
+    (url: string) => {
+      update({ theme: { ...settings.theme, backgroundImage: url, backgroundDim: 0.5 } });
+      flash(t("Set as theme backdrop"));
+    },
+    [settings.theme, update, flash, t],
+  );
+
+  const handlePlay = useCallback(() => {
+    if (!seriesMeta || !playEpisode) return;
     openPicker(seriesMeta, playEpisode, { autoPlay: settings.instantPlay });
-  }, [seriesMeta, episodeData, seed, openPicker, settings.instantPlay]);
+  }, [seriesMeta, playEpisode, openPicker, settings.instantPlay]);
 
   const handleSeriesClick = useCallback(() => {
     if (seriesMeta) openMeta(seriesMeta);
@@ -328,9 +412,10 @@ export function EpisodeDetailView({
                 />
               </div>
 
-              <div className="mt-9 flex gap-3">
+              <div className="mt-9 flex items-center gap-3">
                 <PlayModeHint>
                   <button
+                    type="button"
                     onClick={handlePlay}
                     className="flex h-11 items-center gap-2.5 rounded-full bg-ink px-6 text-[14.5px] font-semibold tracking-[-0.01em] text-canvas shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] transition-[opacity,transform] duration-150 hover:opacity-92 focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
                   >
@@ -338,6 +423,22 @@ export function EpisodeDetailView({
                     {t("Play Episode")}
                   </button>
                 </PlayModeHint>
+                <EpisodeDownloadButton
+                  meta={seriesMeta}
+                  episode={playEpisode ?? undefined}
+                  variant="bar"
+                />
+                {!blurred && galleryStills.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(0)}
+                    aria-label={t("View stills")}
+                    title={t("View stills")}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#0e1a26]/78 text-white shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-white/28 hover:bg-[#182b3e]/92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.96]"
+                  >
+                    <Images size={18} strokeWidth={2} />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -368,37 +469,91 @@ export function EpisodeDetailView({
           </section>
         )}
 
-        {(() => {
-          const galleryStills = (episodeData.stills ?? []).filter(
-            (still, _idx, arr) => arr.length > 1 || still.filePath !== seriesMeta.background,
-          );
-          if (galleryStills.length === 0) return null;
-          return (
-            <section>
-              <h2 className="mb-6 text-[20px] font-bold text-ink">{t("Stills")}</h2>
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-                {galleryStills.slice(0, 12).map((still, idx) => (
-                  <div
-                    key={still.filePath}
-                    className="group relative aspect-video overflow-hidden rounded-xl border border-[var(--cinema-rule,var(--color-edge-soft))] bg-[#0c141b]"
+        {galleryStills.length > 0 && (
+          <section>
+            <h2 className="mb-6 flex items-baseline gap-2 text-[20px] font-bold text-ink">
+              <span>{t("Stills")}</span>
+              <span className="text-[13.5px] font-medium tabular-nums text-ink-subtle">
+                {galleryStills.length}
+              </span>
+            </h2>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {galleryStills.map((still, idx) => (
+                <div
+                  key={still.filePath}
+                  className="group relative aspect-video overflow-hidden rounded-xl border border-white/[0.08] bg-[#0c141b] shadow-[0_12px_30px_-18px_rgba(0,0,0,0.75)]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => (blurred ? setRevealed(true) : setLightboxIndex(idx))}
+                    aria-label={
+                      blurred
+                        ? t("Reveal images")
+                        : `${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`
+                    }
+                    className={`block h-full w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                      blurred ? "cursor-pointer" : "cursor-zoom-in"
+                    }`}
                   >
                     <img
-                      src={getImageUrl(still.filePath, "w780")}
-                      alt={`${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`}
+                      src={still.thumbUrl}
+                      alt=""
                       loading="lazy"
                       className={`h-full w-full object-cover transition-[transform,filter] duration-300 ${
                         blurred ? "scale-[1.04] blur-[18px]" : "group-hover:scale-105"
                       }`}
                     />
-                  </div>
-                ))}
-              </div>
-            </section>
-          );
-        })()}
+                  </button>
+                  {!blurred && (
+                    <span className="absolute end-2.5 top-2.5 flex items-center gap-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+                      <button
+                        type="button"
+                        aria-label={t("Download")}
+                        title={t("Download")}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          downloadStill(still.fullUrl, idx);
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#0e1a26]/88 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] backdrop-blur-md transition-transform hover:scale-105 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-95"
+                      >
+                        <Download size={15} strokeWidth={2.2} />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {settings.showTraktComments === true && <TraktComments resolution={traktResolution} />}
       </div>
+
+      {lightboxIndex != null &&
+        fullStillUrls.length > 0 &&
+        createPortal(
+          <MediaLightbox
+            images={fullStillUrls}
+            index={lightboxIndex}
+            onClose={() => setLightboxIndex(null)}
+            onDownload={(url, i) => downloadStill(url, i)}
+            onSetBackdrop={handleSetBackdrop}
+          />,
+          document.body,
+        )}
+
+      {toast &&
+        createPortal(
+          <div className="pointer-events-none fixed bottom-6 left-1/2 z-[160] -translate-x-1/2 animate-popover-in">
+            <div className="flex items-center gap-2.5 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/95 py-1.5 ps-1.5 pe-4 shadow-[0_18px_50px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent/15 text-accent">
+                <Check size={13} strokeWidth={2.6} />
+              </span>
+              <span className="text-[12.5px] font-medium text-ink">{toast}</span>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <BackToTop scrollRef={scrollRef} />
     </main>
