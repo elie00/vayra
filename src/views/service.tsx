@@ -200,7 +200,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                 )}
                 {bucket.movies.length >= 10 ? (
                   <>
-                    <Row title={t("Top 10 Movies on {name}", { name: meta.name })} min={180} shape="rank">
+                    <Row title={t("Top 10 Movies on {name}", { name: meta.name })} min={268} shape="rank">
                       {bucket.movies.slice(0, 10).map((m, i) => (
                         <TopRankCard key={m.id} meta={m} rank={i + 1} />
                       ))}
@@ -222,7 +222,7 @@ export function ServiceView({ service }: { service: StreamingService }) {
                 ) : null}
                 {bucket.series.length >= 10 ? (
                   <>
-                    <Row title={t("Top 10 Series on {name}", { name: meta.name })} min={180} shape="rank">
+                    <Row title={t("Top 10 Series on {name}", { name: meta.name })} min={268} shape="rank">
                       {bucket.series.slice(0, 10).map((m, i) => (
                         <TopRankCard key={m.id} meta={m} rank={i + 1} />
                       ))}

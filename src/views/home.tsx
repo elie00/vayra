@@ -1060,7 +1060,7 @@ export function Home({ active = true }: { active?: boolean }) {
               )}
               <Row
                 title={rows[0].name.toLowerCase().includes("top") ? t(rows[0].name) : t("Top 10 {name}", { name: t(rows[0].name) })}
-                min={180}
+                min={268}
                 shape="rank"
               >
                 {top10.map((m, i) => (

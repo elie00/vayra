@@ -722,7 +722,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
                 ) : spec.rank && r.metas.length >= 10 ? (
                   <Row
                     title={t("Top 10 {name}", { name: t(spec.title).replace(/^Top\s*/i, "") })}
-                    min={mobile ? 112 : 180}
+                    min={mobile ? 132 : 268}
                     shape="rank"
                     scrollKey={`anime:${spec.key}`}
                     onViewAll={viewAll}

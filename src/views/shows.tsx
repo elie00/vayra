@@ -258,7 +258,7 @@ export function Shows({ active = true }: { active?: boolean }) {
             {hero.length > 0 && <MobileHeroRow slides={heroSlides(hero)} />}
             <MobileContinueWatching items={cwItems} signedIn={!!authKey} onDismiss={onDismissCw} />
             {top10.length >= 10 && (
-              <Row title={t("Top 10 Series Today")} min={112} shape="rank" scrollKey="shows:mobile:top10">
+              <Row title={t("Top 10 Series Today")} min={132} shape="rank" scrollKey="shows:mobile:top10">
                 {top10.map((m, i) => (
                   <TopRankCard key={m.id} meta={m} rank={i + 1} />
                 ))}
@@ -306,7 +306,7 @@ export function Shows({ active = true }: { active?: boolean }) {
           {top10.length >= 10 && (
             <Row
               title={t("Top 10 Series Today")}
-              min={216}
+              min={268}
               shape="rank"
               scrollKey="shows:top10"
               onViewAll={(() => {

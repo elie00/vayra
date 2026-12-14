@@ -82,7 +82,7 @@ export function MobileHome({
         <MobileContinueWatching items={cwItems} signedIn={signedIn} onDismiss={onDismissCw} withLuma />
 
         {top10.length >= 10 && (
-          <Row title={top10RailTitle} min={112} shape="rank" scrollKey="home:mobile:top10">
+          <Row title={top10RailTitle} min={132} shape="rank" scrollKey="home:mobile:top10">
             {top10.map((m, i) => (
               <TopRankCard key={m.id} meta={m} rank={i + 1} />
             ))}

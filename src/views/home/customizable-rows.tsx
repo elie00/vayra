@@ -226,7 +226,7 @@ export function CustomizableRows({
             <Row
               title={<RowTitle row={row} title={displayTitle} />}
               titleExtra={<RowTitleExtra row={row} />}
-              min={180}
+              min={268}
               shape="rank"
               scrollKey={`home:${row.key}`}
             >

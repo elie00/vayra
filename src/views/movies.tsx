@@ -241,7 +241,7 @@ export function Movies({ active = true }: { active?: boolean }) {
           <div className="flex flex-col gap-8 pt-2">
             {hero.length > 0 && <MobileHeroRow slides={heroSlides(hero)} />}
             {top10.length >= 10 && (
-              <Row title={t("Top 10 Movies Today")} min={112} shape="rank" scrollKey="movies:mobile:top10">
+              <Row title={t("Top 10 Movies Today")} min={132} shape="rank" scrollKey="movies:mobile:top10">
                 {top10.map((m, i) => (
                   <TopRankCard key={m.id} meta={m} rank={i + 1} />
                 ))}
@@ -320,7 +320,7 @@ export function Movies({ active = true }: { active?: boolean }) {
           {top10.length >= 10 && (
             <Row
               title={t("Top 10 Movies Today")}
-              min={216}
+              min={268}
               shape="rank"
               scrollKey="movies:top10"
               onViewAll={(() => {
