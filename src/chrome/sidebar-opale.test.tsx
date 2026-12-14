@@ -153,4 +153,21 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(css).toContain("background: #ffffff; color: #0c141b;");
     expect(css).toContain(".mobile-pages [aria-pressed=\"true\"] span { background: var(--color-accent); width: 34px; }");
   });
+
+  it("hides the desktop sidebar completely (0px width, hidden, inert) when collapsed for full-focus mode", async () => {
+    mocks.collapsed = true;
+    await act(async () => root.render(<Sidebar />));
+    const aside = host.querySelector("aside");
+    expect(aside).not.toBeNull();
+    expect(aside?.getAttribute("data-sidebar-hidden")).toBe("");
+    expect(aside?.getAttribute("aria-hidden")).toBe("true");
+    expect(aside?.className).toContain("w-0");
+    expect(aside?.className).toContain("opacity-0");
+
+    mocks.collapsed = false;
+    await act(async () => root.render(<Sidebar />));
+    expect(aside?.getAttribute("data-sidebar-hidden")).toBeNull();
+    expect(aside?.getAttribute("aria-hidden")).toBe("false");
+    expect(aside?.className).toContain("opacity-100");
+  });
 });

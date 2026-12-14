@@ -1,7 +1,8 @@
-import { ArrowLeft, Menu, Search, Users } from "lucide-react";
+import { ArrowLeft, Menu, PanelLeftOpen, Search, Users } from "lucide-react";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { BackChrome } from "@/chrome/back-chrome";
 import { HarborMark } from "@/components/icons/harbor-mark";
+import { SidebarSearchIcon } from "@/components/icons/sidebar-search-icon";
 import { DownloadsButton } from "@/components/downloads-popover";
 import { RecordingPill } from "@/chrome/recording-pill";
 import {
@@ -37,7 +38,8 @@ const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in windo
 
 export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
   const { chromeHidden, canGoBack, view, setView, topKind } = useView();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
+  const { setOpen: openSearch } = useSearch();
   const t = useT();
   const preview = useThemePreview();
   const fullscreen = useWindowFullscreen();
@@ -59,13 +61,18 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
   // but intentionally unreachable on mobile).
   const mobile = isMobileTauri();
   const showHamburger = false;
+  const sidebarDismissed = !mobile && layout === "sidebar" && !sidebarHidden && settings.sidebarCollapsed;
   const sidebarOffset = mobile
     ? ""
     : layout === "stremio"
       ? "ps-[80px]"
-      : settings.sidebarCollapsed
-        ? "ps-[84px]"
-        : "ps-[84px] min-[960px]:ps-[252px]";
+      : sidebarDismissed
+        ? isMacDesktop() && !fullscreen
+          ? "ps-[76px]"
+          : ""
+        : settings.sidebarCollapsed
+          ? "ps-[84px]"
+          : "ps-[84px] min-[960px]:ps-[252px]";
   const searchWidth = canGoBack
     ? "w-[16rem] sm:w-[22rem] lg:w-[26rem] xl:w-[28rem]"
     : "w-[16rem] sm:w-[22rem] lg:w-[26rem] xl:w-[30rem]";
@@ -107,9 +114,39 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
           className={
             sidebarHidden
               ? `flex h-full min-w-0 items-center justify-start gap-3 ${isMacDesktop() && !fullscreen ? "ps-[76px]" : ""}`
-              : `flex h-full min-w-0 items-center justify-start ${sidebarOffset}`
+              : `flex h-full min-w-0 items-center justify-start gap-2 ${sidebarOffset}`
           }
         >
+          {sidebarDismissed && (
+            <>
+              <button
+                type="button"
+                data-sidebar-reopen=""
+                data-tauri-drag-region="false"
+                onClick={() => update?.({ sidebarCollapsed: false })}
+                aria-label={t("Expand sidebar")}
+                aria-keyshortcuts={desktopUx() === "mac" ? "Meta+B" : "Control+B"}
+                title={`${t("Expand sidebar")} (${desktopUx() === "mac" ? "⌘B" : "Ctrl B"})`}
+                className="vayra-chrome-pill h-9 w-9 shrink-0 focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <PanelLeftOpen size={16} strokeWidth={1.9} className="dir-icon" />
+              </button>
+              {searchInSidebar && view !== "addons" && (
+                <button
+                  type="button"
+                  data-topbar-search-icon=""
+                  data-tauri-drag-region="false"
+                  onClick={() => openSearch(true)}
+                  aria-label={t("common.search")}
+                  aria-keyshortcuts={desktopUx() === "mac" ? "Meta+F" : "Control+F"}
+                  title={`${t("common.search")} (${desktopUx() === "mac" ? "⌘F" : "Ctrl F"})`}
+                  className="vayra-chrome-pill h-9 w-9 shrink-0 focus-visible:ring-2 focus-visible:ring-accent/60 [&_svg]:h-[17px] [&_svg]:w-[17px]"
+                >
+                  <SidebarSearchIcon />
+                </button>
+              )}
+            </>
+          )}
           {showHamburger && (
             <button
               type="button"

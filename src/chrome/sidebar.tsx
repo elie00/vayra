@@ -12,7 +12,7 @@ import { resolveThemeLogos, useChromeNav } from "@/chrome/use-chrome-nav";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
 import { useSalonsIndicator } from "@/chrome/sidebar/use-salons-indicator";
 import { useActiveDownloadCount } from "@/lib/download/downloads-store";
-import { effectiveBinding, formatBindingForDisplay } from "@/lib/hotkeys";
+import { effectiveBinding, formatBindingForDisplay, isTypingTarget } from "@/lib/hotkeys";
 import { useT } from "@/lib/i18n";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
@@ -28,12 +28,13 @@ import { setNavDrawer, useNavDrawer } from "@/lib/nav-drawer";
 export function Sidebar() {
   const { view, setView, chromeHidden } = useView();
   const { locked, unlock, hiddenTabs } = useParental();
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const t = useT();
   const [pendingPinView, setPendingPinView] = useState<View | null>(null);
 
   // On mobile Tauri the rail becomes a slide-over drawer so it never reserves
-  // horizontal space; on desktop it stays the in-flow collapsible rail.
+  // horizontal space; on desktop collapsing dismisses the rail completely so
+  // content gets full-viewport focus.
   const mobile = isMobileTauri();
   const fullscreen = useWindowFullscreen();
   const drawerOpen = useNavDrawer();
@@ -42,8 +43,24 @@ export function Sidebar() {
     if (mobile) setNavDrawer(false);
   };
 
+  useEffect(() => {
+    if (mobile || chromeHidden) return;
+    const os = desktopUx();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e)) return;
+      if (e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      const matched = os === "mac" ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!matched) return;
+      e.preventDefault();
+      update?.({ sidebarCollapsed: !settings.sidebarCollapsed });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobile, chromeHidden, settings.sidebarCollapsed, update]);
+
   const { mark: customMark, wordmark: customWordmark } = resolveThemeLogos(settings.theme.preset);
-  const collapsed = mobile ? true : settings.sidebarCollapsed;
+  const desktopHidden = !mobile && settings.sidebarCollapsed;
+  const collapsed = mobile;
 
   return (
     <>
@@ -58,8 +75,10 @@ export function Sidebar() {
       )}
       <aside
         data-desktop-sidebar={hasNativeDesktopUx() ? "" : undefined}
+        data-sidebar-hidden={desktopHidden ? "" : undefined}
         data-harbor-nav-drawer={mobile ? "" : undefined}
-        aria-hidden={chromeHidden || (mobile && !drawerOpen)}
+        aria-hidden={chromeHidden || desktopHidden || (mobile && !drawerOpen)}
+        inert={chromeHidden || desktopHidden || (mobile && !drawerOpen) || undefined}
         className={
           mobile
             ? `fixed inset-y-0 start-0 z-[80] flex w-[72px] flex-col border-e border-edge-soft [background:var(--vayra-canvas-bg,var(--color-canvas))] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -67,15 +86,24 @@ export function Sidebar() {
                   ? "translate-x-0"
                   : "pointer-events-none -translate-x-full rtl:translate-x-full"
               }`
-            : `relative z-[60] flex w-[72px] shrink-0 flex-col border-e border-edge-soft transition-[opacity,transform,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] ${
-                collapsed ? "" : "min-[960px]:w-[244px]"
-              } ${
-                chromeHidden
-                  ? "pointer-events-none -translate-x-2 rtl:translate-x-2 opacity-0"
-                  : "translate-x-0 opacity-100"
+            : `relative z-[60] flex shrink-0 flex-col overflow-hidden border-e border-edge-soft transition-[opacity,width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-[width] ${
+                desktopHidden
+                  ? "pointer-events-none w-0 opacity-0"
+                  : chromeHidden
+                    ? "pointer-events-none w-[72px] min-[960px]:w-[244px] -translate-x-2 rtl:translate-x-2 opacity-0"
+                    : "w-[72px] min-[960px]:w-[244px] translate-x-0 opacity-100"
               }`
         }
       >
+        <div
+          className={`flex h-full min-h-0 flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            mobile
+              ? "w-[72px]"
+              : `w-[72px] min-[960px]:w-[244px] ${
+                  desktopHidden ? "-translate-x-full rtl:translate-x-full" : "translate-x-0"
+                }`
+          }`}
+        >
         {!mobile && isMacDesktop() && !fullscreen && <div data-tauri-drag-region className="h-9 shrink-0" />}
         <div
           data-tauri-drag-region
@@ -187,10 +215,11 @@ export function Sidebar() {
             <ProfileChip collapsed={collapsed} onNavigate={mobile ? () => setNavDrawer(false) : undefined} />
           )}
           {!mobile && (
-            <div className={`hidden min-[960px]:flex ${collapsed ? "justify-center" : ""}`}>
-              <CollapseToggle collapsed={collapsed} />
+            <div className="flex justify-center min-[960px]:justify-start">
+              <CollapseToggle collapsed={desktopHidden} />
             </div>
           )}
+        </div>
         </div>
       </aside>
       {pendingPinView && (

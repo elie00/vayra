@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => {
     topKind: "detail" as string,
     useNativeTitleBar: false,
     fullscreen: false,
+    sidebarCollapsed: false,
+    update: vi.fn(),
   };
 });
 
@@ -27,10 +29,11 @@ vi.mock("@/lib/settings", () => ({
   useSettings: () => ({
     settings: {
       theme: { preset: "midnight", layout: "sidebar" },
-      sidebarCollapsed: false,
+      sidebarCollapsed: mocks.sidebarCollapsed,
       hotkeys: {},
       useNativeTitleBar: mocks.useNativeTitleBar,
     },
+    update: mocks.update,
   }),
 }));
 
@@ -130,6 +133,8 @@ beforeEach(() => {
   mocks.topKind = "detail";
   mocks.useNativeTitleBar = false;
   mocks.fullscreen = false;
+  mocks.sidebarCollapsed = false;
+  mocks.update.mockReset();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -196,4 +201,22 @@ it("hides Downloads and Watch Room buttons whenever the source picker drawer is 
   expect(host.querySelector('button[aria-label="Downloads"]')).toBeNull();
   expect(host.querySelector('button[aria-label="chrome.watchTogether"]')).toBeNull();
   expect(host.querySelector('button[aria-label="chrome.minimize"]')).not.toBeNull();
+});
+
+it("shows topbar reopen and quick search pills and clears sidebar offset when desktop sidebar is hidden", async () => {
+  mocks.isMacDesktop = true;
+  mocks.topKind = "detail";
+  mocks.sidebarCollapsed = true;
+  await act(async () => root.render(<Topbar />));
+
+  const reopen = host.querySelector<HTMLButtonElement>("button[data-sidebar-reopen]");
+  const searchBtn = host.querySelector<HTMLButtonElement>("button[data-topbar-search-icon]");
+  expect(reopen).not.toBeNull();
+  expect(searchBtn).not.toBeNull();
+  expect(host.innerHTML).not.toContain("ps-[84px]");
+
+  act(() => {
+    reopen?.click();
+  });
+  expect(mocks.update).toHaveBeenCalledWith({ sidebarCollapsed: false });
 });
