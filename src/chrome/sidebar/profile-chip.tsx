@@ -82,12 +82,12 @@ export function ProfileChip({
           }
           aria-label={displayName}
           title={collapsed ? displayName : undefined}
-          className={`group flex min-w-0 flex-1 items-center justify-center gap-3 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             collapsed
               ? active
                 ? "bg-white/[0.11] text-ink ring-1 ring-inset ring-accent/35"
                 : "hover:bg-white/[0.08]"
-              : `${active ? "max-[959px]:bg-white/[0.11] max-[959px]:text-ink max-[959px]:ring-1 max-[959px]:ring-inset max-[959px]:ring-accent/35" : "max-[959px]:hover:bg-white/[0.08]"} min-[960px]:justify-start min-[960px]:ps-2.5 min-[960px]:pe-1`
+              : `${active ? "max-[959px]:bg-white/[0.11] max-[959px]:text-ink max-[959px]:ring-1 max-[959px]:ring-inset max-[959px]:ring-accent/35" : "max-[959px]:hover:bg-white/[0.08]"} min-[960px]:justify-start min-[960px]:ps-2 min-[960px]:pe-1`
           }`}
         >
           {/* No profile-colour ring, as on the phone: a coloured circle round the picture read as Stremio. */}
@@ -104,20 +104,13 @@ export function ProfileChip({
               />
             )}
           </span>
-          <div className={`hidden min-w-0 flex-1 ${collapsed ? "" : "min-[960px]:block"}`}>
-            <div className="truncate text-[13.5px] font-semibold leading-tight tracking-[-0.01em] text-ink">
-              {displayName}
-            </div>
-            <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px] font-normal leading-tight text-ink-muted">
-              <span
-                aria-hidden="true"
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${user ? "bg-success" : "bg-ink-subtle/60"}`}
-              />
-              <span className="truncate">
-                <SubtitleText user={user} />
-              </span>
-            </div>
-          </div>
+          <span
+            className={`hidden min-w-0 flex-1 truncate text-[14px] font-semibold leading-none tracking-[-0.01em] text-ink ${
+              collapsed ? "" : "min-[960px]:inline"
+            }`}
+          >
+            {displayName}
+          </span>
           {!collapsed && activeDownloads > 0 && (
             <span className="hidden shrink-0 rounded-full bg-accent/16 px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-accent ring-1 ring-inset ring-accent/30 min-[960px]:inline-flex">
               {activeDownloads > 99 ? "99+" : activeDownloads}
@@ -224,12 +217,4 @@ export function ProfileAvatar({
       )}
     </div>
   );
-}
-
-function SubtitleText({ user }: { user: { email?: string } | null }) {
-  const t = useT();
-  if (user) {
-    return <>{t("VAYRA account")}</>;
-  }
-  return <>{t("Local profile")}</>;
 }
