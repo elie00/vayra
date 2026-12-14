@@ -1,4 +1,4 @@
-import { Check, Layers, Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useCollectionProgress } from "@/lib/collections-progress";
@@ -15,76 +15,6 @@ import {
 } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-
-const FAN_LAYOUT: Record<number, Array<{ base: string; hover: string; z: string }>> = {
-  1: [
-    {
-      base: "end-1 bottom-0 rotate-[2deg]",
-      hover: "group-hover/card:-translate-y-1 group-hover/card:rotate-0",
-      z: "z-20",
-    },
-  ],
-  2: [
-    {
-      base: "end-7 bottom-0.5 -rotate-[7deg] brightness-[0.86]",
-      hover: "group-hover/card:-translate-x-1.5 group-hover/card:-rotate-[11deg] group-hover/card:brightness-95",
-      z: "z-10",
-    },
-    {
-      base: "end-0 bottom-0 rotate-[5deg]",
-      hover: "group-hover/card:translate-x-1 group-hover/card:-translate-y-1 group-hover/card:rotate-[8deg]",
-      z: "z-20",
-    },
-  ],
-  3: [
-    {
-      base: "end-11 bottom-1 -rotate-[10deg] brightness-[0.78]",
-      hover: "group-hover/card:-translate-x-2.5 group-hover/card:-rotate-[14deg] group-hover/card:brightness-90",
-      z: "z-10",
-    },
-    {
-      base: "end-5 bottom-0.5 -rotate-[1deg] brightness-[0.9]",
-      hover: "group-hover/card:-translate-y-1.5 group-hover/card:rotate-0 group-hover/card:brightness-100",
-      z: "z-20",
-    },
-    {
-      base: "end-0 bottom-0 rotate-[8deg]",
-      hover: "group-hover/card:translate-x-1.5 group-hover/card:-translate-y-0.5 group-hover/card:rotate-[12deg]",
-      z: "z-30",
-    },
-  ],
-};
-
-function PosterFolioFan({ posters, eager = false }: { posters: string[]; eager?: boolean }) {
-  const visible = posters.slice(0, 3);
-  if (visible.length === 0) return null;
-  const slots = FAN_LAYOUT[visible.length] ?? FAN_LAYOUT[3];
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute bottom-3.5 end-3.5 hidden h-[86px] w-[108px] sm:block"
-    >
-      {visible.map((url, idx) => {
-        const slot = slots[idx] ?? slots[slots.length - 1];
-        return (
-          <div
-            key={url}
-            className={`absolute h-[78px] w-[52px] overflow-hidden rounded-[7px] bg-elevated ring-1 ring-white/20 shadow-[0_12px_26px_-8px_rgba(0,0,0,0.92)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${slot.z} ${slot.base} ${slot.hover}`}
-          >
-            <img
-              src={url}
-              alt=""
-              loading={eager ? "eager" : "lazy"}
-              decoding="async"
-              draggable={false}
-              className="h-full w-full object-cover"
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 export function CollectionCard({
   id,
@@ -207,7 +137,6 @@ export function CollectionCard({
   const yearRange = col?.yearRange ?? knownYearRange ?? null;
   const rating = col?.averageRating ?? knownRating ?? null;
   const playable = resolvedId > 0;
-  const hasFan = posterStack.length > 0;
 
   const activeBackdropRef = useRef(activeBackdrop);
   activeBackdropRef.current = activeBackdrop;
@@ -261,137 +190,135 @@ export function CollectionCard({
       onClick={() => {
         if (playable) openCollection(resolvedId);
       }}
-      className={`group/card relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-edge/70 bg-surface text-start shadow-[0_14px_34px_-22px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.07)] transition-[border-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none ${
+      className={`group/card relative flex w-full flex-col rounded-2xl text-start transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas motion-reduce:transition-none ${
         playable
-          ? "cursor-pointer hover:-translate-y-0.5 hover:border-white/22 hover:shadow-[0_22px_48px_-22px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.12)] motion-reduce:hover:translate-y-0"
+          ? "cursor-pointer hover:-translate-y-0.5 motion-reduce:hover:translate-y-0"
           : "cursor-default opacity-80"
       }`}
     >
-      {/* Ambient studio base when backdrop is absent or still decoding */}
-      {posterStack[0] ? (
-        <img
-          src={posterStack[0]}
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-30 blur-2xl saturate-125"
-        />
-      ) : (
+      <div className="relative w-full pt-2.5">
         <div
+          data-collection-deck="back"
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-raised/90 via-elevated to-canvas"
+          className="pointer-events-none absolute inset-x-6 top-0 h-3 rounded-t-xl bg-white/[0.045] ring-1 ring-inset ring-white/[0.05] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover/card:translate-y-0"
         />
-      )}
-
-      {/* Curated widescreen cover artwork (double-buffered so upgrades never flash blank) */}
-      {displayedBackdrop && displayedBackdrop !== activeBackdrop && (
-        <img
-          src={displayedBackdrop}
-          alt=""
+        <div
+          data-collection-deck="mid"
           aria-hidden="true"
-          decoding="async"
-          draggable={false}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+          className="pointer-events-none absolute inset-x-3 top-1 h-3 rounded-t-xl bg-white/[0.085] ring-1 ring-inset ring-white/[0.08] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/card:translate-y-0"
         />
-      )}
-      {activeBackdrop && (
-        <img
-          key={activeBackdrop}
-          ref={handleBackdropRef}
-          src={activeBackdrop}
-          alt=""
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : undefined}
-          decoding="async"
-          draggable={false}
-          data-loaded={activeLoaded ? "true" : "false"}
-          onLoad={() => {
-            setActiveLoaded(true);
-            setDisplayedBackdrop(activeBackdrop);
-          }}
-          onError={() => failBackdrop(activeBackdrop)}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] data-[loaded=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
-        />
-      )}
 
-      {/* Multi-stop VAYRA editorial scrims for razor-sharp contrast */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#0a0b0d]/22 transition-opacity duration-300 group-hover/card:opacity-65 motion-reduce:transition-none"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a0b0d]/95 via-[#0a0b0d]/42 to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0a0b0d]/78 via-[#0a0b0d]/22 to-transparent"
-      />
+        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-elevated shadow-[0_14px_32px_-18px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-inset ring-white/[0.08] transition-[box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:ring-white/[0.18] group-hover/card:shadow-[0_22px_44px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.14)] motion-reduce:transition-none">
+          {/* Ambient studio base when backdrop is absent or still decoding */}
+          {posterStack[0] ? (
+            <img
+              src={posterStack[0]}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-30 blur-2xl saturate-125"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-raised/90 via-elevated to-canvas"
+            />
+          )}
 
-      {/* Top metadata pills */}
-      <div className="absolute start-3.5 top-3 z-10 flex flex-wrap items-center gap-1.5 max-sm:start-2.5 max-sm:top-2.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0e1a26]/75 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur-md max-sm:px-2 max-sm:py-0.5 max-sm:text-[9.5px]">
-          <Layers size={10.5} strokeWidth={2.3} className="text-white/75" />
-          <span className="tabular-nums">{countLabel}</span>
-        </span>
-        {progress.watchedCount > 0 && (
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold tabular-nums backdrop-blur-md max-sm:hidden ${
-              progress.complete
-                ? "border-white/40 bg-white text-[#0c141b]"
-                : "border-white/15 bg-[#0e1a26]/88 text-white/92"
-            }`}
-          >
-            <Check size={10.5} strokeWidth={2.6} />
-            {t("{watched}/{total} seen", {
-              watched: progress.watchedCount,
-              total: progress.releasedCount,
-            })}
-          </span>
-        )}
-      </div>
+          {/* Curated widescreen cover artwork (double-buffered so upgrades never flash blank) */}
+          {displayedBackdrop && displayedBackdrop !== activeBackdrop && (
+            <img
+              src={displayedBackdrop}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-100 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+            />
+          )}
+          {activeBackdrop && (
+            <img
+              key={activeBackdrop}
+              ref={handleBackdropRef}
+              src={activeBackdrop}
+              alt=""
+              loading={eager ? "eager" : "lazy"}
+              fetchPriority={eager ? "high" : undefined}
+              decoding="async"
+              draggable={false}
+              data-loaded={activeLoaded ? "true" : "false"}
+              onLoad={() => {
+                setActiveLoaded(true);
+                setDisplayedBackdrop(activeBackdrop);
+              }}
+              onError={() => failBackdrop(activeBackdrop)}
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.035] data-[loaded=true]:opacity-100 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
+            />
+          )}
 
-      {/* Signature VAYRA Collector's Poster Fan */}
-      <PosterFolioFan posters={posterStack} eager={eager} />
+          {/* Clean bottom VAYRA navy atmospheric fade so upper artwork breathes vividly */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[66%] bg-gradient-to-t from-[#0c141b]/95 via-[#0c141b]/48 to-transparent"
+          />
 
-      {/* Bottom editorial title & saga metadata */}
-      <div
-        className={`absolute inset-x-4 bottom-3.5 z-10 flex flex-col gap-1 max-sm:inset-x-3 max-sm:bottom-2.5 ${
-          hasFan ? "sm:pe-[116px]" : ""
-        }`}
-      >
-        <h3 className="line-clamp-2 font-display text-[20px] font-semibold leading-[1.12] tracking-[-0.02em] text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.85)] max-sm:text-[15.5px] max-sm:leading-[1.2]">
-          {displayTitle}
-        </h3>
-        {(yearRange || rating) && (
-          <div className="flex items-center gap-2 text-[11.5px] font-medium tabular-nums text-white/72 max-sm:text-[10.5px]">
-            {yearRange && <span>{yearRange}</span>}
-            {yearRange && rating && (
-              <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-white/45" />
-            )}
-            {rating && (
-              <span className="inline-flex items-center gap-1 text-white/85">
-                <Star size={10.5} className="fill-amber-400/90 text-amber-400/90" />
-                {rating}
+          {/* Bottom editorial footer: title + frosted count pill + metadata */}
+          <div className="absolute inset-x-4 bottom-3.5 z-10 flex flex-col gap-1.5 max-sm:inset-x-3 max-sm:bottom-2.5">
+            <div className="flex items-end justify-between gap-2.5">
+              <h3 className="min-w-0 flex-1 line-clamp-2 font-display text-[19px] font-semibold leading-[1.15] tracking-[-0.022em] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)] max-sm:text-[15.5px] max-sm:leading-[1.2]">
+                {displayTitle}
+              </h3>
+              <span className="inline-flex shrink-0 items-center rounded-full bg-white/[0.12] px-2.5 py-0.5 text-[11.5px] font-medium leading-snug tabular-nums text-white/92 ring-1 ring-inset ring-white/[0.1] backdrop-blur-md max-sm:px-2 max-sm:text-[10.5px]">
+                {countLabel}
               </span>
+            </div>
+            {(yearRange || rating || progress.watchedCount > 0) && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-medium tabular-nums text-white/72 max-sm:text-[11px]">
+                {yearRange && <span>{yearRange}</span>}
+                {yearRange && rating && (
+                  <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-white/40" />
+                )}
+                {rating && (
+                  <span className="inline-flex items-center gap-1 text-white/88">
+                    <Star size={10.5} className="fill-amber-400/90 text-amber-400/90" />
+                    {rating}
+                  </span>
+                )}
+                {(yearRange || rating) && progress.watchedCount > 0 && (
+                  <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-white/40" />
+                )}
+                {progress.watchedCount > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 ${
+                      progress.complete ? "font-semibold text-white" : "text-accent"
+                    }`}
+                  >
+                    <Check size={10.5} strokeWidth={2.5} />
+                    {t("{watched}/{total} seen", {
+                      watched: progress.watchedCount,
+                      total: progress.releasedCount,
+                    })}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
 
-      {/* Personal saga progress bar */}
-      {progress.watchedCount > 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-1 bg-black/55"
-        >
-          <div
-            className="h-full rounded-e-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${Math.round(progress.ratio * 100)}%` }}
-          />
+          {/* Personal saga progress bar */}
+          {progress.watchedCount > 0 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[3px] bg-white/15"
+            >
+              <div
+                className="h-full rounded-e-full bg-accent transition-[width] duration-300 motion-reduce:transition-none"
+                style={{ width: `${Math.round(progress.ratio * 100)}%` }}
+              />
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </button>
   );
 }

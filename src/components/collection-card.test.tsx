@@ -68,7 +68,7 @@ async function flushMicrotasks(): Promise<void> {
 }
 
 describe("CollectionCard", () => {
-  it("renders curated artwork, cleaned localized title, poster fan, metadata and watched progress", async () => {
+  it("renders frameless anthology stack with curated artwork, cleaned localized title, footer count pill, metadata and watched progress", async () => {
     setWatchedFlag("tmdb:movie:120", true);
     mockTmdbCollection.mockResolvedValue({
       id: 119,
@@ -108,12 +108,15 @@ describe("CollectionCard", () => {
 
     const imgs = [...host.querySelectorAll("img")].map((img) => img.getAttribute("src"));
     expect(imgs).toContain("https://image.tmdb.org/t/p/w780/clean-textless.jpg");
-    expect(imgs).toContain("/p1.jpg");
-    expect(imgs).toContain("/p2.jpg");
-    expect(imgs).toContain("/p3.jpg");
+    expect(imgs).not.toContain("/p2.jpg");
+    expect(imgs).not.toContain("/p3.jpg");
+
+    expect(host.querySelector('[data-collection-deck="back"]')).not.toBeNull();
+    expect(host.querySelector('[data-collection-deck="mid"]')).not.toBeNull();
 
     const button = host.querySelector("button");
     expect(button).not.toBeNull();
+    expect(button?.className).not.toContain("border-edge/70");
     act(() => {
       button?.click();
     });

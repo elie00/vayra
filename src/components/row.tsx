@@ -99,13 +99,18 @@ function Skeleton({ shape }: { shape: RowShape }) {
   }
   if (shape === "banner") {
     return (
-      <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-edge-soft/60 bg-surface/75">
-        <div className="absolute start-3.5 top-3 h-5 w-20 rounded-full bg-elevated/60" />
-        <div className="absolute bottom-3.5 start-4 flex flex-col gap-2">
-          <div className="h-5 w-40 rounded bg-elevated/70" />
-          <div className="h-3 w-24 rounded bg-elevated/45" />
+      <div className="relative w-full pt-2.5">
+        <div className="pointer-events-none absolute inset-x-6 top-0 h-3 rounded-t-xl bg-white/[0.04]" />
+        <div className="pointer-events-none absolute inset-x-3 top-1 h-3 rounded-t-xl bg-white/[0.07]" />
+        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-elevated/45 ring-1 ring-inset ring-white/[0.06]">
+          <div className="absolute inset-x-4 bottom-3.5 flex flex-col gap-2">
+            <div className="flex items-end justify-between gap-2.5">
+              <div className="h-5 w-40 rounded bg-elevated/75" />
+              <div className="h-5 w-16 rounded-full bg-elevated/65" />
+            </div>
+            <div className="h-3 w-28 rounded bg-elevated/50" />
+          </div>
         </div>
-        <div className="absolute bottom-3.5 end-4 hidden h-[76px] w-[52px] rotate-[6deg] rounded-md bg-elevated/55 sm:block" />
       </div>
     );
   }
