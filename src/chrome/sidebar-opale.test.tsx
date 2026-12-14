@@ -171,7 +171,7 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(aside?.className).toContain("opacity-100");
   });
 
-  it("renders simplified Explorer sub-tabs without duplicate Discover, Catalogs, or TV/Sports, reveals extras via Plus, and orders Calendar/Salons/Settings below", async () => {
+  it("renders simplified Explorer sub-tabs without duplicate Discover, Catalogs, Kids, or TV/Sports, and orders Calendar/Salons/Settings below", async () => {
     mocks.view = "discover";
     mocks.collapsed = false;
     await act(async () => root.render(<Sidebar />));
@@ -187,23 +187,7 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(navButtons).not.toContain("sports");
     expect(navButtons).not.toContain("kids");
 
-    const toggle = host.querySelector<HTMLButtonElement>("[data-explore-more-toggle]")!;
-    expect(toggle).not.toBeNull();
-    await act(async () => toggle.click());
-
-    const expandedButtons = [...host.querySelectorAll<HTMLButtonElement>("nav [data-vayra-nav]")].map(
-      (btn) => btn.getAttribute("data-vayra-nav"),
-    );
-    expect(expandedButtons).toEqual([
-      "home",
-      "discover",
-      "movies",
-      "shows",
-      "anime",
-      "kids",
-      "calendar",
-      "salons",
-      "settings",
-    ]);
+    const toggle = host.querySelector<HTMLButtonElement>("[data-explore-more-toggle]");
+    expect(toggle).toBeNull();
   });
 });

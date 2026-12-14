@@ -21,23 +21,24 @@ describe("Mac navigation contract", () => {
     expect(isLibraryView("home")).toBe(false);
   });
 
-  it("retains simplified Explore sub-destinations without catalogs, live, sports, or calendar", () => {
+  it("retains simplified Explore sub-destinations without catalogs, kids, live, sports, or calendar", () => {
     expect(MAC_EXPLORE_CORE_VIEWS).toEqual(["movies", "shows", "anime"]);
-    expect(MAC_EXPLORE_EXTRA_VIEWS).toEqual(["kids", "vod"]);
+    expect(MAC_EXPLORE_EXTRA_VIEWS).toEqual(["vod"]);
     for (const view of MAC_EXPLORE_VIEWS) {
       expect(NAV_ITEMS.some((i) => i.view === view)).toBe(true);
       expect(isExploreView(view)).toBe(true);
     }
     expect(isExploreView("catalogs")).toBe(false);
+    expect(isExploreView("kids")).toBe(false);
     expect(isExploreView("live")).toBe(false);
     expect(isExploreView("sports")).toBe(false);
     expect(isExploreView("calendar")).toBe(false);
     expect(isExploreView("settings")).toBe(false);
   });
 
-  it("persists only unique known categories, dropping removed views like catalogs/live/sports/calendar", () => {
+  it("persists only unique known categories, dropping removed views like catalogs/kids/live/sports/calendar", () => {
     expect(
-      sanitizeMacPins(["anime", "anime", "movies", "catalogs", "live", "sports", "calendar", "settings", "discover", null, "missing"]),
+      sanitizeMacPins(["anime", "anime", "movies", "catalogs", "kids", "live", "sports", "calendar", "settings", "discover", null, "missing"]),
     ).toEqual(["anime", "movies"]);
     expect(sanitizeMacPins({ anime: true })).toEqual([]);
   });
