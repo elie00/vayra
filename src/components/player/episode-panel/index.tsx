@@ -165,7 +165,7 @@ export function EpisodePanel({
   return (
     <div
       aria-hidden={!open}
-      className={`pointer-events-${open ? "auto" : "none"} absolute inset-0 z-30`}
+      className={`${open ? "pointer-events-auto" : "pointer-events-none"} absolute inset-0 z-30 overflow-hidden`}
     >
       {resolvingFor && (
         <div className="pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/82 backdrop-blur-md animate-in fade-in duration-150">
@@ -190,19 +190,22 @@ export function EpisodePanel({
       <aside
         role="dialog"
         aria-label={t("Up next")}
-        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col bg-[var(--cinema-drawer-tint,linear-gradient(180deg,rgba(24,43,62,0.94)_0%,rgba(21,38,54,0.95)_24%,rgba(17,31,44,0.96)_54%,rgba(14,24,35,0.97)_78%,rgba(12,20,27,0.98)_100%))] text-white backdrop-blur-2xl transition-transform duration-300 ease-out ${
+        className={`absolute top-0 flex h-full w-full max-w-[440px] flex-col bg-[var(--cinema-drawer-tint,linear-gradient(180deg,rgba(24,43,62,0.94)_0%,rgba(21,38,54,0.95)_24%,rgba(17,31,44,0.96)_54%,rgba(14,24,35,0.97)_78%,rgba(12,20,27,0.98)_100%))] text-white backdrop-blur-2xl transition-[transform,opacity,visibility] duration-300 ease-out ${
           corner === "top-left" || corner === "bottom-left" ? "left-0" : "right-0"
         } ${
           open
-            ? "translate-x-0"
+            ? "visible opacity-100 translate-x-0"
             : corner === "top-left" || corner === "bottom-left"
-              ? "-translate-x-full"
-              : "translate-x-full"
+              ? "invisible opacity-0 pointer-events-none -translate-x-full"
+              : "invisible opacity-0 pointer-events-none translate-x-full"
         }`}
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-y-0 w-16 ${
+          data-episode-drawer-feather=""
+          className={`pointer-events-none absolute inset-y-0 w-16 transition-opacity duration-200 ${
+            open ? "opacity-100" : "opacity-0"
+          } ${
             corner === "top-left" || corner === "bottom-left"
               ? "left-full bg-gradient-to-r from-[#111f2c]/78 via-[#111f2c]/32 to-transparent"
               : "right-full bg-gradient-to-l from-[#111f2c]/78 via-[#111f2c]/32 to-transparent"
