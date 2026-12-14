@@ -430,6 +430,54 @@ html[data-color-scheme="light"]:is([data-os="macos"], [data-os="windows"]) [data
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%);
 }
+[data-desktop-sidebar]:not([data-sidebar-hidden]) ~ * .vayra-hero-fade-bottom {
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      rgb(0 0 0 / 0.14) 4%,
+      rgb(0 0 0 / 0.58) 11%,
+      rgb(0 0 0 / 0.94) 18%,
+      #000 24%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%),
+    linear-gradient(
+      to right,
+      transparent 0%,
+      rgb(0 0 0 / 0.14) 4%,
+      rgb(0 0 0 / 0.58) 11%,
+      rgb(0 0 0 / 0.94) 18%,
+      #000 24%
+    );
+  mask-composite: intersect;
+}
+[dir="rtl"] [data-desktop-sidebar]:not([data-sidebar-hidden]) ~ * .vayra-hero-fade-bottom {
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%),
+    linear-gradient(
+      to left,
+      transparent 0%,
+      rgb(0 0 0 / 0.14) 4%,
+      rgb(0 0 0 / 0.58) 11%,
+      rgb(0 0 0 / 0.94) 18%,
+      #000 24%
+    );
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%),
+    linear-gradient(
+      to left,
+      transparent 0%,
+      rgb(0 0 0 / 0.14) 4%,
+      rgb(0 0 0 / 0.58) 11%,
+      rgb(0 0 0 / 0.94) 18%,
+      #000 24%
+    );
+  mask-composite: intersect;
+}
 .vayra-peek-track-mask {
   -webkit-mask-image: linear-gradient(
     to right,

@@ -141,6 +141,10 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(css).toContain("[data-vayra-topbar]::before");
     expect(css).toContain(".vayra-topbar-scrolled::before");
     expect(css).toContain("mask-image: linear-gradient");
+    expect(css).toContain("[data-desktop-sidebar]:not([data-sidebar-hidden]) ~ * .vayra-hero-fade-bottom");
+    expect(css).toContain("-webkit-mask-composite: source-in;");
+    expect(css).toContain("mask-composite: intersect;");
+    expect(css).toContain('[dir="rtl"] [data-desktop-sidebar]:not([data-sidebar-hidden]) ~ * .vayra-hero-fade-bottom');
     expect(css).not.toContain("box-shadow: inset -1px 0");
     expect(css).not.toContain("box-shadow: inset 1px 0");
     expect(css).not.toContain("box-shadow: inset 0 -1px 0");
