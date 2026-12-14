@@ -86,12 +86,15 @@ describe("ProfileChip", () => {
     expect(host.querySelector('[data-vayra-nav="library"] span.rounded-full.bg-ink')).not.toBeNull();
   });
 
-  it("renders the profile name cleanly without account subtitle text", async () => {
+  it("renders a borderless flat profile row with name and options button", async () => {
     await act(async () => root.render(<ProfileChip />));
     const navBtn = host.querySelector<HTMLButtonElement>('[data-vayra-nav="library"]')!;
+    const wrapper = navBtn.parentElement!;
+    expect(wrapper.className).not.toContain("border-edge-soft");
     expect(navBtn.textContent).toContain("Gandalf");
     expect(navBtn.textContent).not.toContain("VAYRA account");
     expect(navBtn.textContent).not.toContain("Local profile");
+    expect(host.querySelector('button[aria-label="Profile options"]')).not.toBeNull();
   });
 
   it("opens quick account menu from Profile options without triggering navigation and routes Edit profile to account settings", async () => {

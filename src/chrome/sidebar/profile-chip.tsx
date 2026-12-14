@@ -54,10 +54,10 @@ export function ProfileChip({
         className={`flex items-center ${
           collapsed
             ? "justify-center"
-            : `justify-center rounded-xl transition-[background-color,border-color] duration-150 motion-reduce:transition-none min-[960px]:border ${
+            : `justify-center rounded-xl transition-colors duration-150 motion-reduce:transition-none ${
                 active
-                  ? "min-[960px]:border-accent/35 min-[960px]:bg-white/[0.11]"
-                  : "min-[960px]:border-edge-soft/75 min-[960px]:bg-white/[0.06] min-[960px]:hover:border-edge min-[960px]:hover:bg-white/[0.11]"
+                  ? "min-[960px]:bg-white/[0.09]"
+                  : "min-[960px]:hover:bg-white/[0.06]"
               }`
         }`}
       >
@@ -82,18 +82,18 @@ export function ProfileChip({
           }
           aria-label={displayName}
           title={collapsed ? displayName : undefined}
-          className={`group flex min-w-0 flex-1 items-center justify-center gap-2 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`group flex min-w-0 flex-1 items-center justify-center gap-3 rounded-xl py-2 text-start transition-colors duration-150 motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             collapsed
               ? active
                 ? "bg-white/[0.11] text-ink ring-1 ring-inset ring-accent/35"
                 : "hover:bg-white/[0.08]"
-              : `${active ? "max-[959px]:bg-white/[0.11] max-[959px]:text-ink max-[959px]:ring-1 max-[959px]:ring-inset max-[959px]:ring-accent/35" : "max-[959px]:hover:bg-white/[0.08]"} min-[960px]:justify-start min-[960px]:ps-2 min-[960px]:pe-1`
+              : `${active ? "max-[959px]:bg-white/[0.11] max-[959px]:text-ink max-[959px]:ring-1 max-[959px]:ring-inset max-[959px]:ring-accent/35" : "max-[959px]:hover:bg-white/[0.08]"} min-[960px]:justify-start min-[960px]:ps-2.5 min-[960px]:pe-1`
           }`}
         >
           {/* No profile-colour ring, as on the phone: a coloured circle round the picture read as Stremio. */}
           <span
             className={`relative shrink-0 rounded-full ${
-              active ? "ring-2 ring-accent/60" : "ring-1 ring-edge/70"
+              active ? "ring-2 ring-accent/60" : ""
             }`}
           >
             <ProfileAvatar profile={activeProfile} fallbackAvatar={settings.harborAvatar} size="sm" />
@@ -105,7 +105,7 @@ export function ProfileChip({
             )}
           </span>
           <span
-            className={`hidden min-w-0 flex-1 truncate text-[14px] font-semibold leading-none tracking-[-0.01em] text-ink ${
+            className={`hidden min-w-0 flex-1 truncate text-[15px] font-semibold leading-none tracking-[-0.01em] text-ink ${
               collapsed ? "" : "min-[960px]:inline"
             }`}
           >
@@ -124,9 +124,9 @@ export function ProfileChip({
             aria-expanded={menuOpen}
             aria-label={t("Profile options")}
             onClick={() => setMenuOpen((o) => !o)}
-            className="me-1.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 min-[960px]:flex"
+            className="me-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink/75 transition-colors hover:bg-white/[0.08] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60 min-[960px]:flex"
           >
-            <MoreHorizontal size={15} strokeWidth={1.9} aria-hidden="true" />
+            <MoreHorizontal size={17} strokeWidth={2} aria-hidden="true" />
           </button>
         )}
       </div>

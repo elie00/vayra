@@ -167,21 +167,15 @@ export function Sidebar() {
           collapsed={collapsed}
           onPinNav={(v) => setPendingPinView(v)}
         />
-        <div className={`relative flex flex-col gap-2 p-2.5 ${collapsed ? "" : "min-[960px]:px-3.5 min-[960px]:pb-3.5 min-[960px]:pt-2.5"}`}>
-          <div
-            aria-hidden
-            className={`pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-edge-soft/60 to-transparent ${
-              collapsed ? "" : "min-[960px]:inset-x-4"
-            }`}
-          />
+        <div className={`relative mt-auto shrink-0 px-2 pb-2.5 pt-1 ${collapsed ? "" : "min-[960px]:px-2.5 min-[960px]:pb-3 min-[960px]:pt-1.5"}`}>
           {locked ? (
             hiddenTabs.library ? (
               <div
                 className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 ${
-                  collapsed ? "" : "min-[960px]:justify-start min-[960px]:border min-[960px]:border-edge-soft/60 min-[960px]:bg-white/[0.06] min-[960px]:px-2.5"
+                  collapsed ? "" : "min-[960px]:justify-start min-[960px]:px-2.5"
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-white/[0.08] text-ink-muted">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-ink-muted">
                   <Lock size={15} strokeWidth={1.9} />
                 </div>
                 {!collapsed && (
@@ -199,19 +193,19 @@ export function Sidebar() {
                 aria-current={isLibraryView(view) ? "page" : undefined}
                 onClick={() => navigate("library")}
                 aria-label={t("My library")}
-                className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 text-start transition-[background-color,border-color] duration-150 ${
+                className={`flex w-full items-center justify-center gap-3 rounded-xl py-2 text-start transition-colors duration-150 ${
                   collapsed
                     ? isLibraryView(view)
                       ? "bg-white/[0.11]"
                       : "hover:bg-white/[0.08]"
-                    : `min-[960px]:justify-start min-[960px]:border min-[960px]:px-2.5 ${
+                    : `min-[960px]:justify-start min-[960px]:px-2.5 ${
                         isLibraryView(view)
-                          ? "min-[960px]:border-edge min-[960px]:bg-white/[0.11]"
-                          : "min-[960px]:border-edge-soft/60 min-[960px]:bg-white/[0.06] min-[960px]:hover:border-edge min-[960px]:hover:bg-white/[0.11]"
+                          ? "min-[960px]:bg-white/[0.09]"
+                          : "min-[960px]:hover:bg-white/[0.06]"
                       }`
                 }`}
               >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-white/[0.08] text-ink-muted">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-ink-muted">
                   <Lock size={15} strokeWidth={1.9} />
                 </div>
                 {!collapsed && (
