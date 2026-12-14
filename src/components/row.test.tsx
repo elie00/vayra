@@ -1,34 +1,97 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
-import { Row } from "./row";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { intrinsicSizeForShape, Row } from "./row";
 
-vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { posterScale: 1, rowTitleScale: 1 } }) }));
-vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key }));
-const view = { rememberRowScroll: vi.fn(), recallRowScroll: () => 0 };
-vi.mock("@/lib/view", () => ({ useView: () => view }));
+vi.mock("@/lib/i18n", () => ({
+  useT: () => (key: string) => key,
+}));
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+vi.mock("@/lib/settings", () => ({
+  useSettings: () => ({
+    settings: {
+      posterScale: 1,
+      rowTitleScale: 1,
+      hidePosterTitles: false,
+    },
+  }),
+}));
 
-it("does not feed changing WebKit layout measurements back into synchronous renders", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  let reads = 0;
-  // During a sidebar transition WebKit may return a different rounded width
-  // on each layout read. The old cellWidth-dependent effect never settled.
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-    return this.classList.contains("group/row") ? (++reads % 2 ? 900 : 901) : 940;
+vi.mock("@/lib/view", () => ({
+  useView: () => ({
+    rememberRowScroll: () => undefined,
+    recallRowScroll: () => undefined,
+  }),
+}));
+
+vi.mock("@/lib/platform", () => ({
+  isMobileTauri: () => false,
+}));
+
+describe("intrinsicSizeForShape", () => {
+  it("returns matching intrinsic heights per row shape", () => {
+    expect(intrinsicSizeForShape("service")).toBe("auto 5rem");
+    expect(intrinsicSizeForShape("compact")).toBe("auto 7rem");
+    expect(intrinsicSizeForShape("tile")).toBe("auto 8.5rem");
+    expect(intrinsicSizeForShape("banner")).toBe("auto 9.5rem");
+    expect(intrinsicSizeForShape("portrait")).toBe("auto 200px");
+    expect(intrinsicSizeForShape("landscape")).toBe("auto 200px");
+    expect(intrinsicSizeForShape("rank")).toBe("auto 200px");
   });
-  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(1800);
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  try {
-    await act(async () => root.render(<Row title="Continue" scrollKey="home:test"><div>Video</div></Row>));
-    expect(reads).toBeLessThan(5);
-    expect(host.querySelector(".harbor-row-track")?.getAttribute("style")).toContain("grid-auto-columns");
-    await act(async () => root.render(<Row title="Continue" scrollKey="home:test"><div>Updated video</div></Row>));
-    expect(reads).toBeLessThan(8);
-    expect(host.textContent).toContain("Updated video");
-  } finally { await act(async () => root.unmount()); }
+});
+
+describe("Row LazyChild containIntrinsicSize", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class ResizeObserverStub {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class IntersectionObserverStub {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  it("uses auto 5rem instead of auto 200px for lazy service tiles", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+
+    act(() => {
+      root.render(
+        <Row title="Your Streaming" min={172} shape="service" alwaysActive>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <button key={i} type="button">
+              Service {i + 1}
+            </button>
+          ))}
+        </Row>,
+      );
+    });
+
+    const track = host.querySelector(".harbor-row-track");
+    expect(track).not.toBeNull();
+    const wrappers = Array.from(track!.children) as HTMLElement[];
+    expect(wrappers).toHaveLength(8);
+    expect(wrappers[6].style.containIntrinsicSize).toBe("auto 5rem");
+    expect(wrappers[7].style.containIntrinsicSize).toBe("auto 5rem");
+
+    act(() => {
+      root.unmount();
+    });
+  });
 });

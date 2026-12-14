@@ -25,6 +25,21 @@ export type RowShape = "portrait" | "landscape" | "banner" | "service" | "rank" 
 const RowTrackContext = createContext<HTMLDivElement | null>(null);
 export const ScrollRootContext = createContext<HTMLElement | null>(null);
 
+export function intrinsicSizeForShape(shape: RowShape): string {
+  switch (shape) {
+    case "service":
+      return "auto 5rem";
+    case "compact":
+      return "auto 7rem";
+    case "tile":
+      return "auto 8.5rem";
+    case "banner":
+      return "auto 9.5rem";
+    default:
+      return "auto 200px";
+  }
+}
+
 function LazyChild({
   children,
   eager,
@@ -75,7 +90,7 @@ function LazyChild({
       style={{
         ...(span ? { gridColumn: span } : undefined),
         contentVisibility: visible ? "visible" : "auto",
-        containIntrinsicSize: visible ? undefined : shape === "compact" ? "auto 7rem" : "auto 200px",
+        containIntrinsicSize: visible ? undefined : intrinsicSizeForShape(shape),
       }}
     >
       {visible ? children : <Skeleton shape={shape} />}
