@@ -189,6 +189,35 @@ it("returns to the originating show when clicking the show group header", async 
   }
 });
 
+it("navigates to movie details when clicking a downloaded movie title or returns when opened from that movie", async () => {
+  mocks.canGoBack = true;
+  mocks.meta = { id: "tt0137523", name: "Fixture film" };
+  mocks.goBack.mockClear();
+  mocks.openMeta.mockClear();
+  mocks.items = [
+    { id: "movie1", metaId: "tt0137523", title: "Fixture film", season: null, status: "done", receivedBytes: 42, path: "/fixtures/movie.mkv", startedAt: 1 } as DownloadItem,
+  ];
+  try {
+    await act(async () => root.render(<DownloadsView />));
+    const movieBtn = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+      b.textContent?.trim() === "Fixture film",
+    )!;
+    expect(movieBtn).toBeDefined();
+    await click(movieBtn);
+    expect(mocks.goBack).toHaveBeenCalledTimes(1);
+
+    mocks.canGoBack = false;
+    await act(async () => root.render(<DownloadsView />));
+    await click(movieBtn);
+    expect(mocks.openMeta).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "tt0137523", type: "movie", name: "Fixture film", poster: undefined }),
+    );
+  } finally {
+    mocks.canGoBack = false;
+    mocks.meta = null;
+  }
+});
+
 it("filters episodes with an accent-insensitive title and returns focus on clear", async () => {
   const film = mocks.items[0];
   mocks.items = [film, { ...film, id: "ep", title: "L'Été", metaId: "series", season: 2, episode: 3 }];

@@ -19,7 +19,7 @@ import { useModalRatings } from "./use-modal-ratings";
 import { useTitleDetail } from "./use-title-detail";
 
 function isAnimeId(id: string): boolean {
-  return id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:");
+  return id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:") || id.startsWith("anidb:");
 }
 
 function posterUrl(poster: string | undefined, fallback: string | undefined): string | undefined {

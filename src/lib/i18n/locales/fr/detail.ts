@@ -39,6 +39,7 @@ const detail: Record<string, string> = {
 
   "First aired": "Première diffusion",
   "Last aired": "Dernière diffusion",
+  "Release date": "Date de sortie",
   Network: "Chaîne",
   Networks: "Chaînes",
   Budget: "Budget",

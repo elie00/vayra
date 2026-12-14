@@ -86,6 +86,12 @@ export function InfoBlock({ detail, isAnime = false }: { detail: TmdbDetail; isA
           value: `${detail.numberOfSeasons} · ${t("{n} episodes", { n: detail.numberOfEpisodes })}`,
         }
       : null,
+    detail.kind === "movie" && detail.releaseDate
+      ? { label: t("Release date"), kind: "text", value: detail.releaseDate }
+      : null,
+    detail.kind === "movie" && detail.runtime
+      ? { label: t("Runtime"), kind: "text", value: detail.runtime }
+      : null,
     detail.kind === "tv" && detail.firstAirDate
       ? { label: t("First aired"), kind: "text", value: detail.firstAirDate }
       : null,

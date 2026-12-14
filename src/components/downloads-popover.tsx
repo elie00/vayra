@@ -133,7 +133,7 @@ function DownloadRow({ d, t, onOpen, onRemove }: { d: DownloadItem; t: T; onOpen
     <div className="group flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-accent/10">
       <button
         onClick={onOpen}
-        title={t("Go to show")}
+        title={d.season != null ? t("Go to show") : t("View details")}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-start focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span className="h-12 w-9 shrink-0 overflow-hidden rounded-md bg-canvas ring-1 ring-edge/60">

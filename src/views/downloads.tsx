@@ -465,7 +465,7 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
   selection?: { checked: boolean; disabled: boolean; onToggle: () => void };
 }) {
   const t = useT();
-  const { openPlayer } = useView();
+  const { openPlayer, canGoBack, goBack, meta, openMeta } = useView();
   const [localError, setLocalError] = useState(false);
   const { settings } = useSettings();
   const poster = usePosterChain(
@@ -479,6 +479,20 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
   const queued = d.status === "queued";
   const paused = d.status === "paused";
   const resumable = paused || d.status === "interrupted" || d.status === "error";
+  const canOpenTitle = !compact && !!d.metaId;
+  const openTitle = () => {
+    if (!canOpenTitle) return;
+    if (canGoBack && meta?.id === d.metaId) {
+      goBack();
+      return;
+    }
+    openMeta?.({
+      id: d.metaId,
+      type: d.season != null ? "series" : "movie",
+      name: d.title,
+      poster: d.poster ?? undefined,
+    });
+  };
   const playLocal = async () => {
     const source = await validatedDownloadSource(d);
     setLocalError(!source);
@@ -502,19 +516,42 @@ function DownloadRow({ d, compact = false, onRemove, onRequestCancel, selection 
           className="h-5 w-5 shrink-0 accent-[var(--color-accent)]"
         />
       )}
-      <div
-        className={`${compact ? "h-[46px] w-[32px]" : "h-[70px] w-[48px]"} shrink-0 overflow-hidden rounded-lg ring-1 ring-edge/70`}
-      >
-        <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
-      </div>
+      {canOpenTitle ? (
+        <button
+          type="button"
+          onClick={openTitle}
+          aria-label={t("View details")}
+          title={t("View details")}
+          className="h-[70px] w-[48px] shrink-0 overflow-hidden rounded-lg ring-1 ring-edge/70 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
+        </button>
+      ) : (
+        <div
+          className={`${compact ? "h-[46px] w-[32px]" : "h-[70px] w-[48px]"} shrink-0 overflow-hidden rounded-lg ring-1 ring-edge/70`}
+        >
+          <Poster src={poster.src} onError={poster.onError} seed={d.metaId} ratio="portrait" />
+        </div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         {localError && <p role="alert" className="text-[12px] text-danger">{t("This file is missing or incomplete. Download it again from the title page.")}</p>}
         {(d.status === "error" || d.status === "interrupted") && <p className="max-w-[65ch] text-[12px] text-ink-muted">{downloadRecoveryHint(d.error, t)}</p>}
         {d.status === "removal-error" && <p role="alert" className="max-w-[65ch] text-[12px] text-danger">{t("The file could not be fully deleted. It remains in Downloads. Check folder permissions, then try again.")}</p>}
         <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[14.5px] font-semibold text-ink">
-            {compact ? (d.subtitle ?? d.title) : d.title}
-          </span>
+          {canOpenTitle ? (
+            <button
+              type="button"
+              onClick={openTitle}
+              title={t("View details")}
+              className="min-w-0 truncate rounded text-start text-[14.5px] font-semibold text-ink transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {d.title}
+            </button>
+          ) : (
+            <span className="truncate text-[14.5px] font-semibold text-ink">
+              {compact ? (d.subtitle ?? d.title) : d.title}
+            </span>
+          )}
           {!compact && d.subtitle && (
             <span className="shrink-0 truncate text-[12px] text-ink-subtle">{d.subtitle}</span>
           )}

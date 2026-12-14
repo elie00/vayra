@@ -6,7 +6,7 @@ import { tmdbDetails, type TmdbDetail } from "@/lib/providers/tmdb/tmdb-details"
 import { imdbapiDetails } from "@/lib/providers/imdbapi/imdbapi-details";
 
 function isAnimeId(id: string): boolean {
-  return id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:");
+  return id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:") || id.startsWith("anidb:");
 }
 
 export function useTitleDetail(meta: Meta, tmdbKey: string | null, active: boolean) {
