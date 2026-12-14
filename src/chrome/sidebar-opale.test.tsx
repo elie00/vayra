@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "./sidebar";
 
 const mocks = vi.hoisted(() => ({
-  view: "home" as "home" | "library",
+  view: "home" as "home" | "discover" | "library" | "movies" | "kids",
   collapsed: true,
   nativeDesktopUx: true,
   macDesktop: true,
@@ -169,5 +169,41 @@ describe("Opale x Obscura sidebar structure", () => {
     expect(aside?.getAttribute("data-sidebar-hidden")).toBeNull();
     expect(aside?.getAttribute("aria-hidden")).toBe("false");
     expect(aside?.className).toContain("opacity-100");
+  });
+
+  it("renders simplified Explorer sub-tabs without duplicate Discover or TV/Sports, reveals extras via Plus, and orders Calendar/Salons/Settings below", async () => {
+    mocks.view = "discover";
+    mocks.collapsed = false;
+    await act(async () => root.render(<Sidebar />));
+
+    const navButtons = [...host.querySelectorAll<HTMLButtonElement>("nav [data-vayra-nav]")].map(
+      (btn) => btn.getAttribute("data-vayra-nav"),
+    );
+
+    expect(navButtons).toEqual(["home", "discover", "movies", "shows", "anime", "catalogs", "calendar", "salons", "settings"]);
+    expect(navButtons.filter((v) => v === "discover")).toHaveLength(1);
+    expect(navButtons).not.toContain("live");
+    expect(navButtons).not.toContain("sports");
+    expect(navButtons).not.toContain("kids");
+
+    const toggle = host.querySelector<HTMLButtonElement>("[data-explore-more-toggle]")!;
+    expect(toggle).not.toBeNull();
+    await act(async () => toggle.click());
+
+    const expandedButtons = [...host.querySelectorAll<HTMLButtonElement>("nav [data-vayra-nav]")].map(
+      (btn) => btn.getAttribute("data-vayra-nav"),
+    );
+    expect(expandedButtons).toEqual([
+      "home",
+      "discover",
+      "movies",
+      "shows",
+      "anime",
+      "catalogs",
+      "kids",
+      "calendar",
+      "salons",
+      "settings",
+    ]);
   });
 });

@@ -22,7 +22,15 @@ import { useView, type View } from "@/lib/view";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
 import { desktopUx, hasNativeDesktopUx, isMacDesktop, isMobileTauri } from "@/lib/platform";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
-import { isExploreView, isLibraryView, MAC_EXPLORE_VIEWS, MAC_PRIMARY_VIEWS, sanitizeMacPins } from "./mac-navigation";
+import {
+  isExploreView,
+  isLibraryView,
+  MAC_EXPLORE_CORE_VIEWS,
+  MAC_EXPLORE_EXTRA_VIEWS,
+  MAC_PRIMARY_VIEWS,
+  MAC_SECONDARY_VIEWS,
+  sanitizeMacPins,
+} from "./mac-navigation";
 import { setNavDrawer, useNavDrawer } from "@/lib/nav-drawer";
 
 export function Sidebar() {
@@ -301,8 +309,29 @@ function ScrollableNav({
   const mac = hasNativeDesktopUx();
   const pins = sanitizeMacPins(settings.macPinnedViews);
   const visiblePrimary = (mac ? MAC_PRIMARY_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!) : PRIMARY_NAV_ITEMS).filter(isItemVisible);
-  const categories = MAC_EXPLORE_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!).filter(isItemVisible);
-  const visibleCategories = categories.filter((item) => isExploreView(view) || pins.includes(item.view));
+  const coreCategories = MAC_EXPLORE_CORE_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!).filter(isItemVisible);
+  const extraCategories = MAC_EXPLORE_EXTRA_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!).filter(isItemVisible);
+  const inExplore = isExploreView(view);
+  const isExtraExploreActive = extraCategories.some((item) => item.view === view);
+  const [extraOpen, setExtraOpen] = useState(false);
+
+  useEffect(() => {
+    if (isExtraExploreActive) setExtraOpen(true);
+  }, [isExtraExploreActive]);
+
+  const visibleCoreCategories = inExplore
+    ? coreCategories
+    : coreCategories.filter((item) => pins.includes(item.view));
+  const visibleExtraCategories = inExplore
+    ? extraOpen
+      ? extraCategories
+      : []
+    : extraCategories.filter((item) => pins.includes(item.view));
+  const visibleCategories = [...visibleCoreCategories, ...visibleExtraCategories];
+  const visibleSecondary = mac
+    ? MAC_SECONDARY_VIEWS.map((id) => NAV_ITEMS.find((it) => it.id === id)!).filter(isItemVisible)
+    : COLLECTION_NAV_ITEMS.filter(isItemVisible);
+
   const labelFor = (item: CanonicalNavItem) => mac && item.id === "discover" ? "Explore" : mac && item.id === "library" ? "My library" : item.label;
   const ref = useRef<HTMLElement>(null);
   const [overflow, setOverflow] = useState<{ top: boolean; bottom: boolean }>({
@@ -367,27 +396,20 @@ function ScrollableNav({
                       : undefined
                 }
                 dot={showsSalonsDot}
-                active={
-                  view === item.view ||
-                  (mac && item.id === "discover" && isExploreView(view))
-                }
+                active={view === item.view}
+                expanded={mac && item.id === "discover" ? inExplore : undefined}
                 onClick={() => setView(item.view)}
               />
             );
           })}
         </div>
-        {mac && (isExploreView(view) || pins.length > 0) && (
-          <div className="mt-4 flex flex-col gap-1">
-            {!collapsed && (
-              <div className="hidden items-center justify-between px-3 pb-1.5 pt-1 min-[960px]:flex">
+        {mac && (visibleCategories.length > 0 || (inExplore && extraCategories.length > 0)) && (
+          <div className="mt-1.5 flex flex-col gap-1">
+            {!collapsed && pins.length > 0 && !inExplore && (
+              <div className="hidden items-center justify-between px-3 pb-1 pt-1 min-[960px]:flex">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle/85">
-                  {t(isExploreView(view) ? "Explore categories" : "Pinned categories")}
+                  {t("Pinned categories")}
                 </p>
-                {pins.length > 0 && (
-                  <span className="rounded-full bg-white/[0.11] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-muted">
-                    {pins.length}
-                  </span>
-                )}
               </div>
             )}
             <div
@@ -406,7 +428,7 @@ function ScrollableNav({
                       active={view === item.view}
                       onClick={() => setView(item.view)}
                     />
-                    {!collapsed && item.id !== "discover" && (
+                    {!collapsed && (
                       <button
                         type="button"
                         aria-pressed={isPinned}
@@ -430,6 +452,31 @@ function ScrollableNav({
                   </div>
                 );
               })}
+              {inExplore && extraCategories.length > 0 && (
+                <button
+                  type="button"
+                  data-explore-more-toggle=""
+                  aria-expanded={extraOpen}
+                  aria-label={t(extraOpen ? "Show less" : "Show more")}
+                  title={t(extraOpen ? "Show less" : "common.more")}
+                  onClick={() => setExtraOpen((prev) => !prev)}
+                  className={`flex min-h-[34px] items-center justify-center rounded-lg text-[12.5px] font-medium text-ink-subtle transition-colors duration-150 hover:bg-white/[0.06] hover:text-ink ${
+                    collapsed ? "" : "gap-2 min-[960px]:justify-start min-[960px]:px-2.5"
+                  }`}
+                >
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={2}
+                    className={`shrink-0 transition-transform duration-200 ${extraOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                  {!collapsed && (
+                    <span className="hidden truncate min-[960px]:inline">
+                      {t(extraOpen ? "Show less" : "common.more")}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -437,14 +484,26 @@ function ScrollableNav({
           <div className="mx-2 h-px bg-gradient-to-r from-transparent via-edge-soft/60 to-transparent" />
         </div>
         <div className="flex flex-col gap-1">
-          {COLLECTION_NAV_ITEMS.filter((item) => (!mac || item.id === "settings") && isItemVisible(item)).map((item) => {
+          {visibleSecondary.map((item) => {
             const gated = !!item.pinGated && locked;
+            const isSalonsRow = item.id === "salons";
+            const showsDownloadsBadge = activeDownloads > 0 && !mac && item.view === "downloads";
+            const showsSalonsBadge = isSalonsRow && !collapsed && salonsIndicator.pendingCount > 0;
+            const showsSalonsDot = isSalonsRow && salonsIndicator.hasDot && !showsSalonsBadge;
             return (
               <NavItem
                 key={item.id}
                 {...item}
                 gated={gated}
                 collapsed={collapsed}
+                badge={
+                  !collapsed && showsDownloadsBadge
+                    ? activeDownloads
+                    : showsSalonsBadge
+                      ? salonsIndicator.pendingCount
+                      : undefined
+                }
+                dot={showsSalonsDot}
                 active={view === item.view}
                 onClick={() => (gated ? onPinNav(item.view) : setView(item.view))}
               />
@@ -477,6 +536,7 @@ export function NavItem({
   render,
   label,
   active,
+  expanded,
   onClick,
   gated,
   collapsed,
@@ -488,6 +548,7 @@ export function NavItem({
   render: (active: boolean) => ReactNode;
   label: string;
   active?: boolean;
+  expanded?: boolean;
   onClick?: () => void;
   gated?: boolean;
   collapsed?: boolean;
@@ -511,6 +572,7 @@ export function NavItem({
       data-vayra-nav={view}
       data-active={active ? "" : undefined}
       aria-current={active ? "page" : undefined}
+      aria-expanded={expanded}
       aria-label={gated ? t("chrome.lockedRequiresPin", { label: translatedLabel }) : translatedLabel}
       title={gated ? t("chrome.lockedShort", { label: translatedLabel }) : translatedLabel}
       className={`group/nav relative flex items-center justify-center transition-colors duration-150 ${
@@ -520,18 +582,16 @@ export function NavItem({
       } ${
         collapsed ? "" : compact ? "min-[960px]:justify-start min-[960px]:px-2.5" : "min-[960px]:justify-start min-[960px]:px-3.5"
       } ${
-        collapsed
-          ? active
-            ? "bg-white/[0.11] text-ink font-semibold"
-            : "text-ink-muted hover:bg-white/[0.06] hover:text-ink"
-          : active
-            ? "bg-white/[0.11] text-ink font-semibold"
+        active
+          ? "bg-white/[0.11] text-ink font-semibold"
+          : expanded
+            ? "text-ink font-medium hover:bg-white/[0.06]"
             : "text-ink-muted hover:bg-white/[0.06] hover:text-ink"
       }`}
     >
       <span
         data-nav-icon=""
-        className={`relative inline-flex shrink-0 ${gated ? "opacity-70" : active ? "text-ink" : "text-ink-muted group-hover/nav:text-ink"}`}
+        className={`relative inline-flex shrink-0 ${gated ? "opacity-70" : active || expanded ? "text-ink" : "text-ink-muted group-hover/nav:text-ink"}`}
       >
         {render(hovered || focused)}
         {dot && (

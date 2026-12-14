@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Calendar, Film, Layers, LayoutGrid, Radio, Sparkles, Tv } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Film, Layers, LayoutGrid, Sparkles, Tv } from "lucide-react";
 import { BackToTop } from "@/components/back-to-top";
 import { CollectionsRow } from "@/components/collections-row";
 import { CriticsPick } from "@/components/critics-pick";
@@ -278,11 +278,9 @@ export function Discover({ active = true }: { active?: boolean }) {
       { id: "anime", label: "nav.anime", icon: Sparkles, onClick: () => setView("anime" as View), hide: settings.hideContent.anime, parentalKey: "anime" },
       { id: "collections", label: "Collections", icon: Layers, onClick: openCollections, hide: !settings.tmdbKey },
       { id: "catalogs", label: "nav.catalogs", icon: LayoutGrid, onClick: () => setView("catalogs" as View), parentalKey: "discover" },
-      { id: "calendar", label: "nav.calendar", icon: Calendar, onClick: () => setView("calendar" as View), parentalKey: "calendar" },
-      { id: "live", label: "nav.live", icon: Radio, onClick: () => setView("live" as View), hide: settings.hideContent.liveTv, parentalKey: "liveTv" },
     ];
     return items.filter((it) => !it.hide && !(locked && it.parentalKey && hiddenTabs[it.parentalKey]));
-  }, [settings.hideContent.anime, settings.hideContent.liveTv, settings.tmdbKey, locked, hiddenTabs, setView, openCollections]);
+  }, [settings.hideContent.anime, settings.tmdbKey, locked, hiddenTabs, setView, openCollections]);
 
   if (isMobileTauri())
     return (
