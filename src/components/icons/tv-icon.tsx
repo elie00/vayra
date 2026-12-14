@@ -1,26 +1,29 @@
+/**
+ * Promethee-inspired bold TV screen glyph for Series.
+ */
 export function TvIcon({ active = false }: { active?: boolean }) {
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <g
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M8.4 3.4 11.7 7.1M15.6 3.4 12.3 7.1"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="2.2"
         strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <path d="M8.5 3 L11.5 8" />
-        <path d="M15.5 3 L12.5 8" />
-        <rect x="3" y="8" width="18" height="13" rx="2" />
-      </g>
-      <line
-        x1="6"
-        y1="11"
-        x2="18"
-        y2="11"
-        stroke="var(--color-accent)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        className={active ? "animate-tv-scan" : "opacity-0"}
+      />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        d="M5.2 7.2h13.6a2.6 2.6 0 0 1 2.6 2.6v8.4a2.6 2.6 0 0 1-2.6 2.6H5.2a2.6 2.6 0 0 1-2.6-2.6V9.8a2.6 2.6 0 0 1 2.6-2.6Zm.75 2.55a.85.85 0 0 0-.85.85v6.8a.85.85 0 0 0 .85.85h12.1a.85.85 0 0 0 .85-.85v-6.8a.85.85 0 0 0-.85-.85H5.95Z"
+      />
+      <rect
+        x="7"
+        y="12.2"
+        width="10"
+        height="1.8"
+        rx="0.9"
+        fill="currentColor"
+        opacity={active ? 0.95 : 0.45}
       />
     </svg>
   );

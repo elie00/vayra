@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
-import { Popcorn, Users } from "lucide-react";
 import { AddonsIcon } from "@/components/icons/addons-icon";
 import { CatalogsIcon } from "@/components/icons/catalogs-icon";
 import { AnimeIcon } from "@/components/icons/anime-icon";
 import { CalendarIcon } from "@/components/icons/calendar-icon";
 import { DiscoverIcon } from "@/components/icons/discover-icon";
 import { HomeIcon } from "@/components/icons/home-icon";
+import { KidsIcon } from "@/components/icons/kids-icon";
 import { LibraryIcon } from "@/components/icons/library-icon";
 import { LiveTvIcon } from "@/components/icons/live-tv-icon";
 import { MoviesIcon } from "@/components/icons/movies-icon";
 import { PlaylistVodIcon } from "@/components/icons/playlist-vod-icon";
+import { SalonsIcon } from "@/components/icons/salons-icon";
 import { SettingsIcon } from "@/components/icons/settings-icon";
 import { SportsIcon } from "@/components/icons/sports-icon";
 import { TvIcon } from "@/components/icons/tv-icon";
@@ -63,14 +64,14 @@ export const NAV_ITEMS = [
   { id: "catalogs", label: "nav.catalogs", render: (active) => <CatalogsIcon active={active} />, view: "catalogs", section: "contextual", parentalKey: "discover" },
   { id: "movies", label: "nav.movies", render: (active) => <MoviesIcon active={active} />, view: "movies", section: "primary", parentalKey: "movies" },
   { id: "shows", label: "nav.shows", render: (active) => <TvIcon active={active} />, view: "shows", section: "primary", parentalKey: "shows" },
-  { id: "kids", label: "nav.kids", render: (active) => <Popcorn size={26} strokeWidth={1.9} className={active ? "text-ink" : "opacity-80"} />, view: "kids", section: "contextual" },
+  { id: "kids", label: "nav.kids", render: (active) => <KidsIcon active={active} />, view: "kids", section: "contextual" },
   { id: "anime", label: "nav.anime", render: (active) => <AnimeIcon active={active} />, view: "anime", section: "primary", hideKey: "anime", parentalKey: "anime" },
   { id: "live", label: "nav.live", render: (active) => <LiveTvIcon active={active} />, view: "live", section: "primary", hideKey: "liveTv", parentalKey: "liveTv" },
   { id: "sports", label: "nav.sports", render: (active) => <SportsIcon active={active} />, view: "sports", section: "primary", hideKey: "sports", parentalKey: "sports" },
   { id: "vod", label: "nav.playlists", render: (active) => <PlaylistVodIcon active={active} />, view: "vod", section: "primary" },
   { id: "calendar", label: "nav.calendar", render: (active) => <CalendarIcon active={active} />, view: "calendar", section: "collections", parentalKey: "calendar" },
   { id: "library", label: "nav.library", render: (active) => <LibraryIcon active={active} />, view: "library", section: "collections", parentalKey: "library" },
-  { id: "salons", label: "nav.salons", render: (active) => <Users size={22} strokeWidth={active ? 2.1 : 1.9} className={active ? "text-ink" : "opacity-80"} />, view: "salons", section: "collections" },
+  { id: "salons", label: "nav.salons", render: (active) => <SalonsIcon active={active} />, view: "salons", section: "collections" },
   { id: "downloads", label: "nav.downloads", render: (active) => <DownloadsNavIcon active={active} />, view: "downloads", section: "collections", requires: "nativeDownloads" },
   { id: "addons", label: "nav.addons", render: (active) => <AddonsIcon active={active} />, view: "addons", section: "collections", parentalKey: "addons" },
   { id: "settings", label: "nav.settings", render: (active) => <SettingsIcon active={active} />, view: "settings", section: "system", pinGated: true },

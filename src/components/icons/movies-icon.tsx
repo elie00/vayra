@@ -1,54 +1,35 @@
+/**
+ * Promethee-inspired bold filled clapperboard glyph for Movies.
+ */
 export function MoviesIcon({ active = false }: { active?: boolean }) {
   return (
     <svg
-      width="26"
-      height="26"
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       fill="none"
-      aria-hidden
+      aria-hidden="true"
       style={{ overflow: "visible" }}
     >
-      <rect
-        x="3"
-        y="11"
-        width="18"
-        height="10"
-        rx="1.6"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        fill="none"
-      />
       <path
-        d="M7 16 L17 16"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.4"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        d="M3.2 10.4h17.6v7.8A2.6 2.6 0 0 1 18.2 20.8H5.8a2.6 2.6 0 0 1-2.6-2.6v-7.8Zm7.25 2.45a.55.55 0 0 1 .84-.47l3.95 2.35a.55.55 0 0 1 0 .94l-3.95 2.35a.55.55 0 0 1-.84-.47v-4.7Z"
       />
       <g
         style={{
-          transformOrigin: "3px 11px",
+          transformOrigin: "3.2px 9.6px",
           transformBox: "fill-box",
-          transform: active ? "rotate(-32deg)" : "rotate(0deg)",
-          transition: "transform 320ms cubic-bezier(0.16, 1, 0.3, 1)",
+          transform: active ? "rotate(-22deg)" : "rotate(0deg)",
+          transition: "transform 280ms cubic-bezier(0.16, 1, 0.3, 1)",
         }}
       >
-        <rect
-          x="3"
-          y="6"
-          width="18"
-          height="5"
-          rx="0.9"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          fill="currentColor"
-          fillOpacity="0.12"
-        />
         <path
-          d="M5.5 11 L8.5 6 M11 11 L14 6 M16.5 11 L19.5 6"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
+          fillRule="evenodd"
+          clipRule="evenodd"
+          fill="currentColor"
+          d="M5.6 3.6h12.8a2.4 2.4 0 0 1 2.4 2.4v2.6H3.2V6a2.4 2.4 0 0 1 2.4-2.4Zm1.9 1.3-1.45 2.4h1.7l1.45-2.4H7.5Zm4.1 0-1.45 2.4h1.7l1.45-2.4h-1.7Zm4.1 0-1.45 2.4h1.7l1.45-2.4h-1.7Z"
         />
       </g>
     </svg>

@@ -1,37 +1,29 @@
+/**
+ * Promethee-inspired bold filled calendar glyph for Release Calendar.
+ */
 export function CalendarIcon({ active = false }: { active?: boolean }) {
   return (
-    <svg
-      width="26"
-      height="26"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden
-      style={{ overflow: "visible" }}
-    >
-      <g
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <path d="M4 7.5 Q4 6.5 5 6.5 L19 6.5 Q20 6.5 20 7.5 L20 19.5 Q20 20.5 19 20.5 L5 20.5 Q4 20.5 4 19.5 Z" />
-        <path d="M4 10.25 L20 10.25" />
-        <rect x="6.75" y="2.75" width="2.5" height="3.75" rx="1.1" fill="currentColor" stroke="none" />
-        <rect x="14.75" y="2.75" width="2.5" height="3.75" rx="1.1" fill="currentColor" stroke="none" />
-        <line x1="8" y1="13.5" x2="9.5" y2="13.5" />
-        <line x1="11.25" y1="13.5" x2="12.75" y2="13.5" />
-        <line x1="14.5" y1="13.5" x2="16" y2="13.5" />
-        <line x1="8" y1="16.5" x2="9.5" y2="16.5" />
-      </g>
-      <rect
-        x="11"
-        y="15.25"
-        width="3"
-        height="2.5"
-        rx="0.7"
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="7" y="2.8" width="2.4" height="3.6" rx="1.2" fill="currentColor" />
+      <rect x="14.6" y="2.8" width="2.4" height="3.6" rx="1.2" fill="currentColor" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
         fill="currentColor"
-        className={active ? "animate-pulse" : ""}
+        d="M5.6 5.4h12.8A2.6 2.6 0 0 1 21 8v10.2a2.6 2.6 0 0 1-2.6 2.6H5.6A2.6 2.6 0 0 1 3 18.2V8a2.6 2.6 0 0 1 2.6-2.6Zm0 4.7a.75.75 0 0 0-.75.75v6.85a.75.75 0 0 0 .75.75h12.8a.75.75 0 0 0 .75-.75v-6.85a.75.75 0 0 0-.75-.75H5.6Z"
+      />
+      <rect x="7.1" y="12.1" width="2.5" height="2.2" rx="0.8" fill="currentColor" />
+      <rect x="10.75" y="12.1" width="2.5" height="2.2" rx="0.8" fill="currentColor" />
+      <rect x="14.4" y="12.1" width="2.5" height="2.2" rx="0.8" fill="currentColor" />
+      <rect x="7.1" y="15.3" width="2.5" height="2.2" rx="0.8" fill="currentColor" />
+      <rect
+        x="10.75"
+        y="15.3"
+        width="2.5"
+        height="2.2"
+        rx="0.8"
+        fill="currentColor"
+        opacity={active ? 1 : 0.75}
       />
     </svg>
   );

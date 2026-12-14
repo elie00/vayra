@@ -1,44 +1,22 @@
+/**
+ * Promethee-inspired bold geometric anime kitsune glyph rendered directly as a 24x24 SVG.
+ */
 export function AnimeIcon({ active = false }: { active?: boolean }) {
   return (
-    <span className="relative inline-flex h-[26px] w-[26px] items-center justify-center">
-      <svg
-        width="26"
-        height="26"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden
-        style={{ overflow: "visible" }}
-      >
-        <path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 11 0 5.5-2.5 10-10 10S0 19.5 0 14c0-4 1.82-10.42 3.42-11 1.39-.58 4.64.26 6.42 2.26C10.65 5.09 11.33 5 12 5z" />
-        <path d="M8 14v.5" />
-        <path d="M16 14v.5" />
-      </svg>
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden
-        className={`pointer-events-none absolute -end-1 -top-1 ${
-          active ? "animate-anger-pop" : "opacity-0"
-        }`}
-      >
-        <g
-          stroke="var(--color-danger)"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          fill="none"
-        >
-          <path d="M12 3 L12 21" />
-          <path d="M3 12 L21 12" />
-          <path d="M5.5 5.5 L18.5 18.5" />
-          <path d="M18.5 5.5 L5.5 18.5" />
-        </g>
-      </svg>
-    </span>
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={active ? "scale-105 transition-transform duration-200" : "transition-transform duration-200"}
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        d="M4.2 4.35c-.55.4-.75 1.15-.6 2.2L3.3 12.2C3.3 17.35 6.9 20.6 12 20.6s8.7-3.25 8.7-8.4l-.3-5.65c.15-1.05-.05-1.8-.6-2.2-.85-.6-2.65.1-4.65 1.8a10.4 10.4 0 0 0-6.3 0C6.85 4.45 5.05 3.75 4.2 4.35Zm3.55 7.4a1.45 1.45 0 0 1 2.9 0v1.3a1.45 1.45 0 0 1-2.9 0v-1.3Zm5.6 0a1.45 1.45 0 0 1 2.9 0v1.3a1.45 1.45 0 0 1-2.9 0v-1.3Z"
+      />
+    </svg>
   );
 }

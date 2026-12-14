@@ -262,7 +262,7 @@ function SidebarSearchTrigger({ collapsed }: { collapsed: boolean }) {
           collapsed ? "" : "min-[960px]:justify-start min-[960px]:gap-3.5 min-[960px]:px-3.5"
         }`}
       >
-        <span className="inline-flex shrink-0 text-ink transition-transform duration-150 group-hover:scale-105">
+        <span className="inline-flex shrink-0 text-ink-muted transition-transform duration-150 group-hover:scale-105 group-hover:text-ink">
           <SidebarSearchIcon />
         </span>
         {!collapsed && (

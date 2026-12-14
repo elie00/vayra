@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
 
+/**
+ * Promethee-inspired bold compass glyph with spinning negative-cutout diamond needle.
+ */
 export function DiscoverIcon({ active = false }: { active?: boolean }) {
   const needleRef = useRef<SVGGElement>(null);
   const rotationRef = useRef(0);
@@ -16,7 +19,7 @@ export function DiscoverIcon({ active = false }: { active?: boolean }) {
     };
 
     if (active) {
-      const degPerMs = 0.3;
+      const degPerMs = 0.28;
       const tick = (t: number) => {
         const dt = t - lastT;
         lastT = t;
@@ -29,7 +32,7 @@ export function DiscoverIcon({ active = false }: { active?: boolean }) {
       const start = rotationRef.current;
       const target = start > 180 ? 360 : 0;
       const startTime = performance.now();
-      const duration = 460;
+      const duration = 420;
       const tick = (t: number) => {
         const progress = Math.min(1, (t - startTime) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
@@ -52,24 +55,19 @@ export function DiscoverIcon({ active = false }: { active?: boolean }) {
   }, [active]);
 
   return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle
-        cx="12"
-        cy="12"
-        r="9"
-        stroke="currentColor"
-        strokeWidth="1.65"
-        fill="none"
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill="currentColor"
+        d="M12 2.75a9.25 9.25 0 1 0 0 18.5 9.25 9.25 0 0 0 0-18.5Zm0 2.5a6.75 6.75 0 1 1 0 13.5 6.75 6.75 0 0 1 0-13.5Z"
       />
       <g ref={needleRef}>
         <path
-          d="M 12 4 L 15.2 16.5 L 12 13.8 L 8.8 16.5 Z"
-          fill={active ? "var(--color-accent)" : "currentColor"}
-          stroke={active ? "var(--color-accent)" : "currentColor"}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          style={{ transition: "fill 280ms ease, stroke 280ms ease" }}
+          fillRule="evenodd"
+          clipRule="evenodd"
+          fill="currentColor"
+          d="M12 6.1 15.15 12 12 17.9 8.85 12 12 6.1Zm0 4.65a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z"
         />
       </g>
     </svg>
