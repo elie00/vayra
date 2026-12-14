@@ -201,6 +201,14 @@ body {
   background: var(--color-raised);
 }
 
+/* Hide main page scrollbars on macOS so no track overlays or shifts full-bleed views. */
+html[data-os="macos"] main {
+  scrollbar-width: none;
+}
+html[data-os="macos"] main::-webkit-scrollbar {
+  display: none;
+}
+
 /* Windows 11 scrollbars: a thin rail that thickens under the pointer. */
 html[data-os="windows"] ::-webkit-scrollbar {
   width: 12px;

@@ -1,12 +1,9 @@
 import {
-  Award,
   Eye,
   EyeOff,
-  Flame,
   ImagePlus,
   LogIn,
   Pencil,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +14,6 @@ import { useCira } from "@/lib/cira/provider";
 import { useContinueWatching } from "@/lib/continue-watching";
 import { useDownloads } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
-import { useOptionalMediaFavorites } from "@/lib/media-favorites";
 import { playbackEntries } from "@/lib/playback-history";
 import {
   clearProfileBanner,
@@ -48,7 +44,7 @@ function formatRelativeDay(timestamp: number | null, locale: string): string | n
 
 export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean }) {
   const t = useT();
-  const { openSettings, openMeta } = useView();
+  const { openSettings } = useView();
   const { activeProfile, activeId } = useProfiles();
   const profileId = activeId ?? activeProfile?.id ?? "default";
   const { settings } = useSettings();
@@ -57,7 +53,6 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
   const cira = useCira();
   const downloads = useDownloads();
   const inProgress = useContinueWatching(undefined, 50);
-  const favoritesStore = useOptionalMediaFavorites();
   const [localEntries, setLocalEntries] = useState<LocalEntry[]>(() => readLocalEntries());
   const [authOpen, setAuthOpen] = useState(false);
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
@@ -102,22 +97,14 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
     return ids.size;
   }, [localEntries, snapshotItems]);
 
-  const favorites = useMemo(
-    () =>
-      favoritesStore
-        ? [...favoritesStore.items.values()].sort((a, b) => b.addedAt - a.addedAt)
-        : [],
-    [favoritesStore],
-  );
-
   const metrics = useMemo(
     () =>
       computeProfileMetrics({
         items: snapshotItems,
         playbackHistory: playbackEntries(),
-        favoritesCount: favorites.length,
+        favoritesCount: 0,
       }),
-    [snapshotItems, favorites.length],
+    [snapshotItems],
   );
 
   const inProgressCount = inProgress.length;
@@ -160,8 +147,6 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
     await clearProfileBanner(profileId);
     setBannerUrl(null);
   };
-
-  const showcaseFavorites = favorites.filter((f) => Boolean(f.poster)).slice(0, 4);
 
   return (
     <>
@@ -305,125 +290,6 @@ export function ProfileHeader({ hasDownloadsTab }: { hasDownloadsTab: boolean })
               )}
             </div>
           </div>
-        </div>
-
-        {/* Unified Promethee-style 4-column metric bar */}
-        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-edge-soft/75 bg-edge-soft/50 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex items-center justify-between gap-3 bg-surface/95 px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-ink-subtle">{t("Rank & Watch time")}</p>
-              <p className="mt-1 font-display text-[17px] font-semibold leading-tight text-ink">
-                {t(metrics.rank.tierKey)}
-              </p>
-              <p className="mt-0.5 text-[12px] tabular-nums text-ink-muted">
-                {t("{n} h watched", { n: metrics.watchHours })}
-              </p>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/14 text-accent">
-              <Award size={18} strokeWidth={2} aria-hidden />
-            </span>
-          </div>
-
-          <div className="flex flex-col justify-center bg-surface/95 px-4 py-3.5">
-            <p className="text-[11px] font-medium text-ink-subtle">{t("Titles watched")}</p>
-            <div className="mt-1 flex items-center gap-2.5">
-              <span className="font-display text-[17px] font-semibold tabular-nums text-ink">
-                {metrics.watchedCount}
-              </span>
-              <div
-                aria-hidden="true"
-                className="h-1.5 flex-1 overflow-hidden rounded-full bg-edge-soft/70"
-              >
-                <div
-                  className="h-full rounded-full bg-accent transition-[width] duration-300"
-                  style={{ width: `${Math.max(4, metrics.rank.progressPct)}%` }}
-                />
-              </div>
-              <span className="shrink-0 text-[11.5px] tabular-nums text-ink-subtle">
-                {metrics.rank.nextTarget != null
-                  ? t("{n} to next", { n: metrics.rank.remainingToNext })
-                  : t("Max tier")}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center bg-surface/95 px-4 py-3.5">
-            <p className="text-[11px] font-medium text-ink-subtle">{t("Weekly average")}</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-display text-[17px] font-semibold tabular-nums text-ink">
-                {t("{n} h", { n: metrics.weeklyAverageHours })}
-              </span>
-              <span className="text-[12px] tabular-nums text-ink-muted">
-                {metrics.activeLast30 > 0
-                  ? t("{n} active this month", { n: metrics.activeLast30 })
-                  : t("Last 28 days")}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center bg-surface/95 px-4 py-3.5">
-            <p className="text-[11px] font-medium text-ink-subtle">{t("Streak")}</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="inline-flex items-center gap-1 font-display text-[17px] font-semibold tabular-nums text-ink">
-                <Flame size={15} strokeWidth={2.1} className="text-accent" aria-hidden />
-                {t("{n} d", { n: metrics.currentStreakDays })}
-              </span>
-              <span className="text-[12px] tabular-nums text-ink-subtle">
-                {t("Best {n}", { n: metrics.bestStreakDays })}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Vitrine / Showcase */}
-        <div className="flex flex-col gap-2.5">
-          <h2 className="text-[13px] font-semibold text-ink">{t("Showcase")}</h2>
-          {metrics.milestones.length === 0 && showcaseFavorites.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-xl border border-edge-soft/60 bg-surface/65 px-4 py-3 text-[12.5px] text-ink-muted">
-              <Sparkles size={15} strokeWidth={2} className="shrink-0 text-accent" aria-hidden />
-              <span>{t("Watch titles or save favorites to populate your showcase.")}</span>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-stretch gap-2.5">
-              {metrics.milestones.map((m) => (
-                <div
-                  key={m.id}
-                  className="flex min-w-[116px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-edge-soft/65 bg-surface/85 px-3.5 py-3 text-center"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/14 text-accent ring-1 ring-accent/25">
-                    <Award size={18} strokeWidth={2} aria-hidden />
-                  </span>
-                  <span className="text-[12px] font-semibold leading-tight text-ink">
-                    {t(m.titleKey)}
-                  </span>
-                  <span className="text-[10.5px] text-ink-subtle">{t(m.subtitleKey)}</span>
-                </div>
-              ))}
-              {showcaseFavorites.map((fav) => (
-                <button
-                  key={fav.id}
-                  type="button"
-                  onClick={() =>
-                    openMeta?.({
-                      id: fav.id,
-                      type: fav.type,
-                      name: fav.name || fav.id,
-                      poster: fav.poster,
-                    })
-                  }
-                  title={fav.name || fav.id}
-                  className="group relative h-[106px] w-[74px] shrink-0 overflow-hidden rounded-xl border border-edge-soft/65 bg-elevated transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                >
-                  <img
-                    src={fav.poster}
-                    alt={fav.name || fav.id}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 

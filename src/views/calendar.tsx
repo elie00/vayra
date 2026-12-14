@@ -320,7 +320,7 @@ export function CalendarView() {
         </nav>
       </header>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-8 py-8 sm:px-12 max-sm:px-4 max-sm:py-4">{body}</div>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-8 py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-12 max-sm:px-4 max-sm:py-4">{body}</div>
 
       {dayModal && dayModalItems.length > 0 && (
         <DayModal
