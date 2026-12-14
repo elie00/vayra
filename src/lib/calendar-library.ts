@@ -9,12 +9,13 @@ import {
   tmdbTvUpcoming,
 } from "./providers/tmdb/tmdb-calendar";
 import { aniZipByAnilist, aniZipByKitsu, aniZipByMal, pickEpisodeTitle } from "./providers/anizip";
+import { readLibrarySnapshot } from "@/views/home/home-snapshot";
 import type { CalendarItem } from "./calendar";
 
 const SERIES_LIMIT = 80;
 const MOVIE_LIMIT = 80;
-const TMDB_CONCURRENCY = 6;
-const TVMAZE_CONCURRENCY = 3;
+const TMDB_CONCURRENCY = 12;
+const TVMAZE_CONCURRENCY = 6;
 
 export type SavedCandidate = {
   id: string;
@@ -75,14 +76,6 @@ function isAnimationGenre(genres: string[] | undefined): boolean {
     const l = g.toLowerCase();
     return l === "animation" || l === "anime";
   });
-}
-
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = [];
-  for (let i = 0; i < items.length; i += limit) {
-    out.push(...(await Promise.all(items.slice(i, i + limit).map(fn))));
-  }
-  return out;
 }
 
 function isAnimeId(id: string): boolean {
@@ -303,26 +296,39 @@ export async function fetchLibraryCalendar(
   authKey: string,
   year: number,
   month: number,
-  opts: { tmdbKey: string; includeTrakt: boolean },
+  opts: {
+    tmdbKey: string;
+    includeTrakt: boolean;
+    userId?: string;
+    onPartial?: (items: CalendarItem[]) => void;
+  },
 ): Promise<CalendarItem[]> {
   const local = readLocalEntries();
-  let stremio: LibraryItem[] = [];
   let stremioFailed = false;
-  if (authKey) {
-    try {
-      stremio = await library(authKey);
-    } catch {
-      stremioFailed = true;
-    }
-  }
-  const trakt = opts.includeTrakt ? await fetchTraktWatchlist().catch(() => []) : [];
+  const [stremioFetched, trakt] = await Promise.all([
+    authKey
+      ? library(authKey).catch(() => {
+          stremioFailed = true;
+          return [] as LibraryItem[];
+        })
+      : Promise.resolve([] as LibraryItem[]),
+    opts.includeTrakt ? fetchTraktWatchlist().catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const stremio =
+    stremioFetched.length > 0
+      ? stremioFetched
+      : (readLibrarySnapshot(opts.userId) ?? []);
 
   const candidates = gatherCandidates(stremio, local, trakt);
   if (candidates.length === 0) {
     if (stremioFailed) throw new Error("Couldn't load your library");
     return [];
   }
-  return resolveSavedCalendar(candidates, year, month, { tmdbKey: opts.tmdbKey });
+  return resolveSavedCalendar(candidates, year, month, {
+    tmdbKey: opts.tmdbKey,
+    onPartial: opts.onPartial,
+  });
 }
 
 async function resolveSeriesCached(c: SavedCandidate, tmdbKey: string): Promise<ResolvedSeries | null> {
@@ -341,51 +347,10 @@ async function resolveMovieCached(c: SavedCandidate, tmdbKey: string): Promise<C
   return movie;
 }
 
-export async function resolveSavedCalendar(
-  candidates: SavedCandidate[],
-  year: number,
-  month: number,
-  opts: { tmdbKey: string },
-): Promise<CalendarItem[]> {
-  const inMonth = inMonthFactory(year, month);
-  const series = candidates.filter((c) => c.type === "series").sort(curatedFirst).slice(0, SERIES_LIMIT);
-  const movies = candidates.filter((c) => c.type === "movie").sort(curatedFirst).slice(0, MOVIE_LIMIT);
-
-  const out: CalendarItem[] = [];
-
-  const seriesConc = opts.tmdbKey ? TMDB_CONCURRENCY : TVMAZE_CONCURRENCY;
-  const seriesResults = await mapLimit(series, seriesConc, async (c) => ({
-    c,
-    r: await resolveSeriesCached(c, opts.tmdbKey),
-  }));
-  for (const { c, r } of seriesResults) {
-    if (!r) continue;
-    const showName = r.name || c.name;
-    for (const ep of r.episodes) {
-      if (ep.season === 0 && ep.number === 0) continue;
-      if (!inMonth(ep.airDate)) continue;
-      const epLabel = `S${pad(ep.season)}E${pad(ep.number)}`;
-      out.push({
-        id: `${c.id}:${ep.season}:${ep.number}`,
-        imdbId: c.id.startsWith("tt") ? c.id.split(":")[0] : null,
-        type: "tv",
-        name: ep.name ? `${showName} ${epLabel}: ${ep.name}` : `${showName} ${epLabel}`,
-        poster: ep.image ?? r.poster ?? null,
-        background: null,
-        releaseDate: ep.airDate,
-        isAnime: r.isAnime,
-        overview: ep.overview,
-        voteAverage: ep.voteAverage,
-      });
-    }
-  }
-
-  const movieResults = await mapLimit(movies, TMDB_CONCURRENCY, (c) => resolveMovieCached(c, opts.tmdbKey));
-  for (const mi of movieResults) if (mi && inMonth(mi.releaseDate)) out.push(mi);
-
+function dedupeAndSortCalendarItems(items: CalendarItem[]): CalendarItem[] {
   const seen = new Set<string>();
   const deduped: CalendarItem[] = [];
-  for (const item of out) {
+  for (const item of items) {
     const ep = item.name.match(/\sS(\d+)E(\d+)/i);
     const show = ep ? item.name.slice(0, item.name.indexOf(ep[0])) : item.name;
     const norm = show.toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -398,4 +363,75 @@ export async function resolveSavedCalendar(
   }
   deduped.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate));
   return deduped;
+}
+
+export async function resolveSavedCalendar(
+  candidates: SavedCandidate[],
+  year: number,
+  month: number,
+  opts: { tmdbKey: string; onPartial?: (items: CalendarItem[]) => void },
+): Promise<CalendarItem[]> {
+  const inMonth = inMonthFactory(year, month);
+  const series = candidates.filter((c) => c.type === "series").sort(curatedFirst).slice(0, SERIES_LIMIT);
+  const movies = candidates.filter((c) => c.type === "movie").sort(curatedFirst).slice(0, MOVIE_LIMIT);
+
+  const collected: CalendarItem[] = [];
+  const emitPartial = () => {
+    if (opts.onPartial && collected.length > 0) {
+      opts.onPartial(dedupeAndSortCalendarItems(collected));
+    }
+  };
+
+  const seriesConc = opts.tmdbKey ? TMDB_CONCURRENCY : TVMAZE_CONCURRENCY;
+  const maxSeriesChunks = Math.ceil(series.length / seriesConc);
+  const maxMovieChunks = Math.ceil(movies.length / TMDB_CONCURRENCY);
+  const waves = Math.max(maxSeriesChunks, maxMovieChunks);
+
+  for (let wave = 0; wave < waves; wave++) {
+    const seriesSlice = series.slice(wave * seriesConc, (wave + 1) * seriesConc);
+    const movieSlice = movies.slice(wave * TMDB_CONCURRENCY, (wave + 1) * TMDB_CONCURRENCY);
+
+    const [seriesResults, movieResults] = await Promise.all([
+      Promise.all(
+        seriesSlice.map(async (c) => ({
+          c,
+          r: await resolveSeriesCached(c, opts.tmdbKey),
+        })),
+      ),
+      Promise.all(movieSlice.map((c) => resolveMovieCached(c, opts.tmdbKey))),
+    ]);
+
+    let added = false;
+    for (const { c, r } of seriesResults) {
+      if (!r) continue;
+      const showName = r.name || c.name;
+      for (const ep of r.episodes) {
+        if (ep.season === 0 && ep.number === 0) continue;
+        if (!inMonth(ep.airDate)) continue;
+        const epLabel = `S${pad(ep.season)}E${pad(ep.number)}`;
+        collected.push({
+          id: `${c.id}:${ep.season}:${ep.number}`,
+          imdbId: c.id.startsWith("tt") ? c.id.split(":")[0] : null,
+          type: "tv",
+          name: ep.name ? `${showName} ${epLabel}: ${ep.name}` : `${showName} ${epLabel}`,
+          poster: ep.image ?? r.poster ?? null,
+          background: null,
+          releaseDate: ep.airDate,
+          isAnime: r.isAnime,
+          overview: ep.overview,
+          voteAverage: ep.voteAverage,
+        });
+        added = true;
+      }
+    }
+    for (const mi of movieResults) {
+      if (mi && inMonth(mi.releaseDate)) {
+        collected.push(mi);
+        added = true;
+      }
+    }
+    if (added) emitPartial();
+  }
+
+  return dedupeAndSortCalendarItems(collected);
 }

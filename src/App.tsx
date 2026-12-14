@@ -41,7 +41,7 @@ import { CacheExpiryToast } from "@/components/cache-expiry-toast";
 import { AnilistAvatarSync } from "@/components/anilist/anilist-avatar-sync";
 import { MalAvatarSync } from "@/components/mal/mal-avatar-sync";
 import { MalSyncToast } from "@/components/mal/mal-sync-toast";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { VayraAccountProvider } from "@/lib/vayra-account";
 import { PrivateBetaLaunchProvider } from "@/lib/private-beta-launch-provider";
 import { ProfilesProvider, useProfiles } from "@/lib/profiles";
@@ -69,10 +69,10 @@ import type { MetaType } from "@/lib/cinemeta";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
 import { Home } from "@/views/home";
 import { ParentalProvider } from "@/lib/parental";
-import { TraktProvider } from "@/lib/trakt/provider";
+import { TraktProvider, useTrakt } from "@/lib/trakt/provider";
 import { AnilistProvider } from "@/lib/anilist/provider";
 import { MalProvider } from "@/lib/mal/provider";
-import { SimklProvider } from "@/lib/simkl/provider";
+import { SimklProvider, useSimkl } from "@/lib/simkl/provider";
 import { LetterboxdProvider } from "@/lib/stremboxd/provider";
 import { useKeyboardNavigation } from "@/lib/keyboard-navigation";
 import { SFX } from "@/lib/sfx";
@@ -489,6 +489,74 @@ function DiscordPresence() {
   return null;
 }
 
+function useCalendarStartupPrewarm() {
+  const { authKey, user } = useAuth();
+  const { isConnected: traktConnected } = useTrakt();
+  const { isConnected: simklConnected } = useSimkl();
+  const { settings } = useSettings();
+  const latestRef = useRef({ authKey, user, traktConnected, simklConnected, settings });
+  latestRef.current = { authKey, user, traktConnected, simklConnected, settings };
+  const chunkWarmedRef = useRef(false);
+  const dataWarmedSigRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (chunkWarmedRef.current) return;
+    const timer = window.setTimeout(() => {
+      chunkWarmedRef.current = true;
+      void importCalendar().catch(() => undefined);
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const src = settings.calendarSource;
+    const ready =
+      src === "library"
+        ? Boolean(authKey)
+        : src === "trakt"
+          ? traktConnected
+          : src === "simkl"
+            ? simklConnected
+            : src === "all" || src === "custom"
+              ? Boolean(settings.tmdbKey)
+              : true;
+    if (!ready) return;
+
+    const sig = `${src}:${authKey ? 1 : 0}:${traktConnected ? 1 : 0}:${simklConnected ? 1 : 0}:${settings.tmdbKey ? 1 : 0}`;
+    if (dataWarmedSigRef.current === sig) return;
+
+    const timer = window.setTimeout(() => {
+      dataWarmedSigRef.current = sig;
+      const cur = latestRef.current;
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      void Promise.all([
+        import("@/lib/calendar-cache"),
+        import("@/views/calendar/use-calendar-data"),
+      ])
+        .then(async ([cacheMod, dataMod]) => {
+          const args = {
+            source: cur.settings.calendarSource,
+            authKey: cur.authKey,
+            userId: cur.user?._id,
+            traktConnected: cur.traktConnected,
+            simklConnected: cur.simklConnected,
+            settings: cur.settings,
+            year,
+            month,
+          };
+          const key = dataMod.cacheKeyForCalendarArgs(args);
+          if (cacheMod.readCalendarCache(key)?.fresh) return;
+          const rows = await dataMod.fetchCalendarSourceMonth(args);
+          if (rows) cacheMod.writeCalendarCache(key, rows);
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [authKey, traktConnected, simklConnected, settings.calendarSource, settings.tmdbKey]);
+}
+
 function filterReactKey(f: MetaFilter): string {
   if (f.kind === "year" || f.kind === "runtime") return `filter-${f.kind}-${f.mediaType}-${f.value}`;
   if (f.kind === "country" || f.kind === "language") return `filter-${f.kind}-${f.mediaType}-${f.iso}`;
@@ -758,6 +826,8 @@ function Shell() {
       seedDefaultAddonsIfFirstRun(),
     );
   }, []);
+
+  useCalendarStartupPrewarm();
 
   useEffect(() => {
     let dispose: (() => void) | null = null;
