@@ -288,18 +288,13 @@ export function Shows({ active = true }: { active?: boolean }) {
             hasNativeDesktopUx() ? "pt-16 lg:pt-20" : "pt-28"
           }`}
         >
-          <PageMast />
-          <div className="relative">
-            <PeekHero slides={hero} />
-            <div className="absolute bottom-3 end-3 z-20">
-              <CatalogCustomizeBar
-                editMode={pageRows.editMode}
-                hasChanges={hasPageRowChanges(pageRows.custom)}
-                onToggleEdit={() => pageRows.setEditMode((v) => !v)}
-                onReset={() => pageRows.persist(resetPageRows())}
-              />
-            </div>
-          </div>
+          <PageMast
+            editMode={pageRows.editMode}
+            hasChanges={hasPageRowChanges(pageRows.custom)}
+            onToggleEdit={() => pageRows.setEditMode((v) => !v)}
+            onReset={() => pageRows.persist(resetPageRows())}
+          />
+          <PeekHero slides={hero} />
           {!settings.tmdbKey && <TmdbNudge />}
           {cwItems.length > 0 && (
             <Row title={t("Pick up where you left off")} min={260} shape="landscape" scrollKey="shows:cw">
@@ -346,21 +341,39 @@ export function Shows({ active = true }: { active?: boolean }) {
   );
 }
 
-function PageMast() {
+function PageMast({
+  editMode,
+  hasChanges,
+  onToggleEdit,
+  onReset,
+}: {
+  editMode: boolean;
+  hasChanges: boolean;
+  onToggleEdit: () => void;
+  onReset: () => void;
+}) {
   const t = useT();
   const copy = bucketCopy();
   return (
     <header data-tauri-drag-region className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <span className="vayra-kicker">
-          {t(copy.kicker)}
-        </span>
-        <h1 className="mac-page-title">
-          {t(copy.title)}
-        </h1>
-        <p className="max-w-2xl text-[14.5px] leading-relaxed text-ink-muted">
-          {t(copy.subtitle)}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-5">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="vayra-kicker">
+            {t(copy.kicker)}
+          </span>
+          <h1 className="mac-page-title">
+            {t(copy.title)}
+          </h1>
+          <p className="max-w-2xl text-[14.5px] leading-relaxed text-ink-muted">
+            {t(copy.subtitle)}
+          </p>
+        </div>
+        <CatalogCustomizeBar
+          editMode={editMode}
+          hasChanges={hasChanges}
+          onToggleEdit={onToggleEdit}
+          onReset={onReset}
+        />
       </div>
       <div className="vayra-header-rule" aria-hidden="true" />
     </header>

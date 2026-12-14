@@ -84,19 +84,21 @@ export function GridView({ grid }: { grid: GridSpec }) {
       {hero ? (
         <>
           <section className="relative h-[66vh] min-h-[460px] w-full overflow-hidden">
-            {bgArt ? (
-              <img
-                src={bgArt}
-                alt=""
-                draggable={false}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-            ) : (
-              <div className={`absolute inset-0 bg-gradient-to-br ${hero.grad}`} />
-            )}
-            <div className={`pointer-events-none absolute inset-0 bg-gradient-to-tr ${hero.grad} opacity-25 mix-blend-overlay`} />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/35 to-transparent" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/45 via-black/10 to-transparent" />
+            <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 overflow-hidden">
+              {bgArt ? (
+                <img
+                  src={bgArt}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : (
+                <div className={`absolute inset-0 bg-gradient-to-br ${hero.grad}`} />
+              )}
+              <div className={`pointer-events-none absolute inset-0 bg-gradient-to-tr ${hero.grad} opacity-25 mix-blend-overlay`} />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c141b]/60 via-[#0c141b]/20 to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/45 via-black/10 to-transparent" />
+            </div>
             <img
               src={hero.art}
               alt=""

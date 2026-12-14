@@ -137,7 +137,7 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
       {heroBackdrop && (
         <div
           aria-hidden="true"
-          className="harbor-bleed-stremio pointer-events-none absolute inset-x-0 top-0 -z-10 h-[680px]"
+          className="harbor-bleed-stremio vayra-hero-fade-bottom pointer-events-none absolute inset-x-0 top-0 -z-10 h-[680px]"
           style={{
             backgroundImage: `url(${heroBackdrop})`,
             backgroundSize: "cover",
@@ -151,15 +151,15 @@ export function CollectionView({ collectionId }: { collectionId: number }) {
       {/* Cinematic Collector's Header */}
       <div className="relative">
         {heroBackdrop && (
-          <div className="harbor-bleed-stremio pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden">
+          <div className="harbor-bleed-stremio vayra-hero-fade-bottom pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden">
             <img
               src={heroBackdrop}
               alt=""
               decoding="async"
               className="h-full w-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/72 to-canvas/15" />
-            <div className="absolute inset-0 bg-gradient-to-r from-canvas/92 via-canvas/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/68 via-[#0c141b]/24 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0c141b]/82 via-[#0c141b]/38 to-transparent" />
           </div>
         )}
 

@@ -32,10 +32,10 @@ function BlurUpBackdrop({ src, forceBlur }: { src: string; forceBlur: boolean })
 export function BackdropLayer({ src }: { src?: string }) {
   const { settings } = useSettings();
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+    <div aria-hidden className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       {src && <BlurUpBackdrop key={src} src={src} forceBlur={settings.streamBackdropBlur} />}
-      <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/85 to-canvas" />
-      <div className="absolute inset-0 bg-gradient-to-r from-canvas/55 via-transparent to-canvas/55" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(12_20_27/0.25)_0%,rgb(12_20_27/0.62)_55%,transparent_100%)]" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0c141b]/45 via-transparent to-[#0c141b]/45" />
     </div>
   );
 }

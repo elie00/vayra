@@ -71,7 +71,7 @@ export function AnimeHero({
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="absolute inset-0 z-0 overflow-hidden">
+      <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 z-0 overflow-hidden">
         {slides.map((m, i) => {
           const src = m.background || m.poster;
           if (!src) return null;
@@ -97,15 +97,7 @@ export function AnimeHero({
         })}
         <div
           aria-hidden
-          className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[var(--color-canvas)] from-0% via-[color-mix(in_oklch,var(--color-canvas),transparent_50%)] via-55% to-[color-mix(in_oklch,var(--color-canvas),transparent_92%)] to-100%"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-x-0 bottom-0 h-[60%]"
-          style={{
-            background:
-              "linear-gradient(to top, var(--color-canvas), color-mix(in oklch, var(--color-canvas), transparent 60%) 50%, transparent)",
-          }}
+          className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#0c141b]/78 via-[#0c141b]/42 to-transparent"
         />
       </div>
 
@@ -223,16 +215,9 @@ export function AnimeHero({
 export function AnimeHeroSkeleton() {
   return (
     <section className="relative -mx-12 -mt-28" aria-hidden>
-      <div className="absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-elevated/45 via-surface/30 to-canvas" />
-        <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[var(--color-canvas)] from-0% via-[color-mix(in_oklch,var(--color-canvas),transparent_50%)] via-55% to-[color-mix(in_oklch,var(--color-canvas),transparent_92%)] to-100%" />
-        <div
-          className="absolute inset-x-0 bottom-0 h-[60%]"
-          style={{
-            background:
-              "linear-gradient(to top, var(--color-canvas), color-mix(in oklch, var(--color-canvas), transparent 60%) 50%, transparent)",
-          }}
-        />
+      <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-elevated/45 via-surface/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#0c141b]/65 via-[#0c141b]/32 to-transparent" />
       </div>
       <div className="relative z-10 flex min-h-[520px] items-end px-12 pt-24 pb-10">
         <div className="flex max-w-[520px] flex-col gap-5">

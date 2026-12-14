@@ -125,7 +125,7 @@ function Banner({
         aria-hidden
         className="absolute inset-0 -z-10"
         style={{
-          background: `radial-gradient(ellipse 80% 60% at 20% 0%, ${tint}22 0%, transparent 60%), radial-gradient(ellipse 70% 50% at 80% 100%, ${tint}14 0%, transparent 65%), var(--color-canvas)`,
+          background: `radial-gradient(ellipse 80% 60% at 20% 0%, ${tint}22 0%, transparent 60%), radial-gradient(ellipse 70% 50% at 80% 100%, ${tint}14 0%, transparent 65%), transparent`,
         }}
       />
       <div className="relative mx-auto flex max-w-[1100px] flex-col gap-6 px-12 pb-12 pt-32 lg:flex-row lg:items-end lg:justify-between">

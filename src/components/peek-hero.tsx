@@ -128,7 +128,7 @@ export function PeekHero({ slides }: { slides: Meta[] }) {
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onClickCapture={onClickCapture}
-        className={`relative h-[440px] overflow-hidden ${
+        className={`vayra-peek-track-mask relative h-[440px] overflow-hidden ${
           dragging ? "cursor-grabbing" : slides.length > 1 ? "cursor-grab" : ""
         } select-none`}
         style={{ touchAction: "pan-y" }}
@@ -229,7 +229,9 @@ function PeekSlide({
 
   return (
     <div
-      className="absolute left-1/2 top-1/2 h-[420px] w-[920px] overflow-hidden rounded-[20px] shadow-[0_28px_60px_-26px_rgba(0,0,0,0.7)]"
+      className={`absolute left-1/2 top-1/2 h-[420px] w-[920px] overflow-hidden rounded-[20px] ${
+        active ? "shadow-[0_24px_52px_-26px_rgba(6,12,20,0.75)]" : "shadow-none"
+      }`}
       style={{
         transform: `translate(-50%, -50%) translateX(${translatePct}%) scale(${scale})`,
         transition: dragging
@@ -255,7 +257,7 @@ function PeekSlide({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0c141b]/88 via-[#111f2c]/36 to-transparent" />
       {active && <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-3.5 px-9 pb-9 [&_button]:pointer-events-auto">
         <div className="flex min-h-[68px] items-end">

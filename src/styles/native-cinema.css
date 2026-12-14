@@ -425,3 +425,12 @@ html[data-color-scheme="light"]:is([data-os="macos"], [data-os="windows"]) [data
     & .download-search { flex-basis: 185px; }
   }
 }
+
+.vayra-hero-fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 54%, rgb(0 0 0 / 0.55) 78%, transparent 100%);
+}
+.vayra-peek-track-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}

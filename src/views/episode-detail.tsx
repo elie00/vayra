@@ -262,19 +262,21 @@ export function EpisodeDetailView({
           data-tauri-drag-region
           className="harbor-bleed-stremio relative h-[78vh] min-h-[640px] overflow-hidden"
         >
-          {background && (
-            <img
-              src={background}
-              alt=""
-              decoding="async"
-              fetchPriority="high"
-              className={`absolute inset-0 h-full w-full object-cover ${
-                blurred ? "scale-[1.04] blur-[26px]" : ""
-              } transition-[filter,transform] duration-300`}
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/55 via-45% to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-canvas/85 via-canvas/35 to-transparent" />
+          <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 overflow-hidden">
+            {background && (
+              <img
+                src={background}
+                alt=""
+                decoding="async"
+                fetchPriority="high"
+                className={`absolute inset-0 h-full w-full object-cover ${
+                  blurred ? "scale-[1.04] blur-[26px]" : ""
+                } transition-[filter,transform] duration-300`}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/68 via-[#0c141b]/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#0c141b]/78 via-[#0c141b]/34 to-transparent" />
+          </div>
 
           {blurred && (
             <button

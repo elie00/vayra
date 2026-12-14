@@ -321,11 +321,17 @@ function CategoryPills({
     el.scrollBy({ left: dir * Math.max(220, el.clientWidth * 0.6), behavior: "smooth" });
   };
 
+  const trackMask =
+    scrollState.canLeft || scrollState.canRight
+      ? `linear-gradient(to right, ${scrollState.canLeft ? "transparent 0%, #000 36px" : "#000 0%"}, ${scrollState.canRight ? "#000 calc(100% - 36px), transparent 100%" : "#000 100%"})`
+      : undefined;
+
   return (
     <div className="px-12 pt-8">
       <div className="group/pills relative">
         <div
           ref={trackRef}
+          style={trackMask ? { WebkitMaskImage: trackMask, maskImage: trackMask } : undefined}
           className="flex gap-2 overflow-x-auto scroll-smooth pb-1 [scroll-padding:0_24px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {CATEGORIES.map((c) => {
@@ -346,8 +352,6 @@ function CategoryPills({
             );
           })}
         </div>
-        <EdgeFade side="left" visible={scrollState.canLeft} />
-        <EdgeFade side="right" visible={scrollState.canRight} />
         <ScrollArrow side="left" visible={scrollState.canLeft} onClick={() => page(-1)} />
         <ScrollArrow side="right" visible={scrollState.canRight} onClick={() => page(1)} />
       </div>
@@ -378,19 +382,6 @@ function ScrollArrow({
     >
       {side === "left" ? <ChevronLeft size={16} strokeWidth={2.4} /> : <ChevronRight size={16} strokeWidth={2.4} />}
     </button>
-  );
-}
-
-function EdgeFade({ side, visible }: { side: "left" | "right"; visible: boolean }) {
-  return (
-    <div
-      aria-hidden
-      className={`pointer-events-none absolute inset-y-0 z-10 w-12 transition-opacity duration-200 ${
-        side === "left"
-          ? "left-0 bg-gradient-to-r from-canvas to-transparent"
-          : "right-0 bg-gradient-to-l from-canvas to-transparent"
-      } ${visible ? "opacity-100" : "opacity-0"}`}
-    />
   );
 }
 

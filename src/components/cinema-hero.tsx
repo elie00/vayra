@@ -135,7 +135,7 @@ export function CinemaHero({
   return (
     <section
       ref={ref}
-      className="harbor-bleed-stremio relative h-[74vh] min-h-[580px] max-h-[820px] overflow-hidden bg-canvas"
+      className="harbor-bleed-stremio relative h-[74vh] min-h-[580px] max-h-[820px] overflow-hidden"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -314,37 +314,38 @@ function CinemaSlide({
       aria-hidden={!active}
       className="relative h-full w-full"
     >
-      {bg && (
-        <img
-          src={bg}
-          alt=""
-          decoding="async"
-          fetchPriority={active ? "high" : "low"}
-          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-          style={{ opacity: wantsPlayback && videoReady ? 0 : 1 }}
-        />
-      )}
-      {trailerInfo && (
-        <div
-          className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700"
-          style={{ opacity: wantsPlayback && videoReady ? 1 : 0 }}
-        >
-          <video
-            ref={videoRef}
-            src={trailerSrc(trailerInfo)}
-            muted
-            loop
-            playsInline
-            preload="none"
-            onCanPlay={() => setVideoReady(true)}
-            className="absolute left-1/2 top-1/2 h-[135%] w-[135%] -translate-x-1/2 -translate-y-1/2 object-cover"
+      <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 overflow-hidden">
+        {bg && (
+          <img
+            src={bg}
+            alt=""
+            decoding="async"
+            fetchPriority={active ? "high" : "low"}
+            className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+            style={{ opacity: wantsPlayback && videoReady ? 0 : 1 }}
           />
-        </div>
-      )}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-canvas/55 to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/68 via-32% to-transparent" />
+        )}
+        {trailerInfo && (
+          <div
+            className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700"
+            style={{ opacity: wantsPlayback && videoReady ? 1 : 0 }}
+          >
+            <video
+              ref={videoRef}
+              src={trailerSrc(trailerInfo)}
+              muted
+              loop
+              playsInline
+              preload="none"
+              onCanPlay={() => setVideoReady(true)}
+              className="absolute left-1/2 top-1/2 h-[135%] w-[135%] -translate-x-1/2 -translate-y-1/2 object-cover"
+            />
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/65 via-[#0c141b]/22 to-transparent" />
+        <div className="absolute inset-y-0 start-0 w-3/5 bg-gradient-to-r from-[#0c141b]/75 via-[#0c141b]/32 to-transparent rtl:bg-gradient-to-l" />
+      </div>
       <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
-      <div className="absolute inset-y-0 start-0 w-3/5 bg-gradient-to-r from-canvas/94 via-canvas/54 to-transparent rtl:bg-gradient-to-l" />
 
       <div className="relative flex h-full items-end pb-24 ps-12 pe-12 lg:ps-16 lg:pe-16">
         <div className="flex max-w-[620px] flex-col gap-4.5">

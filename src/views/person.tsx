@@ -119,7 +119,7 @@ export function PersonView({ personId }: { personId: number }) {
 
       <div className="relative isolate">
         {backdrop && (
-          <div aria-hidden className="harbor-bleed-stremio pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] overflow-hidden">
+          <div aria-hidden className="harbor-bleed-stremio vayra-hero-fade-bottom pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] overflow-hidden">
             <div
               className="absolute inset-0 scale-110"
               style={{
@@ -130,7 +130,6 @@ export function PersonView({ personId }: { personId: number }) {
                 opacity: 0.45,
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-canvas/40 via-canvas/70 to-canvas" />
           </div>
         )}
 

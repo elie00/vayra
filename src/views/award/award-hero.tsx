@@ -23,7 +23,7 @@ export function AwardHero({ type, tint, films }: { type: AwardType; tint: string
     return Array.from({ length: SLOTS }, (_, i) => imgs[i % imgs.length]);
   }, [films]);
 
-  const baseGradient = `radial-gradient(ellipse at 16% 26%, ${tint}24 0%, transparent 56%), radial-gradient(ellipse at 84% 72%, ${tint}18 0%, transparent 60%), linear-gradient(180deg, var(--color-canvas) 0%, color-mix(in oklab, var(--color-elevated) 62%, var(--color-canvas)) 100%)`;
+  const baseGradient = `radial-gradient(ellipse at 16% 26%, ${tint}24 0%, transparent 56%), radial-gradient(ellipse at 84% 72%, ${tint}18 0%, transparent 60%)`;
 
   return (
     <header
@@ -32,24 +32,24 @@ export function AwardHero({ type, tint, films }: { type: AwardType; tint: string
       style={{ backgroundImage: baseGradient }}
     >
       {tiles.length > 0 && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 grid grid-cols-5 grid-rows-2 gap-2 p-2"
-          style={{
-            WebkitMaskImage: "linear-gradient(to right, transparent 8%, black 60%)",
-            maskImage: "linear-gradient(to right, transparent 8%, black 60%)",
-          }}
-        >
-          {tiles.map((src, i) => (
-            <div key={i} className="overflow-hidden rounded-xl ring-1 ring-inset ring-white/[0.06]">
-              <img src={src} alt="" draggable={false} className="h-full w-full object-cover opacity-[0.82]" />
-            </div>
-          ))}
+        <div aria-hidden className="vayra-hero-fade-bottom pointer-events-none absolute inset-0">
+          <div
+            className="grid h-full w-full grid-cols-5 grid-rows-2 gap-2 p-2"
+            style={{
+              WebkitMaskImage: "linear-gradient(to right, transparent 8%, black 60%)",
+              maskImage: "linear-gradient(to right, transparent 8%, black 60%)",
+            }}
+          >
+            {tiles.map((src, i) => (
+              <div key={i} className="overflow-hidden rounded-xl ring-1 ring-inset ring-white/[0.06]">
+                <img src={src} alt="" draggable={false} className="h-full w-full object-cover opacity-[0.82]" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-canvas via-canvas/75 to-canvas/15" />
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-canvas via-canvas/10 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c141b]/65 via-[#0c141b]/30 to-transparent" />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"

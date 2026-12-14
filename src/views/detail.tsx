@@ -1247,31 +1247,32 @@ export function DetailView({
           data-tauri-drag-region
           className="harbor-bleed-stremio relative h-[74vh] min-h-[580px] max-h-[820px] overflow-hidden"
         >
-          {carouselOn ? (
-            backdropPool.map((b, i) => (
-              <img
-                key={b}
-                src={b}
-                alt=""
-                decoding="async"
-                fetchPriority={i === 0 ? "high" : "low"}
-                loading={i < 3 ? "eager" : "lazy"}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${i === backdropIdx ? "opacity-100" : "opacity-0"}`}
-              />
-            ))
-          ) : backdrop ? (
-            <HeroBackdrop url={backdrop} />
-          ) : (
-            <div className="absolute inset-0 animate-pulse bg-white/[0.02]" />
-          )}
-          {settings.detailTrailerAutoplay && trailerCandidate && (
-            <Suspense fallback={null}>
-              <DetailHeroTrailer candidateId={trailerCandidate} paused={trailerOpen} />
-            </Suspense>
-          )}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-canvas/55 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/60 via-44% to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-canvas/88 via-canvas/38 to-transparent" />
+          <div className="vayra-hero-fade-bottom pointer-events-none absolute inset-0 overflow-hidden">
+            {carouselOn ? (
+              backdropPool.map((b, i) => (
+                <img
+                  key={b}
+                  src={b}
+                  alt=""
+                  decoding="async"
+                  fetchPriority={i === 0 ? "high" : "low"}
+                  loading={i < 3 ? "eager" : "lazy"}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${i === backdropIdx ? "opacity-100" : "opacity-0"}`}
+                />
+              ))
+            ) : backdrop ? (
+              <HeroBackdrop url={backdrop} />
+            ) : (
+              <div className="absolute inset-0 animate-pulse bg-white/[0.02]" />
+            )}
+            {settings.detailTrailerAutoplay && trailerCandidate && (
+              <Suspense fallback={null}>
+                <DetailHeroTrailer candidateId={trailerCandidate} paused={trailerOpen} />
+              </Suspense>
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0c141b]/68 via-[#0c141b]/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#0c141b]/78 via-[#0c141b]/34 to-transparent" />
+          </div>
 
           <div className="absolute inset-x-0 bottom-0 px-8 pb-12 sm:px-12">
             <div className={awardsInDescription ? "max-w-3xl" : undefined}>

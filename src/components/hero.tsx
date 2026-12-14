@@ -177,41 +177,53 @@ export const Hero = memo(function Hero({
   return (
     <section
       onClick={() => openMeta({ ...meta, logo: logo ?? meta.logo })}
-      className={`group relative cursor-pointer overflow-hidden bg-canvas ${full ? "h-[clamp(560px,82vh,920px)] rounded-none" : "h-[560px] rounded-[28px]"}`}
+      className={`group relative cursor-pointer overflow-hidden ${full ? "h-[clamp(560px,82vh,920px)] rounded-none" : "h-[560px] rounded-[28px] bg-canvas"}`}
       style={{ isolation: "isolate" }}
     >
-      {bg && loadBackdrop && (
-        <img
-          src={bg}
-          alt=""
-          decoding="async"
-          fetchPriority={active ? "high" : "low"}
-          className={`absolute object-cover transition-opacity duration-500 ${full ? "inset-0 h-full w-full rounded-none" : "inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-[26px]"}`}
-          style={{ opacity: wantsPlayback && videoReady ? 0 : 0.9 }}
-        />
-      )}
-      {trailerInfo && (
-        <div
-          className={`pointer-events-none absolute overflow-hidden transition-opacity duration-500 ${full ? "inset-0 rounded-none" : "inset-[2px] rounded-[26px]"}`}
-          style={{ opacity: wantsPlayback && videoReady ? 1 : 0 }}
-        >
-          <video
-            ref={videoRef}
-            src={trailerSrc(trailerInfo)}
-            muted
-            loop
-            playsInline
-            preload="none"
-            onCanPlay={() => setVideoReady(true)}
-            className="absolute left-1/2 top-1/2 h-[135%] w-[135%] -translate-x-1/2 -translate-y-1/2 object-cover"
+      <div className={full ? "vayra-hero-fade-bottom pointer-events-none absolute inset-0 overflow-hidden" : "pointer-events-none absolute inset-0 overflow-hidden"}>
+        {bg && loadBackdrop && (
+          <img
+            src={bg}
+            alt=""
+            decoding="async"
+            fetchPriority={active ? "high" : "low"}
+            className={`absolute object-cover transition-opacity duration-500 ${full ? "inset-0 h-full w-full rounded-none" : "inset-[2px] h-[calc(100%-4px)] w-[calc(100%-4px)] rounded-[26px]"}`}
+            style={{ opacity: wantsPlayback && videoReady ? 0 : 0.9 }}
           />
-        </div>
-      )}
-      <div
-        className="absolute inset-0 bg-gradient-to-r from-canvas via-canvas/85 via-50% to-transparent rtl:bg-gradient-to-l"
-        style={{ opacity: settings.heroShadow / 100 }}
-      />
-      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-canvas via-canvas/70 via-50% to-transparent" />
+        )}
+        {trailerInfo && (
+          <div
+            className={`pointer-events-none absolute overflow-hidden transition-opacity duration-500 ${full ? "inset-0 rounded-none" : "inset-[2px] rounded-[26px]"}`}
+            style={{ opacity: wantsPlayback && videoReady ? 1 : 0 }}
+          >
+            <video
+              ref={videoRef}
+              src={trailerSrc(trailerInfo)}
+              muted
+              loop
+              playsInline
+              preload="none"
+              onCanPlay={() => setVideoReady(true)}
+              className="absolute left-1/2 top-1/2 h-[135%] w-[135%] -translate-x-1/2 -translate-y-1/2 object-cover"
+            />
+          </div>
+        )}
+        <div
+          className={`absolute inset-0 rtl:bg-gradient-to-l ${
+            full
+              ? "bg-gradient-to-r from-[#0c141b]/80 via-[#0c141b]/42 to-transparent"
+              : "bg-gradient-to-r from-canvas via-canvas/85 via-50% to-transparent"
+          }`}
+          style={{ opacity: settings.heroShadow / 100 }}
+        />
+        <div
+          className={`absolute inset-x-0 bottom-0 h-2/5 ${
+            full
+              ? "bg-gradient-to-t from-[#0c141b]/65 via-[#0c141b]/24 to-transparent"
+              : "bg-gradient-to-t from-canvas via-canvas/70 via-50% to-transparent"
+          }`}
+        />
+      </div>
       <MetaAwardsCorner meta={meta} imdbId={resolvedImdb} />
 
       <div className={`relative flex h-full flex-col justify-center p-14 ${full ? "pt-28 lg:pt-32" : ""}`}>
