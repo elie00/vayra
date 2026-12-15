@@ -166,15 +166,6 @@ export function langCode(name: string): string {
   return map[name] ?? name.slice(0, 2).toUpperCase();
 }
 
-export function parseRuntimeMinutes(runtime: string | number | undefined): number | undefined {
-  if (runtime == null) return undefined;
-  if (typeof runtime === "number") return runtime > 0 ? runtime : undefined;
-  const m = /(\d+)/.exec(runtime);
-  if (!m) return undefined;
-  const n = Number(m[1]);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-}
-
 export function streamLeadLabel(stream: ScoredStream, tier: Tier): string {
   if (isRoughSource(stream)) {
     if (stream.source === "CAM") return t("Cam Recording");

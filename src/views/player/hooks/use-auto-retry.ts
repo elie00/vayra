@@ -12,7 +12,7 @@ import type { Meta } from "@/lib/cinemeta";
 import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { BLACK_SCREEN_GRACE_MS, MAX_AUTORETRY_ATTEMPTS, ROOM_STALL_MS, SLOW_LOAD_MS, STUCK_AUTORETRY_MS } from "../player-utils";
 import { GENUINE_FAILURE_WINDOW_MS, type EngineStats } from "@/lib/torrent/engine-stats";
-import { parseRuntimeMinutes } from "@/views/play-picker/picker-utils";
+import { parseRuntimeMinutes } from "@/lib/streams/episode-pipeline-input";
 import {
   hasMeaningfulLoadProgress,
   shouldSuppressTorrentFailover,
