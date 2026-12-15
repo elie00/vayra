@@ -1,21 +1,33 @@
+import { lruGet, lruSet } from "@/lib/cache";
 import { safeFetch } from "@/lib/safe-fetch";
 
 const ENDPOINT = "https://api.ani.zip/mappings";
 const GAP_MS = 90;
-const cache = new Map<string, AniZipMapping | null>();
+const CACHE_MAX = 80;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const cache = new Map<string, { value: AniZipMapping; at: number }>();
 const inflight = new Map<string, Promise<AniZipMapping | null>>();
 
-let queue: Promise<unknown> = Promise.resolve();
-function throttled(url: string, signal: AbortSignal): Promise<Response> {
-  const run = queue.then(() => safeFetch(url, { signal }));
-  const settled = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  queue = Promise.race([settled, new Promise((r) => setTimeout(r, 5000))]).then(
-    () => new Promise((r) => setTimeout(r, GAP_MS)),
-  );
-  return run;
+// Space request starts, not responses. A slow show must not consume the
+// timeout of the next one before its request has even started.
+const MAX_CONCURRENT = 3;
+let active = 0;
+const waiting: Array<() => void> = [];
+let nextStart = 0;
+
+async function waitForSlot(): Promise<void> {
+  if (active >= MAX_CONCURRENT) await new Promise<void>((resolve) => waiting.push(resolve));
+  else active++;
+  const now = Date.now();
+  const delay = Math.max(0, nextStart - now);
+  nextStart = now + delay + GAP_MS;
+  if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+}
+
+function releaseSlot(): void {
+  const next = waiting.shift();
+  if (next) next();
+  else active--;
 }
 
 export type AniZipEpisode = {
@@ -77,26 +89,26 @@ export async function aniZipByTmdbTv(tmdbId: number): Promise<AniZipMapping | nu
 const TIMEOUT_MS = 4000;
 
 async function get(query: string): Promise<AniZipMapping | null> {
-  if (cache.has(query)) return cache.get(query) ?? null;
+  const hit = lruGet(cache, query);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
   const existing = inflight.get(query);
   if (existing) return existing;
   const p = (async () => {
+    await waitForSlot();
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
     try {
-      const res = await throttled(`${ENDPOINT}?${query}`, ac.signal);
-      if (!res.ok) {
-        cache.set(query, null);
-        return null;
-      }
+      const res = await safeFetch(`${ENDPOINT}?${query}`, { signal: ac.signal });
+      if (!res.ok) return null;
       const json = (await res.json()) as AniZipMapping;
-      cache.set(query, json);
+      if (!json || typeof json !== "object" || ac.signal.aborted) return null;
+      lruSet(cache, query, { value: json, at: Date.now() }, CACHE_MAX);
       return json;
     } catch {
-      cache.set(query, null);
       return null;
     } finally {
       clearTimeout(timer);
+      releaseSlot();
       inflight.delete(query);
     }
   })();
