@@ -1,3 +1,4 @@
+import { lruGet, lruSet } from "@/lib/cache";
 import { registerCache } from "@/lib/memory-profiler";
 import type { CacheMap, DebridResult, DebridStore } from "./types";
 
@@ -22,7 +23,7 @@ function keyOf(hashes: string[]): string {
 
 export function withCacheCheckCache(store: DebridStore): DebridStore {
   const cache = new Map<string, Entry>();
-  const inflight = new Map<string, Promise<DebridResult<CacheMap>>>();
+  const inflight = new Map<string, { signal: AbortSignal; promise: Promise<DebridResult<CacheMap>> }>();
 
   async function cacheCheck(
     hashes: string[],
@@ -31,27 +32,27 @@ export function withCacheCheckCache(store: DebridStore): DebridStore {
     if (hashes.length === 0) return { ok: true, data: {} };
     const key = keyOf(hashes);
 
-    const hit = cache.get(key);
+    const hit = lruGet(cache, key);
     if (hit && Date.now() - hit.at < TTL_MS) return { ok: true, data: hit.data };
 
     const existing = inflight.get(key);
-    if (existing) return existing;
+    if (existing && !existing.signal.aborted) return existing.promise;
 
     const p = store
       .cacheCheck(hashes, signal)
       .then((r) => {
         // Only cache successful lookups; failures should be retried next time.
-        if (r.ok) {
-          cache.set(key, { at: Date.now(), data: r.data });
+        if (r.ok && !signal.aborted) {
+          lruSet(cache, key, { at: Date.now(), data: r.data }, 64);
           liveCaches = cache.size;
         }
         return r;
       })
       .finally(() => {
-        inflight.delete(key);
+        if (inflight.get(key)?.promise === p) inflight.delete(key);
         liveInflight = inflight.size;
       });
-    inflight.set(key, p);
+    inflight.set(key, { signal, promise: p });
     liveInflight = inflight.size;
     return p;
   }
