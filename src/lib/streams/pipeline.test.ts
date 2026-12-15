@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { runPipeline } from "./pipeline";
 import { parseStream } from "./parser";
 import { computeCorpusStats, rankAndPick, scoreStream } from "./scoring";
 import type { ScoreOptions } from "./scoring";
@@ -71,5 +72,34 @@ describe("stream pipeline contract", () => {
       "no-playable-source",
       "suspicious-extension:.exe",
     ]);
+  });
+});
+
+describe("native scorer compatibility", () => {
+  it.each([
+    ["DDP5.1", false], ["AAC5.1", false], ["DDP2.1", false], ["DTS7.1", false],
+    ["DTS.7.1", true], ["AC3.2.0", true], ["AAC", true],
+  ] as const)("preserves the source list without sending incompatible %s metadata to Rust", async (tag, native) => {
+    const tauri = await import("@tauri-apps/api/core");
+    const invoke = vi.spyOn(tauri, "invoke").mockRejectedValue(new Error("no native service in this test"));
+    vi.stubGlobal("window", { __TAURI_INTERNALS__: {} });
+    const streams = [
+      stream("Fixture.2024.2160p.WEB-DL.AAC.x264-GRP", 10 * GIB, "a".repeat(40)),
+      stream("Fixture.2024.720p.WEB-DL." + tag + ".x264-GRP", 2 * GIB, "b".repeat(40)),
+    ];
+    try {
+      const result = await runPipeline({
+        query: { type: "movie", title: "Fixture", imdbId: "tt1234567", year: 2024 },
+        request: { type: "movie", ids: ["tt1234567"] },
+        score: { activeDebrids: [], mediaKind: "movie" },
+        presetStreams: streams, addons: [], debrids: [],
+      }, new AbortController().signal);
+      expect(invoke).toHaveBeenCalledTimes(native ? 1 : 0);
+      expect(result.picker.all.map((s) => s.url)).toEqual(streams.map((s) => s.url));
+      expect(result.picker.primary?.url).toBe(streams[0].url);
+    } finally {
+      invoke.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

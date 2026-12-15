@@ -1,3 +1,4 @@
+import { withRequestTimeout } from "@/lib/request-outcome";
 import { parse } from "parse-torrent-title";
 import type { DebridSlug, DebridStore, LibraryEntry } from "@/lib/debrid/types";
 import type { Stream } from "./types";
@@ -29,28 +30,24 @@ export async function fetchLibrarySnapshot(
   // Collect per-debrid as each returns; bound each lookup with a timeout so a
   // slow debrid can't stall the batch. Also capture library hashes in the same
   // pass so the pipeline never has to call listLibrary() a second time.
+  const normalizedTitle = normalize(query.title);
   const perClient = await Promise.all(
     clients.map(async (c) => {
       const slug = c.slug;
-      let timer: ReturnType<typeof setTimeout>;
-      const guard = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), LIBRARY_TIMEOUT_MS);
-      });
-      let r: Awaited<ReturnType<DebridStore["listLibrary"]>> | null;
+      if (signal.aborted) return [];
+      let r: Awaited<ReturnType<DebridStore["listLibrary"]>>;
       try {
-        r = await Promise.race([c.listLibrary(signal), guard]);
+        r = await withRequestTimeout(c.listLibrary(signal), LIBRARY_TIMEOUT_MS, signal);
       } catch {
-        r = null;
-      } finally {
-        clearTimeout(timer!);
+        return [];
       }
-      if (!r || !r.ok) return [];
+      if (!r.ok || signal.aborted) return [];
       const hashes = new Set<string>();
       const streams: Stream[] = [];
       for (const entry of r.data) {
         if (!entry.hash) continue;
         hashes.add(entry.hash.toLowerCase());
-        const matched = matchEntry(entry, query);
+        const matched = matchEntry(entry, query, normalizedTitle);
         if (!matched) continue;
         streams.push(buildLibraryStream(slug, entry, matched));
       }
@@ -69,20 +66,21 @@ export async function fetchLibraryStreams(
   return (await fetchLibrarySnapshot(clients, query, signal)).streams;
 }
 
-function matchEntry(entry: LibraryEntry, query: LibraryQuery): MatchInfo | null {
+function matchEntry(entry: LibraryEntry, query: LibraryQuery, normalizedTitle: string): MatchInfo | null {
   if (entry.files && entry.files.length > 0) {
     for (let idx = 0; idx < entry.files.length; idx++) {
       const f = entry.files[idx];
-      const m = checkText(f.name, query, idx);
+      const m = checkText(f.name, query, normalizedTitle, idx);
       if (m) return m;
     }
   }
-  return checkText(entry.name, query, undefined);
+  return checkText(entry.name, query, normalizedTitle, undefined);
 }
 
 function checkText(
   text: string,
   query: LibraryQuery,
+  normalizedTitle: string,
   fileIdx: number | undefined,
 ): MatchInfo | null {
   const ptt = parse(text);
@@ -99,7 +97,7 @@ function checkText(
   if (query.type === "series" && (query.season != null || query.episode != null)) {
     if (ptt.season == null && ptt.episode == null) return null;
   }
-  const a = normalize(query.title);
+  const a = normalizedTitle;
   const b = normalize(ptt.title ?? text);
   if (a.length < 2 || b.length < 2) return null;
   if (!b.includes(a) && !a.includes(b)) return null;

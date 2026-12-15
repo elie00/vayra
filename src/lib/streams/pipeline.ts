@@ -1,6 +1,7 @@
 import type { Addon } from "@/lib/addons";
 import { dlog } from "@/lib/debug";
-import type { DebridResult, DebridStore } from "@/lib/debrid/types";
+import { withRequestTimeout } from "@/lib/request-outcome";
+import type { DebridStore } from "@/lib/debrid/types";
 import { fetchAddonStreams, type AddonFetchProgress, type StreamRequest } from "./addons";
 import { enhanceAnimeStreams } from "./anitomy";
 import { fetchLibrarySnapshot, type LibraryQuery, type LibrarySnapshot } from "./library";
@@ -33,17 +34,6 @@ const RESCUABLE_REASON_RX = /^(fresh-cinema-fake|new-release-stub)/;
 // Per-debrid cap for cache/library lookups so one slow/hung debrid can't stall
 // the whole batch. Resolves to a rejected sentinel so marking is simply skipped.
 const DEBRID_LOOKUP_TIMEOUT_MS = 8000;
-
-function withDebridTimeout<T>(call: Promise<DebridResult<T>>): Promise<DebridResult<T>> {
-  let timer: ReturnType<typeof setTimeout>;
-  const guard = new Promise<DebridResult<T>>((resolve) => {
-    timer = setTimeout(
-      () => resolve({ ok: false, code: "timeout", status: 0 }),
-      DEBRID_LOOKUP_TIMEOUT_MS,
-    );
-  });
-  return Promise.race([call.catch((): DebridResult<T> => ({ ok: false, code: "network", status: 0 })), guard]).finally(() => clearTimeout(timer));
-}
 
 function rescueCorroboratedLeaks(rejected: Rejection[], trust: TrustOptions): Set<ParsedStream> {
   const rd = trust.releaseDate ? new Date(trust.releaseDate) : null;
@@ -104,6 +94,8 @@ export type PipelineInput = {
 };
 
 export type PipelineResult = {
+  /** False until all addon responses have been ranked and checked. */
+  complete?: boolean;
   picker: RankedPicker;
   rejected: Rejection[];
   raw: { addon: Stream[]; library: Stream[] };
@@ -116,130 +108,144 @@ export async function runPipeline(
   signal: AbortSignal,
   onProgress?: (partial: PipelineResult, progress?: PipelineProgress) => void,
 ): Promise<PipelineResult> {
+  const ensureActive = () => {
+    if (signal.aborted) throw new DOMException("Search cancelled", "AbortError");
+  };
+  ensureActive();
   let library: Stream[] = [];
-  let librarySnapshot: LibrarySnapshot = { streams: [], hashesBySlug: new Map() };
-  let lastPartialAt = 0;
-  let lastPartialCount = 0;
-  let latestProgress: PipelineProgress | undefined;
-
-  // Overlap WASM compilation with network I/O on non-Tauri targets.
-  warmStreamCore();
-
-  // Start debrid library lookups in parallel with addon stream queries instead
-  // of blocking every addon behind debrid API latency.
-  const libraryPromise: Promise<LibrarySnapshot> = fetchLibrarySnapshot(
-    input.debrids,
-    input.query,
-    signal,
-  )
-    .then((snap) => {
-      librarySnapshot = snap;
-      library = snap.streams;
-      if (snap.streams.length > 0 && lastPartialCount === 0 && onProgress && !signal.aborted) {
-        lastPartialAt = performance.now();
-        try {
-          onProgress(buildPartial([]), latestProgress);
-        } catch {
-          /* swallow */
+  let libraryHashes: LibrarySnapshot["hashesBySlug"] = new Map();
+  const hits = new Map<DebridStore, Set<string>>();
+  const markAvailable = (parsed: ParsedStream[]) => {
+    if (!input.debrids.length) return;
+    for (const stream of parsed) {
+      const hash = stream.infoHash?.toLowerCase();
+      if (!hash) continue;
+      for (const store of input.debrids) {
+        if (libraryHashes.get(store.slug)?.has(hash)) {
+          stream.inLibrary[store.slug] = true;
+          stream.cached[store.slug] = true;
+        } else if (hits.get(store)?.has(hash)) {
+          stream.cached[store.slug] = true;
         }
       }
-      return snap;
-    })
-    .catch(() => librarySnapshot);
+    }
+  };
+  let latestProgress: PipelineProgress | undefined;
+  let latestStreams: Stream[] = [];
+  let lastPartialAt = -Infinity;
+  let lastPartialCount = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancelPartial = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    signal.removeEventListener("abort", cancelPartial);
+  };
 
+  // Reuse filename parsing during this search only. Never share mutable ranking
+  // flags with the displayed list or between library and addon entries.
+  const parsedBySource = new WeakMap<Stream, ParsedStream>();
+  const parse = (s: Stream): ParsedStream => {
+    let parsed = parsedBySource.get(s);
+    if (!parsed) {
+      parsed = parseStream(s);
+      parsedBySource.set(s, parsed);
+    }
+    return { ...parsed, cached: { ...parsed.cached }, inLibrary: {}, sources: s.sources };
+  };
+
+  warmStreamCore();
   const buildPartial = (addonStreams: Stream[]): PipelineResult => {
-    const merged = mergeAndDedupe(library, addonStreams);
-    const parsed = merged.map(parseStream);
+    const parsed = mergeAndParse(library, addonStreams, parse);
+    if (input.isAnime) enhanceAnimeStreams(parsed);
+    markAvailable(parsed);
     const { keep, rejected } = applyTrust(parsed, input.trust ?? {});
     const corpus = computeCorpusStats(keep, input.score);
     const scored = keep.map((s) => scoreStream(s, input.score, corpus));
     const picker = rankAndPick(scored, input.score.activeDebrids, PREFER_AAC, input.score.respectAddonOrder === true);
     const fin = finalizeWithRescue(picker, rejected, input.trust ?? {}, input.score);
-    return { picker: fin.picker, rejected: fin.rejected, raw: { addon: addonStreams, library } };
+    return { complete: false, picker: fin.picker, rejected: fin.rejected, raw: { addon: addonStreams, library } };
   };
 
-  const emitPartial = (addonStreams: Stream[], progress?: PipelineProgress) => {
-    if (progress) latestProgress = progress;
+  const flushPartial = () => {
+    cancelPartial();
     if (!onProgress || signal.aborted) return;
-    const now = performance.now();
-    const delta = addonStreams.length - lastPartialCount;
-    const throttled = now - lastPartialAt < 250 || (lastPartialCount > 0 && delta < 5);
-    if (throttled && !progress) return;
-    if (throttled) return;
-    lastPartialAt = now;
-    lastPartialCount = addonStreams.length;
+    lastPartialAt = performance.now();
+    lastPartialCount = latestStreams.length + library.length;
     try {
-      onProgress(buildPartial(addonStreams), latestProgress);
+      onProgress(buildPartial(latestStreams), latestProgress);
     } catch {
-      /* swallow */
+      // A preview failure must not discard the final native ranking.
     }
   };
 
-  // Full finalize (parse → trust → debrid cache-check → core rank). Run once when
-  // the fast phase settles (resolves the returned promise, flipping pipelineDone),
-  // then again in the background if slow addons contribute more streams.
+  const emitPartial = (streams: Stream[], progress?: PipelineProgress) => {
+    latestStreams = streams;
+    if (progress) latestProgress = progress;
+    if (!onProgress || signal.aborted || timer !== undefined) return;
+    if (streams.length + library.length <= lastPartialCount) return;
+    const remaining = 250 - (performance.now() - lastPartialAt);
+    if (remaining <= 0) flushPartial();
+    else {
+      timer = setTimeout(flushPartial, remaining);
+      signal.addEventListener("abort", cancelPartial, { once: true });
+    }
+  };
+
+  const libraryPromise = fetchLibrarySnapshot(
+    input.debrids, input.query, signal,
+  ).then((snapshot) => {
+    library = snapshot.streams;
+    libraryHashes = snapshot.hashesBySlug;
+    if (library.length) emitPartial(latestStreams);
+  }).catch(() => {
+    // Unavailable libraries do not block independently playable streams.
+  });
+
+  // Availability depends only on hashes. Start it while the library is still
+  // loading, then check only new hashes from the library or slower addons.
+  const checked = new Set<string>();
+  const checks: Promise<void>[] = [];
+  const checkNewHashes = (streams: Stream[]) => {
+    if (!input.debrids.length || signal.aborted) return;
+    const hashes: string[] = [];
+    for (const stream of streams) {
+      const hash = stream.infoHash?.toLowerCase();
+      if (!hash || checked.has(hash)) continue;
+      checked.add(hash);
+      hashes.push(hash);
+    }
+    if (!hashes.length) return;
+    for (const store of input.debrids) {
+      checks.push((async () => {
+        try {
+          const result = await withRequestTimeout(
+            store.cacheCheck(hashes, signal), DEBRID_LOOKUP_TIMEOUT_MS, signal,
+          );
+          if (!result.ok || signal.aborted) return;
+          const cached = hits.get(store) ?? new Set<string>();
+          for (const hash of hashes) if (result.data[hash]) cached.add(hash);
+          hits.set(store, cached);
+        } catch {
+          // A failed availability check leaves the existing cache markers intact.
+        }
+      })());
+    }
+  };
+
   const finalize = async (addonStreams: Stream[]): Promise<PipelineResult> => {
-    const snap = await libraryPromise;
-    librarySnapshot = snap;
-    library = snap.streams;
-    const merged = mergeAndDedupe(library, addonStreams);
-    const parsed = merged.map(parseStream);
-
-    if (input.isAnime) {
-      await enhanceAnimeStreams(parsed);
-    }
-
-    const hashes = [
-      ...new Set(
-        parsed
-          .map((p) => p.infoHash)
-          .filter((h): h is string => Boolean(h))
-          .map((h) => h.toLowerCase()),
-      ),
-    ];
-    if (hashes.length > 0 && input.debrids.length > 0 && !signal.aborted) {
-      dlog(`[pipeline] ${parsed.length} parsed streams · ${hashes.length} unique hashes · debrids: ${input.debrids.map((d) => d.name).join(", ")}`);
-      // Cross-check library hashes already fetched in parallel (zero extra HTTP calls),
-      // and run per-debrid cacheCheck concurrently.
-      for (const d of input.debrids) {
-        const libHashes = librarySnapshot.hashesBySlug.get(d.slug);
-        if (!libHashes || libHashes.size === 0) continue;
-        let hits = 0;
-        for (const p of parsed) {
-          if (!p.infoHash) continue;
-          if (libHashes.has(p.infoHash.toLowerCase())) {
-            if (!p.cached[d.slug]) hits++;
-            p.cached[d.slug] = true;
-            p.inLibrary[d.slug] = true;
-          }
-        }
-        if (hits > 0) {
-          dlog(`[pipeline] listLibrary cross-check on ${d.name}: ${hits} streams flagged cached`);
-        }
-      }
-      await Promise.all(
-        input.debrids.map((d) => {
-          const slug = d.slug;
-          return withDebridTimeout(d.cacheCheck(hashes, signal)).then((r) => {
-            if (!r.ok) return;
-            let hits = 0;
-            for (const p of parsed) {
-              if (!p.infoHash) continue;
-              if (r.data[p.infoHash.toLowerCase()]) {
-                p.cached[slug] = true;
-                hits++;
-              }
-            }
-            dlog(`[pipeline] cacheCheck on ${d.name}: ${hits} streams flagged cached`);
-          });
-        }),
-      );
-
-      const totalCached = parsed.filter((p) => Object.values(p.cached).some(Boolean)).length;
-      dlog(`[pipeline] final: ${totalCached}/${parsed.length} streams marked cached`);
-    }
+    ensureActive();
+    checkNewHashes(library.length ? [...addonStreams, ...library] : addonStreams);
+    await libraryPromise;
+    ensureActive();
+    checkNewHashes(library);
+    const parsed = mergeAndParse(library, addonStreams, parse);
+    if (input.isAnime) enhanceAnimeStreams(parsed);
+    await Promise.all(checks);
+    ensureActive();
+    markAvailable(parsed);
 
     const core = await runCorePipeline(parsed, input.trust ?? {}, input.score);
+    ensureActive();
     if (core) {
       if (core.rejected.length > 0) {
         const byReason = new Map<string, number>();
@@ -277,45 +283,43 @@ export async function runPipeline(
 
   // Presets bypass the fast/slow split entirely.
   if (presets.length > 0) {
-    return finalize(presets);
+    emitPartial(presets);
+    return finalize(presets).finally(cancelPartial);
   }
 
   // A slow addon can finish before the shared library lookup does.
   // Return the complete snapshot in that case, otherwise update via progress.
   return new Promise<PipelineResult>((resolve, reject) => {
-    let fast: Promise<PipelineResult> | undefined;
+    let fastStarted = false;
+    let earlyResult: PipelineResult | undefined;
     let collected: Stream[] | undefined;
-    let delivered = false;
-    const publish = async (streams: Stream[]) => {
-      const result = await finalize(streams);
-      if (!signal.aborted) onProgress?.(result, latestProgress);
+    const publish = async (streams: Stream[], early: PipelineResult) => {
+      const result = streams.length > early.raw.addon.length ? await finalize(streams) : early;
+      ensureActive();
+      cancelPartial();
+      onProgress?.({ ...result, complete: true }, latestProgress);
       resolve(result);
     };
-    fetchAddonStreams(
-      input.addons,
-      input.request,
-      signal,
-      (streams, progress) => emitPartial(streams, progress),
-      (fastStreams) => {
-        if (!fastStreams.length) return;
-        fast = finalize(fastStreams);
-        fast.then((result) => {
-          if (collected && collected.length > fastStreams.length) {
-            return publish(collected);
-          }
-          delivered = true;
-          resolve(result);
-        }).catch(reject);
-      },
-    ).then(async (all) => {
+    fetchAddonStreams(input.addons, input.request, signal, emitPartial, (fastStreams) => {
+      if (!fastStreams.length) return;
+      fastStarted = true;
+      finalize(fastStreams).then((early) => {
+        ensureActive();
+        earlyResult = early;
+        if (collected) return publish(collected, early);
+        // Keep waiting if all fast sources failed the trust filter.
+        if (!early.picker.all.length) return;
+        lastPartialCount = Math.max(lastPartialCount, early.raw.addon.length + library.length);
+        cancelPartial();
+        resolve({ ...early, complete: false });
+      }).catch(reject);
+    }).then(async (all) => {
       collected = all;
-      if (!fast) {
-        resolve(await finalize(all));
-      } else if (delivered && onProgress && !signal.aborted && all.length > (await fast).raw.addon.length) {
-        await publish(all);
-      }
+      if (!fastStarted) resolve(await finalize(all));
+      else if (earlyResult) await publish(all, earlyResult);
+      else checkNewHashes(all);
     }).catch(reject);
-  });
+  }).finally(cancelPartial);
 }
 
 async function runCorePipeline(
@@ -323,6 +327,10 @@ async function runCorePipeline(
   trustOpts: TrustOptions,
   scoreOpts: ScoreOptions,
 ): Promise<{ picker: RankedPicker; rejected: Rejection[] } | null> {
+  // Compact audio tags (e.g. DDP5.1) can produce a fractional channel layout.
+  // Rust and WASM require u16 counts. Use the existing TS path directly for
+  // these batches: rounding or converting the layout would change auto-play.
+  if (parsed.some(({ audio }) => !Number.isInteger(audio.channels))) return null;
   const isTauri = typeof window !== "undefined" && ("__TAURI__" in window || "__TAURI_INTERNALS__" in window);
   try {
     if (isTauri) {
@@ -342,21 +350,21 @@ async function runCorePipeline(
   }
 }
 
-function mergeAndDedupe(library: Stream[], addons: Stream[]): Stream[] {
-  const seen = new Map<string, Stream>();
+function mergeAndParse(library: Stream[], addons: Stream[], parse: (s: Stream) => ParsedStream): ParsedStream[] {
+  const seen = new Map<string, ParsedStream>();
   const addContributor = (target: Stream, id: string, name: string) => {
     const list = target.contributors ?? [{ id: target.addonId, name: target.addonName }];
     if (!list.some((c) => c.id === id)) list.push({ id, name });
     target.contributors = list;
   };
   for (const s of library) {
-    seen.set(streamKey(s), { ...s, contributors: [{ id: s.addonId, name: s.addonName }] });
+    seen.set(streamKey(s), { ...parse(s), contributors: [{ id: s.addonId, name: s.addonName }] });
   }
   for (const s of addons) {
     const key = streamKey(s);
     const prior = seen.get(key);
     if (!prior) {
-      seen.set(key, { ...s, contributors: [{ id: s.addonId, name: s.addonName }] });
+      seen.set(key, { ...parse(s), contributors: [{ id: s.addonId, name: s.addonName }] });
       continue;
     }
     addContributor(prior, s.addonId, s.addonName);
@@ -364,7 +372,10 @@ function mergeAndDedupe(library: Stream[], addons: Stream[]): Stream[] {
       const merged = new Set([...(prior.sources ?? []), ...s.sources]);
       prior.sources = [...merged];
     }
-    if (!prior.url && s.url) prior.url = s.url;
+    if (!prior.url && s.url) {
+      // URLs can carry cache hints. Reparse when a duplicate supplies one.
+      seen.set(key, parseStream({ ...prior, url: s.url }));
+    }
   }
   return [...seen.values()];
 }

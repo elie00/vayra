@@ -152,6 +152,88 @@ describe("source completion order", () => {
     } finally { release(); clock.mockRestore(); }
   });
 
+  it("shows a first result at 20 ms and checks availability while the library is pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const hash = "a".repeat(40);
+      safeFetchMock.mockImplementation(async () => {
+        await wait(20);
+        return Response.json({ streams: [{ title: "Example.Movie.2020.1080p.mkv", infoHash: hash }] });
+      });
+      const store = debrid();
+      store.listLibrary = async () => { await wait(800); return { ok: true, data: [] }; };
+      store.cacheCheck = vi.fn(async () => {
+        await wait(600);
+        return { ok: true as const, data: { [hash]: true } };
+      });
+      const params = input(store);
+      params.addons = params.addons.slice(0, 1);
+      const preview = vi.fn();
+      const completed = vi.fn();
+      const pipeline = runPipeline(params, new AbortController().signal, preview);
+      void pipeline.then(completed);
+      await vi.advanceTimersByTimeAsync(20);
+      expect(preview.mock.calls[0][0].picker.all).toHaveLength(1);
+      expect(store.cacheCheck).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(779);
+      expect(completed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(completed).toHaveBeenCalledOnce();
+      expect((await pipeline).picker.all[0].cached.rd).toBe(true);
+      expect(preview.mock.calls[0][0].picker.all[0].cached.rd).not.toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([true, false])("marks the fast result incomplete until slow addons settle (new streams %s)", async (extra) => {
+    let release!: () => void;
+    const slow = new Promise<void>((done) => { release = done; });
+    const store = debrid();
+    safeFetchMock.mockImplementation(async (url: string) => {
+      const late = url.includes("comet");
+      if (late) await slow;
+      return Response.json({
+        streams: late && !extra ? [] : [{
+          title: "Example.Movie.2020.1080p.mkv", infoHash: (late ? "b" : "a").repeat(40),
+        }],
+      });
+    });
+    let finish!: (n: number) => void;
+    const count = new Promise<number>((resolve) => { finish = resolve; });
+    const fast = await runPipeline(input(store), new AbortController().signal, (result) => {
+      if (result.complete) finish(result.picker.all.length);
+    });
+    expect(fast.complete).toBe(false);
+    expect(fast.picker.all).toHaveLength(1);
+    release();
+    expect(await count).toBe(extra ? 2 : 1);
+    expect(vi.mocked(store.cacheCheck).mock.calls.map(([hashes]) => hashes)).toEqual(
+      extra ? [["a".repeat(40)], ["b".repeat(40)]] : [["a".repeat(40)]],
+    );
+  });
+
+  it("cancels the pending preview and library deadline on navigation", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = debrid();
+      store.listLibrary = () => new Promise(() => {});
+      safeFetchMock.mockImplementation(async (url: string) => {
+        const late = url.includes("comet");
+        if (late) await new Promise((resolve) => setTimeout(resolve, 50));
+        return Response.json({ streams: [{ title: "Example.Movie.2020.1080p.mkv", infoHash: (late ? "b" : "a").repeat(40) }] });
+      });
+      const preview = vi.fn();
+      const controller = new AbortController();
+      const result = runPipeline(input(store), controller.signal, preview);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(preview).toHaveBeenCalledOnce();
+      controller.abort();
+      await expect(result).rejects.toMatchObject({ name: "AbortError" });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(preview).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("does not wait for the timeout after an immediate cache rejection", async () => {
     vi.useFakeTimers();
     try {

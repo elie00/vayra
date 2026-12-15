@@ -12,7 +12,7 @@ type AnitomyFields = {
   isBatch?: boolean;
 };
 
-export async function enhanceAnimeStreams(streams: ParsedStream[]): Promise<void> {
+export function enhanceAnimeStreams(streams: ParsedStream[]): void {
   for (const s of streams) {
     const filename = primaryFilename(s);
     if (!filename) continue;
