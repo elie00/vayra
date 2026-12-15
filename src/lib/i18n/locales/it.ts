@@ -1,4 +1,4 @@
-import { ciraIt } from "./cira";
+import { ciraIt } from "./cira-it";
 import { lumaIt } from "./luma";
 import { privateBetaIt } from "./private-beta";
 

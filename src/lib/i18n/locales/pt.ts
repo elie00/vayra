@@ -1,4 +1,4 @@
-import { ciraPt } from "./cira";
+import { ciraPt } from "./cira-pt";
 import { lumaPt } from "./luma";
 import { privateBetaPt } from "./private-beta";
 

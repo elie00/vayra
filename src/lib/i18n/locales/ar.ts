@@ -16,7 +16,7 @@ import settings from "./ar/settings";
 import spotlights from "./ar/spotlights";
 import sync from "./ar/sync";
 import together from "./ar/together";
-import { ciraAr } from "./cira";
+import { ciraAr } from "./cira-ar";
 import { lumaAr } from "./luma";
 import { privateBetaAr } from "./private-beta";
 

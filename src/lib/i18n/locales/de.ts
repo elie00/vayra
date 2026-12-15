@@ -1,4 +1,4 @@
-import { ciraDe } from "./cira";
+import { ciraDe } from "./cira-de";
 import { lumaDe } from "./luma";
 import { privateBetaDe } from "./private-beta";
 

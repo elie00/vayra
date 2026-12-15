@@ -1,4 +1,4 @@
-import { ciraFr } from "./cira";
+import { ciraFr } from "./cira-fr";
 import { lumaFr } from "./luma";
 import { addonSafety } from "./fr/addon-safety";
 import addons from "./fr/addons";
