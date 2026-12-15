@@ -30,6 +30,14 @@ beforeEach(() => {
 });
 
 describe("picker-cache", () => {
+  it("only invalidates a reordered list if the user sorts by addon", () => {
+    const hash = (streamSort: string, addonTransportUrls: string[]) => buildPickerConfigHash({
+      streamSort, addonTransportUrls, debridSlugs: [], scraperKeys: [], filterMode: "balanced",
+    });
+    expect(hash("harbor", ["a", "b"])).toBe(hash("harbor", ["b", "a"]));
+    expect(hash("addon", ["a", "b"])).not.toBe(hash("addon", ["b", "a"]));
+  });
+
   it("invalidates config hash when playback or language preferences change", () => {
     const base = {
       addonTransportUrls: ["https://addon.example/manifest.json"],

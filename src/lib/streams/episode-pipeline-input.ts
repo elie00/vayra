@@ -1,6 +1,7 @@
 import type { Addon } from "@/lib/addons";
 import { isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
 import type { DebridStore } from "@/lib/debrid/types";
+import { buildPickerConfigHash } from "@/lib/picker-cache";
 import { readPlayback } from "@/lib/playback-history";
 import type { Settings } from "@/lib/settings";
 import type { PlayEpisode } from "@/lib/view";
@@ -9,7 +10,7 @@ import type { Stream } from "./types";
 import { readSwarmPeers } from "@/lib/torrent/swarm-health";
 import { readP2pBandwidthMbps } from "@/lib/torrent/p2p-throughput";
 
-function runtimeMinutes(runtime: string | number | undefined): number | undefined {
+export function parseRuntimeMinutes(runtime: string | number | undefined): number | undefined {
   if (runtime == null) return undefined;
   if (typeof runtime === "number") return runtime > 0 ? runtime : undefined;
   const m = /(\d+)/.exec(runtime);
@@ -42,6 +43,30 @@ function embeddedStreams(meta: Meta, episode: PlayEpisode | undefined): Stream[]
   );
 }
 
+export function episodePickerHash(params: {
+  streamIds: string[] | null;
+  addons: Addon[] | null;
+  debrids: DebridStore[];
+  settings: Settings;
+  strictMode: boolean;
+  filterDisabled: boolean;
+}): string {
+  const { streamIds, addons, debrids, settings, strictMode, filterDisabled } = params;
+  return buildPickerConfigHash({
+    streamIds,
+    addonTransportUrls: (addons ?? []).map((a) => a.transportUrl),
+    debridSlugs: debrids.map((d) => d.slug),
+    scraperKeys: [],
+    filterMode: filterDisabled ? "off" : strictMode ? "strict" : "balanced",
+    preferredLanguages: settings.preferredLanguages,
+    preferredAudioLangs: settings.preferredAudioLangs,
+    requirePreferredLanguage: settings.requirePreferredLanguage,
+    bandwidthMbps: settings.bandwidthMbps,
+    streamSort: settings.streamSort,
+    playerEngine: settings.playerEngine,
+  });
+}
+
 export function buildEpisodePipelineInput(params: {
   meta: Meta;
   episode: PlayEpisode | undefined;
@@ -63,7 +88,7 @@ export function buildEpisodePipelineInput(params: {
       : meta.type === "series"
         ? "series"
         : "movie";
-  const animeReq = streamIds.some((id) => id.startsWith("kitsu:") || id.startsWith("mal:"));
+  const animeReq = streamIds.some((id) => /^(kitsu|mal|anilist|anidb):/.test(id));
   const imdbEpAligned =
     !animeReq || episode?.imdbEpisode == null || episode.episode === episode.imdbEpisode;
   const effSeason = imdbEpAligned ? (episode?.imdbSeason ?? episode?.season) : episode?.season;
@@ -110,7 +135,7 @@ export function buildEpisodePipelineInput(params: {
       preferredLanguages: settings.preferredLanguages,
       releaseDate: meta.releaseDate ?? null,
       mediaKind: meta.type === "series" || episode ? "series" : "movie",
-      runtimeMinutes: runtimeMinutes(meta.runtime),
+      runtimeMinutes: parseRuntimeMinutes(meta.runtime),
       inTheaters: meta.inTheaters === true,
       bandwidthMbps: settings.bandwidthMbps > 0 ? settings.bandwidthMbps : undefined,
       preferSingleAudioTrack:

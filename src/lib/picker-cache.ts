@@ -133,6 +133,7 @@ export function pickerCacheMatches(meta: Meta, episode?: PlayEpisode): boolean {
 const TRUST_LOGIC_VERSION = "trust-2026-12-04-config-hash-v2";
 
 export function buildPickerConfigHash(parts: {
+  streamIds?: string[] | null;
   addonTransportUrls: string[];
   debridSlugs: string[];
   scraperKeys: string[];
@@ -153,7 +154,8 @@ export function buildPickerConfigHash(parts: {
     `bw:${parts.bandwidthMbps ?? 0}`,
     `sort:${parts.streamSort ?? ""}`,
     `engine:${parts.playerEngine ?? ""}`,
-    ...parts.addonTransportUrls.slice().sort(),
+    JSON.stringify(parts.streamIds ?? []),
+    ...(parts.streamSort === "addon" ? parts.addonTransportUrls : parts.addonTransportUrls.slice().sort()),
     ...parts.debridSlugs.slice().sort(),
     ...parts.scraperKeys.slice().sort(),
   ].join("|");
