@@ -1,4 +1,7 @@
 {
+  "bundle": {
+    "icon": ["icons/macos/32x32.png", "icons/icon.icns"]
+  },
   "app": {
     "windows": [
       {
