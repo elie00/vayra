@@ -1,18 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Addon } from "@/lib/addons";
-import { isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
+import type { Meta } from "@/lib/cinemeta";
 import { useDebridClients } from "@/lib/debrid/registry";
 import { t } from "@/lib/i18n";
-import { buildPickerConfigHash, clearOnePickerCache, getPickerCache, setPickerCache } from "@/lib/picker-cache";
+import { clearOnePickerCache, getPickerCache, setPickerCache } from "@/lib/picker-cache";
 import { useSettings } from "@/lib/settings";
-import { readPlayback } from "@/lib/playback-history";
+import { buildEpisodePipelineInput, episodePickerHash } from "@/lib/streams/episode-pipeline-input";
 import { runPipeline, type PipelineProgress, type PipelineResult } from "@/lib/streams/pipeline";
 import { clearAddonStreamCache } from "@/lib/streams/addons";
-import type { Stream } from "@/lib/streams/types";
 import type { PlayEpisode } from "@/lib/view";
-import { parseRuntimeMinutes, stampAddonOrder } from "./picker-utils";
-import { readSwarmPeers } from "@/lib/torrent/swarm-health";
-import { readP2pBandwidthMbps } from "@/lib/torrent/p2p-throughput";
+import { stampAddonOrder } from "./picker-utils";
 
 type Settings = ReturnType<typeof useSettings>["settings"];
 
@@ -21,6 +18,7 @@ export function usePipelineResult({
   episode,
   imdbId,
   streamIds,
+  idsSettled = true,
   addons,
   debrids,
   settings,
@@ -31,6 +29,7 @@ export function usePipelineResult({
   episode: PlayEpisode | undefined;
   imdbId: string | null;
   streamIds: string[] | null;
+  idsSettled?: boolean;
   addons: Addon[] | null;
   debrids: ReturnType<typeof useDebridClients>;
   settings: Settings;
@@ -38,153 +37,52 @@ export function usePipelineResult({
   filterDisabled: boolean;
 }) {
   const [result, setResult] = useState<PipelineResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [pipelineDone, setPipelineDone] = useState(false);
+  const [resultRunKey, setResultRunKey] = useState<string | null>(null);
+  const [doneRunKey, setDoneRunKey] = useState<string | null>(null);
   const [firstResultAt, setFirstResultAt] = useState<number | null>(null);
   const [autoSettleReady, setAutoSettleReady] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [addonProgress, setAddonProgress] = useState<PipelineProgress | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
-  const embedded = useMemo<Stream[]>(() => {
-    const vids = meta.videos ?? [];
-    if (vids.length === 0) return [];
-    const pick = episode?.videoId
-      ? vids.find((v) => v.id === episode.videoId)
-      : episode
-        ? vids.find(
-            (v) =>
-              (v.season ?? null) === episode.season &&
-              ((v.episode ?? v.number) ?? null) === episode.episode,
-          )
-        : vids.find((v) => v.id === meta.id) ?? (vids.length === 1 ? vids[0] : undefined);
-    const raw = pick?.streams ?? [];
-    return raw.map(
-      (s) =>
-        ({
-          ...s,
-          addonId: meta.addonOrigin?.id ?? "embedded",
-          addonName: meta.addonOrigin?.name ?? "Addon",
-          addonUrl: meta.addonOrigin?.base,
-        }) as unknown as Stream,
-    );
-  }, [meta.videos, meta.id, meta.addonOrigin?.id, meta.addonOrigin?.name, meta.addonOrigin?.base, episode]);
-
   const configHash = useMemo(
-    () =>
-      buildPickerConfigHash({
-        addonTransportUrls: (addons ?? []).map((a) => a.transportUrl),
-        debridSlugs: debrids.map((d) => d.slug),
-        scraperKeys: [],
-        filterMode: filterDisabled ? "off" : strictMode ? "strict" : "balanced",
-        preferredLanguages: settings.preferredLanguages,
-        preferredAudioLangs: settings.preferredAudioLangs,
-        requirePreferredLanguage: settings.requirePreferredLanguage,
-        bandwidthMbps: settings.bandwidthMbps,
-        streamSort: settings.streamSort,
-        playerEngine: settings.playerEngine,
-      }),
-    [
-      addons,
-      debrids,
-      filterDisabled,
-      strictMode,
-      settings.preferredLanguages,
-      settings.preferredAudioLangs,
-      settings.requirePreferredLanguage,
-      settings.bandwidthMbps,
-      settings.streamSort,
-      settings.playerEngine,
-    ],
+    () => episodePickerHash({ streamIds, addons, debrids, settings, strictMode, filterDisabled }),
+    [streamIds, addons, debrids, settings, strictMode, filterDisabled],
   );
 
+  const runKey = streamIds?.length && addons !== null
+    ? JSON.stringify([meta.id, episode?.season, episode?.episode, configHash, refreshNonce])
+    : null;
+  const noIds = idsSettled && !streamIds?.length && addons !== null;
+  const pipelineDone = noIds || (runKey !== null && doneRunKey === runKey);
+  const currentResult = runKey !== null && resultRunKey === runKey ? result : null;
+
   useEffect(() => {
-    if (!streamIds || addons === null) return;
-    const ac = new AbortController();
+    if (!streamIds || addons === null || runKey === null) return;
     const cached = getPickerCache(meta, episode, configHash);
-    if (cached) {
-      setResult({ ...cached.result, raw: { addon: [], library: [] } });
-      setLoading(false);
-      setPipelineDone(true);
-      setFirstResultAt(performance.now());
-      setAutoSettleReady(true);
-      setResolveError(null);
-      setAddonProgress(null);
-      return () => ac.abort();
-    }
-    setLoading(true);
-    setResult(null);
     setResolveError(null);
     setAddonProgress(null);
-    setPipelineDone(false);
+    if (cached?.complete) {
+      setResult({ ...cached.result, raw: { addon: [], library: [] } });
+      setResultRunKey(runKey);
+      setDoneRunKey(runKey);
+      setFirstResultAt(performance.now());
+      setAutoSettleReady(true);
+      return;
+    }
+
+    // Interrupted results can still help the player switch sources, but the
+    // picker must finish discovery before reusing them for automatic playback.
+    const ac = new AbortController();
+    setResult(null);
+    setResultRunKey(null);
+    setDoneRunKey(null);
     setFirstResultAt(null);
     setAutoSettleReady(false);
-    const addonNative = isAddonNativeMeta(meta);
-    const requestType = addonNative
-      ? meta.type
-      : episode
-        ? "series"
-        : meta.type === "series"
-          ? "series"
-          : "movie";
-    const animeReq = streamIds.some((id) => /^(kitsu|mal|anilist|anidb):/.test(id));
-    const effSeason = episode?.imdbSeason ?? episode?.season;
-    const effEpisode = episode?.imdbEpisode ?? episode?.episode;
-    const prevGroup =
-      episode && typeof effSeason === "number" && typeof effEpisode === "number" && effEpisode > 1
-        ? readPlayback(meta.id, effSeason, effEpisode - 1)?.releaseGroup ?? undefined
-        : undefined;
     runPipeline(
-      {
-        request: {
-          type: requestType,
-          ids: streamIds,
-        },
-        query: {
-          type: episode ? "series" : meta.type === "series" ? "series" : "movie",
-          imdbId: imdbId ?? "",
-          title: meta.name,
-          year: parseInt(meta.releaseInfo ?? "", 10) || undefined,
-          season: animeReq && episode?.imdbSeason == null ? undefined : effSeason,
-          episode: animeReq && episode?.imdbEpisode == null ? episode?.episode : effEpisode,
-        },
-        addons,
-        debrids,
-        isAnime: animeReq,
-        presetStreams: embedded.length > 0 ? embedded : undefined,
-        trust: {
-          kind: episode ? "series" : meta.type === "series" ? "series" : "movie",
-          expectedTitle: meta.name,
-          releaseDate: meta.releaseDate ?? null,
-          expectedYear: parseInt(meta.releaseInfo ?? "", 10) || null,
-          expectedSeason: effSeason ?? null,
-          expectedEpisode: effEpisode ?? null,
-          strict: strictMode,
-          disabled: filterDisabled || addonNative || embedded.length > 0,
-          preferredLanguages: settings.preferredLanguages,
-          preferredAudioLangs: settings.preferredAudioLangs,
-          requirePreferredLanguage: strictMode && settings.requirePreferredLanguage,
-          allowSeasonPacks: !strictMode,
-          allowSizeOutliers: !strictMode,
-          isAnime: animeReq,
-        },
-        score: {
-          activeDebrids: debrids.map((d) => d.slug),
-          preferredLanguages: settings.preferredLanguages,
-          releaseDate: meta.releaseDate ?? null,
-          mediaKind: meta.type === "series" || episode ? "series" : "movie",
-          runtimeMinutes: parseRuntimeMinutes(meta.runtime),
-          inTheaters: meta.inTheaters === true,
-          bandwidthMbps: settings.bandwidthMbps > 0 ? settings.bandwidthMbps : undefined,
-          preferSingleAudioTrack:
-            !("__TAURI_INTERNALS__" in window) || settings.playerEngine === "html5",
-          preferAddonId: meta.addonOrigin?.id,
-          preferredReleaseGroup: prevGroup,
-          respectAddonOrder: settings.streamSort === "addon",
-          swarmPeers: readSwarmPeers(),
-          p2pBandwidthMbps: readP2pBandwidthMbps(),
-        },
-      },
+      buildEpisodePipelineInput({
+        meta, episode, imdbId, streamIds, addons, debrids, settings, strictMode, filterDisabled,
+      }),
       ac.signal,
       (partial, progress) => {
         if (ac.signal.aborted) return;
@@ -192,49 +90,44 @@ export function usePipelineResult({
         if (partial.picker.all.length === 0) return;
         stampAddonOrder(partial.picker.all, partial.raw.addon);
         setResult(partial);
-        setLoading(false);
+        setResultRunKey(runKey);
         setFirstResultAt((prev) => prev ?? performance.now());
-        setPickerCache(meta, episode, partial, configHash, false);
+        setPickerCache(meta, episode, partial, configHash, partial.complete === true);
       },
     )
       .then((r) => {
         if (ac.signal.aborted) return;
         stampAddonOrder(r.picker.all, r.raw.addon);
         setResult(r);
-        setLoading(false);
-        setPipelineDone(true);
+        setResultRunKey(runKey);
+        setDoneRunKey(runKey);
         setAutoSettleReady(true);
-        setPickerCache(meta, episode, r, configHash);
+        setPickerCache(meta, episode, r, configHash, r.complete !== false);
       })
       .catch((e) => {
         if (ac.signal.aborted) return;
         setResolveError(e instanceof Error ? e.message : t("Couldn't load streams. Check your addons and connection."));
-        setLoading(false);
-        setPipelineDone(true);
+        setDoneRunKey(runKey);
         setAutoSettleReady(true);
       });
     return () => ac.abort();
-  }, [streamIds, imdbId, addons, debrids, meta.id, meta.name, meta.type, meta.releaseInfo, episode?.season, episode?.episode, embedded, settings.preferredLanguages, settings.requirePreferredLanguage, strictMode, filterDisabled, refreshNonce, meta, episode, configHash, settings.preferredAudioLangs, settings.bandwidthMbps, settings.playerEngine, settings.streamSort]);
+  }, [runKey, streamIds, imdbId, addons, debrids, meta, episode, settings, strictMode, filterDisabled, configHash]);
 
   const refresh = useCallback(() => {
     clearOnePickerCache(meta, episode);
-    clearAddonStreamCache();
+    if (streamIds) clearAddonStreamCache(streamIds);
     setRefreshNonce((n) => n + 1);
-  }, [meta, episode]);
+  }, [meta, episode, streamIds]);
 
   return {
-    result,
-    loading,
+    result: currentResult,
+    loading: !pipelineDone && !currentResult,
     pipelineDone,
-    firstResultAt,
-    autoSettleReady,
+    firstResultAt: currentResult ? firstResultAt : null,
+    autoSettleReady: !!currentResult && autoSettleReady,
     resolveError,
     addonProgress,
     refresh,
-    setResult,
-    setLoading,
-    setPipelineDone,
-    setFirstResultAt,
     setAutoSettleReady,
     setResolveError,
   };

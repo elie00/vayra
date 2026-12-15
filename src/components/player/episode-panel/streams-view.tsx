@@ -42,6 +42,7 @@ export function StreamsView({
     episode,
     imdbId,
     streamIds,
+    idsSettled: resolvedImdb.settled,
     addons,
     debrids,
     settings,

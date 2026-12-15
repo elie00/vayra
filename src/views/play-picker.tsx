@@ -139,7 +139,8 @@ export function PlayPicker({
       window.removeEventListener("offline", onOffline);
     };
   }, []);
-  const resolvedImdb = useImdbId(meta, settings.tmdbKey);
+  const [idRetry, setIdRetry] = useState(0);
+  const resolvedImdb = useImdbId(meta, settings.tmdbKey, idRetry);
   useEffect(() => {
     prefetchSegments(meta, episode);
   }, [meta, episode]);
@@ -191,7 +192,7 @@ export function PlayPicker({
     autoSettleReady,
     resolveError,
     addonProgress,
-    refresh,
+    refresh: refreshPipeline,
     setAutoSettleReady,
     setResolveError,
   } = usePipelineResult({
@@ -199,12 +200,17 @@ export function PlayPicker({
     episode,
     imdbId,
     streamIds,
+    idsSettled: resolvedImdb.settled,
     addons,
     debrids,
     settings,
     strictMode,
     filterDisabled,
   });
+  const refresh = useCallback(() => {
+    if (!streamIds?.length) setIdRetry((n) => n + 1);
+    refreshPipeline();
+  }, [streamIds, refreshPipeline]);
   const baseLangs = useMemo(() => settings.preferredLanguages ?? [], [settings.preferredLanguages]);
   const isAnimeRequest = useMemo(
     () => (streamIds ?? []).some((id) => id.startsWith("kitsu:") || id.startsWith("mal:")),
@@ -593,13 +599,12 @@ export function PlayPicker({
   // The 30s cutoff stops the blocking spinner, but must NOT freeze out late addons:
   // while discovery is still ongoing, keep accepting/appending late results instead of
   // declaring a terminal state. Late streams re-derive into filteredPicker and rank in.
-  const addonsSettled = pipelineDone || (maxWaitElapsed && !stillDiscovering);
+  const noUsableStreamIds =
+    resolvedImdb.settled && (!streamIds || streamIds.length === 0) && addons !== null;
+  const addonsSettled =
+    (resolvedImdb.settled && (pipelineDone || noUsableStreamIds)) ||
+    (maxWaitElapsed && !stillDiscovering);
 
-  const noStreamIds = addonsSettled && (!streamIds || streamIds.length === 0);
-  const noDebrids = addonsSettled && !!streamIds && streamIds.length > 0 && debrids.length === 0;
-  const noResults =
-    addonsSettled && !!streamIds && streamIds.length > 0 && allCount === 0 && debrids.length > 0;
-  const terminalEmpty = noStreamIds || noDebrids || noResults;
   const [stubBanner, setStubBanner] = useState<string | null>(null);
   useEffect(() => {
     const ev = consumeRecentStubEvent(8000);
@@ -611,20 +616,28 @@ export function PlayPicker({
     return () => window.clearTimeout(timer);
   }, [streamIds]);
   useEffect(() => {
-    if (
-      autoPlay &&
-      pipelineDone &&
-      autoCandidates.length === 0 &&
-      !autoExhausted &&
-      !autoCancelled
-    ) {
+    if (!autoPlay || !resolvedImdb.settled || autoExhausted || autoCancelled) return;
+    if (noUsableStreamIds) {
+      setAutoCancelled(true);
+      return;
+    }
+    if (pipelineDone && autoCandidates.length === 0) {
       if (shouldRevealLiteSourceFallback(isWeb(), allCount, autoCandidates.length)) {
         setAutoCancelled(true);
       } else {
         setAutoExhausted(true);
       }
     }
-  }, [autoPlay, pipelineDone, autoCandidates.length, autoExhausted, autoCancelled, allCount]);
+  }, [
+    autoPlay,
+    resolvedImdb.settled,
+    noUsableStreamIds,
+    pipelineDone,
+    autoCandidates.length,
+    autoExhausted,
+    autoCancelled,
+    allCount,
+  ]);
 
   const engineWarming = isEngineWarmingError(resolveError);
   useEffect(() => {
@@ -650,9 +663,9 @@ export function PlayPicker({
   const showAutoTransition =
     !resolveError &&
     !isDownload &&
-    ((autoActive && (streamIds === null || loading || autoCandidates.length > 0)) ||
+    ((autoActive &&
+      (!resolvedImdb.settled || streamIds === null || loading || !pipelineDone || autoCandidates.length > 0)) ||
       resolving != null);
-  void terminalEmpty;
 
   const pickerScrollKey = useMemo(() => {
     const attemptKey = typeof attempt === "number" ? `:a${attempt}` : "";
