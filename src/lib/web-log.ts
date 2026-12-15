@@ -4,6 +4,8 @@
  * the installed app. Forward them, one line each, bounded so a loop cannot flood it.
  */
 
+import { redactSensitive } from "./bug-report";
+
 const MAX_PER_MINUTE = 30;
 const MAX_LENGTH = 2000;
 
@@ -12,14 +14,21 @@ function formatOne(value: unknown): string {
   if (value instanceof Error) return `${value.name}: ${value.message}`;
   if (value === undefined || value === null || typeof value !== "object") return String(value);
   try {
-    return JSON.stringify(value);
+    return JSON.stringify(value, (key, entry) =>
+      /^(?:authorization|proxy-authorization|cookie|set-cookie|authKey|api[_-]?key|password|token|access[_-]?token|refresh[_-]?token|rdKey|tbKey|adKey|dlKey|pmKey)$/i.test(key)
+        ? "[redacted]" : entry,
+    );
   } catch {
     return String(value);
   }
 }
 
 export function formatLogArgs(args: unknown[]): string {
-  return args.map(formatOne).join(" ").replace(/\s*\n\s*/g, " ⏎ ").slice(0, MAX_LENGTH);
+  const message = args.map(formatOne).join(" ").replace(/\s*\n\s*/g, " ⏎ ");
+  return redactSensitive(message)
+    .replace(/\b(Bearer|Basic)\s+[^\s",]+/gi, "$1 [redacted]")
+    .replace(/\b(authKey|api[_-]?key|password|(?:access[_-]?|refresh[_-]?)?token)\s*[=:]\s*[^\s&,]+/gi, "$1=[redacted]")
+    .slice(0, MAX_LENGTH);
 }
 
 type Level = "warn" | "error";

@@ -36,3 +36,15 @@ it("forwards warnings and errors, still printing them, and bounds a flood", () =
   console.warn("after");
   expect(sent.slice(-2)).toEqual(["warn 72 console lines dropped in the last minute", "warn after"]);
 });
+
+it("strips private source details before forwarding a warning to native logs", () => {
+  const logged = formatLogArgs([
+    new Error("failed https://example.invalid/path?secret=fixture-url"),
+    { authKey: "fixture-auth", headers: { Authorization: "Bearer fixture-header", Cookie: "fixture-cookie" } },
+    "token=fixture-token",
+    "Authorization: Bearer fixture-string",
+    "magnet:?xt=urn:btih:fixture-magnet",
+  ]);
+  expect(logged).toContain("failed");
+  expect(logged).not.toContain("fixture");
+});
