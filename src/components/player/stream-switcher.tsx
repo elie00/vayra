@@ -1,11 +1,8 @@
 import { Filter, Languages, MousePointerClick, RefreshCw, X, Zap } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { resolveAddonLogo } from "@/components/addon-logo";
 import { HostSourceBanner } from "@/components/host-source-banner";
 import { Tooltip } from "./transport/tooltip";
-import { fetchInstalledAddons } from "@/lib/addon-store";
-import { userAddons, type Addon } from "@/lib/addons";
-import { useAuth } from "@/lib/auth";
 import { useDebridClients } from "@/lib/debrid/registry";
 import { peekPickerCache, subscribePickerCache } from "@/lib/picker-cache";
 import { useSettings } from "@/lib/settings";
@@ -67,12 +64,11 @@ export function StreamSwitcher({
 }) {
   const t = useT();
   const kid = useActiveKid();
-  const { authKey } = useAuth();
   const { settings } = useSettings();
   const debrids = useDebridClients();
   const baseLangs = useMemo(() => settings.preferredLanguages ?? [], [settings.preferredLanguages]);
   const isAnimeRequest =
-    typeof meta.id === "string" && (meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:"));
+    /^(kitsu|mal|anilist|anidb):/.test(meta.id) || !!episode?.kitsuStreamId;
   const preferredLangs = useMemo(() => {
     const codes = settings.preferredAudioLangs ?? [];
     const animeAdd = isAnimeRequest ? ["Japanese"] : [];
@@ -88,39 +84,22 @@ export function StreamSwitcher({
     }
     return out;
   }, [baseLangs, settings.preferredAudioLangs, isAnimeRequest]);
-  const [cache, setCache] = useState(() => peekPickerCache(meta, episode));
-  const [addonLogos, setAddonLogos] = useState<Map<string, string | null>>(new Map());
+  const cache = useSyncExternalStore(subscribePickerCache, () =>
+    open ? peekPickerCache(meta, episode) : null,
+  );
   const [filterToPreferred, setFilterToPreferred] = useState(
     settings.requirePreferredLanguage === true && preferredLangs.length > 0,
   );
 
-  useEffect(
-    () => subscribePickerCache(() => setCache(peekPickerCache(meta, episode))),
-    [meta, episode],
-  );
-
-  const { refreshing, refresh } = useSwitcherRefresh({ meta, episode, imdbId: imdbId ?? null, active: open });
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      const installed = await fetchInstalledAddons().catch(() => [] as Addon[]);
-      const stremio = authKey ? await userAddons(authKey).catch(() => [] as Addon[]) : [];
-      if (cancelled) return;
-      const m = new Map<string, string | null>();
-      const merged = [...installed, ...stremio];
-      for (const a of merged) {
-        const id = a.manifest?.id;
-        if (!id) continue;
-        m.set(id, resolveAddonLogo(a.manifest.logo, a.transportUrl));
-      }
-      setAddonLogos(m);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, authKey]);
+  const { addons, refreshing, refresh } = useSwitcherRefresh({ meta, episode, imdbId: imdbId ?? null, active: open });
+  const addonLogos = useMemo(() => {
+    const logos = new Map<string, string | null>();
+    for (const addon of addons ?? []) {
+      const { id, logo } = addon.manifest;
+      if (id) logos.set(id, resolveAddonLogo(logo, addon.transportUrl));
+    }
+    return logos;
+  }, [addons]);
 
   useEffect(() => {
     if (!open) return;
