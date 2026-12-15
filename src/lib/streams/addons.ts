@@ -1,5 +1,6 @@
+import { lruGet, lruSet } from "@/lib/cache";
 import { safeFetch as fetch } from "@/lib/safe-fetch";
-import type { Addon } from "@/lib/addons";
+import { addonAccepts, type Addon } from "@/lib/addons";
 import { dlog, dwarn } from "@/lib/debug";
 import { isAddonRanked, isStatusOnlyAddon } from "./addon-detect";
 import { hasUncachedMarker } from "./cached";
@@ -47,6 +48,7 @@ export async function fetchAddonStreams(
   onPartial?: (current: Stream[], progress: AddonFetchProgress) => void,
   onFastDone?: (current: Stream[]) => void,
 ): Promise<Stream[]> {
+  if (signal.aborted) return [];
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     if (onPartial) onPartial([], { responded: 0, total: 0 });
     return [];
@@ -77,8 +79,8 @@ export async function fetchAddonStreams(
       });
     }
   }
-  if (skipped.length > 0) console.info(`[addons] skipped: ${skipped.join(", ")}`);
-  console.info(`[addons] querying ${namedTasks.length}: ${namedTasks.map((t) => t.name).join(", ")}`);
+  if (skipped.length > 0) dlog(`[addons] skipped: ${skipped.join(", ")}`);
+  dlog(`[addons] querying ${namedTasks.length}: ${namedTasks.map((t) => t.name).join(", ")}`);
 
   const accumulated: Stream[] = [];
   let responded = 0;
@@ -86,7 +88,7 @@ export async function fetchAddonStreams(
   const wrapped = namedTasks.map(({ name, slow, p }) => {
     const settled = p
       .then((streams) => {
-        console.info(`[addons] ${name}: ${streams.length} streams`);
+        dlog(`[addons] ${name}: ${streams.length} streams`);
         accumulated.push(...streams);
       })
       .catch((e) => {
@@ -115,7 +117,7 @@ export async function fetchAddonStreams(
 }
 
 export function addonSupportsStream(addon: Addon, req: StreamRequest): boolean {
-  return pickId(addon, req.type, req.ids) != null;
+  return req.ids.some((id) => addonAccepts(addon, "stream", req.type, id));
 }
 
 const PREFIX_PRIORITY = ["kitsu", "mal", "anidb", "anilist", "tt", "tmdb"];
@@ -127,14 +129,6 @@ function idPriority(id: string): number {
   return 999;
 }
 
-function pickId(addon: Addon, type: string, ids: string[]): string | null {
-  const sorted = [...ids].sort((a, b) => idPriority(a) - idPriority(b));
-  for (const id of sorted) {
-    if (addonAcceptsId(addon, type, id)) return id;
-  }
-  return null;
-}
-
 const ANIME_SCHEMES = ["kitsu", "mal", "anidb", "anilist"];
 
 function idScheme(id: string): string {
@@ -143,7 +137,7 @@ function idScheme(id: string): string {
 
 function pickIds(addon: Addon, type: string, ids: string[]): string[] {
   const sorted = [...ids].sort((a, b) => idPriority(a) - idPriority(b));
-  const accepted = sorted.filter((id) => addonAcceptsId(addon, type, id));
+  const accepted = sorted.filter((id) => addonAccepts(addon, "stream", type, id));
   if (accepted.length === 0) return [];
   const animeId = accepted.find((id) => ANIME_SCHEMES.some((s) => id.startsWith(s)));
   const ttId = accepted.find((id) => id.startsWith("tt"));
@@ -151,37 +145,15 @@ function pickIds(addon: Addon, type: string, ids: string[]): string[] {
   return [accepted[0]];
 }
 
-function addonAcceptsId(addon: Addon, type: string, id: string): boolean {
-  const m = addon.manifest;
-  const resources = m.resources ?? [];
-  const streamResources = resources.filter(
-    (r): r is { name: string; types?: string[]; idPrefixes?: string[] } =>
-      typeof r === "object" && r.name === "stream",
-  );
-  if (streamResources.length > 0) {
-    return streamResources.some((r) => {
-      const typeOk = Array.isArray(r.types) && r.types.includes(type);
-      const idOk =
-        !r.idPrefixes ||
-        r.idPrefixes.length === 0 ||
-        r.idPrefixes.some((p) => id.startsWith(p));
-      return typeOk && idOk;
-    });
-  }
-  if (!resources.some((r) => r === "stream")) return false;
-  if (!m.types || !m.types.includes(type)) return false;
-  if (m.idPrefixes && m.idPrefixes.length > 0 && !m.idPrefixes.some((p) => id.startsWith(p))) {
-    return false;
-  }
-  return true;
-}
-
 const STREAM_CACHE_TTL_MS = 90_000;
 const STREAM_CACHE_MAX = 160;
 const streamResponseCache = new Map<string, { streams: Stream[]; at: number }>();
 
-export function clearAddonStreamCache(): void {
-  streamResponseCache.clear();
+export function clearAddonStreamCache(ids?: string[]): void {
+  if (!ids) return streamResponseCache.clear();
+  for (const url of streamResponseCache.keys()) {
+    if (ids.some((id) => url.endsWith(`/${id}.json`))) streamResponseCache.delete(url);
+  }
 }
 
 async function fetchOne(
@@ -192,9 +164,9 @@ async function fetchOne(
 ): Promise<Stream[]> {
   const base = addon.transportUrl.replace(/\/manifest\.json$/, "");
   const url = `${base}/stream/${type}/${id}.json`;
-  const cached = streamResponseCache.get(url);
+  const cached = lruGet(streamResponseCache, url);
   if (cached && Date.now() - cached.at < STREAM_CACHE_TTL_MS) {
-    return cached.streams.map((s) => ({ ...s }));
+    return cached.streams;
   }
   const limit = timeoutFor(addon);
   const ac = new AbortController();
@@ -241,13 +213,8 @@ async function fetchOne(
       }
       return mapped;
     });
-    if (out.length > 0) {
-      if (streamResponseCache.size >= STREAM_CACHE_MAX) {
-        const oldest = streamResponseCache.keys().next().value;
-        if (oldest) streamResponseCache.delete(oldest);
-      }
-      streamResponseCache.set(url, { streams: out, at: Date.now() });
-    }
+    if (ac.signal.aborted) return [];
+    if (out.length) lruSet(streamResponseCache, url, { streams: out, at: Date.now() }, STREAM_CACHE_MAX);
     return out;
   } catch (e) {
     if (timedOut) {
