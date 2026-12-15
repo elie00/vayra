@@ -10,7 +10,7 @@ import { validatedDownloadSource } from "@/lib/download/offline-playback";
 import { hasNativeDesktopUx } from "@/lib/platform";
 import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { torrentEnginePrefetch } from "@/lib/torrent/local-engine";
-import { parseRuntimeMinutes } from "@/views/play-picker/picker-utils";
+import { parseRuntimeMinutes } from "@/lib/streams/episode-pipeline-input";
 
 const RESUME_PROMPT_MIN_SEC = 30;
 const RESTART_THRESHOLD = 0.8;
@@ -52,7 +52,6 @@ export function useBridgeLoad(params: {
   const resumePlaybackRef = useRef(settings.resumePlayback);
   resumePlaybackRef.current = settings.resumePlayback;
 
-  const lastLoadedUrlRef = useRef<string | null>(null);
   const firstLoadRef = useRef(true);
   const [pendingResumeSec, setPendingResumeSec] = useState<number | null>(null);
   const [pendingSeekSec, setPendingSeekSec] = useState<number | null>(null);
@@ -63,11 +62,10 @@ export function useBridgeLoad(params: {
     const bridge = bridgeRef.current;
     if (!bridge) return;
     const playUrl = transcodedUrl ?? src.url;
-    const loadKey = `${playUrl}|s${season ?? ""}e${episode ?? ""}`;
-    if (lastLoadedUrlRef.current === loadKey) return;
-    lastLoadedUrlRef.current = loadKey;
+    ackRef.current = null;
+    setPendingResumeSec(null);
+    setPendingSeekSec(null);
     const isFirstLoad = firstLoadRef.current;
-    firstLoadRef.current = false;
     const isAutoRetry = (src.attempt ?? 0) > 0;
     const isLive =
       !!src.meta.id?.startsWith("iptv:") ||
@@ -85,7 +83,9 @@ export function useBridgeLoad(params: {
       const minutes = runtimeMin ?? parseRuntimeMinutes(src.meta.runtime) ?? 0;
       // Kick off tail-index prefetch immediately before any cloud resume lookup
       // so MKV cues / MP4 moov arrive in parallel with startup.
-      const localStartSec = readResumeMs(src.meta.id, season, episode) / 1000;
+      const shouldResume = !isLive && !src.startFromZero && !guestInRoom && resumePlaybackRef.current;
+      const localMs = shouldResume ? readResumeMs(src.meta.id, season, episode) : 0;
+      const localStartSec = localMs / 1000;
       if (engineFile?.infoHash && engineFile.fileIdx != null && !guestInRoom) {
         void torrentEnginePrefetch(
           engineFile.infoHash,
@@ -99,7 +99,7 @@ export function useBridgeLoad(params: {
         src,
         cloudWriteId(src.meta.id, src.imdbId ?? null, src.imdbIdVerified === true),
       );
-      const resolved = isLive || src.startFromZero
+      const resolved = !shouldResume
         ? { ms: 0, fromRemote: false, finished: false }
         : await resolveStartMs(
             src.meta.id,
@@ -109,7 +109,14 @@ export function useBridgeLoad(params: {
             src.imdbId ?? null,
             src.imdbIdVerified === true,
             openingVid,
+            localMs,
           );
+      // A newer episode or a replacement bridge may already be playing.
+      if (cancelled || bridgeRef.current !== bridge) return;
+      if (resolved.fromRemote && resolved.ms > localMs) {
+        saveResumeMs(src.meta.id, resolved.ms, season, episode);
+      }
+      firstLoadRef.current = false;
       const startMs = resolved.ms;
       const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0;
       const finishedNearEnd =
@@ -161,7 +168,7 @@ export function useBridgeLoad(params: {
         console.warn("[player] load failed", e);
         return;
       }
-      if (cancelled) return;
+      if (cancelled || bridgeRef.current !== bridge) return;
       if (!eligibleForPrompt && !guestInRoom && startSec > 5) {
         let durationHandled = false;
         unsubscribeFromDuration = bridge.subscribe((s) => {
@@ -196,12 +203,10 @@ export function useBridgeLoad(params: {
       cancelled = true;
       stopDurationCheck();
     };
+    // Only a new playback target should restart a load. Changing subtitle arrays
+    // or refreshing credentials mid-load must not cancel the active request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bridgeReady, bridgeKey, src.url, src.notWebReady, src.meta.id, src.subtitles, season, episode, transcodedUrl, authKey]);
-
-  useEffect(() => {
-    lastLoadedUrlRef.current = null;
-  }, [bridgeKey]);
+  }, [bridgeReady, bridgeKey, src.url, src.meta.id, season, episode, transcodedUrl]);
 
   const acknowledgeResume = (action: "resume" | "start-over") => {
     ackRef.current?.(action);
@@ -220,8 +225,8 @@ async function resolveStartMs(
   imdbId: string | null,
   imdbVerified: boolean,
   openingVid: string | null,
+  local: number,
 ): Promise<{ ms: number; fromRemote: boolean; finished: boolean }> {
-  const local = readResumeMs(metaId, season, episode);
   const isEpisode = typeof season === "number" && typeof episode === "number";
   if (!authKey) return { ms: local, fromRemote: false, finished: false };
   const matchesEpisode = (
@@ -240,23 +245,23 @@ async function resolveStartMs(
   if (metaId.startsWith("tt")) lookups.push(metaId);
   else if (imdbVerified && imdbId?.startsWith("tt")) lookups.push(imdbId, metaId);
   else lookups.push(metaId);
-  // Query all candidate cloud IDs concurrently with a tight startup budget so a
-  // slow cloud API never delays video launch by seconds.
-  const remotes = await new Promise<Array<Awaited<ReturnType<typeof libraryGetOne>>>>((resolve) => {
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve([]);
-    }, REMOTE_RESUME_TIMEOUT_MS);
-    void Promise.all(lookups.map((id) => libraryGetOne(authKey, id).catch(() => null))).then(
-      (list) => {
-        clearTimeout(timer);
-        if (settled) return;
-        settled = true;
-        resolve(list);
-      },
-    );
+  // Prefer the canonical ID, but retain an already available fallback if the
+  // primary lookup exceeds the shared startup deadline.
+  type Remote = Awaited<ReturnType<typeof libraryGetOne>>;
+  const remotes = await new Promise<Remote[]>((resolve) => {
+    const results: Remote[] = lookups.map(() => null);
+    let remaining = lookups.length;
+    const timer = setTimeout(() => resolve(results.slice()), REMOTE_RESUME_TIMEOUT_MS);
+    lookups.forEach((id, index) => {
+      void libraryGetOne(authKey, id).catch(() => null).then((item) => {
+        results[index] = item;
+        remaining -= 1;
+        if (remaining === 0 || (index === 0 && matchesEpisode(item) && (item?.state?.timeOffset ?? 0) > 0)) {
+          clearTimeout(timer);
+          resolve(results.slice());
+        }
+      });
+    });
   });
   for (const remote of remotes) {
     if (!remote || !matchesEpisode(remote)) continue;
@@ -268,7 +273,6 @@ async function resolveStartMs(
       isEpisode &&
       (flaggedWatched || (remoteDuration > 0 && remoteMs / remoteDuration >= RESTART_THRESHOLD));
     if (remoteMs >= local) {
-      if (remoteMs > local) saveResumeMs(metaId, remoteMs, season, episode);
       return { ms: remoteMs, fromRemote: true, finished };
     }
     return { ms: local, fromRemote: false, finished };

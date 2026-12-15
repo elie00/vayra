@@ -205,7 +205,7 @@ export function usePlayerMedia(params: {
     return () => setPlayerActions(null);
   }, [download.start, toggleFullscreen, src.url, doDownloadSubtitle, canDownloadSub]);
 
-  useResumeAutosave({ src, snap, season, episode, castActiveRef });
+  useResumeAutosave({ src, snap, season, episode, engine, castActiveRef });
   useStremioSync({ src, snap, authKey, resolvedImdbId, resolvedImdbVerified, resolutionSettled, castActiveRef });
   useAddonPlayerEvents({ src, snap, resolvedImdbId, resolvedImdbVerified, castActiveRef });
   usePowerInhibit(snap);

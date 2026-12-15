@@ -38,9 +38,10 @@ export function useResumeAutosave(params: {
   snap: PlayerSnapshot;
   season: number | undefined;
   episode: number | undefined;
+  engine?: "html5" | "mpv" | "exo";
   castActiveRef?: { current: boolean };
 }) {
-  const { src, snap, season, episode, castActiveRef } = params;
+  const { src, snap, season, episode, engine, castActiveRef } = params;
   const { settings } = useSettings();
   const lastSavedRef = useRef(0);
   const taughtRef = useRef<Set<string>>(new Set());
@@ -49,27 +50,36 @@ export function useResumeAutosave(params: {
   const malAutoSyncRef = useRef(settings.malAutoSync);
   malAutoSyncRef.current = settings.malAutoSync;
   const latestRef = useRef({ src, snap, season, episode });
-  latestRef.current = { src, snap, season, episode };
+  // Passive cleanup for the old episode runs before the next snapshot is
+  // committed. Updating this ref during render mixes two playback sessions.
+  useEffect(() => {
+    latestRef.current = { src, snap, season, episode };
+  }, [src, snap, season, episode]);
   const lastGoodPosRef = useRef(0);
 
   useEffect(() => {
     lastGoodPosRef.current = 0;
+    lastSavedRef.current = 0;
   }, [src.url, src.meta.id, season, episode]);
 
-  useEffect(
-    () =>
-      subscribePlaybackClock(() => {
-        const pos = getPlaybackPosition();
-        if (pos >= MIN_POSITION_SEC) lastGoodPosRef.current = pos;
-      }),
-    [],
-  );
+  useEffect(() => {
+    // mpv.load emits position zero synchronously. Until then the shared clock
+    // may still belong to the previous episode while cloud resume is pending.
+    let previous = getPlaybackPosition();
+    let awaitingLoad = engine === "mpv" && previous > 0 && !castActiveRef?.current;
+    return subscribePlaybackClock(() => {
+      const pos = getPlaybackPosition();
+      if (pos === previous) return;
+      previous = pos;
+      if (pos === 0 || castActiveRef?.current) awaitingLoad = false;
+      if (!awaitingLoad && pos >= MIN_POSITION_SEC) lastGoodPosRef.current = pos;
+    });
+  }, [src.url, src.meta.id, season, episode, engine, castActiveRef]);
 
-  const record = (s: PlayerSrc, sn: PlayerSnapshot, se?: number, ep?: number): void => {
+  const record = (s: PlayerSrc, sn: PlayerSnapshot, pos: number, se?: number, ep?: number): void => {
     const id = s.meta.id;
     if (!id || id.startsWith("iptv:")) return;
     if (sn.durationSec > 0 && sn.durationSec < STUB_MAX_SEC) return;
-    const pos = getPlaybackPosition() || lastGoodPosRef.current;
     if (pos < MIN_POSITION_SEC) return;
     const finished =
       (sn.durationSec > 0 && pos / sn.durationSec >= FINISHED_RATIO) || sn.status === "ended";
@@ -165,11 +175,11 @@ export function useResumeAutosave(params: {
   const persistNow = useCallback((force: boolean): void => {
     const { src: s, snap: sn, season: se, episode: ep } = latestRef.current;
     if (s.meta.id?.startsWith("iptv:")) return;
-    const pos = getPlaybackPosition() || lastGoodPosRef.current;
+    const pos = lastGoodPosRef.current;
     if (pos < MIN_POSITION_SEC) return;
     const ms = pos * 1000;
     if (!force && Math.abs(ms - lastSavedRef.current) < 1500) return;
-    record(s, sn, se, ep);
+    record(s, sn, pos, se, ep);
     if (force) lumaStore().flushProgress();
   }, []);
 
@@ -194,10 +204,9 @@ export function useResumeAutosave(params: {
   }, [persistNow, snap.status]);
 
   useEffect(() => {
-    const mySeason = season;
-    const myEpisode = episode;
     return () => {
-      record(latestRef.current.src, latestRef.current.snap, mySeason, myEpisode);
+      const previous = latestRef.current;
+      record(previous.src, previous.snap, lastGoodPosRef.current, previous.season, previous.episode);
       lumaStore().flushProgress();
     };
   }, [src.url, src.meta.id, season, episode]);
