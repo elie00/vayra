@@ -82,11 +82,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings]);
 
   setTmdbLanguage(settings.tmdbLanguage);
+  const lastSavedImageRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void loadBgImage().then((img) => {
-      if (cancelled || !img) return;
+      if (cancelled || !img || settingsRef.current.theme.backgroundImage) return;
+      lastSavedImageRef.current = img;
       setSettings((s) => (s.theme.backgroundImage ? s : { ...s, theme: { ...s.theme, backgroundImage: img } }));
     });
     return () => {
@@ -104,7 +106,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         const { profileId, linked } = sourceRef.current;
         await hydrateSecretVault(sourceKeyFor(profileId, linked), allSourceKeys(), STORAGE_KEY);
         if (cancelled) return;
-        setSettings(loadEffective(sourceRef.current.profileId, sourceRef.current.linked));
+        const next = loadEffective(sourceRef.current.profileId, sourceRef.current.linked);
+        // The background lives separately in IndexedDB and may load first.
+        setSettings((current) => current.theme.backgroundImage
+          ? { ...next, theme: { ...next.theme, backgroundImage: current.theme.backgroundImage } }
+          : next);
       } catch {
         // Keep the synchronous state when native hydration fails.
       } finally {
@@ -116,7 +122,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const lastSavedImageRef = useRef<string | null>(null);
   useEffect(() => {
     const img = settings.theme.backgroundImage;
     if (img === lastSavedImageRef.current) return;
@@ -403,6 +408,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
     persistEffective(settingsRef.current, cur.profileId, cur.linked);
     const next = loadEffective(profileId, linked);
+    lastSavedImageRef.current = next.theme.backgroundImage;
     setUiLanguage(next.uiLanguage);
     setTmdbLanguage(next.tmdbLanguage);
     tmdbLangRef.current = effectiveTmdbLanguage();

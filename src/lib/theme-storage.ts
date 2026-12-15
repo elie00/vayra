@@ -39,7 +39,7 @@ export async function loadBgImage(): Promise<string | null> {
     if (fromIDB) return fromIDB;
     const legacy = readLegacy();
     if (legacy) {
-      await saveBgImage(legacy);
+      if (!(await saveBgImage(legacy))) return legacy;
       try {
         localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
       } catch {
@@ -61,7 +61,7 @@ export async function saveBgImage(data: string | null): Promise<boolean> {
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
       const req = data == null ? store.delete(BG_KEY) : store.put(data, BG_KEY);
-      req.onsuccess = () => resolve(true);
+      tx.oncomplete = () => resolve(true);
       req.onerror = () => resolve(false);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
