@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   fetchInstalledAddons,
   fetchManifestAt,
@@ -17,7 +17,8 @@ import type { useSettings } from "@/lib/settings";
 import { mergeLiteStarterAddons } from "@/lib/lite/addon-pack";
 import { isWeb } from "@/lib/platform";
 
-type Settings = ReturnType<typeof useSettings>["settings"];
+type Settings = Pick<ReturnType<typeof useSettings>["settings"],
+  "rdKey" | "tbKey" | "adKey" | "pmKey" | "dlKey" | "preferredLanguages">;
 
 function hasAnyResources(a: Addon): boolean {
   return (a.manifest.resources ?? []).length > 0;
@@ -114,24 +115,23 @@ function tryBuildWarmAddons(
   return finalizeAddonList(stremioAddons, installed, settings);
 }
 
-export function useAddons(authKey: string | null, settings: Settings): {
+export function useAddons(authKey: string | null, settings: Settings, enabled = true): {
   addons: Addon[] | null;
   userHasStreamAddons: boolean;
 } {
-  const [state, setState] = useState<{ addons: Addon[] | null; userHasStreamAddons: boolean }>(() => {
-    const warm = tryBuildWarmAddons(authKey, settings);
-    return warm
-      ? { addons: warm.list, userHasStreamAddons: warm.userHasStreamAddons }
-      : { addons: null, userHasStreamAddons: false };
-  });
+  const { rdKey, tbKey, adKey, pmKey, dlKey, preferredLanguages } = settings;
+  const source = useMemo(() => {
+    const keys = { rdKey, tbKey, adKey, pmKey, dlKey, preferredLanguages };
+    return { keys, warm: enabled ? tryBuildWarmAddons(authKey, keys) : null };
+  }, [enabled, authKey, rdKey, tbKey, adKey, pmKey, dlKey, preferredLanguages]);
+  const [resolved, setResolved] = useState<{
+    source: typeof source;
+    built: ReturnType<typeof finalizeAddonList>;
+  } | null>(null);
 
   useEffect(() => {
+    if (!enabled || source.warm) return;
     let cancelled = false;
-    const warm = tryBuildWarmAddons(authKey, settings);
-    if (warm) {
-      setState({ addons: warm.list, userHasStreamAddons: warm.userHasStreamAddons });
-      return;
-    }
     void (async () => {
       const [stremioRaw, installedRaw] = await Promise.all([
         authKey ? userAddonsCached(authKey).catch(() => []) : Promise.resolve([] as Addon[]),
@@ -145,25 +145,16 @@ export function useAddons(authKey: string | null, settings: Settings): {
         ? await Promise.all([resolveManifests(stremioAddons), resolveManifests(installed)])
         : [stremioAddons, installed];
       if (cancelled) return;
-      const built = finalizeAddonList(resolvedStremio, resolvedInstalled, settings);
-      console.info(
-        `[picker] final addon list (${built.list.length}): ${built.list.map((a) => a.manifest.name).join(", ")}`,
-      );
-      setState({ addons: built.list, userHasStreamAddons: built.userHasStreamAddons });
+      const built = finalizeAddonList(resolvedStremio, resolvedInstalled, source.keys);
+      setResolved({ source, built });
     })();
     return () => {
       cancelled = true;
     };
-  }, [
-    authKey,
-    settings,
-    settings.rdKey,
-    settings.tbKey,
-    settings.adKey,
-    settings.pmKey,
-    settings.dlKey,
-    settings.preferredLanguages,
-  ]);
+  }, [authKey, source, enabled]);
 
-  return state;
+  // Keep the warm array stable: replacing it on mount cancels the just-started
+  // pipeline, causing every addon and library request to be sent twice.
+  const active = source.warm ?? (resolved?.source === source ? resolved.built : null);
+  return { addons: active?.list ?? null, userHasStreamAddons: active?.userHasStreamAddons ?? false };
 }
