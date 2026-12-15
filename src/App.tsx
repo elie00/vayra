@@ -191,21 +191,31 @@ function usePlaybackPathPreloader() {
     const win = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
     };
-    const schedule = (cb: () => void) =>
-      typeof win.requestIdleCallback === "function"
-        ? win.requestIdleCallback(cb, { timeout: 2500 })
-        : window.setTimeout(cb, 1200);
-    schedule(() => {
-      if (cancelled) return;
-      // Prime only the hot path from a home card to playback. Loading every
-      // route here made lazy views parse immediately after startup anyway.
-      void importDetail();
-      void importPlayPicker();
-      void importPlayer();
-      void import("@/lib/streams/pipeline").then((m) => m.warmStreamCore());
-    });
+    const loaders = [
+      importDetail,
+      importPlayPicker,
+      importPlayer,
+      () => import("@/lib/streams/pipeline").then((m) => m.warmStreamCore()),
+    ];
+    let timer: number;
+    const schedule = (delay: number) => {
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        const loadNext = () => {
+          const load = loaders.shift();
+          if (cancelled || !load) return;
+          void load().catch(() => undefined).finally(() => {
+            if (!cancelled && loaders.length) schedule(60);
+          });
+        };
+        if (win.requestIdleCallback) win.requestIdleCallback(loadNext, { timeout: 2500 });
+        else loadNext();
+      }, delay);
+    };
+    schedule(typeof win.requestIdleCallback === "function" ? 0 : 1200);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 }
@@ -489,7 +499,7 @@ function DiscordPresence() {
   return null;
 }
 
-function useCalendarStartupPrewarm() {
+function useCalendarStartupPrewarm(paused: boolean) {
   const { authKey, user } = useAuth();
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
@@ -500,13 +510,13 @@ function useCalendarStartupPrewarm() {
   const dataWarmedSigRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (chunkWarmedRef.current) return;
+    if (paused || chunkWarmedRef.current) return;
     const timer = window.setTimeout(() => {
       chunkWarmedRef.current = true;
       void importCalendar().catch(() => undefined);
     }, 1600);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [paused]);
 
   useEffect(() => {
     const src = settings.calendarSource;
@@ -520,7 +530,7 @@ function useCalendarStartupPrewarm() {
             : src === "all" || src === "custom"
               ? Boolean(settings.tmdbKey)
               : true;
-    if (!ready) return;
+    if (paused || !ready) return;
 
     const sig = `${src}:${authKey ? 1 : 0}:${traktConnected ? 1 : 0}:${simklConnected ? 1 : 0}:${settings.tmdbKey ? 1 : 0}`;
     if (dataWarmedSigRef.current === sig) return;
@@ -554,25 +564,25 @@ function useCalendarStartupPrewarm() {
         .catch(() => undefined);
     }, 2000);
     return () => window.clearTimeout(timer);
-  }, [authKey, traktConnected, simklConnected, settings.calendarSource, settings.tmdbKey]);
+  }, [paused, authKey, traktConnected, simklConnected, settings.calendarSource, settings.tmdbKey]);
 }
 
-function useAnimeStartupPrewarm() {
+function useAnimeStartupPrewarm(paused: boolean) {
   const { settings } = useSettings();
   const chunkWarmedRef = useRef(false);
   const dataWarmedRef = useRef(false);
 
   useEffect(() => {
-    if (settings.hideContent.anime || chunkWarmedRef.current) return;
+    if (paused || settings.hideContent.anime || chunkWarmedRef.current) return;
     const timer = window.setTimeout(() => {
       chunkWarmedRef.current = true;
       void importAnime().catch(() => undefined);
     }, 2400);
     return () => window.clearTimeout(timer);
-  }, [settings.hideContent.anime]);
+  }, [paused, settings.hideContent.anime]);
 
   useEffect(() => {
-    if (settings.hideContent.anime || dataWarmedRef.current) return;
+    if (paused || settings.hideContent.anime || dataWarmedRef.current) return;
     const timer = window.setTimeout(() => {
       dataWarmedRef.current = true;
       void Promise.all([
@@ -594,7 +604,7 @@ function useAnimeStartupPrewarm() {
         .catch(() => undefined);
     }, 3200);
     return () => window.clearTimeout(timer);
-  }, [settings.hideContent.anime]);
+  }, [paused, settings.hideContent.anime]);
 }
 
 function filterReactKey(f: MetaFilter): string {
@@ -867,8 +877,9 @@ function Shell() {
     );
   }, []);
 
-  useCalendarStartupPrewarm();
-  useAnimeStartupPrewarm();
+  const playbackBusy = !!picker || !!player;
+  useCalendarStartupPrewarm(playbackBusy);
+  useAnimeStartupPrewarm(playbackBusy);
 
   useEffect(() => {
     let dispose: (() => void) | null = null;
