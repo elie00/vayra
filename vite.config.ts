@@ -26,6 +26,9 @@ export default defineConfig({
       output: {
         manualChunks(id: string) {
           if (!id.includes("node_modules")) return;
+          // Only the theme editor serializes icons. Keep React's server renderer
+          // out of the client runtime loaded by every desktop window.
+          if (/\/react-dom\/(?:cjs\/react-dom-)?server[.-]/.test(id)) return "theme-renderer";
           if (
             id.includes("/react-dom/") ||
             id.includes("/react/") ||

@@ -46,7 +46,7 @@ const checks = [
   {
     label: "initial linked payload",
     bytes: initialAssets.reduce((total, asset) => total + gzipBytes(asset), 0),
-    limit: 620 * KIB,
+    limit: 520 * KIB,
     unit: "gzip",
   },
   { label: "entry JS", bytes: gzipBytes(entryMatch[1]), limit: 420 * KIB, unit: "gzip" },
@@ -76,9 +76,9 @@ const checks = [
   },
 ];
 
-const eagerlyLinkedLottie = initialAssets.find((asset) => /^assets\/lottie-.*\.js$/.test(asset));
-if (eagerlyLinkedLottie) {
-  throw new Error(`Lottie must stay lazy but is linked by index.html: ${basename(eagerlyLinkedLottie)}`);
+const eagerOptionalAsset = initialAssets.find((asset) => /^assets\/(?:lottie|theme-renderer)-.*\.js$/.test(asset));
+if (eagerOptionalAsset) {
+  throw new Error(`Optional bundle must stay lazy but is linked by index.html: ${basename(eagerOptionalAsset)}`);
 }
 
 const agentDriverLeaks = assetNames
