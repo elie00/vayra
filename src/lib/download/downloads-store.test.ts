@@ -691,6 +691,41 @@ describe("torrent concurrency and stalled fallback", () => {
     expect(downloadSnapshot().find((d) => d.id === httpId)?.status).toBe("downloading");
   });
 
+  it.each([true, false])("preserves completion during a pending fallback lookup (usable %s)", async (usable) => {
+    const first = startable();
+    mocks.startDownload.mockReturnValueOnce(first.handle);
+    let release!: () => void;
+    const resolving = new Promise<{ url: string } | null>((done) => {
+      release = () => done(usable ? { url: "https://cdn.invalid/alternate.mkv" } : null);
+    });
+    const resolve = vi.fn(() => resolving);
+    const id = await enqueueDownload({
+      meta, url: "http://127.0.0.1:42000/stream/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/0",
+      fallbacks: [{ label: "Mirror", resolve }],
+    });
+    await vi.advanceTimersByTimeAsync(STALL_GRACE_MS + STALL_CHECK_INTERVAL_MS);
+    expect(resolve).toHaveBeenCalledOnce();
+    lastProgressCallback()({ receivedBytes: 100000, totalBytes: 100000, ratio: 1 });
+    first.finish();
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.startDownload).toHaveBeenCalledOnce();
+    expect(downloadSnapshot().find(d => d.id === id)).toMatchObject({ status: "done", receivedBytes: 100000 });
+  });
+
+  it("clears stale speed readings when no additional bytes arrived", async () => {
+    const id = await enqueueDownload({ meta, url: "https://cdn.invalid/video.mkv" });
+    const progress = lastProgressCallback();
+    const data = { receivedBytes: 1048576, totalBytes: 10485760, ratio: 0.1 };
+    await vi.advanceTimersByTimeAsync(1000);
+    progress(data);
+    expect(downloadSnapshot().find(d => d.id === id)?.bytesPerSec).toBe(1048576);
+    await vi.advanceTimersByTimeAsync(1000);
+    progress(data);
+    expect(downloadSnapshot().find(d => d.id === id)?.bytesPerSec).toBe(0);
+  });
+
   it("switches a stalled local-engine torrent to the next working fallback source", async () => {
     const first = startable();
     const second = startable();

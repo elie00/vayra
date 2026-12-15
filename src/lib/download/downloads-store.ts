@@ -133,7 +133,7 @@ const requestHeaders = new Map<string, Record<string, string> | undefined>();
 const downloadFallbacks = new Map<string, DownloadFallbackCandidate[]>();
 const stallWatchdogs = new Map<string, ReturnType<typeof setInterval>>();
 const lastProgressAt = new Map<string, number>();
-const switchingSource = new Set<string>();
+const replacements = new WeakMap<DownloadHandle, DownloadFallbackResult>();
 const resumeWhenSettled = new Set<string>();
 const removals = new Map<string, Promise<boolean>>();
 
@@ -409,59 +409,27 @@ function stopStallWatchdog(id: string): void {
 }
 
 async function tryFallbackSource(id: string): Promise<void> {
-  if (switchingSource.has(id)) return;
+  const handle = handles.get(id);
   const candidates = downloadFallbacks.get(id);
-  if (!candidates || candidates.length === 0) return;
-
+  if (!handle || !candidates?.length) return;
   stopStallWatchdog(id);
-  switchingSource.add(id);
-  try {
-    let chosen: { candidate: DownloadFallbackCandidate; result: DownloadFallbackResult } | null = null;
-    while (candidates.length > 0) {
-      const currentItem = items.get(id);
-      if (!currentItem || currentItem.status !== "downloading") return;
-      const candidate = candidates.shift()!;
-      const resolved = await candidate.resolve().catch(() => null);
-      if (!resolved || !resolved.url || resolved.url === currentItem.url) continue;
-      chosen = { candidate, result: resolved };
-      break;
-    }
-
-    const currentItem = items.get(id);
-    if (!chosen || !currentItem || currentItem.status !== "downloading") return;
-
-    const targetLabel = chosen.result.streamLabel || chosen.candidate.label || "une autre source";
-    emitAppFeedback({
-      kind: "info",
-      text: `Source lente détectée — bascule vers ${targetLabel}…`,
-    });
-
-    const oldHandle = handles.get(id);
-    oldHandle?.abort();
-    if (oldHandle) await oldHandle.promise.catch(() => {});
-    await releaseTorrentForDownload(id);
-
-    const latest = items.get(id);
-    if (!latest || ["paused", "canceled", "removing", "removal-error"].includes(latest.status)) {
+  while (candidates.length) {
+    const candidate = candidates.shift()!;
+    const resolved = await candidate.resolve().catch(() => null);
+    const item = items.get(id);
+    // The original transfer is still live during lookup. Never override a
+    // completion, pause, removal, or a new transfer with the same download ID.
+    if (handles.get(id) !== handle || item?.status !== "downloading") return;
+    if (item.ratio >= 1) return;
+    if (lastProgressAt.has(id)) {
+      if (resolved) candidates.unshift(candidate);
+      startStallWatchdog(id, item.url);
       return;
     }
-
-    const nextHeaders = chosen.result.headers ? { ...chosen.result.headers } : undefined;
-    requestHeaders.set(id, nextHeaders);
-    patch(id, {
-      url: chosen.result.url,
-      streamLabel: chosen.result.streamLabel ?? chosen.candidate.label ?? latest.streamLabel,
-      receivedBytes: 0,
-      totalBytes: null,
-      ratio: 0,
-      bytesPerSec: 0,
-      error: null,
-      status: "downloading",
-    });
-    switchingSource.delete(id);
-    beginDownload(id, nextHeaders);
-  } finally {
-    switchingSource.delete(id);
+    if (!resolved?.url || resolved.url === item.url) continue;
+    replacements.set(handle, { ...resolved, streamLabel: resolved.streamLabel ?? candidate.label });
+    handle.abort();
+    return;
   }
 }
 
@@ -474,7 +442,7 @@ function startStallWatchdog(id: string, url: string): void {
   const timer = setInterval(() => {
     void (async () => {
       const item = items.get(id);
-      if (!item || item.status !== "downloading" || switchingSource.has(id)) {
+      if (!item || item.status !== "downloading") {
         stopStallWatchdog(id);
         return;
       }
@@ -488,6 +456,7 @@ function startStallWatchdog(id: string, url: string): void {
       const file = engineFileFromUrl(item.url);
       if (file) {
         const stats = await torrentEngineStats(file.infoHash, file.fileIdx).catch(() => null);
+        if (stallWatchdogs.get(id) !== timer || Date.now() - (lastProgressAt.get(id) ?? item.startedAt) < STALL_GRACE_MS) return;
         if (stats && stats.peers >= 3 && stats.downloadSpeed >= STALL_MIN_BPS) {
           lastProgressAt.set(id, Date.now());
           return;
@@ -516,6 +485,7 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
   }
   const maxBytes = available === undefined ? undefined : item.receivedBytes + available;
   if (available !== undefined) reserved.set(id, available);
+  speed.set(id, { bytes: item.receivedBytes, at: Date.now() });
   let transport: DownloadHandle | undefined;
   let canceled = false;
   startStallWatchdog(id, url);
@@ -539,7 +509,8 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
         const now = Date.now();
         const s = speed.get(id);
         let bps = 0;
-        if (s && now - s.at >= 500) {
+        const sampled = s && now - s.at >= 500;
+        if (sampled) {
           bps = ((p.receivedBytes - s.bytes) / (now - s.at)) * 1000;
           speed.set(id, { bytes: p.receivedBytes, at: now });
         }
@@ -552,7 +523,7 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
           receivedBytes: p.receivedBytes,
           totalBytes: p.totalBytes,
           ratio: p.ratio,
-          ...(bps > 0 ? { bytesPerSec: bps } : {}),
+          ...(sampled ? { bytesPerSec: Math.max(0, bps) } : {}),
         });
         pump();
       }, headers, maxBytes, item.receipt);
@@ -566,16 +537,41 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
     }),
   };
   handles.set(id, handle);
+  let restart = false;
   handle.promise
     .then(() => {
-      if (items.get(id)?.status === "removing" || switchingSource.has(id)) return;
+      if (items.get(id)?.status === "removing") return;
       patch(id, { status: "done", ratio: 1, bytesPerSec: 0 });
       requestHeaders.delete(id);
       downloadFallbacks.delete(id);
     })
-    .catch((e: unknown) => {
-      if (items.get(id)?.status === "removing" || switchingSource.has(id)) return;
+    .catch(async (e: unknown) => {
+      if (items.get(id)?.status === "removing") return;
       if (e instanceof Error && e.name === "AbortError") {
+        const next = replacements.get(handle);
+        if (next && items.get(id)?.status === "downloading") {
+          try {
+            await releaseTorrentForDownload(id);
+          } catch (error) {
+            if (items.get(id)?.status === "downloading") {
+              patch(id, { status: "error", error: failureMessage(error), bytesPerSec: 0 });
+            }
+            return;
+          }
+          const latest = items.get(id);
+          if (latest?.status !== "downloading") return;
+          emitAppFeedback({
+            kind: "info",
+            text: `Source lente détectée — bascule vers ${next.streamLabel || "une autre source"}…`,
+          });
+          requestHeaders.set(id, next.headers ? { ...next.headers } : undefined);
+          patch(id, {
+            url: next.url, streamLabel: next.streamLabel ?? latest.streamLabel,
+            receivedBytes: 0, totalBytes: null, ratio: 0, bytesPerSec: 0, error: null,
+          });
+          restart = true;
+          return;
+        }
         if (items.get(id)?.status !== "paused") {
           patch(id, { status: "canceled", bytesPerSec: 0 });
           requestHeaders.delete(id);
@@ -590,7 +586,7 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
       handles.delete(id);
       speed.delete(id);
       stopStallWatchdog(id);
-      if (switchingSource.has(id)) return;
+      if (restart && items.get(id)?.status === "downloading") startOrQueue(id);
       const status = items.get(id)?.status;
       if (!status || status === "done" || status === "canceled") await releaseTorrentForDownload(id);
       if (resumeWhenSettled.delete(id) && items.get(id)?.status === "paused") {
@@ -603,7 +599,6 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
 function startOrQueue(id: string): void {
   const item = items.get(id);
   if (!item || handles.has(id)) return;
-  speed.set(id, { bytes: item.receivedBytes, at: Date.now() });
   const budget = remainingBudget(policy, [...items.values()].map((d) => d.receivedBytes), [...reserved.values()]);
   if (canStartItem(item) && (budget === undefined || budget > 0 || handles.size === 0)) {
     patch(id, { status: "downloading", error: null, bytesPerSec: 0 });
