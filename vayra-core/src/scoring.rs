@@ -576,8 +576,17 @@ fn format_one(x: f64) -> String {
     format!("{:.1}", rounded)
 }
 
+fn local_torrent_hash(s: &ParsedStream, cached: bool) -> Option<&str> {
+    if cached || s.stream.url.as_deref().is_some_and(|url| !url.is_empty()) {
+        return None;
+    }
+    s.stream.info_hash.as_deref().filter(|hash| !hash.is_empty())
+}
+
 fn bitrate_budget_penalty(s: &ParsedStream, opts: &ScoreOptions, cached: bool) -> Option<ScoreReason> {
-    let budget = match opts.bandwidth_mbps {
+    let budget = match opts.bandwidth_mbps.or_else(|| {
+        local_torrent_hash(s, cached).and(opts.p2p_bandwidth_mbps)
+    }) {
         Some(b) if b > 0.0 => b,
         _ => return None,
     };
@@ -866,6 +875,27 @@ pub fn score_stream(
             signal: "zero-seeders-soft".to_string(),
             delta: -8.0,
         });
+    }
+
+    // Keep the native ranking aligned with the picker's live TypeScript preview.
+    if let Some(peers) = local_torrent_hash(&parsed, cached)
+        .and_then(|hash| opts.swarm_peers.get(&hash.to_ascii_lowercase()))
+        .copied()
+    {
+        if peers == 0 {
+            score -= 25.0;
+            reasons.push(ScoreReason {
+                signal: "swarm-unreachable".to_string(),
+                delta: -25.0,
+            });
+        } else if peers >= 4 {
+            let delta = (peers / 2).min(10) as f64;
+            score += delta;
+            reasons.push(ScoreReason {
+                signal: format!("swarm-peers={peers}"),
+                delta,
+            });
+        }
     }
 
     let days_since_rel = corpus
@@ -1295,6 +1325,35 @@ mod tests {
 
     fn empty_opts() -> ScoreOptions {
         ScoreOptions::default()
+    }
+
+    #[test]
+    fn measured_speed_and_peers_apply_only_to_local_torrents() {
+        let mut s = base_parsed();
+        s.stream.info_hash = Some("A".repeat(40));
+        s.resolution = Resolution::UHD;
+        s.size = Some(8_300_000_000);
+        let mut opts: ScoreOptions = serde_json::from_value(serde_json::json!({
+            "runtimeMinutes": 55, "p2pBandwidthMbps": 5, "swarmPeers": {("a".repeat(40)): 0}
+        })).unwrap();
+        let score = |s: &ParsedStream, o: &ScoreOptions| {
+            score_stream(s.clone(), o, &empty_corpus()).score
+        };
+        let slow = score(&s, &opts);
+        opts.bandwidth_mbps = Some(300.0);
+        assert_eq!(score(&s, &opts) - slow, 120.0);
+        opts.swarm_peers.insert("a".repeat(40), 40);
+        assert_eq!(score(&s, &opts) - slow, 155.0);
+        opts.bandwidth_mbps = None;
+        s.stream.url = Some("https://example.invalid/video".into());
+        assert_eq!(score(&s, &opts), score(&s, &empty_opts()));
+        s.stream.url = None;
+        s.cached.insert("rd".into(), true);
+        opts.active_debrids.push("rd".into());
+        let mut baseline = opts.clone();
+        baseline.p2p_bandwidth_mbps = None;
+        baseline.swarm_peers.clear();
+        assert_eq!(score(&s, &opts), score(&s, &baseline));
     }
 
     fn civil_from_days(z: i64) -> (i32, u32, u32) {

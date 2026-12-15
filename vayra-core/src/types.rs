@@ -354,6 +354,10 @@ pub struct ScoreOptions {
     pub preferred_release_group: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bandwidth_mbps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p2p_bandwidth_mbps: Option<f64>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub swarm_peers: std::collections::BTreeMap<String, u32>,
     #[serde(default)]
     pub prefer_single_audio_track: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
