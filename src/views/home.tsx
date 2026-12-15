@@ -18,7 +18,7 @@ import {
 import { useCustomLists } from "@/lib/custom-lists";
 import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
-import { hasTmdbProviderAddon, loadAddonRows, userAddons, type AddonRow } from "@/lib/addons";
+import { hasTmdbProviderAddon, loadAddonRows, userAddonsCached, type AddonRow } from "@/lib/addons";
 import { isAnimeRow } from "@/views/anime";
 import { buildArabicHomeRows } from "@/lib/arabic/home-rows";
 import { useAuth } from "@/lib/auth";
@@ -191,9 +191,20 @@ export function Home({ active = true }: { active?: boolean }) {
       const currentSettings = settingsRef.current;
       const isClassic = currentSettings.homeMode === "classic";
       const includeAddonCatalogs = isClassic || currentSettings.homeShowAllAddonRows;
+      const preview = (batch: { rows: HomeRow[]; hero: Meta[] }) => {
+        if (cancelled || rowsRef.current.length > 0 || !batch.rows.length) return;
+        setRows(batch.rows);
+        if (batch.hero.length) setHeroPool(batch.hero);
+      };
       // Only fetch addon catalogs when classic mode or explicit opt-in is enabled.
       const addonsPromise = includeAddonCatalogs
-        ? loadAddonRows(authKey, { dedup: !isClassic, diagnostics }).catch(
+        ? loadAddonRows(authKey, {
+            dedup: !isClassic,
+            diagnostics,
+            onFirstRow: isClassic
+              ? (row) => preview({ rows: mergeRows([], [row], { dedup: false }), hero: [] })
+              : undefined,
+          }).catch(
             () => { diagnostics.failed = true; return [] as AddonRow[]; },
           )
         : Promise.resolve([] as AddonRow[]);
@@ -201,15 +212,15 @@ export function Home({ active = true }: { active?: boolean }) {
       let built: { rows: HomeRow[]; hero: Meta[] } = { rows: [], hero: [] };
       if (!isClassic) {
         built = currentSettings.tmdbKey
-          ? await buildTmdbRows(currentSettings, diagnostics).catch(emptyBuilt)
-          : await buildCinemetaRows(diagnostics).catch(emptyBuilt);
-        if (!cancelled && built.rows.length === 0) {
-          built = await buildCinemetaRows(diagnostics).catch(emptyBuilt);
+          ? await buildTmdbRows(currentSettings, diagnostics, preview).catch(emptyBuilt)
+          : await buildCinemetaRows(diagnostics, preview).catch(emptyBuilt);
+        if (!cancelled && currentSettings.tmdbKey && built.rows.length === 0) {
+          built = await buildCinemetaRows(diagnostics, preview).catch(emptyBuilt);
         }
       }
       if (cancelled) return;
       if (!isClassic && !(diagnostics.failed && built.rows.length === 0 && rowsRef.current.length > 0)) {
-        setRows(mergeRows(built.rows, []));
+        if (includeAddonCatalogs) setRows(built.rows);
         if (built.hero.length > 0 || !diagnostics.failed) {
           setHeroPool(built.hero);
         }
@@ -222,7 +233,7 @@ export function Home({ active = true }: { active?: boolean }) {
         : isClassic
           ? addons
           : addons.filter((a) => !isAnimeRow(a) && !isStreamingServiceRow(a.name));
-      const merged = mergeRows(built.rows, filtered, { dedup: !isClassic });
+      const merged = filtered.length ? mergeRows(built.rows, filtered, { dedup: !isClassic }) : built.rows;
       if (!(diagnostics.failed && merged.length === 0 && rowsRef.current.length > 0)) {
         setRows(merged);
       }
@@ -231,10 +242,15 @@ export function Home({ active = true }: { active?: boolean }) {
         writeHomeSnapshot(currentSettings, uiLang, merged, built.hero, { userId: user?._id, authKey });
       }
 
-      if (authKey) {
-        const installed = await userAddons(authKey).catch(() => []);
-        if (cancelled) return;
-        setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
+      // Catalog readiness does not depend on the optional TMDB setup hint.
+      if (authKey && !isClassic) {
+        void userAddonsCached(authKey).then((installed) => {
+          if (!cancelled) setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
+        }).catch(() => {
+          if (!cancelled) setTmdbProvidedByAddon(false);
+        });
+      } else {
+        setTmdbProvidedByAddon(false);
       }
     })();
     void withRequestTimeout(request, HOME_CATALOG_TIMEOUT_MS, controller.signal).then(() => {

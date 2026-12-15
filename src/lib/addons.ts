@@ -349,7 +349,12 @@ function catalogRequestUrl(base: string, cat: CatalogDef): string | null {
 
 export async function loadAddonRows(
   authKey: string | null,
-  opts: { dedup?: boolean; cap?: number; diagnostics?: import("./request-outcome").RequestDiagnostics } = {},
+  opts: {
+    dedup?: boolean;
+    cap?: number;
+    diagnostics?: import("./request-outcome").RequestDiagnostics;
+    onFirstRow?: (row: AddonRow) => void;
+  } = {},
 ): Promise<AddonRow[]> {
   const dedup = opts.dedup ?? true;
   const cap = opts.cap ?? (dedup ? MAX_ROWS : 200);
@@ -387,7 +392,14 @@ export async function loadAddonRows(
         }
       }),
   );
-  const results = await Promise.all(tasks);
+  // Publish only the first configured row so later completions never move
+  // content the user is already navigating. All requests are already running.
+  const pending = Promise.all(tasks);
+  if (opts.onFirstRow && cap > 0) {
+    const first = await tasks[0];
+    if (first) opts.onFirstRow(first);
+  }
+  const results = await pending;
   if (!dedup) {
     const out: AddonRow[] = [];
     for (const r of results) {

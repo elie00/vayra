@@ -26,11 +26,23 @@ export function buildTmdbSpecs(settings: Settings, diagnostics?: RequestDiagnost
   ];
 }
 
-export async function buildTmdbRows(settings: Settings, diagnostics?: RequestDiagnostics) {
+type HomeBatch = { rows: HomeRow[]; hero: Meta[] };
+type Preview = (batch: HomeBatch) => void;
+
+export async function buildTmdbRows(settings: Settings, diagnostics?: RequestDiagnostics, preview?: Preview) {
   const specs = buildTmdbSpecs(settings, diagnostics);
-  const firstPages = await Promise.all(
-    specs.map((s) => s.fetcher(1).catch(() => { if (diagnostics) diagnostics.failed = true; return [] as Meta[]; })),
-  );
+  const pages = specs.map((s) => s.fetcher(1).catch(() => {
+    if (diagnostics) diagnostics.failed = true;
+    return [] as Meta[];
+  }));
+  if (preview) {
+    const first = await pages[0];
+    if (first.length) preview(tmdbBatch(specs.slice(0, 1), [first]));
+  }
+  return tmdbBatch(specs, await Promise.all(pages));
+}
+
+function tmdbBatch(specs: RowSpec[], firstPages: Meta[][]): HomeBatch {
   const rows: HomeRow[] = specs
     .map((spec, i) => ({
       key: spec.key,
@@ -54,34 +66,29 @@ export async function buildTmdbRows(settings: Settings, diagnostics?: RequestDia
   return { rows, hero };
 }
 
-export async function buildCinemetaRows(diagnostics?: RequestDiagnostics) {
+export async function buildCinemetaRows(diagnostics?: RequestDiagnostics, preview?: Preview) {
   const emptyOnFailure = () => { if (diagnostics) diagnostics.failed = true; return [] as Meta[]; };
   const movie = (genre?: string) => topMovies(genre, 0, diagnostics).catch(emptyOnFailure);
   const seriesCatalog = (genre?: string) => topSeries(genre, 0, diagnostics).catch(emptyOnFailure);
-  const [
-    movies,
-    series,
-    mDrama,
-    mComedy,
-    mAction,
-    mScifi,
-    mThriller,
-    mAnimation,
-    mHorror,
-    mRomance,
-    mAdventure,
-    mDocumentary,
-    mMystery,
-    mFantasy,
-    sDrama,
-    sComedy,
-    sCrime,
-  ] = await Promise.all([
+  const pages = [
     movie(), seriesCatalog(), movie("Drama"), movie("Comedy"), movie("Action"),
     movie("Sci-Fi"), movie("Thriller"), movie("Animation"), movie("Horror"),
     movie("Romance"), movie("Adventure"), movie("Documentary"), movie("Mystery"),
     movie("Fantasy"), seriesCatalog("Drama"), seriesCatalog("Comedy"), seriesCatalog("Crime"),
-  ]);
+  ];
+  if (preview) {
+    const first = await pages[0];
+    if (first.length) preview(cinemetaBatch([first]));
+  }
+  return cinemetaBatch(await Promise.all(pages));
+}
+
+function cinemetaBatch(pages: Meta[][]): HomeBatch {
+  const [
+    movies, series = [], mDrama = [], mComedy = [], mAction = [], mScifi = [],
+    mThriller = [], mAnimation = [], mHorror = [], mRomance = [], mAdventure = [],
+    mDocumentary = [], mMystery = [], mFantasy = [], sDrama = [], sComedy = [], sCrime = [],
+  ] = pages;
   const make = (
     key: string,
     type: "movie" | "series",

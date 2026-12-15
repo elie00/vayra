@@ -195,3 +195,24 @@ it("loads addon catalogs on Harbor Home only when homeShowAllAddonRows is explic
   expect(fixture.load).toHaveBeenCalledTimes(1);
   expect(content()).toContain("Film Addon");
 });
+
+it("shows the ordered catalog preview and ignores late previews after timeout", async () => {
+  await mount();
+  const first = fixture.load.mock.calls[0][1].onFirstRow;
+  const row = {
+    key: "first", type: "movie", name: "Premier catalogue",
+    metas: Array.from({ length: 15 }, (_, i) => ({ id: "film" + i, name: "Aperçu " + i, type: "movie" })),
+  };
+  await act(async () => first(row));
+  expect(content()).toContain("Aperçu");
+  await act(async () => vi.advanceTimersByTimeAsync(HOME_CATALOG_TIMEOUT_MS));
+  await act(async () => first({ ...row, name: "Rangée tardive" }));
+  expect(content()).not.toContain("Rangée tardive");
+  expect(content()).toContain("Film local");
+});
+
+it("does not start a second Cinemeta batch if Cinemeta itself was empty", async () => {
+  fixture.settings = { ...fixture.settings, homeMode: "harbor", homeShowAllAddonRows: false, tmdbKey: "" };
+  await mount();
+  expect(fixture.build).toHaveBeenCalledOnce();
+});
