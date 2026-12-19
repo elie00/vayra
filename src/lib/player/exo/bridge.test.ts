@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { createExoBridge, screenBrightness, setScreenBrightness } from "./bridge";
+import { createExoBridge, screenBrightness, setAndroidBackgroundWork, setExoMetadata, setScreenBrightness } from "./bridge";
 
 vi.mock("@/lib/subtitles/parser", () => ({
   fetchAndParse: async (url: string) => url.endsWith("a.srt") ? [{ start: 0, end: 30, text: "first" }] : new Promise(() => {}),
@@ -86,7 +86,7 @@ it("reads and clamps window screen brightness through HarborExo", () => {
   expect(calls.filter(([n]) => n === "setScreenBrightness").at(-1)?.[1]).toBe("1");
 });
 
-it("removes text from the previous subtitle while the next file is pending", async () => {
+  it("removes text from the previous subtitle while the next file is pending", async () => {
   (window as { HarborExo?: unknown }).HarborExo = strictBridge().api;
   const bridge = createExoBridge();
   let current = "";
@@ -98,6 +98,78 @@ it("removes text from the previous subtitle while the next file is pending", asy
     await vi.waitFor(() => expect(current).toBe("first"));
     await bridge.addSubtitle("https://example.invalid/b.srt", "en", "B", true);
     expect(current).toBe("");
+  } finally {
+    bridge.destroy();
+  }
+});
+
+it("forwards metadata and background work safely to HarborExo", () => {
+  // No-op when HarborExo is absent or methods are omitted.
+  expect(() => setExoMetadata({ title: "Dune" })).not.toThrow();
+  expect(() => setAndroidBackgroundWork(true, "1 download")).not.toThrow();
+
+  const { api, calls } = strictBridge();
+  (window as { HarborExo?: unknown }).HarborExo = api;
+  expect(() => setExoMetadata({ title: "Dune" })).not.toThrow();
+  expect(() => setAndroidBackgroundWork(true, "1 download")).not.toThrow();
+
+  const bgCalls: Array<[boolean, string]> = [];
+  api.setMetadata = function (this: unknown, json?: string) {
+    if (this !== api) throw new Error("Java bridge method can't be invoked on a non-injected object");
+    calls.push(["setMetadata", json]);
+    return "ok";
+  };
+  (api as Record<string, unknown>).setBackgroundWork = function (this: unknown, active: boolean, label: string) {
+    if (this !== api) throw new Error("Java bridge method can't be invoked on a non-injected object");
+    bgCalls.push([active, label]);
+    return "ok";
+  };
+
+  setExoMetadata({ title: "Dune", subtitle: "Part Two", artworkUrl: "https://img.invalid/dune.jpg" });
+  expect(JSON.parse(calls.find(([n]) => n === "setMetadata")?.[1] ?? "{}")).toEqual({
+    title: "Dune",
+    subtitle: "Part Two",
+    artworkUrl: "https://img.invalid/dune.jpg",
+  });
+
+  setAndroidBackgroundWork(true, "2 downloads");
+  setAndroidBackgroundWork(false);
+  expect(bgCalls).toEqual([
+    [true, "2 downloads"],
+    [false, ""],
+  ]);
+});
+
+it("ignores stale loadGen error frames from previous loads", async () => {
+  const { api } = strictBridge();
+  api.load = function (this: unknown) {
+    if (this !== api) throw new Error("Java bridge method can't be invoked on a non-injected object");
+    return "ok:2";
+  };
+  (window as { HarborExo?: unknown }).HarborExo = api;
+  const bridge = createExoBridge();
+  let lastStatus = "";
+  let lastErr: string | null = null;
+  bridge.subscribe((s) => {
+    lastStatus = s.status;
+    lastErr = s.errorCode;
+  });
+  bridge.attach(document.createElement("div"));
+  try {
+    await bridge.load({ url: "https://example.invalid/new.m3u8" });
+    window.__HARBOR_EXO_EVENT__?.({
+      type: "state",
+      state: { loadGen: 1, error: "ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED: stale" },
+    });
+    expect(lastStatus).toBe("loading");
+    expect(lastErr).toBeNull();
+
+    window.__HARBOR_EXO_EVENT__?.({
+      type: "state",
+      state: { loadGen: 2, error: "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED: real" },
+    });
+    expect(lastStatus).toBe("error");
+    expect(lastErr).toBe("source");
   } finally {
     bridge.destroy();
   }

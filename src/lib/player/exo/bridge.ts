@@ -42,6 +42,7 @@ type ExoState = {
   audioTracks?: ExoTrack[];
   subTracks?: ExoTrack[];
   error?: string | null;
+  loadGen?: number;
 };
 
 type HarborExoApi = {
@@ -68,6 +69,8 @@ type HarborExoApi = {
   setSystemVolume(level: string): string;
   getScreenBrightness(): string;
   setScreenBrightness(level: string): string;
+  setMetadata?(json: string): string | void;
+  setBackgroundWork?(active: boolean, label: string): string | void;
   getState(): string;
   destroy(): string;
 };
@@ -109,6 +112,34 @@ export function hasHarborExo(): boolean {
   return typeof window !== "undefined" && !!window.HarborExo;
 }
 
+/** Update the native Android MediaSession / playback notification metadata. Safe no-op when unsupported. */
+export function setExoMetadata(meta: { title?: string; subtitle?: string; artworkUrl?: string }): void {
+  const api = typeof window !== "undefined" ? window.HarborExo : undefined;
+  if (!api || typeof api.setMetadata !== "function") return;
+  try {
+    api.setMetadata(
+      JSON.stringify({
+        title: meta.title ?? "",
+        subtitle: meta.subtitle ?? "",
+        artworkUrl: meta.artworkUrl ?? "",
+      }),
+    );
+  } catch {
+    /* ignore older native bridges */
+  }
+}
+
+/** Keep the Android foreground service alive while background downloads are active. Safe no-op when unsupported. */
+export function setAndroidBackgroundWork(active: boolean, label = ""): void {
+  const api = typeof window !== "undefined" ? window.HarborExo : undefined;
+  if (!api || typeof api.setBackgroundWork !== "function") return;
+  try {
+    api.setBackgroundWork(Boolean(active), label);
+  } catch {
+    /* ignore older native bridges */
+  }
+}
+
 type JsSub = {
   id: string;
   url: string;
@@ -129,6 +160,9 @@ export function createExoBridge(): PlayerBridge {
   let authSpeed = 1;
   let authPaused = true;
   let posTicker: number | null = null;
+
+  // Track native load generation so stale error frames from a previous load are ignored.
+  let expectedLoadGen = 0;
 
   // Resize is derived from the mpv-style panscan/stretch/zoom calls the player emits.
   let panscan = 0;
@@ -280,6 +314,9 @@ export function createExoBridge(): PlayerBridge {
 
   const applyState = (st: ExoState) => {
     if (!st) return;
+    if (typeof st.loadGen === "number" && expectedLoadGen > 0 && st.loadGen < expectedLoadGen) {
+      return;
+    }
     if (typeof st.position === "number") {
       snap.positionSec = st.position;
       authPos = st.position;
@@ -441,7 +478,10 @@ export function createExoBridge(): PlayerBridge {
       rebuildSubtitleTracks();
       emit();
       const res = invokeExo("load", JSON.stringify(buildLoadPayload(src)));
-      if (res.startsWith("error")) {
+      if (res.startsWith("ok:")) {
+        const gen = Number(res.slice(3));
+        if (Number.isFinite(gen) && gen > 0) expectedLoadGen = gen;
+      } else if (res.startsWith("error")) {
         snap.status = "error";
         snap.errorCode = "source";
         snap.errorMessage = res.slice("error:".length) || "exo load failed";

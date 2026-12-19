@@ -110,7 +110,7 @@
   },
   "plugins": {
     "deep-link": {
-      "mobile": [{ "scheme": ["harbor", "vayra"] }],
+      "mobile": [{ "scheme": ["harbor", "vayra", "stremio"] }],
       "desktop": {
         "schemes": ["harbor", "vayra", "stremio"]
       }

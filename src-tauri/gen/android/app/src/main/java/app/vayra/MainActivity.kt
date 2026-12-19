@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   private var exoBridge: HarborExoBridge? = null
+  private var addonBrowser: VayraAddonBrowser? = null
 
   // The system bars and display cutout in CSS px, for the page
   // (src/lib/android-insets.ts): this WebView reports env(safe-area-inset-*) as 0
@@ -83,6 +84,10 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(bridge, "HarborExo")
     exoBridge = bridge
 
+    val browser = VayraAddonBrowser(this, webView)
+    webView.addJavascriptInterface(browser, "VayraAddonBrowser")
+    addonBrowser = browser
+
     webView.addJavascriptInterface(Insets(), "VayraInsets")
     webView.addJavascriptInterface(Haptics(webView), "VayraHaptics")
     ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
@@ -104,6 +109,7 @@ class MainActivity : TauriActivity() {
     // consumes back and lets the web app decide via window.__HARBOR_BACK__.
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
+        if (addonBrowser?.handleBack() == true) return
         val b = exoBridge
         if (b != null) b.handleBack() else moveTaskToBack(true)
       }
@@ -134,12 +140,14 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    addonBrowser?.release()
+    addonBrowser = null
     exoBridge?.onActivityDestroyed()
     exoBridge = null
     super.onDestroy()
   }
 
   companion object {
-    const val VAYRA_CANVAS_COLOR = 0xFF0A0B0D.toInt()
+    const val VAYRA_CANVAS_COLOR = 0xFF0C141B.toInt()
   }
 }

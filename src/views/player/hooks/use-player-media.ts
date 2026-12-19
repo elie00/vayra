@@ -6,6 +6,7 @@ import { toSrt } from "@/lib/subtitles/serialize";
 import { isWindowsDesktop } from "@/lib/platform";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { isAssTrack, isImageSubTrack } from "@/lib/player/sub-format";
+import { setExoMetadata } from "@/lib/player/exo/bridge";
 import { clearImportedSubs } from "@/lib/player/imported-subs";
 import { readPlayerVolume } from "@/lib/player-volume";
 import { setPlayerActions } from "@/lib/player-actions";
@@ -205,7 +206,7 @@ export function usePlayerMedia(params: {
     return () => setPlayerActions(null);
   }, [download.start, toggleFullscreen, src.url, doDownloadSubtitle, canDownloadSub]);
 
-  useResumeAutosave({ src, snap, season, episode, engine, castActiveRef });
+  useResumeAutosave({ src, snap, season, episode, engine, authKey, castActiveRef });
   useStremioSync({ src, snap, authKey, resolvedImdbId, resolvedImdbVerified, resolutionSettled, castActiveRef });
   useAddonPlayerEvents({ src, snap, resolvedImdbId, resolvedImdbVerified, castActiveRef });
   usePowerInhibit(snap);
@@ -221,7 +222,17 @@ export function usePlayerMedia(params: {
       title: mediaTitle,
       artwork: src.meta.poster ?? undefined,
     });
-  }, [engine, src.url, src.meta.name, src.meta.poster, src.episode, snap.durationSec, bridgeRef]);
+    if (engine === "exo") {
+      const subtitle = src.episode
+        ? `S${src.episode.imdbSeason ?? src.episode.season}E${src.episode.imdbEpisode ?? src.episode.episode}${src.episode.name ? ` · ${src.episode.name}` : ""}`
+        : src.meta.releaseInfo ?? undefined;
+      setExoMetadata({
+        title: name || mediaTitle,
+        subtitle,
+        artworkUrl: src.meta.poster ?? src.meta.background ?? undefined,
+      });
+    }
+  }, [engine, src.url, src.meta.name, src.meta.poster, src.meta.background, src.meta.releaseInfo, src.episode, snap.durationSec, bridgeRef]);
 
   return {
     resolvedImdbId,

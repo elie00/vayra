@@ -7,7 +7,7 @@ import { videoIdFor } from "./use-stremio-sync";
 import { useSettings } from "@/lib/settings";
 import { downloadSnapshot } from "@/lib/download/downloads-store";
 import { validatedDownloadSource } from "@/lib/download/offline-playback";
-import { hasNativeDesktopUx } from "@/lib/platform";
+import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { torrentEnginePrefetch } from "@/lib/torrent/local-engine";
 import { parseRuntimeMinutes } from "@/lib/streams/episode-pipeline-input";
@@ -143,7 +143,7 @@ export function useBridgeLoad(params: {
       }
       try {
         await bridge.load({
-          resolveLocalResume: hasNativeDesktopUx() && !isLive && !inRoomRef.current ? async () => {
+          resolveLocalResume: (hasNativeDesktopUx() || isMobileTauri()) && !isLive && !inRoomRef.current ? async () => {
             const copy = downloadSnapshot().find((d) => d.status === "done" && d.metaId === src.meta.id &&
               (d.url === src.url || d.url === playUrl) && d.season === (src.episode?.season ?? null) && d.episode === (src.episode?.episode ?? null));
             return copy ? (await validatedDownloadSource(copy))?.url ?? null : null;

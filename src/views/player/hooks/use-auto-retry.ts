@@ -3,6 +3,8 @@ import { safeFetch } from "@/lib/safe-fetch";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackBuffered, getPlaybackPosition, usePlaybackFlag } from "@/lib/player/playback-clock";
 import { isLocalUrl } from "@/lib/player/local-url";
+import { hasHarborExo } from "@/lib/player/exo/bridge";
+import { isAndroidTauri, isMobileTauri } from "@/lib/platform";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import { resolveViaDebrids } from "@/lib/streams/resolve";
 import { hasNativeStreamProxy, registerStreamProxy } from "@/lib/stream-proxy";
@@ -269,6 +271,31 @@ export function useAutoRetry(params: {
     if (snap.errorCode == null) return;
     if (snap.status === "ended") return;
     if (isLive) {
+      const isAndroidExo =
+        isAndroidTauri() &&
+        (bridgeRef.current?.capabilities?.().engine === "exo" || hasHarborExo());
+      if (
+        isAndroidExo &&
+        !proxyRetriedRef.current &&
+        hasNativeStreamProxy() &&
+        !isLocal &&
+        !isP2pEngine &&
+        /^https?:\/\//i.test(src.url) &&
+        !src.url.includes("127.0.0.1")
+      ) {
+        proxyRetriedRef.current = true;
+        const b = bridgeRef.current;
+        if (b) {
+          console.warn(`[player] live error "${snap.errorCode}" — retrying via local stream proxy`);
+          void registerStreamProxy(src.url, src.headers)
+            .then((p) => {
+              const bb = bridgeRef.current;
+              if (bb) void bb.load({ url: p.url, subtitles: src.subtitles, notWebReady: src.notWebReady, isLive: true });
+            })
+            .catch(() => {});
+          return;
+        }
+      }
       console.warn(`[player] live channel: ignoring "${snap.errorCode}", mpv handles reconnection`);
       return;
     }
@@ -315,6 +342,7 @@ export function useAutoRetry(params: {
     if (
       !transcodeRescueRef.current &&
       hasNativeStreamProxy() &&
+      !isMobileTauri() &&
       !isLocal &&
       !isP2pEngine &&
       /^https?:\/\//i.test(src.url) &&

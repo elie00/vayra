@@ -186,7 +186,7 @@ export function CinematicPlayerLoader({
       )}
       <div
         data-tauri-drag-region
-        className="relative flex h-full flex-col items-center justify-center gap-7 px-8 text-center"
+        className="relative flex h-full flex-col items-center justify-center gap-4 px-8 pb-24 text-center sm:gap-7 sm:pb-28"
       >
         <LoaderLogoOrText
           logo={src.meta.logo ?? null}
@@ -232,7 +232,7 @@ export function CinematicPlayerLoader({
         )}
       </div>
       {lagging && onNextSource && (
-        <p className="absolute bottom-24 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl">
+        <p className="absolute bottom-20 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl sm:bottom-24">
           {t("This source is taking a while.")} {t("You can try the next one.")}
         </p>
       )}
@@ -240,7 +240,7 @@ export function CinematicPlayerLoader({
           advise another source while offering only "Cancel". */}
       {/* Centred between the edges rather than from the middle, which capped the
           row at half the width and wrapped the labels on a phone. */}
-      <div className="absolute inset-x-4 bottom-[calc(2.5rem+var(--vayra-safe-bottom,0px))] z-10 flex flex-wrap items-center justify-center gap-3">
+      <div className="absolute inset-x-4 bottom-[calc(1rem+var(--vayra-safe-bottom,0px))] z-10 flex flex-wrap items-center justify-center gap-3 sm:bottom-[calc(2.5rem+var(--vayra-safe-bottom,0px))]">
         <button type="button" onClick={onCancel} className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[13.5px] font-medium text-white/85 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/25 hover:bg-white/14 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
           {isLocal ? (
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>

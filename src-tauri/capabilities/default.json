@@ -43,11 +43,21 @@
     "clipboard-manager:allow-write-image",
     {
       "identifier": "fs:allow-write-file",
-      "allow": [{ "path": "$PICTURE/Harbor" }, { "path": "$PICTURE/Harbor/**" }]
+      "allow": [
+        { "path": "$PICTURE/Harbor" },
+        { "path": "$PICTURE/Harbor/**" },
+        { "path": "$PICTURE/VAYRA" },
+        { "path": "$PICTURE/VAYRA/**" }
+      ]
     },
     {
       "identifier": "fs:allow-mkdir",
-      "allow": [{ "path": "$PICTURE/Harbor" }, { "path": "$PICTURE/Harbor/**" }]
+      "allow": [
+        { "path": "$PICTURE/Harbor" },
+        { "path": "$PICTURE/Harbor/**" },
+        { "path": "$PICTURE/VAYRA" },
+        { "path": "$PICTURE/VAYRA/**" }
+      ]
     },
     {
       "identifier": "opener:allow-reveal-item-in-dir",

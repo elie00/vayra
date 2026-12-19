@@ -46,3 +46,18 @@
 -keepclassmembers class app.vayra.MainActivity$Haptics {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# Navigateur d'addons intégré : la WebView principale appelle window.VayraAddonBrowser
+# et la WebView du navigateur d'addons appelle VayraAddonCapture par réflexion.
+-keepclassmembers class app.vayra.VayraAddonBrowser {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class app.vayra.VayraAddonBrowser { *; }
+-keepclassmembers class app.vayra.VayraAddonBrowser$CaptureBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class app.vayra.VayraAddonBrowser$CaptureBridge { *; }
+
+# Service foreground de lecture média et transferts : instancié par le système Android.
+-keep class app.vayra.VayraPlaybackService { *; }
+-keepclassmembers class app.vayra.VayraPlaybackService { *; }

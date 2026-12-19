@@ -1,8 +1,10 @@
 package app.vayra
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.graphics.Bitmap
@@ -14,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Base64
+import android.util.Log
 import android.util.Rational
 import android.view.LayoutInflater
 import android.view.TextureView
@@ -30,6 +33,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -38,15 +42,24 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
+import androidx.media3.session.MediaSession
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,9 +77,15 @@ import org.json.JSONObject
 class HarborExoBridge(private val activity: Activity, private val webView: WebView) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val defaultUserAgent = "Harbor/1.0 (Android; ExoPlayer)"
+    private val defaultUserAgent = "VAYRA/1.0 (Android; ExoPlayer)"
+    private val sniffExecutor = Executors.newSingleThreadExecutor()
+    private val loadGenCounter = AtomicLong(0L)
+
+    @Volatile
+    private var loadGen: Long = 0L
 
     private var player: ExoPlayer? = null
+    private var mediaSession: MediaSession? = null
     private var playerView: PlayerView? = null
     private var httpFactory: DefaultHttpDataSource.Factory? = null
 
@@ -79,8 +98,16 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
     private var abLoopA = -1.0
     private var abLoopB = -1.0
     private var currentUri: String? = null
+    private var currentUserAgent: String = defaultUserAgent
+    private var currentHeaders: Map<String, String> = emptyMap()
+    private var currentStartSec: Double = 0.0
+    private var currentSpeed: Float = 1.0f
+    private var mimeSniffRetriedGen: Long = -1L
     private var currentSubs = ArrayList<MediaItem.SubtitleConfiguration>()
     private var pendingSubSelectId: String? = null
+    private var currentTitle: String? = null
+    private var currentSubtitle: String? = null
+    private var currentArtworkUrl: String? = null
 
     @Volatile
     private var pipActive = false
@@ -115,7 +142,14 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
             return "error:cannot build media item: ${e.message}"
         }
 
-        return post {
+        val gen = loadGenCounter.incrementAndGet()
+        loadGen = gen
+        lastError = null
+        val parsedUri = parseMediaUri(url)
+        Log.i(TAG, "load gen=$gen scheme=${parsedUri.scheme} host=${parsedUri.host} headers=${headers.keys}")
+
+        val postRes = post {
+            if (loadGen != gen) return@post
             ensurePlayer()
             val p = player ?: return@post
             lastError = null
@@ -123,16 +157,34 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
             abLoopB = -1.0
             pendingSubSelectId = null
             currentUri = url
+            currentStartSec = startSec
+            currentSpeed = speed.toFloat().coerceAtLeast(0.1f)
             currentSubs = ArrayList(subConfigs)
-            httpFactory?.setDefaultRequestProperties(headers)
-            p.setPlaybackParameters(PlaybackParameters(speed.toFloat().coerceAtLeast(0.1f)))
+            mimeSniffRetriedGen = -1L
+            val remainingHeaders = HashMap<String, String>()
+            var customUserAgent: String? = null
+            for ((k, v) in headers) {
+                if (k.equals("User-Agent", ignoreCase = true)) {
+                    if (v.isNotBlank()) customUserAgent = v
+                } else {
+                    remainingHeaders[k] = v
+                }
+            }
+            currentUserAgent = customUserAgent ?: defaultUserAgent
+            currentHeaders = remainingHeaders
+            httpFactory?.setUserAgent(currentUserAgent)
+            httpFactory?.setDefaultRequestProperties(remainingHeaders)
+            p.setPlaybackParameters(PlaybackParameters(currentSpeed))
             p.setMediaItem(buildMediaItem(url, currentSubs))
+            p.playlistMetadata = buildMediaMetadata()
             p.prepare()
             if (startSec > 0.0) p.seekTo((startSec * 1000).toLong())
             p.playWhenReady = true
             setVisibleInternal(true)
+            syncPlaybackService(isPlaying = true)
             emitState()
         }
+        return if (postRes == "ok") "ok:$gen" else postRes
     }
 
     @JavascriptInterface
@@ -142,13 +194,48 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
     fun pause(): String = post { player?.pause() }
 
     @JavascriptInterface
-    fun stop(): String = post {
-        player?.let {
-            it.pause()
-            it.stop()
+    fun stop(): String {
+        loadGen = loadGenCounter.incrementAndGet()
+        lastError = null
+        return post {
+            player?.let {
+                it.pause()
+                it.stop()
+            }
+            VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+            setVisibleInternal(false)
+            emitState()
         }
-        setVisibleInternal(false)
-        emitState()
+    }
+
+    @JavascriptInterface
+    fun setMetadata(json: String): String {
+        val o: JSONObject
+        try {
+            o = JSONObject(json)
+        } catch (e: Exception) {
+            return "error:bad metadata: ${e.message}"
+        }
+        val title = optStr(o, "title")?.takeIf { it.isNotBlank() }
+        val subtitle = optStr(o, "subtitle")?.takeIf { it.isNotBlank() }
+        val artworkUrl = optStr(o, "artworkUrl")?.takeIf { it.isNotBlank() }
+        return post {
+            currentTitle = title
+            currentSubtitle = subtitle
+            currentArtworkUrl = artworkUrl
+            val p = player
+            if (p != null) {
+                p.playlistMetadata = buildMediaMetadata()
+                if (currentUri != null && (visible || p.isPlaying)) {
+                    syncPlaybackService(isPlaying = p.isPlaying)
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun setBackgroundWork(active: Boolean, label: String): String = post {
+        VayraPlaybackService.updateTransfers(activity, active, label.ifBlank { null })
     }
 
     @JavascriptInterface
@@ -262,7 +349,7 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         return post {
             val p = player ?: return@post
             val uri = currentUri ?: return@post
-            val cfg = MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+            val cfg = MediaItem.SubtitleConfiguration.Builder(parseMediaUri(url))
                 .setId(url)
                 .setMimeType(mime)
                 .setLanguage(lang)
@@ -464,41 +551,62 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
     }
 
     @JavascriptInterface
-    fun destroy(): String = post {
-        stopTicker()
-        player?.release()
-        player = null
-        val pv = playerView
-        if (pv != null) {
-            (pv.parent as? ViewGroup)?.removeView(pv)
-        }
-        playerView = null
-        httpFactory = null
-        visible = false
-        currentUri = null
-        currentSubs = ArrayList()
-        pendingSubSelectId = null
-        abLoopA = -1.0
-        abLoopB = -1.0
-        // A released player has no error: kept, the next player's first state
-        // reported it, and the page took a fresh start for a failed one.
+    fun destroy(): String {
+        loadGen = loadGenCounter.incrementAndGet()
         lastError = null
-        setImmersive(false)
-        resetScreenBrightness()
-        updatePipParams()
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        webView.setBackgroundColor(MainActivity.VAYRA_CANVAS_COLOR)
-        activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        stateJson = emptyState()
+        return post {
+            stopTicker()
+            VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+            releaseSessionAndPlayer()
+            val pv = playerView
+            if (pv != null) {
+                (pv.parent as? ViewGroup)?.removeView(pv)
+            }
+            playerView = null
+            httpFactory = null
+            visible = false
+            currentUri = null
+            currentSubs = ArrayList()
+            currentHeaders = emptyMap()
+            currentUserAgent = defaultUserAgent
+            pendingSubSelectId = null
+            currentTitle = null
+            currentSubtitle = null
+            currentArtworkUrl = null
+            abLoopA = -1.0
+            abLoopB = -1.0
+            // A released player has no error: kept, the next player's first state
+            // reported it, and the page took a fresh start for a failed one.
+            lastError = null
+            setImmersive(false)
+            resetScreenBrightness()
+            updatePipParams()
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            webView.setBackgroundColor(MainActivity.VAYRA_CANVAS_COLOR)
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            stateJson = emptyState()
+        }
     }
 
     /** Called from MainActivity.onDestroy to guarantee player release. */
     fun onActivityDestroyed() {
+        loadGen = loadGenCounter.incrementAndGet()
+        sniffExecutor.shutdownNow()
         mainHandler.post {
             stopTicker()
-            player?.release()
-            player = null
+            VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+            releaseSessionAndPlayer()
         }
+    }
+
+    private fun releaseSessionAndPlayer() {
+        try {
+            mediaSession?.release()
+        } catch (_: Exception) {
+        }
+        mediaSession = null
+        player?.release()
+        player = null
     }
 
     // ---- Player / view setup (main thread) --------------------------------
@@ -512,8 +620,12 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
             .setAllowCrossProtocolRedirects(true)
         httpFactory = factory
 
-        val exo = ExoPlayer.Builder(activity)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(factory))
+        val dataSourceFactory = DefaultDataSource.Factory(activity, factory)
+        val renderersFactory = DefaultRenderersFactory(activity)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+
+        val exo = ExoPlayer.Builder(activity, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setHandleAudioBecomingNoisy(true)
             .build()
         val audioAttributes = AudioAttributes.Builder()
@@ -525,7 +637,41 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         exo.addListener(playerListener)
         player = exo
 
+        try {
+            mediaSession?.release()
+        } catch (_: Exception) {
+        }
+        val sessionActivityIntent = Intent(activity, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val sessionPendingIntent = PendingIntent.getActivity(
+            activity,
+            0,
+            sessionActivityIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        mediaSession = MediaSession.Builder(activity, exo)
+            .setId("vayra-exo")
+            .setSessionActivity(sessionPendingIntent)
+            .build()
+
         ensureView(exo)
+    }
+
+    private fun syncPlaybackService(isPlaying: Boolean) {
+        val session = mediaSession
+        if (session == null) {
+            VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+            return
+        }
+        VayraPlaybackService.updatePlayback(
+            activity,
+            session,
+            currentTitle,
+            currentSubtitle,
+            currentArtworkUrl,
+            isPlaying,
+        )
     }
 
     private fun ensureView(exo: ExoPlayer) {
@@ -581,8 +727,44 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
 
     // ---- MediaItem building -----------------------------------------------
 
-    private fun buildMediaItem(url: String, subs: List<MediaItem.SubtitleConfiguration>): MediaItem {
-        val builder = MediaItem.Builder().setUri(url)
+    private fun parseMediaUri(raw: String): Uri {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("/")) Uri.fromFile(File(trimmed)) else Uri.parse(trimmed)
+    }
+
+    private fun buildMediaMetadata(): MediaMetadata {
+        val builder = MediaMetadata.Builder()
+        currentTitle?.let { builder.setTitle(it) }
+        currentSubtitle?.let {
+            builder.setSubtitle(it)
+            builder.setArtist(it)
+        }
+        currentArtworkUrl?.let {
+            if (it.isNotBlank()) builder.setArtworkUri(Uri.parse(it))
+        }
+        return builder.build()
+    }
+
+    private fun guessManifestMime(url: String): String? {
+        val lower = url.lowercase()
+        val path = lower.substringBefore('?').substringBefore('#')
+        return when {
+            path.endsWith(".m3u8") || lower.contains(".m3u8") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".mpd") || lower.contains(".mpd") -> MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+    }
+
+    private fun buildMediaItem(
+        url: String,
+        subs: List<MediaItem.SubtitleConfiguration>,
+        mimeTypeOverride: String? = null,
+    ): MediaItem {
+        val builder = MediaItem.Builder()
+            .setUri(parseMediaUri(url))
+            .setMediaMetadata(buildMediaMetadata())
+        val mime = mimeTypeOverride ?: guessManifestMime(url)
+        if (!mime.isNullOrBlank()) builder.setMimeType(mime)
         if (subs.isNotEmpty()) builder.setSubtitleConfigurations(subs)
         return builder.build()
     }
@@ -596,7 +778,7 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
             if (subUrl.isEmpty()) continue
             val mime = s.optString("mime", "").ifEmpty { guessSubMime(subUrl) }
             configs.add(
-                MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl))
+                MediaItem.SubtitleConfiguration.Builder(parseMediaUri(subUrl))
                     .setId(subUrl)
                     .setMimeType(mime)
                     .setLanguage(optStr(s, "lang"))
@@ -668,13 +850,25 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
     // ---- State snapshot + events ------------------------------------------
 
     private val playerListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) = emitState()
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) {
+                VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+            }
+            emitState()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 if (visible) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                syncPlaybackService(isPlaying = true)
                 startTicker()
             } else {
                 activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val state = player?.playbackState
+                if (state == Player.STATE_ENDED || state == Player.STATE_IDLE || !visible) {
+                    VayraPlaybackService.updatePlayback(activity, null, null, null, null, false)
+                } else {
+                    syncPlaybackService(isPlaying = false)
+                }
                 stopTicker()
             }
             updatePipParams()
@@ -696,8 +890,102 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         ) = emitState()
         override fun onRenderedFirstFrame() = emitState()
         override fun onPlayerError(error: PlaybackException) {
+            val url = currentUri
+            val gen = loadGen
+            if (
+                url != null &&
+                (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) &&
+                mimeSniffRetriedGen != gen &&
+                isUnrecognizedContainerError(error)
+            ) {
+                mimeSniffRetriedGen = gen
+                val ua = currentUserAgent
+                val hdrs = HashMap(currentHeaders)
+                sniffExecutor.execute {
+                    sniffAndRetryOrReport(gen, url, ua, hdrs, error)
+                }
+                return
+            }
+            Log.w(TAG, "player error gen=$gen code=${error.errorCodeName}: ${error.message}")
             lastError = error.errorCodeName + ": " + (error.message ?: "playback error")
             emitState()
+        }
+    }
+
+    private fun isUnrecognizedContainerError(error: PlaybackException): Boolean {
+        if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) return true
+        var c: Throwable? = error.cause
+        var depth = 0
+        while (c != null && depth < 6) {
+            if (c is UnrecognizedInputFormatException) return true
+            c = c.cause
+            depth++
+        }
+        return false
+    }
+
+    private fun sniffAndRetryOrReport(
+        gen: Long,
+        urlStr: String,
+        ua: String,
+        hdrs: Map<String, String>,
+        error: PlaybackException,
+    ) {
+        var conn: HttpURLConnection? = null
+        var status = 0
+        var ct = ""
+        var head = ""
+        try {
+            val u = URL(urlStr)
+            conn = (u.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 3000
+                readTimeout = 3000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", ua)
+                setRequestProperty("Range", "bytes=0-511")
+                for ((k, v) in hdrs) {
+                    setRequestProperty(k, v)
+                }
+            }
+            status = conn.responseCode
+            ct = (conn.contentType ?: "").lowercase()
+            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+            if (stream != null) {
+                val buf = ByteArray(512)
+                val n = stream.read(buf)
+                if (n > 0) head = String(buf, 0, n, Charsets.UTF_8).trimStart()
+            }
+            Log.w(TAG, "sniff gen=$gen host=${u.host} status=$status ct=$ct headLen=${head.length}")
+        } catch (e: Exception) {
+            Log.w(TAG, "sniff gen=$gen failed: ${e.javaClass.simpleName}: ${e.message}")
+        } finally {
+            conn?.disconnect()
+        }
+
+        val detectedMime = when {
+            ct.contains("mpegurl") || head.startsWith("#EXTM3U") -> MimeTypes.APPLICATION_M3U8
+            ct.contains("dash+xml") || head.startsWith("<MPD") || (head.startsWith("<?xml") && head.contains("MPD")) -> MimeTypes.APPLICATION_MPD
+            else -> null
+        }
+
+        mainHandler.post {
+            if (loadGen != gen || currentUri != urlStr) return@post
+            val p = player ?: return@post
+            if (detectedMime != null) {
+                Log.i(TAG, "sniff gen=$gen retrying with mime=$detectedMime")
+                lastError = null
+                p.setMediaItem(buildMediaItem(urlStr, currentSubs, detectedMime))
+                p.playlistMetadata = buildMediaMetadata()
+                p.prepare()
+                if (currentStartSec > 0.0) p.seekTo((currentStartSec * 1000).toLong())
+                p.playWhenReady = true
+                emitState()
+            } else {
+                val label = if (status > 0) "HTTP $status (${ct.ifBlank { "unknown" }})" else "unreachable"
+                lastError = "$label: ${error.errorCodeName}"
+                emitState()
+            }
         }
     }
 
@@ -826,6 +1114,9 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         }
         json.put("audioTracks", audio)
         json.put("subTracks", subs)
+        json.put("loadGen", loadGen)
+        json.put("ffmpegAudio", true)
+        json.put("dash", true)
         json.put("error", lastError ?: JSONObject.NULL)
         stateJson = json.toString()
     }
@@ -856,6 +1147,9 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
             put("videoHeight", 0)
             put("audioTracks", JSONArray())
             put("subTracks", JSONArray())
+            put("loadGen", loadGen)
+            put("ffmpegAudio", true)
+            put("dash", true)
             put("error", JSONObject.NULL)
         }.toString()
     }
@@ -876,5 +1170,9 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         } catch (e: Exception) {
             "error:${e.message}"
         }
+    }
+
+    companion object {
+        private const val TAG = "HarborExoBridge"
     }
 }
