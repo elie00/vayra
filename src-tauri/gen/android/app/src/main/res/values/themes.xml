@@ -1,6 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- VAYRA is always dark: a fixed Material 3 dark theme in Mineral Monochrome,
-         so launch, recents, and native system widgets match #0A0B0D with zero flash. -->
+    <!-- VAYRA is always dark: a fixed Material 3 dark theme in the marine palette,
+         so launch, recents, and native system widgets match #0C141B with zero flash. -->
     <style name="Theme.vayra" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/vayra_titanium</item>
         <item name="colorOnPrimary">@color/vayra_canvas</item>

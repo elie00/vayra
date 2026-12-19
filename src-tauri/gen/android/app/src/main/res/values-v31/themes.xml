@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Android 12+ launch screen: Material 3 dark surface with the mark on mineral black,
+    <!-- Android 12+ launch screen: Material 3 dark surface with the Nacre mark on marine #0C141B,
          without a light disc or system-bar contrast flash. -->
     <style name="Theme.vayra" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/vayra_titanium</item>
