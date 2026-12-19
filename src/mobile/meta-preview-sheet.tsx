@@ -3,6 +3,7 @@ import { Check, ChevronRight, Info, Play, Plus, X } from "lucide-react";
 import { meta as fetchMeta, type Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { useSearch } from "@/lib/search-context";
+import { useSettings } from "@/lib/settings";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useView } from "@/lib/view";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
@@ -23,6 +24,7 @@ export function MetaPreviewSheet() {
   const { shown, closing } = useSheetPresence(current);
   const meta = useFilledMeta(shown);
   const t = useT();
+  const { settings } = useSettings();
   const { openMeta, openPicker } = useView();
   // Opened from search, the sheet sits over it; leaving for the title closes both.
   const { setOpen: setSearchOpen } = useSearch();
@@ -112,7 +114,7 @@ export function MetaPreviewSheet() {
                 primary
                 onClick={() => {
                   leave();
-                  openPicker(meta, undefined, { autoPlay: true, resume: true });
+                  openPicker(meta, undefined, { autoPlay: settings.instantPlay, resume: true });
                 }}
               >
                 <Play size={20} fill="currentColor" className="ms-0.5" />

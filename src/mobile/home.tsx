@@ -116,6 +116,7 @@ export function heroSlides(metas: Meta[]): Slide[] {
 // starts a movie (like the preview sheet) and opens a series to pick an episode.
 export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) {
   const t = useT();
+  const { settings } = useSettings();
   const { openMeta, openPicker } = useView();
   const inWatchlist = useInWatchlist(meta.id);
   const bg = meta.background || meta.poster;
@@ -169,7 +170,7 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (meta.type === "movie") openPicker(meta, undefined, { autoPlay: true, resume: true });
+              if (meta.type === "movie") openPicker(meta, undefined, { autoPlay: settings.instantPlay, resume: true });
               else openMeta(meta);
             }}
             className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white type-callout font-semibold text-[#0c141b] shadow-sm transition-transform active:scale-95"
@@ -340,6 +341,7 @@ export function MobileHeroRow({ slides }: { slides: Slide[] }) {
 
 function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
   const t = useT();
+  const { settings } = useSettings();
   const { openMeta, openPicker } = useView();
   const inWatchlist = useInWatchlist(meta.id);
   const bg = meta.background || meta.poster;
@@ -369,7 +371,7 @@ function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
         <div className="mobile-actions pointer-events-auto mt-2 flex items-center gap-3">
           <button
             type="button"
-            onClick={() => (meta.type === "movie" ? openPicker(meta, undefined, { autoPlay: true, resume: true }) : openMeta(meta))}
+            onClick={() => (meta.type === "movie" ? openPicker(meta, undefined, { autoPlay: settings.instantPlay, resume: true }) : openMeta(meta))}
             className="flex h-12 items-center gap-2.5 rounded-full ps-1 pe-4 text-[20px] leading-7 font-semibold text-ink transition-transform active:scale-95"
           >
             <Play size={24} fill="currentColor" />
@@ -426,7 +428,7 @@ export function MobileContinueWatching({
     const target = resolveLumaResumeTarget(entry);
     if (target.kind === "missing-local") lumaStore().clearResume(entry.id);
     else if (target.kind === "local") openPlayer(target.player);
-    else openPicker(target.meta, target.episode, { autoPlay: true, resume: true });
+    else openPicker(target.meta, target.episode, { autoPlay: settings.instantPlay || (typeof navigator !== "undefined" && navigator.onLine === false), resume: true });
   };
 
   return (

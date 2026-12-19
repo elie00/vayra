@@ -15,9 +15,12 @@ const watchlist = vi.hoisted(() => ({ toggleWatchlist: vi.fn(), useInWatchlist: 
 vi.mock("@/lib/watchlist", () => watchlist);
 const search = vi.hoisted(() => ({ setOpen: vi.fn() }));
 vi.mock("@/lib/search-context", () => ({ useSearch: () => search }));
+const settingsState = vi.hoisted(() => ({ instantPlay: true }));
+vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: settingsState }) }));
 
 afterEach(() => {
   act(() => closeMetaPreview());
+  settingsState.instantPlay = true;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -77,6 +80,15 @@ it("plays a film through the picker, as a card's play button does", () => {
   act(() => previewMeta(film));
   act(() => button(host, "Play").click());
   expect(view.openPicker).toHaveBeenCalledWith(film, undefined, { autoPlay: true, resume: true });
+  act(() => root.unmount());
+});
+
+it("opens the picker without auto-play when manual selection mode is active", () => {
+  settingsState.instantPlay = false;
+  const { host, root } = mount();
+  act(() => previewMeta(film));
+  act(() => button(host, "Play").click());
+  expect(view.openPicker).toHaveBeenCalledWith(film, undefined, { autoPlay: false, resume: true });
   act(() => root.unmount());
 });
 
