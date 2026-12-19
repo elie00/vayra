@@ -7,7 +7,7 @@
   },
   "framework": "vite",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm build:web",
+  "buildCommand": "pnpm setup:ui-fonts && pnpm build:web",
   "outputDirectory": "dist",
   "functions": {
     "api/web-proxy.js": {
