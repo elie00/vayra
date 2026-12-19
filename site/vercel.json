@@ -18,6 +18,54 @@
     {
       "source": "/api/tvdb/v4/(.*)",
       "destination": "/api/tvdb/v4/[...path]"
+    },
+    {
+      "source": "/app",
+      "destination": "https://app.vayra.eybo.tech/"
+    },
+    {
+      "source": "/auth/callback",
+      "destination": "https://app.vayra.eybo.tech/auth/callback"
+    },
+    {
+      "source": "/api-proxy",
+      "destination": "https://app.vayra.eybo.tech/api-proxy"
+    },
+    {
+      "source": "/api/web-proxy",
+      "destination": "https://app.vayra.eybo.tech/api/web-proxy"
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "destination": "https://app.vayra.eybo.tech/manifest.webmanifest"
+    },
+    {
+      "source": "/favicon.png",
+      "destination": "https://app.vayra.eybo.tech/favicon.png"
+    },
+    {
+      "source": "/assets/(.*)",
+      "destination": "https://app.vayra.eybo.tech/assets/$1"
+    },
+    {
+      "source": "/avatars/(.*)",
+      "destination": "https://app.vayra.eybo.tech/avatars/$1"
+    },
+    {
+      "source": "/awards/(.*)",
+      "destination": "https://app.vayra.eybo.tech/awards/$1"
+    },
+    {
+      "source": "/kids/(.*)",
+      "destination": "https://app.vayra.eybo.tech/kids/$1"
+    },
+    {
+      "source": "/services/(.*)",
+      "destination": "https://app.vayra.eybo.tech/services/$1"
+    },
+    {
+      "source": "/fonts/fontshare/(.*)",
+      "destination": "https://app.vayra.eybo.tech/fonts/fontshare/$1"
     }
   ],
   "headers": [
@@ -84,9 +132,82 @@
           "value": "noindex, nofollow, noarchive"
         }
       ]
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "vayra-nacre.vercel.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
+    },
+    {
+      "source": "/guide",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'; connect-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
     }
   ],
   "buildCommand": "echo skip",
   "outputDirectory": "public",
-  "framework": null
+  "framework": null,
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "vayra-room"
+        },
+        {
+          "type": "query",
+          "key": "vayra-relay"
+        }
+      ],
+      "destination": "/app",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "harbor-room"
+        },
+        {
+          "type": "query",
+          "key": "harbor-relay"
+        }
+      ],
+      "destination": "/app",
+      "permanent": false
+    }
+  ]
 }
