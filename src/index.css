@@ -209,6 +209,17 @@ html[data-os="macos"] main::-webkit-scrollbar {
   display: none;
 }
 
+/* Hide persistent WebView scrollbar tracks on Android (touch scrolling uses native overscroll). */
+html[data-os="android"],
+html[data-os="android"] * {
+  scrollbar-width: none;
+}
+html[data-os="android"] ::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Windows 11 scrollbars: a thin rail that thickens under the pointer. */
 html[data-os="windows"] ::-webkit-scrollbar {
   width: 12px;

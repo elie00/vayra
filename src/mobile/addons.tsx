@@ -307,7 +307,7 @@ export function MobileAddons({
           </>
         ) : tab === "browse" ? (
           <div className="flex flex-col gap-3">
-            <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={t("Sort community addons")}>
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t("Sort community addons")}>
               {SORT_OPTIONS.map(({ id, label, Icon }) => {
                 const active = browseMode === id;
                 return (
@@ -333,7 +333,7 @@ export function MobileAddons({
             </div>
 
             {displayCategories.length > 0 && (
-              <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label={t("Filter by category")}>
+              <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t("Filter by category")}>
                 <button
                   type="button"
                   aria-pressed={categoryFilter == null}
