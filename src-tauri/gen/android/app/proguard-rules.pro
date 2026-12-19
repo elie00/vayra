@@ -61,3 +61,7 @@
 # Service foreground de lecture média et transferts : instancié par le système Android.
 -keep class app.vayra.VayraPlaybackService { *; }
 -keepclassmembers class app.vayra.VayraPlaybackService { *; }
+
+# Vérificateur TLS Android (rustls-platform-verifier utilisé par librqbit/reqwest 0.13) :
+# appelé uniquement par réflexion JNI depuis Rust.
+-keep,includedescriptorclasses class org.rustls.platformverifier.** { *; }

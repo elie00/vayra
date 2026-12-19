@@ -66,6 +66,8 @@ reqwest = { version = "0.12", default-features = false, features = ["native-tls"
 [target.'cfg(target_os = "android")'.dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 jni = "0.21"
+jni22 = { package = "jni", version = "0.22.4", default-features = false }
+rustls-platform-verifier = "0.7"
 ndk-context = "0.1"
 
 [target.'cfg(windows)'.dependencies]

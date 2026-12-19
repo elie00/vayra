@@ -605,6 +605,29 @@ fn ensure_window_on_screen(app: &tauri::AppHandle) {
     eprintln!("[harbor::window] launched off-screen; recentered to {},{}", cx, cy);
 }
 
+/// Initialise `rustls-platform-verifier` (utilisé par `librqbit` -> `reqwest 0.13`)
+/// avec le contexte Android de `ndk-context` avant le démarrage du moteur P2P.
+#[cfg(target_os = "android")]
+fn init_android_tls_verifier() {
+    let ctx = ndk_context::android_context();
+    if ctx.vm().is_null() || ctx.context().is_null() {
+        eprintln!("[tls-verifier] android context unavailable");
+        return;
+    }
+    // SAFETY: `ndk-context` détient une référence valide à la JavaVM et au Context Android.
+    let vm = unsafe { jni22::JavaVM::from_raw(ctx.vm().cast()) };
+    let res = vm.attach_current_thread_for_scope(|env| -> Result<(), jni22::errors::Error> {
+        // SAFETY: `JObject` dans jni 0.22 n'a pas d'effet de bord au Drop ; `init_with_env`
+        // crée sa propre référence globale via `new_global_ref`.
+        let context = unsafe { jni22::objects::JObject::from_raw(env, ctx.context().cast()) };
+        rustls_platform_verifier::android::init_with_env(env, context)
+    });
+    match res {
+        Ok(()) => eprintln!("[tls-verifier] android platform verifier ready"),
+        Err(e) => eprintln!("[tls-verifier] init failed: {e}"),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     #[cfg(any(target_os = "macos", windows))]
@@ -775,6 +798,8 @@ pub fn run() {
                 }
             }
             cast_server::ensure_started_on_setup(app.handle());
+            #[cfg(target_os = "android")]
+            init_android_tls_verifier();
             torrent_engine::ensure_started_on_setup(app.handle());
             #[cfg(desktop)]
             {
