@@ -1,34 +1,27 @@
-# VAYRA — site
+# Site public VAYRA
 
-Landing publique de **VAYRA** (*A product by EYBO*) et fonctions serverless qui
-préparent le remplacement progressif des services `harbor.site`. La landing est
-statique (HTML/CSS/JS, zéro build) et l'ensemble est déployé sur Vercel.
+La vitrine Nacre et le guide sont des pages statiques en français. Vercel sert le dossier `public/` directement et déploie les fonctions de `api/` séparément.
 
-## URLs publiques
-- Domaine canonique : `https://vayra.eybo.tech`
-- Preview Vercel : `https://vayra-site.vercel.app`
+## Domaines
 
-La preview reste accessible pour les vérifications techniques. Le domaine EYBO
-est la seule URL destinée à être indexée et partagée publiquement.
+| Adresse | Projet Vercel | Racine du déploiement |
+| --- | --- | --- |
+| [Site et téléchargements](https://vayra.eybo.tech/#download) | `vayra-nacre` | `site/` |
+| [Guide d’utilisation](https://vayra.eybo.tech/guide) | `vayra-nacre` | `site/` |
+| [Application web](https://app.vayra.eybo.tech/) | `vayra-site` | racine du dépôt |
 
-## Contenu
-- `public/index.html` — landing (hero, expérience, VARA/VEYA, téléchargements)
-- `public/styles.css` — direction Mineral Monochrome
-- `public/motion.js` — révélations légères avec mode mouvement réduit
-- `public/favicon.svg` — marque VAYRA monochrome
-- `api/` — fonctions serverless updater, OAuth, métadonnées et feedback
-- `vercel.json` — config statique (clean URLs, en-têtes de sécurité)
+L’adresse [vayra.eybo.tech/app](https://vayra.eybo.tech/app) sert le lecteur sur l’origine historique grâce aux réécritures de `vercel.json`. Garder cette URL et les chemins des ressources permet de rouvrir les données du même navigateur. Une redirection vers un autre domaine masquerait le stockage local existant. Les invitations avec les anciens paramètres de salon sont dirigées vers cette route.
 
-## Déploiement Vercel
-Rien à builder pour la landing. Vercel sert `public/` et déploie séparément les
-fonctions placées sous `api/`. Deux options :
+## Contenu et vérifications
 
-1. **Import GitHub** (compte Vercel connecté à GitHub) : importer ce dépôt sur
-   vercel.com → déploiement automatique à chaque push.
-2. **CLI** : `vercel login` (une fois), puis `vercel deploy --prod`.
+- Modifier `public/index.html` pour la présentation, les téléchargements et la FAQ. Pour chaque version, vérifier le lien public du fichier exact, son architecture, sa taille, son statut et son SHA-256. Vérifier également les exemples de noms dans `public/guide.html`.
+- Chaque chapitre de `public/guide.html` a un identifiant unique correspondant à un lien du sommaire. Les textes restent consultables sans JavaScript. Le filtrage dans `public/motion.js` se fait dans le navigateur.
+- Les images du dossier `public/images/` sont des illustrations de titres fictifs et l’icône Nacre. Les styles communs résident dans `public/styles.css`, ceux du guide dans `public/guide.css`.
+- Depuis la racine du dépôt, exécuter `pnpm exec vitest run site src/lib/cira/discover-site.test.ts src/lib/vayra-auth-url.test.ts`. Sur la prévisualisation, vérifier les ancres de la FAQ, les liens GitHub, le guide sur mobile et les deux adresses du lecteur.
+- Les fichiers de test, la configuration locale et les scripts de maintenance sont exclus du déploiement par `.vercelignore`.
 
-## Portée
-Le site fournit la face publique et plusieurs remplacements serverless documentés
-dans `VAYRA-INFRA-SETUP.md`. Les endpoints dépendant de secrets restent inertes
-tant que leur configuration Vercel n'est pas terminée. Le relay WebSocket VARA
-reste auto-hébergé par l'utilisateur et n'est pas servi par ce projet.
+## Déploiement
+
+Depuis **`site/`**, vérifier le nom du projet Vercel lié avant de lancer `vercel deploy` pour une prévisualisation ou `vercel deploy --prod` pour publier. Si nécessaire, lier ce dossier avec `vercel link --project vayra-nacre`. Un déploiement depuis la racine du dépôt concerne l’application web.
+
+Les versions de test sont proposées pour installation manuelle. Le manifeste de mise à jour automatique doit rester réservé aux versions signées prévues pour ce canal. Les services qui nécessitent une configuration privée sont documentés dans `VAYRA-INFRA-SETUP.md`. Le relais WebSocket VARA est un service distinct.

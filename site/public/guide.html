@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guide VAYRA · Installation, sources et lecture</title>
+    <meta
+      name="description"
+      content="Installer VAYRA sur Mac, Windows ou Android, configurer ses sources, lancer une vidéo et régler le son et les sous-titres."
+    />
+    <meta name="theme-color" content="#08121c" />
+    <link rel="canonical" href="https://vayra.eybo.tech/guide" />
+    <meta property="og:url" content="https://vayra.eybo.tech/guide" />
+    <meta property="og:title" content="Guide VAYRA · Installation, sources et lecture" />
+    <meta
+      property="og:description"
+      content="Installer VAYRA sur Mac, Windows ou Android, configurer ses sources, lancer une vidéo et régler le son et les sous-titres."
+    />
+    <meta property="og:image" content="https://vayra.eybo.tech/images/confins.webp" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <link rel="icon" type="image/webp" href="/images/nacre.webp" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/GoogleSans-latin.woff2" />
+
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/motion.js" defer></script>
+    <link rel="stylesheet" href="/guide.css" />
+  </head>
+  <body class="guide-page">
+    <a href="#contenu" class="skip">Aller au contenu</a>
+    <header class="bar">
+      <div class="wrap bar-inner">
+        <a class="brand" href="/" aria-label="VAYRA, accueil"
+          ><img class="brand-mark" width="44" height="44" src="/images/nacre.webp" alt="" />VAYRA</a
+        >
+        <nav id="navigation" aria-label="Navigation principale">
+          <a href="/#experience">Découvrir</a>
+          <a href="/#download">Télécharger</a>
+          <a href="/guide" aria-current="page">Guide</a>
+          <a href="/#faq">FAQ</a>
+        </nav>
+        <div class="bar-actions">
+          <a class="web" href="https://app.vayra.eybo.tech/"
+            >Ouvrir VAYRA <span>Web</span>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#external"></use></svg
+          ></a>
+          <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#menu"></use></svg
+            ><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#close"></use></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="contenu">
+      <div class="manual-cover">
+        <div class="wrap">
+          <p class="kicker"><span></span>Guide d’utilisation</p>
+          <h1>Vos premiers pas <em>avec VAYRA.</em></h1>
+          <label class="lookup"
+            ><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#search"></use></svg
+            ><input
+              id="query"
+              type="search"
+              aria-label="Rechercher dans le guide"
+              placeholder="Rechercher dans le guide…"
+              autocomplete="off"
+          /></label>
+          <p id="summary" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="wrap manual">
+        <aside aria-label="Sommaire du guide" id="sommaire">
+          <details open>
+            <summary>
+              Sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#right"></use></svg>
+            </summary>
+            <div class="toc-group">
+              <b>Premiers pas</b><a href="#demarrage">Première lecture</a><a href="#mac">macOS · DMG</a
+              ><a href="#windows">Windows · EXE</a><a href="#android">Android · APK</a
+              ><a href="#web">Navigateur web</a>
+            </div>
+            <div class="toc-group">
+              <b>Votre espace</b><a href="#profil">Profil et apparence</a
+              ><a href="#bibliotheque">Recherche et bibliothèque</a
+              ><a href="#extensions">Extensions et services</a><a href="#sources">Choix des sources</a>
+            </div>
+            <div class="toc-group">
+              <b>Pendant la séance</b><a href="#lecteur">Lecteur et raccourcis</a
+              ><a href="#langues">Audio et sous-titres</a><a href="#hors-ligne">Fichiers et hors-ligne</a
+              ><a href="#direct">TV en direct</a><a href="#ensemble">Séance à plusieurs</a>
+            </div>
+            <div class="toc-group">
+              <b>Réglages et aide</b><a href="#suivi">Suivi et listes</a
+              ><a href="#sauvegarde">Sauvegarde et données</a><a href="#depannage">Dépannage</a>
+            </div>
+          </details>
+        </aside>
+        <div class="chapters">
+          <div id="empty" hidden>
+            <h2>Aucun résultat</h2>
+            <p>Essayez un autre mot, par exemple « source » ou « audio ».</p>
+          </div>
+          <button id="clear" class="btn glass" hidden>Afficher tout le guide</button>
+          <article id="demarrage" tabindex="-1">
+            <p class="kicker"><span></span>01 · Première lecture</p>
+            <h2>Lancer votre première vidéo</h2>
+            <p>
+              VAYRA rassemble vos fichiers, les fiches des œuvres et vos sources de lecture. Pour voir un
+              film, il vous faut une vidéo personnelle ou une source à laquelle vous avez accès. Les affiches
+              du catalogue servent à explorer les titres.
+            </p>
+            <ol>
+              <li>
+                <a href="/#download">Choisissez votre application</a> ou
+                <a href="https://app.vayra.eybo.tech/">ouvrez VAYRA Web</a>. Suivez les étapes d’accueil pour
+                définir votre profil et vos langues.
+              </li>
+              <li>
+                <strong>Vous avez déjà un fichier vidéo ?</strong> Sur ordinateur, ouvrez
+                <strong>Ma bibliothèque → Local → Choisir un dossier</strong>. Sélectionnez le dossier qui
+                contient le fichier et attendez la fin de l’analyse. Ouvrez la vidéo depuis la liste.
+              </li>
+              <li>
+                <strong>Vous utilisez un service en ligne ?</strong>
+                <a href="#extensions">Configurez une extension de lecture</a>, recherchez un titre et ouvrez
+                sa fiche. Pour une série, choisissez la saison puis l’épisode.
+              </li>
+              <li>
+                Appuyez sur <strong>Lecture</strong>. Si plusieurs versions s’affichent, sélectionnez celle
+                dont la langue et la qualité vous conviennent. Ouvrez les commandes du lecteur pour régler le
+                son et les sous-titres.
+              </li>
+            </ol>
+            <p class="note">
+              Vous voyez une affiche, mais aucune version à lire ? Passez au
+              <a href="#depannage">diagnostic des sources</a>. Les fonctions et les intitulés varient selon
+              l’appareil et la version de test.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="mac" tabindex="-1">
+            <p class="kicker"><span></span>02 · macOS · DMG</p>
+            <h2>Installer sur Mac</h2>
+            <p>
+              Le DMG de test est destiné aux Mac avec puce Apple sous macOS 26 ou ultérieur. Dans le menu
+              Apple, ouvrez
+              <strong>À propos de ce Mac</strong> pour vérifier la puce et la version de macOS. Sur les autres
+              Mac, utilisez <a href="https://app.vayra.eybo.tech/">VAYRA Web</a>.
+            </p>
+            <ol>
+              <li>
+                Depuis la <a href="/#dl-mac">fiche macOS</a>, téléchargez le DMG. Si VAYRA est déjà installé,
+                terminez la lecture, sauvegardez vos préférences et quittez l’application avant de la
+                remplacer.
+              </li>
+              <li>
+                Contrôlez le fichier avec la commande ci-dessous depuis le dossier du téléchargement. Comparez
+                les 64 caractères avec la valeur <strong>SHA-256</strong> de la fiche. En cas d’écart,
+                supprimez le fichier.
+              </li>
+              <li>
+                Ouvrez le DMG dans le Finder, glissez VAYRA dans <strong>Applications</strong>, puis éjectez
+                l’image disque. Lancez VAYRA depuis Applications.
+              </li>
+            </ol>
+            <pre><code>shasum -a 256 VAYRA-0.9.42-Nacre-macOS-arm64-test2.dmg</code></pre>
+            <p class="note">
+              Cette version de test porte une signature locale et n’est pas notarisée par Apple. Si macOS
+              bloque l’ouverture, conservez vos protections et utilisez le lecteur web.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="windows" tabindex="-1">
+            <p class="kicker"><span></span>03 · Windows · EXE</p>
+            <h2>Installer sur Windows</h2>
+            <p>
+              L’<a href="/#dl-windows">installeur EXE</a> est prévu pour un PC x64. La version 0.9.36 est une
+              version de test antérieure. Certaines options décrites ici peuvent manquer.
+            </p>
+            <ol>
+              <li>
+                Téléchargez l’EXE. Dans le dossier qui le contient, ouvrez PowerShell et exécutez la commande
+                suivante.
+              </li>
+              <li>
+                Comparez la valeur <strong>Hash</strong> avec le SHA-256 affiché sur le site. Les majuscules
+                et minuscules sont équivalentes. Si les valeurs diffèrent, abandonnez l’installation.
+              </li>
+              <li>
+                Fermez toute instance de VAYRA, lancez le fichier et suivez l’assistant. Ouvrez ensuite VAYRA
+                depuis le menu Démarrer. En cas d’alerte de sécurité, interrompez l’installation et vérifiez
+                la provenance du fichier.
+              </li>
+            </ol>
+            <pre><code>Get-FileHash .\VAYRA_0.9.36_x64-setup.exe -Algorithm SHA256</code></pre>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="android" tabindex="-1">
+            <p class="kicker"><span></span>04 · Android · APK</p>
+            <h2>Installer sur Android</h2>
+            <p>
+              L’<a href="/#dl-android">APK de test</a> cible les appareils ARM64 sous Android 7 ou ultérieur.
+              Il s’installe manuellement. Vérifiez le modèle de l’appareil et l’espace disponible avant de
+              commencer.
+            </p>
+            <ol>
+              <li>
+                Récupérez l’APK depuis la fiche Android. Si vous le transférez depuis un ordinateur, vous
+                pouvez contrôler son empreinte avec la commande Mac ou Windows ci-dessus en remplaçant le nom
+                du fichier.
+              </li>
+              <li>
+                Ouvrez le fichier depuis <strong>Téléchargements</strong>. Si Android demande l’autorisation
+                d’installer depuis cette application, accordez-la uniquement au gestionnaire de fichiers de
+                confiance pour cette installation, puis retirez-la une fois l’installation terminée.
+              </li>
+              <li>
+                Choisissez <strong>Installer</strong> puis <strong>Ouvrir</strong>. Si le système signale une
+                signature incompatible, gardez la version existante et sauvegardez vos données avant toute
+                autre intervention. Ne désactivez pas les protections du téléphone.
+              </li>
+            </ol>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="web" tabindex="-1">
+            <p class="kicker"><span></span>05 · Navigateur web</p>
+            <h2>Ouvrir VAYRA Web</h2>
+            <p>
+              Allez sur <a href="https://app.vayra.eybo.tech/">app.vayra.eybo.tech</a> dans un navigateur
+              récent et ajoutez cette adresse à vos favoris. La lecture dépend des formats vidéo et audio
+              reconnus par votre navigateur et des autorisations de la source. Pour les fichiers locaux, le
+              hors-ligne et les fonctions natives, privilégiez l’application installée.
+            </p>
+            <p>
+              <strong>Votre profil semble vide après le changement d’adresse ?</strong> Les données locales du
+              navigateur sont liées au domaine. Sur le même appareil, dans le même profil de navigateur,
+              <a href="/app">rouvrez le lecteur à l’ancienne adresse</a>. Vérifiez votre bibliothèque avant de
+              supprimer des données de navigation.
+            </p>
+            <p>
+              Si votre version permet l’export, <a href="#sauvegarde">enregistrez une sauvegarde</a> puis
+              vérifiez les éléments proposés à la restauration sur le nouveau domaine. Reconnectez vos
+              services si nécessaire. Les deux espaces locaux restent distincts.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="profil" tabindex="-1">
+            <p class="kicker"><span></span>06 · Profil et apparence</p>
+            <h2>Préparer votre profil</h2>
+            <p>
+              Au premier lancement, choisissez la langue de l’interface et vos préférences audio et de
+              sous-titres. Pour démarrer en local, choisissez <strong>Passer pour l’instant</strong> à l’étape
+              du compte. Vous pouvez aussi passer les étapes TMDB et sources de lecture puis y revenir dans
+              les paramètres.
+            </p>
+            <p>
+              Pour créer un compte VAYRA, saisissez votre adresse e-mail et ouvrez le lien de connexion sur le
+              même appareil. La connexion à Stremio est distincte et facultative. Elle permet de retrouver la
+              bibliothèque et les extensions associées à ce compte.
+            </p>
+            <p>
+              Si plusieurs personnes utilisent l’appareil, sélectionnez le bon profil avant de commencer une
+              série. Vérifiez ce profil lorsque votre historique semble différent. Un profil local reste sur
+              l’appareil tant qu’aucune synchronisation compatible n’est configurée.
+            </p>
+            <p>
+              Pour changer l’apparence, ouvrez <strong>Paramètres → Essentiel → Ambiance visuelle</strong>.
+              Choisissez une ambiance, puis <strong>Personnaliser davantage</strong> pour régler la police ou
+              le fond d’écran lorsque ces options sont disponibles.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="bibliotheque" tabindex="-1">
+            <p class="kicker"><span></span>07 · Recherche et bibliothèque</p>
+            <h2>Trouver, conserver et reprendre</h2>
+            <ol>
+              <li>
+                Parcourez <strong>Découvrir</strong>, <strong>Films</strong>, <strong>Séries</strong> ou
+                <strong>Animés</strong>. Dans <strong>Rechercher</strong>, saisissez le titre puis vérifiez
+                l’année pour distinguer deux adaptations.
+              </li>
+              <li>
+                Ouvrez la fiche et utilisez l’action d’ajout à la bibliothèque pour garder un titre à voir.
+                Retrouvez-le dans <strong>Ma bibliothèque</strong>. Pour une série, contrôlez le numéro de
+                l’épisode avant de lancer la lecture.
+              </li>
+              <li>
+                Après une séance, utilisez la rangée de reprise sur l’accueil pour continuer. Marquer un
+                épisode comme vu permet de corriger votre progression.
+              </li>
+            </ol>
+            <p>
+              Une fiche peut réunir synopsis, distribution, notes et saisons. Dans
+              <strong>Paramètres → Bibliothèque et métadonnées</strong>, les services facultatifs tels que
+              TMDB et TVDB complètent ces informations. Une clé de métadonnées ne fournit aucun flux de
+              lecture.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="extensions" tabindex="-1">
+            <p class="kicker"><span></span>08 · Extensions et services</p>
+            <h2>Ajouter une extension</h2>
+            <p>
+              Les extensions, appelées <strong>Addons</strong> dans le menu, peuvent fournir un catalogue, des
+              informations, des sous-titres ou des sources vidéo. Une extension de catalogue seule ne permet
+              pas de lancer un film.
+            </p>
+            <ol>
+              <li>
+                Ouvrez <strong>Addons → Installés</strong> pour vérifier les extensions déjà présentes.
+                Consultez <strong>Découvrir</strong> pour en trouver une adaptée au type de contenu voulu.
+              </li>
+              <li>
+                Lisez sa description, vérifiez l’éditeur et les données demandées, puis choisissez
+                <strong>Installer</strong>. Si votre fournisseur vous transmet une adresse de manifeste,
+                collez son URL complète se terminant par <code>manifest.json</code> dans le champ
+                d’installation.
+              </li>
+              <li>
+                Terminez la configuration demandée par le fournisseur. Revenez dans
+                <strong>Installés</strong>, vérifiez l’activation puis rouvrez une fiche compatible pour
+                relancer la recherche des sources.
+              </li>
+            </ol>
+            <p>
+              Certains services exigent un abonnement ou une clé personnelle. Utilisez les réglages
+              <strong>Sources de lecture</strong> pour les services pris en charge. Une URL d’extension
+              configurée peut contenir un identifiant privé. Gardez-la hors des captures et des tickets
+              publics.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="sources" tabindex="-1">
+            <p class="kicker"><span></span>09 · Choix des sources</p>
+            <h2>Choisir une version à lire</h2>
+            <p>
+              Dans <strong>Paramètres → Essentiel → Lancement de la lecture</strong>, sélectionnez
+              <strong>Choisir d’abord</strong> pour afficher les résultats avant la lecture. Le mode
+              <strong>Instantané</strong> démarre directement une source disponible selon vos préférences.
+            </p>
+            <ul>
+              <li>
+                <strong>Langue.</strong> Vérifiez les pistes audio annoncées. Une version multilingue ne
+                garantit pas la présence du français.
+              </li>
+              <li>
+                <strong>Débit.</strong> À durée comparable, un flux plus léger demande généralement moins de
+                bande passante. Si la 4K s’interrompt souvent, essayez une version 1080p ou 720p.
+              </li>
+              <li>
+                <strong>Compatibilité.</strong> En cas d’écran noir ou de son absent dans le navigateur,
+                essayez une autre source ou un autre format, par exemple H.264 avec audio AAC.
+              </li>
+            </ul>
+            <p>
+              Dans <strong>Filtres des sources</strong>, créez un filtre à réutiliser. Si tous les résultats
+              disparaissent, retirez les critères un à un. Utilisez uniquement des sources auxquelles vous
+              êtes autorisé à accéder.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="lecteur" tabindex="-1">
+            <p class="kicker"><span></span>10 · Lecteur et raccourcis</p>
+            <h2>Piloter la lecture</h2>
+            <p>
+              Bougez la souris ou touchez la vidéo pour afficher les commandes. Faites glisser le curseur pour
+              changer de position. Utilisez les menus du lecteur pour changer de piste, revenir à la liste des
+              épisodes ou passer en plein écran.
+            </p>
+            <p>
+              Sur ordinateur, cliquez d’abord dans le lecteur pour qu’il reçoive les touches. Ces raccourcis
+              par défaut peuvent être modifiés dans les paramètres.
+            </p>
+            <dl class="keys">
+              <div>
+                <dt><kbd>Espace</kbd></dt>
+                <dd>Lire ou mettre en pause</dd>
+              </div>
+              <div>
+                <dt><kbd>←</kbd> <kbd>→</kbd></dt>
+                <dd>Reculer ou avancer</dd>
+              </div>
+              <div>
+                <dt><kbd>↑</kbd> <kbd>↓</kbd></dt>
+                <dd>Monter ou baisser le volume</dd>
+              </div>
+              <div>
+                <dt><kbd>M</kbd></dt>
+                <dd>Couper ou rétablir le son</dd>
+              </div>
+              <div>
+                <dt><kbd>F</kbd></dt>
+                <dd>Basculer en plein écran</dd>
+              </div>
+            </dl>
+            <p>
+              Si votre version propose la diffusion vers un autre écran, connectez le récepteur et votre
+              appareil au même réseau local. Ouvrez la commande de diffusion, sélectionnez l’écran et vérifiez
+              que le récepteur reconnaît le format.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="langues" tabindex="-1">
+            <p class="kicker"><span></span>11 · Audio et sous-titres</p>
+            <h2>Écouter et lire dans votre langue</h2>
+            <ol>
+              <li>
+                Définissez vos langues audio et de sous-titres préférées pendant l’accueil ou dans les
+                paramètres de langue. Ces choix influencent le classement des pistes disponibles.
+              </li>
+              <li>
+                Pour une séance en version originale sous-titrée, ouvrez le menu audio et choisissez la piste
+                originale. Dans le menu des sous-titres, sélectionnez <strong>Français</strong>. Utilisez
+                <strong>Désactivé</strong> pour masquer le texte.
+              </li>
+              <li>
+                Si la langue manque, élargissez le filtre des langues, vérifiez les extensions de sous-titres
+                ou ouvrez un fichier de sous-titres local compatible si le lecteur le propose.
+              </li>
+              <li>
+                Si le texte arrive systématiquement trop tôt ou trop tard, ajustez le décalage. Si l’écart
+                grandit au fil du film, recherchez des sous-titres correspondant au même montage.
+              </li>
+            </ol>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="hors-ligne" tabindex="-1">
+            <p class="kicker"><span></span>12 · Fichiers et hors-ligne</p>
+            <h2>Préparer un trajet sans connexion</h2>
+            <p>
+              <strong>Fichiers personnels.</strong> Dans <strong>Ma bibliothèque → Local</strong>, cliquez sur
+              <strong>Choisir un dossier</strong> pour le premier dossier ou sur
+              <strong>Ajouter un dossier</strong> pour les suivants. Si un choix s’affiche, utilisez les
+              informations de vos fichiers NFO ou l’identification par nom avec TMDB. VAYRA référence vos
+              fichiers sur place. Si vous déplacez un film ou débranchez le disque, la référence peut ne plus
+              fonctionner. Un fichier stocké dans le cloud doit d’abord être disponible sur l’appareil.
+            </p>
+            <p>
+              <strong>Copie hors ligne.</strong> Sur une version compatible, choisissez une source qui permet
+              le téléchargement et pour laquelle vous disposez de cette autorisation.
+            </p>
+            <ol>
+              <li>
+                Vérifiez l’espace libre et le dossier de destination. Ouvrez la fiche du film ou de la série.
+                Sur ordinateur, survolez l’épisode pour faire apparaître la flèche de téléchargement. Activez
+                cette commande, puis sélectionnez la version à enregistrer.
+              </li>
+              <li>
+                Suivez la progression dans <strong>Téléchargements</strong>. Attendez que le fichier soit
+                complet avant de couper la connexion.
+              </li>
+              <li>
+                Lancez le fichier depuis cette même rubrique, puis testez quelques secondes sans réseau avant
+                le départ. Préparez aussi les sous-titres si ceux-ci viennent d’un service en ligne.
+              </li>
+            </ol>
+            <p class="note">
+              Ajouter un titre à une liste ne télécharge pas la vidéo. La suppression d’un téléchargement peut
+              effacer le fichier du disque. Lisez la confirmation avant de continuer.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="direct" tabindex="-1">
+            <p class="kicker"><span></span>13 · TV en direct</p>
+            <h2>Ajouter vos chaînes</h2>
+            <p>
+              Dans <strong>TV en direct</strong>, choisissez <strong>Connecter un fournisseur</strong> pour
+              ajouter une playlist. Utilisez l’adresse M3U fournie par votre opérateur ou, si l’option est
+              disponible, ses paramètres Xtream. Donnez un nom à la liste et validez l’import.
+            </p>
+            <p>
+              Sélectionnez la playlist, ouvrez un groupe puis une chaîne. Les horaires du guide TV dépendent
+              des données de programmation (EPG) du fournisseur. Si la liste est vide, vérifiez l’adresse, la
+              validité de votre accès et la disponibilité du service. Une adresse de playlist peut contenir
+              votre mot de passe.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="ensemble" tabindex="-1">
+            <p class="kicker"><span></span>14 · Séance à plusieurs</p>
+            <h2>Regarder dans un salon privé</h2>
+            <ol>
+              <li>
+                Dans <strong>Salons</strong>, vérifiez qu’un relais est disponible, puis créez un salon privé
+                VARA. Envoyez l’invitation uniquement aux personnes attendues. Vous pouvez aussi inviter des
+                contacts de votre cercle CIRA si votre compte est connecté.
+              </li>
+              <li>
+                Chaque participant rejoint le salon avec une invitation valide et sélectionne sa propre
+                source. Vérifiez le titre, le numéro d’épisode et le montage avant de démarrer.
+              </li>
+              <li>
+                Activez la synchronisation VEYA. Lancez une courte séquence, mettez en pause puis reprenez
+                ensemble. Si une invitation a expiré, générez-en une nouvelle.
+              </li>
+            </ol>
+            <p>
+              VEYA synchronise les commandes de lecture, de pause et de déplacement dans la vidéo. Le salon ne
+              distribue ni le fichier vidéo ni vos accès personnels.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="suivi" tabindex="-1">
+            <p class="kicker"><span></span>15 · Suivi et listes</p>
+            <h2>Relier vos services de suivi</h2>
+            <p>
+              Dans <strong>Paramètres</strong>, ouvrez le service souhaité et lancez la connexion. Vérifiez le
+              compte et les permissions sur la page du fournisseur avant d’autoriser l’accès. Revenez dans
+              VAYRA et vérifiez qu’une liste connue apparaît.
+            </p>
+            <ul>
+              <li>
+                <strong>Trakt</strong> peut enregistrer vos lectures et synchroniser votre liste à voir.
+              </li>
+              <li>
+                <strong>AniList</strong> affiche vos listes d’animés. <strong>MyAnimeList</strong> permet
+                aussi de suivre votre progression.
+              </li>
+              <li><strong>Simkl</strong> suit les titres terminés et ceux que vous prévoyez de voir.</li>
+            </ul>
+            <p>
+              Ces intégrations sont facultatives et dépendent de la version et du service. Pour garder votre
+              historique sur l’appareil, laissez le suivi externe désactivé.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="sauvegarde" tabindex="-1">
+            <p class="kicker"><span></span>16 · Sauvegarde et données</p>
+            <h2>Changer d’appareil</h2>
+            <ol>
+              <li>
+                Dans les paramètres, recherchez <strong>Sauvegarde et restauration</strong>. Si l’option est
+                proposée, choisissez <strong>Exporter les préférences transférables</strong>. Vérifiez si vous
+                souhaitez inclure vos listes et votre activité privée.
+              </li>
+              <li>
+                Conservez le fichier dans un emplacement privé. Copiez vos vidéos séparément. Les chemins
+                locaux enregistrés ne contiennent pas les fichiers eux-mêmes.
+              </li>
+              <li>
+                Sur le nouvel appareil, sauvegardez d’abord la configuration en place, choisissez
+                <strong>Restaurer depuis une sauvegarde</strong> et lisez le récapitulatif. L’import peut
+                remplacer les collections correspondantes.
+              </li>
+              <li>
+                Vérifiez les profils, reconnectez les services nécessaires et ajoutez les nouveaux dossiers
+                locaux. Conservez l’ancienne installation jusqu’à ce que vos vérifications soient terminées.
+              </li>
+            </ol>
+            <p>
+              Pour comprendre ce qui reste sur votre appareil ou supprimer un compte, consultez la
+              <a href="/privacy">politique de confidentialité</a> et les
+              <a href="/support">options d’assistance</a>.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+          <article id="depannage" tabindex="-1">
+            <p class="kicker"><span></span>17 · Dépannage</p>
+            <h2>Résoudre un problème</h2>
+            <h3>La recherche ne retourne aucun titre</h3>
+            <p>
+              Essayez le titre original, puis vérifiez la connexion et les extensions de catalogue. Sur une
+              série, vérifiez aussi la saison et l’année. Si toutes les fiches sont vides, contrôlez la
+              configuration de vos services de métadonnées.
+            </p>
+            <h3>La fiche apparaît, mais aucune source ne répond</h3>
+            <p>
+              Activez <a href="#sources">Choisir d’abord</a>, retirez les filtres et testez un deuxième titre
+              autorisé. Vérifiez que l’extension fournit des vidéos pour ce type de titre et que votre accès
+              est toujours actif. Essayez ensuite une seule extension à la fois pour repérer celle qui ne
+              répond plus.
+            </p>
+            <h3>Le chargement tourne en boucle ou la vidéo s’arrête</h3>
+            <p>
+              Comparez avec un fichier local. S’il fonctionne, essayez une source plus légère, puis un autre
+              fournisseur autorisé. Sur le web, ouvrez le même contenu dans l’application installée pour
+              distinguer un problème de format d’un problème de réseau.
+            </p>
+            <h3>Il manque le son, l’image ou les sous-titres</h3>
+            <p>
+              Contrôlez la sortie audio et le volume du système, puis choisissez une piste stéréo. Pour
+              l’image, essayez une autre version du fichier. Pour le texte, vérifiez la
+              <a href="#langues">langue et le décalage</a>.
+            </p>
+            <h3>Un téléchargement a échoué</h3>
+            <p>
+              Contrôlez l’espace libre, les autorisations du dossier et la disponibilité de la source.
+              Utilisez <strong>Réessayer le téléchargement</strong> lorsque la connexion est stable.
+            </p>
+            <h3>Le problème persiste</h3>
+            <p>
+              Notez la plateforme, la version de VAYRA, les étapes et le message d’erreur. Retirez les clés,
+              adresses de flux, noms personnels et liens d’invitation avant de
+              <a href="/support">contacter l’assistance</a>. Pour un incident de sécurité, utilisez le canal
+              privé indiqué sur cette page.
+            </p>
+            <a class="up" href="#contenu"
+              >Retour au sommaire
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow"></use></svg
+            ></a>
+          </article>
+        </div>
+      </div>
+    </main>
+    <footer class="end">
+      <div class="wrap">
+        <div class="links">
+          <a class="brand" href="/" aria-label="VAYRA, accueil"
+            ><img class="brand-mark" width="44" height="44" src="/images/nacre.webp" alt="" />VAYRA</a
+          ><a href="/guide">Guide</a><a href="/support">Assistance</a><a href="/privacy">Confidentialité</a
+          ><a href="/terms">Conditions</a
+          ><a href="https://github.com/elie00/vayra/blob/main/LICENSE">Licence MIT</a
+          ><a href="https://github.com/elie00/vayra"
+            >GitHub
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#external"></use></svg
+          ></a>
+        </div>
+        <div class="credit">
+          <span>© 2026 EYBO</span
+          ><span>VAYRA est un lecteur indépendant. Les films illustrés sur ce site sont fictifs.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
