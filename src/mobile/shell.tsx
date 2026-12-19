@@ -5,6 +5,7 @@ import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import { useActiveDownloadCount } from "@/lib/download/downloads-store";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
@@ -76,6 +77,7 @@ export function MobileShell() {
   const { settings } = useSettings();
   const activeDownloads = useActiveDownloadCount();
   const menuOpen = usePlusOpen();
+  const capabilities = currentPlatformCapabilities();
   // The tab bar shows everywhere except the fullscreen playback contexts.
   const hidden = !!player || topKind === "picker";
   const active: TabId | null = menuOpen
@@ -140,7 +142,7 @@ export function MobileShell() {
   return (
     <>
       {menuOpen && <MenuScreen />}
-      <MobileTogetherSheet />
+      {capabilities.salons && <MobileTogetherSheet />}
       {!hidden && !menuOpen && <MacNowPlayingBar />}
       <MacRemoteSheet />
       {!hidden && (
@@ -187,6 +189,7 @@ export function MobileShell() {
 function MenuScreen() {
   const t = useT();
   const view = useView();
+  const capabilities = currentPlatformCapabilities();
   const go = (fn: () => void) => {
     fn();
     setPlusOpen(false);
@@ -198,13 +201,19 @@ function MenuScreen() {
     { label: "nav.anime", onGo: to("anime") },
     { label: "nav.sports", onGo: to("sports") },
     // Live TV needs a playlist set up first, so it sits here rather than in the tab bar.
-    { label: "nav.live", onGo: to("live") },
+    ...(capabilities.iptv ? [{ label: "nav.live", onGo: to("live") }] : []),
     { label: "nav.discover", onGo: to("discover") },
   ];
   const more: { label: string; onGo: () => void }[] = [
     { label: "Collections", onGo: () => view.openCollections() },
+    { label: "nav.catalogs", onGo: to("catalogs") },
+    { label: "Queue", onGo: () => view.openQueue() },
+    ...(capabilities.salons ? [{ label: "nav.salons", onGo: () => view.openSalons() }] : []),
+    ...(capabilities.nativeDownloads
+      ? [{ label: "nav.downloads", onGo: () => view.openDownloads() }]
+      : []),
     { label: "nav.calendar", onGo: to("calendar") },
-    { label: "nav.playlists", onGo: to("vod") },
+    ...(capabilities.iptv ? [{ label: "nav.playlists", onGo: to("vod") }] : []),
     { label: "nav.addons", onGo: to("addons") },
     { label: "nav.settings", onGo: () => view.openSettings() },
   ];

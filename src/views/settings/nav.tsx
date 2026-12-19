@@ -350,6 +350,7 @@ const ALL_NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
         id: "cira",
         label: "Circle",
         Icon: IconCira,
+        requires: "salons",
         keywords: ["cira", "circle", "cercle", "salons", "rooms", "friends", "invite", "invitation", "presence", "social", "block", "handle"],
       },
       {
@@ -397,6 +398,7 @@ const ALL_NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
         id: "relay",
         label: "VAYRA Relay",
         Icon: IconRelay,
+        requires: "salons",
         keywords: ["together", "watch party", "p2p", "host", "share"],
       },
       {
@@ -573,7 +575,11 @@ const AVAILABLE_SECTION_IDS = new Set<SectionId>(
 );
 
 export function isSettingsSectionAvailable(section: SectionId): boolean {
-  return AVAILABLE_SECTION_IDS.has(section) || (hasNativeDesktopUx() && ["downloads", "connections", "privacy"].includes(section));
+  return (
+    AVAILABLE_SECTION_IDS.has(section) ||
+    (CAPABILITIES.nativeDownloads && section === "downloads") ||
+    (hasNativeDesktopUx() && ["downloads", "connections", "privacy"].includes(section))
+  );
 }
 
 type SettingsOption = { label: string; section: SectionId; anchorTitle?: string; keywords?: string[] };

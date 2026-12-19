@@ -28,6 +28,8 @@ import { MalLogo } from "@/components/icons/mal-logo";
 import { RtFresh } from "@/components/icons/rt-fresh";
 import { RtRotten } from "@/components/icons/rt-rotten";
 import { useProfiles } from "@/lib/profiles";
+import { isMobileTauri } from "@/lib/platform";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useSettings, type Settings } from "@/lib/settings";
 import { clearAllSnapshots, snapshotCount } from "@/lib/snapshots";
 import { HelpCircle, Popcorn } from "lucide-react";
@@ -170,7 +172,9 @@ export function LibraryPanel({
           items={[
             boolToggle("homeShowAllAddonRows", t("Show every addon row"), t("By default, Home shows only VAYRA's curated rails and catalogs you explicitly pin. Turn this on to also include catalogs from your installed addons."), { preview: <HomeRowPreview kind="all-addon-rows" /> }),
             boolToggle("libraryBookmarkedOnly", t("Watchlist shows only saved titles"), t("Keep the Library Watchlist tab limited to titles you added in Stremio. Turn this off to also include anything Stremio auto-added when you pressed play."), { preview: <HomeRowPreview kind="watchlist-saved" /> }),
-            boolToggle("showPlaylistsTab", t("Show Playlists tab"), t("Adds a Playlists item to the navigation for browsing movies and shows from your M3U or Xtream playlists (the same ones you add for Live TV). Off by default to keep the nav tidy."), { preview: <HomeRowPreview kind="playlists-tab" /> }),
+            ...(currentPlatformCapabilities().iptv
+              ? [boolToggle("showPlaylistsTab", t("Show Playlists tab"), t("Adds a Playlists item to the navigation for browsing movies and shows from your M3U or Xtream playlists (the same ones you add for Live TV). Off by default to keep the nav tidy."), { preview: <HomeRowPreview kind="playlists-tab" /> })]
+              : []),
             boolToggle("animeOnlyInAnimeRoom", t("Keep anime in the Anime room only"), t("Hides anime from the Home Continue Watching row. It still appears in the Anime tab's own Continue Watching."), { preview: <HomeRowPreview kind="anime-room" /> }),
             boolToggle("cwAdvanceNext", t("Advance Continue Watching to the next episode"), t("When you finish an episode, the Home Continue Watching card moves on to the next episode instead of sitting at 0 minutes left."), { preview: <HomeRowPreview kind="cw-advance" /> }),
             boolToggle("hideWatchedInCatalogs", t("Hide watched titles in catalogs"), t("Movies you've watched and shows you've made progress on stop appearing in the built-in catalog rows, using your local watch history (and Trakt if connected). Continue Watching is never touched."), { preview: <HomeRowPreview kind="hide-watched" /> }),
@@ -229,6 +233,7 @@ export function LibraryPanel({
 
       <SongCardStylePicker />
 
+      {!isMobileTauri() && (
       <Section
         title={t("Hover preview")}
         subtitle={t("Rest the cursor on a poster to peek at it without opening. Off by default.")}
@@ -265,6 +270,7 @@ export function LibraryPanel({
           </div>
         )}
       </Section>
+      )}
 
       <Section
         title={t("Continue Watching screenshots")}
@@ -581,12 +587,15 @@ export function LibraryPanel({
         <ToggleList
           items={[
             { key: "anime", label: t("Hide anime"), sub: t("Removes the Anime tab and any Trending/Popular/Upcoming/New anime rows from Home."), value: settings.hideContent.anime, onChange: (v) => pushHideContent("anime", v) },
-            { key: "liveTv", label: t("Hide Live TV"), sub: t("Removes the Live TV tab from the sidebar."), value: settings.hideContent.liveTv, onChange: (v) => pushHideContent("liveTv", v) },
+            ...(currentPlatformCapabilities().iptv
+              ? [{ key: "liveTv", label: t("Hide Live TV"), sub: t("Removes the Live TV tab from the sidebar."), value: settings.hideContent.liveTv, onChange: (v: boolean) => pushHideContent("liveTv", v) }]
+              : []),
             { key: "adult", label: t("Hide adult content"), sub: t("Filters out streams from adult catalogs and addons. On by default."), value: settings.hideContent.adult, onChange: (v) => pushHideContent("adult", v) },
           ]}
         />
       </Section>
 
+      {!isMobileTauri() && currentPlatformCapabilities().localFiles && (
       <Section
         title={t("Local library")}
         subtitle={t("Options for the Library → Local tab: folders you scan from your own drive. When you export metadata, VAYRA writes a Kodi-style .nfo and downloads artwork next to each file at the sizes below.")}
@@ -651,6 +660,7 @@ export function LibraryPanel({
           ))}
         </div>
       </Section>
+      )}
     </>
   );
 }

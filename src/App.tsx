@@ -19,6 +19,7 @@ import { downloadSnapshot } from "@/lib/download/downloads-store";
 import { torrentsKeptByDownloads } from "@/lib/download/kept-torrents";
 import { useOverlayPinned } from "@/lib/overlay-pin";
 import { hasNativeDesktopUx, isMacDesktop, isMobileDevice, isMobileTauri, isWeb } from "@/lib/platform";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
@@ -319,31 +320,37 @@ export function App() {
                       <Shell />
                       <Suspense fallback={null}>
                         <OnboardingModal />
-                        <TogetherInviteToast />
+                        {currentPlatformCapabilities().salons && <TogetherInviteToast />}
                       </Suspense>
-                      <CiraInviteBridge />
+                      {currentPlatformCapabilities().salons && <CiraInviteBridge />}
                       <Suspense fallback={null}>
                         <PrivateBetaLaunchModal />
                       </Suspense>
-                      <VaraInviteBridge />
+                      {currentPlatformCapabilities().salons && <VaraInviteBridge />}
                       <Suspense fallback={null}>
                         {isMobileTauri() && <MacLinkBridge />}
                       </Suspense>
                       <WatchActivityConsent />
-                      <Suspense fallback={null}>
-                        <TogetherFloater />
-                        <TogetherHostLeavingPrompt />
-                        <TogetherSummonToast />
-                        <TogetherParticipantLeftToast />
-                      </Suspense>
+                      {currentPlatformCapabilities().salons && (
+                        <Suspense fallback={null}>
+                          <TogetherFloater />
+                          <TogetherHostLeavingPrompt />
+                          <TogetherSummonToast />
+                          <TogetherParticipantLeftToast />
+                        </Suspense>
+                      )}
                       <AnilistSyncToast />
                       <MalSyncToast />
                       <CacheExpiryToast />
                       <AppFeedbackHost />
-                      <Suspense fallback={null}>
-                        <TogetherLeaveForLiveModal />
-                      </Suspense>
-                      <TogetherLocationPublisher />
+                      {currentPlatformCapabilities().salons && (
+                        <>
+                          <Suspense fallback={null}>
+                            <TogetherLeaveForLiveModal />
+                          </Suspense>
+                          <TogetherLocationPublisher />
+                        </>
+                      )}
                       <DiscordPresence />
                       <Suspense fallback={null}>
                         <ContextMenu />
@@ -1206,21 +1213,21 @@ function Shell() {
         </Suspense>
       </div>
     ) : null,
-    salons: salonsAlive ? (
+    salons: salonsAlive && currentPlatformCapabilities().salons ? (
       <div className={layer(salonsTop)}>
         <Suspense fallback={<ViewLoading />}>
           <SalonsView active={salonsTop} />
         </Suspense>
       </div>
     ) : null,
-    live: liveAlive ? (
+    live: liveAlive && currentPlatformCapabilities().iptv ? (
       <div className={layer(liveTop)}>
         <Suspense fallback={<ViewLoading />}>
           <LiveView active={liveTop} />
         </Suspense>
       </div>
     ) : null,
-    vod: vodAlive ? (
+    vod: vodAlive && currentPlatformCapabilities().iptv ? (
       <div className={layer(vodTop)}>
         <Suspense fallback={<ViewLoading />}>
           <PlaylistVodView active={vodTop} />

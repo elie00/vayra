@@ -1,6 +1,7 @@
 import { Check, Loader2, Mail } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { GoogleSignInButton } from "@/components/auth-modal/google-sign-in-button";
 import { authSubmitAction } from "@/components/auth-modal/submit-action";
@@ -68,7 +69,9 @@ export function AccountStep() {
           {t("Your VAYRA account")}
         </h1>
         <p className="max-w-[48ch] text-[15px] leading-relaxed text-ink-muted">
-          {t("Use one private VAYRA identity for your profile, settings, Rooms, Circle, and Up Next. Stremio stays an optional integration you can connect later in Settings.")}
+          {currentPlatformCapabilities().salons
+            ? t("Use one private VAYRA identity for your profile, settings, Rooms, Circle, and Up Next. Stremio stays an optional integration you can connect later in Settings.")
+            : t("Use one private VAYRA identity for your profile, settings, and Up Next. Stremio stays an optional integration you can connect later in Settings.")}
         </p>
       </div>
 

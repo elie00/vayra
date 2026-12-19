@@ -2,6 +2,7 @@ import { Plus, Trash2, X, Zap } from "lucide-react";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import type { Settings, WebhookTrigger } from "@/lib/settings";
 
 type Rule = Settings["webhookRules"][number];
@@ -309,7 +310,7 @@ function RuleEditor({
             onChange={(e) => setEvent(e.target.value as WebhookTrigger["event"])}
             className="h-11 w-full rounded-xl border border-edge bg-canvas px-3 text-[13px] text-ink outline-none focus:border-accent"
           >
-            {EVENT_ORDER.map((ev) => (
+            {EVENT_ORDER.filter((ev) => ev !== "liveTvEvent" || currentPlatformCapabilities().iptv).map((ev) => (
               <option key={ev} value={ev}>
                 {t(EVENT_LABELS[ev])}
               </option>

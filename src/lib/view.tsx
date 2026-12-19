@@ -591,17 +591,17 @@ export function ViewProvider({ children }: { children: ReactNode }) {
       if (v === "salons") {
         scrollMem.current.clear();
         rowScrollMem.current.clear();
-        return [{ kind: "salons" }];
+        return PLATFORM_CAPABILITIES.salons ? [{ kind: "salons" }] : [{ kind: "home" }];
       }
       if (v === "live") {
         scrollMem.current.clear();
         rowScrollMem.current.clear();
-        return [{ kind: "live" }];
+        return PLATFORM_CAPABILITIES.iptv ? [{ kind: "live" }] : [{ kind: "home" }];
       }
       if (v === "vod") {
         scrollMem.current.clear();
         rowScrollMem.current.clear();
-        return [{ kind: "vod" }];
+        return PLATFORM_CAPABILITIES.iptv ? [{ kind: "vod" }] : [{ kind: "home" }];
       }
       if (v === "sports") {
         scrollMem.current.clear();
@@ -748,6 +748,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }, [setNavStack]);
 
   const openSalons = useCallback(() => {
+    if (!PLATFORM_CAPABILITIES.salons) return;
     setNavStack((cur) => {
       const t = cur[cur.length - 1];
       if (t.kind === "salons") return cur;

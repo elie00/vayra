@@ -14,6 +14,7 @@ import { useCira } from "@/lib/cira/provider";
 import { copyText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n";
 import { isMobileDevice } from "@/lib/platform";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useVayraAccount } from "@/lib/vayra-account";
@@ -136,14 +137,16 @@ function UnifiedIdentityCard() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setView("salons")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
-        >
-          {t("Open Rooms")}
-          <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden />
-        </button>
+        {currentPlatformCapabilities().salons && (
+          <button
+            type="button"
+            onClick={() => setView("salons")}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90"
+          >
+            {t("Open Rooms")}
+            <ArrowUpRight size={14} strokeWidth={2.2} aria-hidden />
+          </button>
+        )}
         <SmallButton
           label={t("Edit in Account")}
           onClick={() => setActive("account")}

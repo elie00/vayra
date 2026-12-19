@@ -3,6 +3,7 @@ import { ArrowLeft, Settings } from "lucide-react";
 import { BackChrome } from "@/chrome/back-chrome";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { useT } from "@/lib/i18n";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useActiveKid } from "@/lib/profiles";
 import { useView } from "@/lib/view";
 import { MobileTogetherButton } from "@/mobile/together-sheet";
@@ -33,7 +34,7 @@ export function MobileHeader({ raised = false }: { raised?: boolean }) {
           <HarborMark className="h-[18px] w-[18px] shrink-0 text-accent" />
           <span className="font-display text-[17px] font-semibold leading-none tracking-[0.06em]">VAYRA</span>
         </button>
-        <MobileTogetherButton />
+        {currentPlatformCapabilities().salons && <MobileTogetherButton />}
         <button
           type="button"
           onClick={() => openSettings()}

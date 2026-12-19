@@ -23,6 +23,8 @@ describe("platform capabilities", () => {
     expect(capabilitiesFor("mobile-native")).toMatchObject({
       nativeDownloads: true,
       nativeTorrent: true,
+      iptv: false,
+      salons: false,
       mpvPlayback: false,
       systemCast: false,
       systemIntegration: false,
