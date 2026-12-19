@@ -1,7 +1,6 @@
-import harborStyleImg from "@/assets/onboarding/harborstyle.png";
-import traditionalStyleImg from "@/assets/onboarding/traditional.png";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
+import { HomeModeArtwork } from "./home-mode-artwork";
 
 export function LayoutStep() {
   const { settings, update } = useSettings();
@@ -11,19 +10,16 @@ export function LayoutStep() {
     id: "harbor" | "classic";
     label: string;
     sub: string;
-    img: string;
   }> = [
     {
       id: "harbor",
       label: t("VAYRA curated"),
       sub: t("Hero, Top 10, Trending, In Theaters, per-service rails. Your addons append underneath."),
-      img: harborStyleImg,
     },
     {
       id: "classic",
       label: t("Classic Stremio"),
       sub: t("Continue Watching, then your addon catalogs in install order. No hero, no VAYRA rails."),
-      img: traditionalStyleImg,
     },
   ];
   return (
@@ -50,13 +46,7 @@ export function LayoutStep() {
                   : "border-edge/70 hover:border-edge"
               }`}
             >
-              <img
-                src={opt.img}
-                alt=""
-                aria-hidden
-                draggable={false}
-                className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top"
-              />
+              <HomeModeArtwork mode={opt.id} />
               <div
                 aria-hidden
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-canvas/95 via-canvas/45 to-transparent"

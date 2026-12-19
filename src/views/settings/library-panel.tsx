@@ -4,8 +4,7 @@ import mdblistLogo from "@/assets/addon-logos/mdblist.png";
 import letterboxdLogo from "@/assets/addon-logos/letterboxd.png";
 import traktLogo from "@/assets/trakt.svg";
 import simklLogo from "@/assets/simkl.png";
-import harborStyleImg from "@/assets/onboarding/harborstyle.png";
-import traditionalStyleImg from "@/assets/onboarding/traditional.png";
+import { HomeModeArtwork } from "@/components/onboarding/home-mode-artwork";
 import omdbLogo from "@/assets/addon-logos/omdb.png";
 import previewPoster1 from "@/assets/preview/poster1.webp";
 import previewPoster2 from "@/assets/preview/poster2.webp";
@@ -869,9 +868,10 @@ function PreviewCard({
 }
 
 function HomeModePicker({ value, onChange }: { value: "harbor" | "classic"; onChange: (v: "harbor" | "classic") => void }) {
-  const options: Array<{ id: "harbor" | "classic"; label: string; sub: string; img: string }> = [
-    { id: "harbor", label: "VAYRA curated", sub: "Hero carousel, Top 10, Trending, In Theaters, per-service rails. Addon catalogs append underneath, deduped.", img: harborStyleImg },
-    { id: "classic", label: "Classic Stremio", sub: "Continue Watching, then your installed addons. Every catalog renders as its own row, install order, no dedup, no hero.", img: traditionalStyleImg },
+  const t = useT();
+  const options: Array<{ id: "harbor" | "classic"; label: string; sub: string }> = [
+    { id: "harbor", label: t("VAYRA curated"), sub: t("Hero carousel, Top 10, Trending, In Theaters, per-service rails. Addon catalogs append underneath, deduped.") },
+    { id: "classic", label: t("Classic Stremio"), sub: t("Continue Watching, then your installed addons. Every catalog renders as its own row, install order, no dedup, no hero.") },
   ];
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -886,7 +886,7 @@ function HomeModePicker({ value, onChange }: { value: "harbor" | "classic"; onCh
               selected ? "border-accent/70 ring-1 ring-accent/35" : "border-edge-soft hover:border-edge"
             }`}
           >
-            <img src={opt.img} alt="" aria-hidden draggable={false} className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top" />
+            <HomeModeArtwork mode={opt.id} />
             <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-canvas/95 via-canvas/45 to-transparent" />
             <div aria-hidden className={`pointer-events-none absolute inset-0 bg-canvas/82 transition-opacity duration-300 ease-out ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
             <span className={`absolute end-3 top-3 z-20 flex h-5 w-5 items-center justify-center rounded-full border-2 bg-canvas/85 transition-colors ${selected ? "border-accent" : "border-edge"}`}>
