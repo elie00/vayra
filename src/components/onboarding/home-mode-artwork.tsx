@@ -22,10 +22,10 @@ export function HomeModeArtwork({ mode }: { mode: "harbor" | "classic" }) {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 flex select-none overflow-hidden bg-[#0c141b]"
     >
-      <div className="flex w-[22%] min-w-[54px] shrink-0 flex-col gap-2 border-r border-white/[0.06] bg-[#091017] p-2.5">
-        <div className="flex items-center gap-1.5 pb-1">
-          <HarborMark className="h-3.5 w-3.5 shrink-0 text-white" />
-          <span className="truncate text-[9px] font-semibold tracking-[0.14em] text-white/90">
+      <div className="flex w-[26%] min-w-[74px] shrink-0 flex-col gap-2 border-r border-white/[0.06] bg-[#091017] px-2 py-2.5">
+        <div className="flex items-center gap-1 pb-1">
+          <HarborMark className="h-3 w-3 shrink-0 text-white" />
+          <span className="whitespace-nowrap text-[8.5px] font-semibold tracking-[0.08em] text-white/90">
             VAYRA
           </span>
         </div>
