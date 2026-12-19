@@ -57,8 +57,10 @@ export function useExitSnapshot(params: {
         const v = videoMountRef.current?.querySelector("video") as HTMLVideoElement | null;
         return v ? captureFrame(v, full) : null;
       }
-      const mpvImg = await captureMpvFrame(full);
-      if (mpvImg) return mpvImg;
+      if (eng === "mpv") {
+        const mpvImg = await captureMpvFrame(full);
+        if (mpvImg) return mpvImg;
+      }
       if (allowTrick && seek) return trickplayGet(getPlaybackPosition());
       return null;
     },

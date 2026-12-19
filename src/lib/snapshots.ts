@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isMobileTauri } from "@/lib/platform";
 
 let snapVersion = 0;
 const snapListeners = new Set<() => void>();
@@ -380,7 +381,7 @@ export function captureFrame(video: HTMLVideoElement, fullQuality = false): stri
 
 export async function captureMpvFrame(fullQuality = false): Promise<string | null> {
   const isTauri = "__TAURI__" in window || "__TAURI_INTERNALS__" in window;
-  if (!isTauri) return null;
+  if (!isTauri || isMobileTauri()) return null;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     const fullDataUrl = await invoke<string>("mpv_screenshot_data_url");
