@@ -62,16 +62,18 @@ export function AccessibilityNavigation() {
 
   return (
     <>
-      <a
-        href="#vayra-current-content"
-        onClick={(event) => {
-          event.preventDefault();
-          focusCurrentContent();
-        }}
-        className="fixed start-4 top-3 z-[320] -translate-y-20 rounded-xl border border-edge bg-canvas px-4 py-2.5 text-[13px] font-semibold text-ink shadow-[0_16px_40px_-18px_rgba(0,0,0,0.8)] outline-none transition-transform duration-200 focus:translate-y-0 focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
-      >
-        {t("Skip to current content")}
-      </a>
+      {!player && (
+        <a
+          href="#vayra-current-content"
+          onClick={(event) => {
+            event.preventDefault();
+            focusCurrentContent();
+          }}
+          className="fixed start-4 top-3 z-[320] -translate-y-20 rounded-xl border border-edge bg-canvas px-4 py-2.5 text-[13px] font-semibold text-ink shadow-[0_16px_40px_-18px_rgba(0,0,0,0.8)] outline-none transition-transform duration-200 focus-visible:translate-y-0 focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none"
+        >
+          {t("Skip to current content")}
+        </a>
+      )}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
