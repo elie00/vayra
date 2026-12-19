@@ -86,12 +86,14 @@ export function AdvancedPanel() {
         <BackupRow />
       </Section>
 
-      <Section
-        title={t("Downloads")}
-        subtitle={t("Where VAYRA saves videos when you hit Download in the player. Pick any folder, including one on a different drive.")}
-      >
-        <DownloadsSection />
-      </Section>
+      {!isMobileTauri() && (
+        <Section
+          title={t("Downloads")}
+          subtitle={t("Where VAYRA saves videos when you hit Download in the player. Pick any folder, including one on a different drive.")}
+        >
+          <DownloadsSection />
+        </Section>
+      )}
 
       <Section
         title={t("Privacy")}
@@ -173,7 +175,7 @@ export function AdvancedPanel() {
         </DesktopOnlyBlock>
       </Section>
 
-      <CustomCodeCard />
+      {!isMobileTauri() && <CustomCodeCard />}
 
       <Section
         title={t("About")}

@@ -1,5 +1,6 @@
 import { downloadDir as systemDownloadDir } from "@tauri-apps/api/path";
-import { pathSeparator } from "@/lib/platform";
+import { isAndroidTauri, pathSeparator } from "@/lib/platform";
+import { setAndroidBackgroundWork } from "@/lib/player/exo/bridge";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useSyncExternalStore } from "react";
 import { emitAppFeedback } from "@/lib/app-feedback";
@@ -193,10 +194,26 @@ function schedulePersist() {
   persistTimer = setTimeout(persist, PERSIST_DEBOUNCE_MS);
 }
 
+let lastReportedActiveDownloads = -1;
+function syncAndroidBackgroundWork() {
+  if (!isAndroidTauri()) return;
+  const activeCount = snapshot.filter((d) => d.status === "downloading" || d.status === "queued").length;
+  if (activeCount === lastReportedActiveDownloads) return;
+  lastReportedActiveDownloads = activeCount;
+  const label =
+    activeCount > 0
+      ? activeCount === 1
+        ? t("1 download in progress")
+        : t("{n} downloads in progress", { n: activeCount })
+      : "";
+  setAndroidBackgroundWork(activeCount > 0, label);
+}
+
 // `durable` writes right away: what the list looks like after a restart hinges on
 // it. Byte counts only refine an entry that is already on disk, so they can wait.
 function rebuild(durable = true) {
   snapshot = [...items.values()].sort((a, b) => b.startedAt - a.startedAt);
+  syncAndroidBackgroundWork();
   if (durable) persist();
   else schedulePersist();
   listeners.forEach((l) => l());

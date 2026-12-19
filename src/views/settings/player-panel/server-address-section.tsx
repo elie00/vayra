@@ -15,8 +15,10 @@ import {
 } from "@/lib/web-ui-server";
 import { openUrl } from "@/lib/window";
 import { ToggleRow, settingsAnchor } from "../shared";
-import { isTauri } from "./internals";
+import { hasDesktopFeatures } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
+
+const desktopOnly = hasDesktopFeatures();
 
 const WEB_PORT = 11471;
 
@@ -137,7 +139,7 @@ export function ServerAddressSection() {
   };
 
   useEffect(() => {
-    if (!isTauri) return;
+    if (!desktopOnly) return;
     aliveRef.current = true;
     void invoke<string | null>("lan_ip")
       .then((ip) => {
@@ -161,7 +163,7 @@ export function ServerAddressSection() {
   }, []);
 
   useEffect(() => {
-    if (!isTauri || !settings.serveWebUi) {
+    if (!desktopOnly || !settings.serveWebUi) {
       return;
     }
     const t = window.setTimeout(() => {
@@ -181,7 +183,7 @@ export function ServerAddressSection() {
   // Jeton d'acces a ajouter aux URL LAN (les autres appareils en ont besoin ;
   // l'ouverture en local sur 127.0.0.1 est exemptee cote serveur).
   useEffect(() => {
-    if (!isTauri || !settings.serveWebUi) {
+    if (!desktopOnly || !settings.serveWebUi) {
       setWebToken(null);
       return;
     }
@@ -197,7 +199,7 @@ export function ServerAddressSection() {
       });
   }, [settings.serveWebUi]);
 
-  if (!isTauri) return null;
+  if (!desktopOnly) return null;
 
   const pill = PILL[engine];
   const running = engine === "running" || engine === "starting";

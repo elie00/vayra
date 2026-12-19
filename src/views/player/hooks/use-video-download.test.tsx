@@ -17,7 +17,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ save: mocks.save }));
 vi.mock("@tauri-apps/api/path", () => ({ downloadDir: async () => "/Downloads" }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: vi.fn() }));
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { downloadDir: "/Downloads" } }) }));
-vi.mock("@/lib/platform", () => ({ pathSeparator: () => "/" }));
+vi.mock("@/lib/platform", () => ({ pathSeparator: () => "/", isAndroidTauri: () => false }));
 
 type Props = { url: string; headers?: Record<string, string>; meta: Meta; episode?: PlayEpisode };
 type Request = {

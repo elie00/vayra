@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Play, Plus } from "lucide-react";
+import { Check, Download, Heart, Pause, Play, Plus, RotateCw } from "lucide-react";
 import { PickCard } from "@/components/pick-card";
 import type { Meta } from "@/lib/cinemeta";
+import {
+  activeDownloadFor,
+  pauseDownload,
+  resumeDownload,
+  useDownloads,
+} from "@/lib/download/downloads-store";
 import { getEpisodeProgress, resumeDefaultSeason } from "@/lib/episode-progress";
 import { useT } from "@/lib/i18n";
+import { useOptionalMediaFavorites } from "@/lib/media-favorites";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import type { FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { tmdbSeasonEpisodes, type Episode, type Season, type TmdbDetail } from "@/lib/providers/tmdb";
@@ -108,7 +116,19 @@ export function MobileDetail({
   trailerCandidate: string | null;
 }) {
   const t = useT();
+  const { openPicker } = useView();
   const scrollRef = useRef<HTMLElement>(null);
+  const favoritesStore = useOptionalMediaFavorites();
+  const isFavorite = favoritesStore?.items.has(meta.id) ?? false;
+  useDownloads();
+  const canDownloadMovie = !isSeries && currentPlatformCapabilities().nativeDownloads;
+  const movieDownload = canDownloadMovie ? activeDownloadFor(meta.id, null, null) : null;
+  const movieDlStatus = movieDownload?.status;
+  const movieDownloading = movieDlStatus === "downloading" || movieDlStatus === "queued";
+  const moviePaused = movieDlStatus === "paused" || movieDlStatus === "interrupted";
+  const movieDone = movieDlStatus === "done";
+  const movieFailed = movieDlStatus === "error";
+  const moviePct = Math.round((movieDownload?.ratio ?? 0) * 100);
 
   const metaBits = [year, rating ? `★ ${rating}` : null, runtime].filter(Boolean) as string[];
 
@@ -190,7 +210,7 @@ export function MobileDetail({
             </p>
           )}
 
-          <div className="flex gap-7 px-1">
+          <div className="flex flex-wrap gap-5 px-1">
             <RoundAction
               label={t("To watch")}
               ariaLabel={inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}
@@ -202,6 +222,69 @@ export function MobileDetail({
             >
               {inWatchlist ? <Check size={20} strokeWidth={2.4} /> : <Plus size={20} strokeWidth={2.2} />}
             </RoundAction>
+            {favoritesStore && (
+              <RoundAction
+                label={t("Favorite")}
+                ariaLabel={isFavorite ? t("Remove from Favorites") : t("Add to Favorites")}
+                pressed={isFavorite}
+                onClick={() => {
+                  haptic(isFavorite ? "tick" : "confirm");
+                  favoritesStore.toggle({
+                    id: meta.id,
+                    type: meta.type,
+                    name: title || meta.name,
+                    poster: meta.poster ?? detail?.poster,
+                  });
+                }}
+              >
+                <Heart size={20} strokeWidth={2.1} fill={isFavorite ? "currentColor" : "none"} />
+              </RoundAction>
+            )}
+            {canDownloadMovie && (
+              <RoundAction
+                label={
+                  movieDownloading
+                    ? `${moviePct}%`
+                    : movieDone
+                      ? t("Offline")
+                      : moviePaused
+                        ? t("Resume")
+                        : movieFailed
+                          ? t("Retry")
+                          : t("Download")
+                }
+                ariaLabel={
+                  movieDownloading
+                    ? t("Downloading {pct} percent, click to pause", { pct: moviePct })
+                    : moviePaused
+                      ? t("Paused at {pct} percent, click to resume", { pct: moviePct })
+                      : movieDone
+                        ? t("Saved offline")
+                        : movieFailed
+                          ? t("Download failed, click to retry")
+                          : t("Download")
+                }
+                pressed={movieDone || movieDownloading}
+                onClick={() => {
+                  haptic("tick");
+                  if (movieDownloading && movieDownload) pauseDownload(movieDownload.id);
+                  else if ((moviePaused || movieFailed) && movieDownload) resumeDownload(movieDownload.id);
+                  else openPicker(playMeta, undefined, { intent: "download" });
+                }}
+              >
+                {movieDownloading ? (
+                  <Pause size={20} strokeWidth={2.2} />
+                ) : movieDone ? (
+                  <Check size={20} strokeWidth={2.4} />
+                ) : moviePaused ? (
+                  <Play size={18} fill="currentColor" />
+                ) : movieFailed ? (
+                  <RotateCw size={18} strokeWidth={2.2} />
+                ) : (
+                  <Download size={20} strokeWidth={2.1} />
+                )}
+              </RoundAction>
+            )}
             {trailerCandidate && (
               <RoundAction
                 label={t("Trailer")}

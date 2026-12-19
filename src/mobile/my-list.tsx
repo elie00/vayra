@@ -1,14 +1,20 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Bookmark, MoreVertical, Pencil, Play } from "lucide-react";
 import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
+import { useAnilist } from "@/lib/anilist/provider";
 import type { Meta } from "@/lib/cinemeta";
 import { useCira } from "@/lib/cira/provider";
 import { useContinueWatching } from "@/lib/continue-watching";
 import { useDownloads } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
+import { useMal } from "@/lib/mal/provider";
+import { useOptionalMediaFavorites } from "@/lib/media-favorites";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
+import { useSimkl } from "@/lib/simkl/provider";
+import { useLetterboxd } from "@/lib/stremboxd/provider";
+import { useTrakt } from "@/lib/trakt/provider";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { useView } from "@/lib/view";
@@ -21,12 +27,31 @@ import { useSheetClose } from "./sheet-presence";
 import { useSheetDrag } from "./use-sheet-drag";
 
 const DownloadsView = lazy(() => import("@/views/downloads").then((m) => ({ default: m.DownloadsView })));
+const FavoritesTab = lazy(() => import("@/views/library/favorites-tab").then((m) => ({ default: m.FavoritesTab })));
+const HistoryTab = lazy(() => import("@/views/library/history-tab").then((m) => ({ default: m.HistoryTab })));
 const StatsView = lazy(() => import("@/views/stats").then((m) => ({ default: m.StatsView })));
+const TraktTab = lazy(() => import("@/views/library/trakt-tab").then((m) => ({ default: m.TraktTab })));
+const AnilistTab = lazy(() => import("@/views/library/anilist-tab").then((m) => ({ default: m.AnilistTab })));
+const SimklTab = lazy(() => import("@/views/library/simkl-tab").then((m) => ({ default: m.SimklTab })));
+const MalTab = lazy(() => import("@/views/library/mal-tab").then((m) => ({ default: m.MalTab })));
+const LetterboxdTab = lazy(() => import("@/views/library/letterboxd-tab").then((m) => ({ default: m.LetterboxdTab })));
 
 // The unified mobile Profile + Library tab: compact profile header on top, then
-// horizontal tabs for My list, Continue watching, Downloads, and Stats.
+// horizontal tabs for My list, Continue watching, Downloads, Favorites, History,
+// Stats, and any connected external trackers.
 
-type Tab = "list" | "resume" | "downloads" | "stats";
+type Tab =
+  | "list"
+  | "resume"
+  | "downloads"
+  | "favorites"
+  | "history"
+  | "stats"
+  | "trakt"
+  | "anilist"
+  | "simkl"
+  | "mal"
+  | "letterboxd";
 
 export function MobileMyList() {
   const t = useT();
@@ -36,9 +61,29 @@ export function MobileMyList() {
   const { user: vayraUser } = useVayraAccount();
   const cira = useCira();
   const downloads = useDownloads();
+  const favoritesStore = useOptionalMediaFavorites();
+  const favCount = favoritesStore?.count ?? 0;
+  const { isConnected: traktConnected } = useTrakt();
+  const { isConnected: anilistConnected } = useAnilist();
+  const { isConnected: simklConnected } = useSimkl();
+  const { isConnected: malConnected } = useMal();
+  const lb = useLetterboxd();
   const capabilities = currentPlatformCapabilities();
   const hasDownloadsTab = tabAvailable("downloads", capabilities);
   const [tab, setTab] = useState<Tab>("list");
+
+  useEffect(() => {
+    if (
+      (tab === "trakt" && !traktConnected) ||
+      (tab === "anilist" && !anilistConnected) ||
+      (tab === "simkl" && !simklConnected) ||
+      (tab === "mal" && !malConnected) ||
+      (tab === "letterboxd" && !lb.isActive) ||
+      (tab === "downloads" && !hasDownloadsTab)
+    ) {
+      setTab("list");
+    }
+  }, [tab, traktConnected, anilistConnected, simklConnected, malConnected, lb.isActive, hasDownloadsTab]);
 
   const displayName =
     activeProfile?.name ?? vayraUser?.email?.split("@")[0] ?? t("profile.fallback");
@@ -54,7 +99,14 @@ export function MobileMyList() {
     ...(hasDownloadsTab
       ? [{ id: "downloads" as const, label: t("Downloads"), count: downloads.length }]
       : []),
+    { id: "favorites", label: t("Favorites"), count: favCount },
+    { id: "history", label: t("History") },
     { id: "stats", label: t("Stats") },
+    ...(traktConnected ? [{ id: "trakt" as const, label: "Trakt" }] : []),
+    ...(anilistConnected ? [{ id: "anilist" as const, label: "AniList" }] : []),
+    ...(simklConnected ? [{ id: "simkl" as const, label: "Simkl" }] : []),
+    ...(malConnected ? [{ id: "mal" as const, label: "MAL" }] : []),
+    ...(lb.isActive ? [{ id: "letterboxd" as const, label: "Letterboxd" }] : []),
   ];
 
   return (
@@ -121,9 +173,44 @@ export function MobileMyList() {
             <DownloadsView embedded />
           </Suspense>
         )}
+        {tab === "favorites" && (
+          <Suspense fallback={null}>
+            <FavoritesTab />
+          </Suspense>
+        )}
+        {tab === "history" && (
+          <Suspense fallback={null}>
+            <HistoryTab />
+          </Suspense>
+        )}
         {tab === "stats" && (
           <Suspense fallback={null}>
             <StatsView active embedded />
+          </Suspense>
+        )}
+        {tab === "trakt" && traktConnected && (
+          <Suspense fallback={null}>
+            <TraktTab />
+          </Suspense>
+        )}
+        {tab === "anilist" && anilistConnected && (
+          <Suspense fallback={null}>
+            <AnilistTab />
+          </Suspense>
+        )}
+        {tab === "simkl" && simklConnected && (
+          <Suspense fallback={null}>
+            <SimklTab />
+          </Suspense>
+        )}
+        {tab === "mal" && malConnected && (
+          <Suspense fallback={null}>
+            <MalTab />
+          </Suspense>
+        )}
+        {tab === "letterboxd" && lb.isActive && (
+          <Suspense fallback={null}>
+            <LetterboxdTab />
           </Suspense>
         )}
       </div>

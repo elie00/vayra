@@ -4,10 +4,11 @@ import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import { APP_VERSION } from "@/lib/build-info";
 import { useVayraAccount } from "@/lib/vayra-account";
 import { useT } from "@/lib/i18n";
+import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useProfiles } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { haptic } from "@/mobile/haptics";
-import { isSettingsSectionAvailable } from "@/views/settings/nav";
+import { isSettingsSectionAvailable, SETTINGS_OPTIONS } from "@/views/settings/nav";
 import type { SectionId } from "@/views/settings/shared";
 
 /**
@@ -74,10 +75,20 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
     haptic("tick");
     onPick(entry);
   };
+  const allowIptv = currentPlatformCapabilities().iptv;
+  const matchesEntry = (entry: MobileSettingsEntry): boolean => {
+    if (!q) return true;
+    if (t(entry.label).toLocaleLowerCase().includes(q) || entry.label.toLocaleLowerCase().includes(q)) return true;
+    return SETTINGS_OPTIONS.some((opt) => {
+      if (!allowIptv && opt.label === "Show Playlists tab") return false;
+      if (mobileEntryFor(opt.section)?.id !== entry.id) return false;
+      if (opt.label.toLocaleLowerCase().includes(q) || t(opt.label).toLocaleLowerCase().includes(q)) return true;
+      return (opt.keywords ?? []).some((kw) => kw.toLocaleLowerCase().includes(q));
+    });
+  };
   const showAccount =
     !q ||
-    t(MOBILE_ACCOUNT_ENTRY.label).toLocaleLowerCase().includes(q) ||
-    MOBILE_ACCOUNT_ENTRY.label.toLocaleLowerCase().includes(q) ||
+    matchesEntry(MOBILE_ACCOUNT_ENTRY) ||
     (activeProfile?.name ?? "").toLocaleLowerCase().includes(q) ||
     (user?.email ?? "").toLocaleLowerCase().includes(q);
   const filteredGroups = GROUPS.map((group) => ({
@@ -85,7 +96,7 @@ export function MobileSettingsList({ onPick }: { onPick: (entry: MobileSettingsE
     entries: group.entries
       .map(available)
       .filter((e): e is MobileSettingsEntry => !!e)
-      .filter((e) => !q || t(e.label).toLocaleLowerCase().includes(q) || e.label.toLocaleLowerCase().includes(q)),
+      .filter(matchesEntry),
   })).filter((g) => g.entries.length > 0);
   const noMatches = !!q && !showAccount && filteredGroups.length === 0;
 

@@ -898,13 +898,57 @@ export function PlayPicker({
               {!isDownload && localMatch && (
                 <LocalStreamCard entry={localMatch} onPlay={() => openPlayerGated(localPlayerSrc(localMatch))} />
               )}
+              {!isDownload && completedDownload && (
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-elevated p-4 text-ink ring-1 ring-edge-soft/60">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="type-callout font-semibold">{t("Available offline")}</h2>
+                    <p className="mt-0.5 type-footnote text-ink-muted">
+                      {t("Your downloaded copy is checked before playback.")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="flex h-11 shrink-0 items-center justify-center rounded-full bg-ink px-4 type-footnote font-semibold text-canvas transition-transform active:scale-95"
+                    onClick={() => {
+                      void validatedDownloadSource(completedDownload, meta, episode).then((src) => {
+                        if (src) {
+                          setAutoCancelled(true);
+                          openPlayerGated(src);
+                        } else {
+                          setResolveError(t("This file is missing or incomplete. Download it again from the title page."));
+                        }
+                      });
+                    }}
+                  >
+                    {t("Watch offline")}
+                  </button>
+                </section>
+              )}
               {hostSourceForMedia && <HostSourceBanner source={hostSourceForMedia} />}
-              {isDownload && (
+              {isDownload && !isSeasonDownload && (
                 <p className="rounded-2xl bg-elevated px-4 py-3 type-footnote text-ink-muted">
                   {t("Choose a source to save offline. You can track progress on the Downloads page.")}
                 </p>
               )}
+              {isSeasonDownload && (
+                <p className="rounded-2xl bg-elevated px-4 py-3 type-footnote text-ink-muted">
+                  {t("Only multi-episode torrents are listed: every episode of this season is pulled from the one source you pick.")}
+                </p>
+              )}
+              {isSeasonDownload && addonsSettled && allCount > 0 && displayStreams.length === 0 && (
+                <p className="rounded-2xl bg-info/10 px-4 py-3 type-footnote text-info">
+                  {t("No season pack found for this season. Download episodes one by one instead.")}
+                </p>
+              )}
               {stubBanner && <p className="rounded-2xl bg-info/10 px-4 py-3 type-footnote text-info">{stubBanner}</p>}
+              {!isOnline && (
+                <p
+                  role="status"
+                  className="rounded-2xl border border-amber-500/35 bg-amber-500/12 px-4 py-3 type-footnote text-ink"
+                >
+                  {t("You are offline. Showing only locally available files.")}
+                </p>
+              )}
             </>
           }
           empty={emptyLadder}

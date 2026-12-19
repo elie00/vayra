@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { isWindowsDesktop } from "@/lib/platform";
+import { isAndroidTauri, isWindowsDesktop } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { ToggleRow } from "../shared";
@@ -16,6 +16,25 @@ export function PlayerEnginePanel() {
   const { settings, update } = useSettings();
   const t = useT();
   const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  if (isAndroidTauri()) {
+    return (
+      <div className="flex items-start gap-3.5 rounded-2xl border border-accent/25 bg-accent/8 px-5 py-4">
+        <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" />
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[15px] font-semibold text-ink">ExoPlayer (Media3)</span>
+            <span className="rounded-md bg-accent/15 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-accent">
+              {t("Native")}
+            </span>
+          </div>
+          <span className="text-[12.5px] leading-relaxed text-ink-muted">
+            {t("Native Android hardware playback with HLS, DASH, offline files and FFmpeg audio decoding (AC3, EAC3, DTS, TrueHD).")}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (!PLATFORM_CAPABILITIES.mpvPlayback) {
     return (

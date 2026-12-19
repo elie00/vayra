@@ -38,6 +38,7 @@ export function MobilePlayPicker({
   failedStreams,
   resolving,
   onPlay,
+  onCache,
   isDownload,
   notices,
   empty,
@@ -60,6 +61,7 @@ export function MobilePlayPicker({
   failedStreams: Map<ScoredStream, string>;
   resolving: ScoredStream | null;
   onPlay: (stream: ScoredStream) => void;
+  onCache?: (stream: ScoredStream) => void;
   isDownload: boolean;
   notices: ReactNode;
   empty: ReactNode;
@@ -145,21 +147,33 @@ export function MobilePlayPicker({
                     <MobileTrackRow stream={best} preferredLangs={settings.preferredLanguages} />
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onPlay(best)}
-                  disabled={resolving === best}
-                  className="flex h-12 items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98] disabled:opacity-70"
-                >
-                  {resolving === best ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : isDownload ? (
-                    <Download size={18} strokeWidth={2.2} />
-                  ) : (
-                    <Play size={18} fill="currentColor" />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onPlay(best)}
+                    disabled={resolving === best}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98] disabled:opacity-70"
+                  >
+                    {resolving === best ? (
+                      <Loader2 size={18} className="animate-spin" />
+                    ) : isDownload ? (
+                      <Download size={18} strokeWidth={2.2} />
+                    ) : (
+                      <Play size={18} fill="currentColor" />
+                    )}
+                    {isDownload ? t("Download") : t("Play")}
+                  </button>
+                  {onCache && !isDownload && (
+                    <button
+                      type="button"
+                      onClick={() => onCache(best)}
+                      aria-label={t("Download")}
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-edge-soft bg-raised text-ink transition-transform active:scale-95"
+                    >
+                      <Download size={18} strokeWidth={2.1} />
+                    </button>
                   )}
-                  {isDownload ? t("Download") : t("Play")}
-                </button>
+                </div>
                 {bestFailure && <p className="type-caption text-danger">{t("Didn't play: {reason}", { reason: bestFailure })}</p>}
               </section>
             )}
@@ -186,6 +200,7 @@ export function MobilePlayPicker({
                       failure={failedStreams.get(s) ?? null}
                       resolving={resolving === s}
                       onPlay={() => onPlay(s)}
+                      onCache={onCache && !isDownload ? () => onCache(s) : undefined}
                       locale={locale}
                     />
                   ))}
@@ -232,33 +247,47 @@ function SourceRow({
   failure,
   resolving,
   onPlay,
+  onCache,
   locale,
 }: {
   stream: ScoredStream;
   failure: string | null;
   resolving: boolean;
   onPlay: () => void;
+  onCache?: () => void;
   locale: string;
 }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      onClick={onPlay}
-      disabled={resolving}
-      className={`flex w-full items-center gap-3 px-3 py-3 text-start transition-colors active:bg-raised/70 ${failure ? "bg-danger/5" : ""}`}
-    >
-      <QualityBadge quality={sourceQuality(stream)} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate type-callout font-semibold text-ink">{headline(stream, t, locale).join(" · ")}</span>
-        <span className="truncate type-footnote text-ink-subtle">{sourceFacts(stream, t, locale).join(" · ")}</span>
-        <MobileTrackRow stream={stream} />
-        {failure && <span className="type-caption text-danger">{t("Didn't play: {reason}", { reason: failure })}</span>}
-      </span>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/20 text-ink">
-        {resolving ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} fill="currentColor" className="ms-0.5" />}
-      </span>
-    </button>
+    <div className={`flex w-full items-center gap-1 pe-2 ${failure ? "bg-danger/5" : ""}`}>
+      <button
+        type="button"
+        onClick={onPlay}
+        disabled={resolving}
+        className="flex min-h-12 min-w-0 flex-1 items-center gap-3 px-3 py-3 text-start transition-colors active:bg-raised/70"
+      >
+        <QualityBadge quality={sourceQuality(stream)} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate type-callout font-semibold text-ink">{headline(stream, t, locale).join(" · ")}</span>
+          <span className="truncate type-footnote text-ink-subtle">{sourceFacts(stream, t, locale).join(" · ")}</span>
+          <MobileTrackRow stream={stream} />
+          {failure && <span className="type-caption text-danger">{t("Didn't play: {reason}", { reason: failure })}</span>}
+        </span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/20 text-ink">
+          {resolving ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} fill="currentColor" className="ms-0.5" />}
+        </span>
+      </button>
+      {onCache && (
+        <button
+          type="button"
+          onClick={onCache}
+          aria-label={t("Download")}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-edge-soft text-ink-muted transition-colors active:bg-raised active:text-ink"
+        >
+          <Download size={16} strokeWidth={2.1} />
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -7,7 +7,9 @@ import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { TopRankCard } from "@/components/top-rank-card";
 import { MOBILE_POSTER_MIN, Row } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import type { Meta } from "@/lib/cinemeta";
+import { validatedDownloadSource } from "@/lib/download/offline-playback";
 import { useT } from "@/lib/i18n";
 import { useHasNewEpisode, useHasNewEpisodeForMeta } from "@/lib/new-episodes";
 import { useSettings } from "@/lib/settings";
@@ -21,11 +23,13 @@ import { useView } from "@/lib/view";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
 import type { HomeRow } from "@/views/home/home-types";
 import { RowSkeleton } from "@/views/home/row-skeleton";
+import { useWatchlistData } from "@/views/library/use-watchlist-data";
 import { lumaStore, useLuma, type LumaResumeEntry } from "@/lib/luma";
 import { OfflineMark, useOfflineIds } from "@/mobile/offline-mark";
-import { useDownloads } from "@/lib/download/downloads-store";
+import { useDownloads, type DownloadItem } from "@/lib/download/downloads-store";
 import { haptic } from "@/mobile/haptics";
 import { lumaResumeEpisode, resolveLumaResumeTarget } from "@/lib/luma/resume-target";
+import { unifiedResumes } from "@/lib/unified-resumes";
 
 // Mobile-first Home (streaming-app model: hero, Continue Watching, poster rails). Rendered from `Home` in
 // src/views/home.tsx when isMobileTauri(); every data hook still runs in the
@@ -89,7 +93,8 @@ export function MobileHome({
           </Row>
         )}
 
-        <OfflineShortcut />
+        <MobileOfflineRail />
+        <MobileWatchlistRail />
         <TmdbNudge suppress={nudgeSuppress} />
 
         {rows.length === 0
@@ -197,20 +202,92 @@ export function MobileHeroCard({ meta, label }: { meta: Meta; label?: string }) 
   );
 }
 
-function OfflineShortcut() {
-  const { setView } = useView();
+function MobileOfflineRail() {
+  const { openPlayer, setView } = useView();
   const t = useT();
   const downloads = useDownloads();
-  const ready = downloads.filter(item => item.status === "done");
+  const ready = downloads.filter((item) => item.status === "done");
   if (!ready.length) return null;
+
+  const playOffline = (item: DownloadItem) => {
+    haptic("tick");
+    void validatedDownloadSource(item).then((src) => {
+      if (src) {
+        openPlayer(src);
+      } else {
+        emitAppFeedback({
+          kind: "error",
+          text: t("This file is missing or incomplete. Download it again from the title page."),
+        });
+      }
+    });
+  };
+
   return (
-    <button className="mobile-offline" type="button" onClick={() => setView("downloads")}>
-      <Download size={19} aria-hidden />
-      <span>{t("Available offline")} · {ready.length}</span>
-      <span className="flex" aria-hidden>{ready.filter(d => d.poster).slice(0, 3).map(d =>
-        <img key={d.id} alt="" className="-ms-2 h-10 w-7 rounded-md object-cover ring-2 ring-canvas" src={d.poster!} />
-      )}</span>
-    </button>
+    <Row
+      title={t("Available offline")}
+      min={MOBILE_POSTER_MIN}
+      scrollKey="home:mobile:offline"
+      onViewAll={() => setView("downloads")}
+    >
+      {ready.slice(0, 12).map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => playOffline(item)}
+          aria-label={item.subtitle ? `${item.title} · ${item.subtitle}` : item.title}
+          className="group flex w-full min-w-0 flex-col gap-2 text-start transition-transform active:scale-[0.97]"
+        >
+          <span className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-elevated ring-1 ring-white/10">
+            {item.poster ? (
+              <img
+                src={downscaleTmdb(item.poster)}
+                alt=""
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : (
+              <span aria-hidden className="absolute inset-0 flex items-center justify-center text-ink-subtle">
+                <Download size={22} />
+              </span>
+            )}
+            <OfflineMark />
+            <span
+              aria-hidden
+              className="absolute bottom-2 end-2 flex h-9 w-9 items-center justify-center rounded-full bg-canvas/85 text-ink backdrop-blur-sm ring-1 ring-white/15"
+            >
+              <Play size={14} fill="currentColor" className="ms-0.5" />
+            </span>
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate type-footnote font-semibold text-ink">{item.title}</span>
+            {item.subtitle && <span className="truncate type-caption text-ink-subtle">{item.subtitle}</span>}
+          </span>
+        </button>
+      ))}
+    </Row>
+  );
+}
+
+function MobileWatchlistRail() {
+  const t = useT();
+  const { setView } = useView();
+  const { merged } = useWatchlistData();
+  const items = [...merged]
+    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
+    .slice(0, 18);
+  if (items.length === 0) return null;
+  return (
+    <Row
+      title={t("My Watchlist")}
+      min={MOBILE_POSTER_MIN}
+      scrollKey="home:mobile:watchlist"
+      onViewAll={() => setView("library")}
+    >
+      {items.map((item) => (
+        <PickCard key={item.key} meta={item.meta} />
+      ))}
+    </Row>
   );
 }
 
@@ -342,9 +419,8 @@ export function MobileContinueWatching({
     withLuma && luma.document.preferences.rememberActivity
       ? [...luma.document.resumes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12)
       : [];
-  const lumaIds = new Set(resumes.map((r) => (r.ref.kind === "catalog" ? r.ref.metaId : null)).filter(Boolean));
-  const rest = items.filter((i) => !lumaIds.has(i._id)).slice(0, Math.max(0, 12 - resumes.length));
-  if (resumes.length === 0 && rest.length === 0) return null;
+  const merged = unifiedResumes(resumes, items).slice(0, 12);
+  if (merged.length === 0) return null;
 
   const resumeLuma = (entry: LumaResumeEntry) => {
     const target = resolveLumaResumeTarget(entry);
@@ -355,19 +431,25 @@ export function MobileContinueWatching({
 
   return (
     <Row title={t("Continue Watching")} min={150} shape="landscape" scrollKey="mobile:cw">
-      {resumes.map((entry) => (
-        <MobileLumaResumeCard
-          key={`luma-${entry.id}`}
-          entry={entry}
-          tmdbKey={settings.tmdbKey}
-          offline={entry.ref.kind === "local-library" || offline.has(entry.ref.metaId)}
-          onOpen={() => resumeLuma(entry)}
-          onDismiss={() => lumaStore().clearResume(entry.id)}
-        />
-      ))}
-      {rest.map((item) => (
-        <MobileCwCard key={item._id} item={item} onDismiss={onDismiss} offline={offline.has(item._id)} />
-      ))}
+      {merged.map((entry) =>
+        entry.kind === "local" ? (
+          <MobileLumaResumeCard
+            key={`luma-${entry.entry.id}`}
+            entry={entry.entry}
+            tmdbKey={settings.tmdbKey}
+            offline={entry.entry.ref.kind === "local-library" || offline.has(entry.entry.ref.metaId)}
+            onOpen={() => resumeLuma(entry.entry)}
+            onDismiss={() => lumaStore().clearResume(entry.entry.id)}
+          />
+        ) : (
+          <MobileCwCard
+            key={entry.item._id}
+            item={entry.item}
+            onDismiss={onDismiss}
+            offline={offline.has(entry.item._id)}
+          />
+        ),
+      )}
     </Row>
   );
 }

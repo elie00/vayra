@@ -5,6 +5,7 @@ import { PlayModePanel, PlayerEnginePanel } from "./player-panel";
 import { Section, Segmented, ToggleRow, useSettingsActiveContext } from "./shared";
 import { CROP_PRESETS } from "@/views/player/hooks/use-video-fill";
 import { useT } from "@/lib/i18n";
+import { isAndroidTauri, isMobileTauri } from "@/lib/platform";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 
 const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
@@ -13,6 +14,8 @@ export function QualityPanel() {
   const t = useT();
   const { settings, update } = useSettings();
   const { setActive } = useSettingsActiveContext();
+  const android = isAndroidTauri();
+  const mobile = isMobileTauri();
   return (
     <>
       <Section
@@ -25,15 +28,17 @@ export function QualityPanel() {
       <Section
         title={t("Player engine")}
         subtitle={
-          PLATFORM_CAPABILITIES.mpvPlayback
-            ? t("HTML5 plays everything WebView2 supports. mpv handles TrueHD, DTS-HD, AV1, weird containers, and HDR. Auto picks based on the source.")
-            : t("VAYRA Lite uses the browser player and accepts sources your browser can decode directly.")
+          android
+            ? t("Android uses ExoPlayer (Media3) with native hardware acceleration and FFmpeg audio decoding.")
+            : PLATFORM_CAPABILITIES.mpvPlayback
+              ? t("HTML5 plays everything WebView2 supports. mpv handles TrueHD, DTS-HD, AV1, weird containers, and HDR. Auto picks based on the source.")
+              : t("VAYRA Lite uses the browser player and accepts sources your browser can decode directly.")
         }
       >
         <PlayerEnginePanel />
       </Section>
 
-      {PLATFORM_CAPABILITIES.mpvPlayback && <Section
+      {(PLATFORM_CAPABILITIES.mpvPlayback || android) && <Section
         title={t("Stream quality in player")}
         subtitle={t("Show what you're actually watching, under the title in the player.")}
       >
@@ -45,27 +50,34 @@ export function QualityPanel() {
         />
       </Section>}
 
-      {PLATFORM_CAPABILITIES.mpvPlayback && <Section
+      {(PLATFORM_CAPABILITIES.mpvPlayback || android) && <Section
         title={t("Aspect ratio")}
-        subtitle={t("Default picture shape on the mpv engine. Fit keeps the source as-is with any black bars; the rest stretch or crop to fill, handy for old 4:3 shows on a widescreen TV.")}
+        subtitle={
+          android
+            ? t("Default picture shape on ExoPlayer. Fit keeps the source as-is; Fill and Zoom adapt it to your screen.")
+            : t("Default picture shape on the mpv engine. Fit keeps the source as-is with any black bars; the rest stretch or crop to fill, handy for old 4:3 shows on a widescreen TV.")
+        }
       >
         <Segmented
           value={settings.cropMode}
           options={CROP_PRESETS.map((m) => ({ value: m.id, label: m.label }))}
           onChange={(v) => update({ cropMode: v })}
         />
-        <p className="text-[12.5px] leading-relaxed text-ink-subtle">
-          {t("Want to change the ratio mid-playback? The live aspect button is hidden by default to keep the player tidy.")}{" "}
-          <button
-            type="button"
-            onClick={() => setActive("playerLayout")}
-            className="font-semibold text-ink underline-offset-4 transition-colors hover:underline"
-          >
-            {t("Turn it on in Player layout")}
-          </button>
-        </p>
+        {!mobile && (
+          <p className="text-[12.5px] leading-relaxed text-ink-subtle">
+            {t("Want to change the ratio mid-playback? The live aspect button is hidden by default to keep the player tidy.")}{" "}
+            <button
+              type="button"
+              onClick={() => setActive("playerLayout")}
+              className="font-semibold text-ink underline-offset-4 transition-colors hover:underline"
+            >
+              {t("Turn it on in Player layout")}
+            </button>
+          </p>
+        )}
       </Section>}
 
+      {!mobile && (
       <Section
         title={t("Audio")}
         subtitle={t("Shape the sound without touching your system EQ. Applies on the mpv engine; the HTML5 engine plays audio untouched.")}
@@ -94,6 +106,7 @@ export function QualityPanel() {
         </div>
         <AudioOutputRow />
       </Section>
+      )}
 
       <Section
         title={t("Skip intros & credits")}
@@ -161,12 +174,14 @@ export function QualityPanel() {
           value={settings.autoPlayNextEpisode}
           onChange={(v) => update({ autoPlayNextEpisode: v })}
         />
-        <ToggleRow
-          label={t("Show controls when pausing with keyboard")}
-          sub={t("Show the player controls when you pause or resume using the keyboard. Turn off to keep them hidden so they don't cover subtitles.")}
-          value={settings.keyboardPauseShowsControls}
-          onChange={(v) => update({ keyboardPauseShowsControls: v })}
-        />
+        {!mobile && (
+          <ToggleRow
+            label={t("Show controls when pausing with keyboard")}
+            sub={t("Show the player controls when you pause or resume using the keyboard. Turn off to keep them hidden so they don't cover subtitles.")}
+            value={settings.keyboardPauseShowsControls}
+            onChange={(v) => update({ keyboardPauseShowsControls: v })}
+          />
+        )}
       </Section>
     </>
   );

@@ -2,7 +2,7 @@ import { PanelTop } from "lucide-react";
 import { ThemeGallery } from "@/components/theme-gallery";
 import { useSettings } from "@/lib/settings";
 import { activeFontPair, type ThemeSettings } from "@/lib/theme";
-import { isMacDesktop } from "@/lib/platform";
+import { hasDesktopFeatures, isMacDesktop } from "@/lib/platform";
 import { useT } from "@/lib/i18n";
 import { Section } from "./shared";
 import { SeekBarPanel } from "./player-panel";
@@ -13,7 +13,7 @@ import { DisplaySection } from "./theme-panel/display-section";
 import { FontGrid } from "./theme-panel/font-grid";
 import { LogoPicker } from "./theme-panel/logo-picker";
 
-const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const desktopOnly = hasDesktopFeatures();
 
 export function ThemePanel() {
   const t = useT();
@@ -57,12 +57,14 @@ export function ThemePanel() {
         />
       </Section>
 
-      <Section
-        title={t("Logo & app icon")}
-        subtitle={t("Make VAYRA yours: swap the sidebar logo and the window/taskbar icon.")}
-      >
-        <LogoPicker />
-      </Section>
+      {desktopOnly && (
+        <Section
+          title={t("Logo & app icon")}
+          subtitle={t("Make VAYRA yours: swap the sidebar logo and the window/taskbar icon.")}
+        >
+          <LogoPicker />
+        </Section>
+      )}
 
       <Section
         title={t("Typography")}
@@ -99,7 +101,7 @@ export function ThemePanel() {
         <SeekBarPanel />
       </Section>
 
-      {isTauri && !isMacDesktop() && (
+      {desktopOnly && !isMacDesktop() && (
         <Section
           title={t("Window title bar")}
           subtitle={t("Use your operating system's native title bar and window buttons instead of VAYRA's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.")}

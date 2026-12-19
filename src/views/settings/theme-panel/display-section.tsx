@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FormatBadge, type BadgeKind } from "@/components/format-badge";
 import previewPoster from "@/assets/preview/poster1.webp";
+import { isMobileTauri } from "@/lib/platform";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { Section, Segmented, ToggleRow } from "../shared";
@@ -8,6 +9,7 @@ import { Section, Segmented, ToggleRow } from "../shared";
 export function DisplaySection() {
   const t = useT();
   const { settings, update } = useSettings();
+  const mobile = isMobileTauri();
   const previewW = Math.round(108 * settings.posterScale);
   const cardW = Math.round(150 * settings.posterScale);
   const cardH = Math.round(cardW * 1.5);
@@ -136,6 +138,7 @@ export function DisplaySection() {
         />
       </Section>
 
+      {!mobile && (
       <Section
         title={t("Accessibility")}
         subtitle={t("Make everything bigger and easier to read: sidebar, menus, popups, every page. The whole interface scales live as you drag, so you can see the change right here. Great on 4K and ultrawide monitors, or whenever the text feels small.")}
@@ -164,6 +167,7 @@ export function DisplaySection() {
           )}
         </div>
       </Section>
+      )}
 
       <Section
         title={t("Stream format chips")}
@@ -225,6 +229,7 @@ export function DisplaySection() {
         </div>
       </Section>
 
+      {!mobile && (
       <Section
         title={t("Trailer quality")}
         subtitle={t("How sharp the trailer is when you hit the preview button. Auto picks from your connection speed. 1080p and Best merge separate video and audio with the bundled ffmpeg, so they take a beat longer to start.")}
@@ -255,6 +260,7 @@ export function DisplaySection() {
           />
         )}
       </Section>
+      )}
     </>
   );
 }

@@ -12,9 +12,10 @@ import {
   torrentEngineStatus,
 } from "@/lib/torrent/local-engine";
 import { portStatusLine, usePortStatus } from "@/lib/torrent/port-status";
+import { hasDesktopFeatures } from "@/lib/platform";
 import { PillChoiceGroup, Section, ToggleRow } from "../shared";
 
-const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const desktopOnly = hasDesktopFeatures();
 
 const RETENTIONS: Array<{ h: number; label: string }> = [
   { h: 0, label: "Off" },
@@ -45,7 +46,7 @@ export function P2PAdvancedSection() {
   const portLine = portStatus ? portStatusLine(portStatus) : null;
 
   useEffect(() => {
-    if (!isTauri) return;
+    if (!desktopOnly) return;
     void (async () => {
       try {
         setDefaultPath(await invoke<string>("torrent_engine_default_dir"));
@@ -109,7 +110,7 @@ export function P2PAdvancedSection() {
   };
 
   const revealEngineFolder = async () => {
-    if (!isTauri) return;
+    if (!desktopOnly) return;
     setOpening(true);
     try {
       await revealItemInDir(cachePath || (await invoke<string>("torrent_engine_default_dir")));
@@ -159,7 +160,7 @@ export function P2PAdvancedSection() {
           onChange={(v) => update({ deleteWatchedDownloads: v })}
         />
 
-        {isTauri && (
+        {desktopOnly && (
           <div className="flex flex-col gap-2 pt-1">
             <span className="text-[13.5px] font-semibold text-ink">{t("Cache location")}</span>
             <p className="truncate text-[12px] text-ink-subtle" title={cachePath}>
@@ -259,7 +260,7 @@ export function P2PAdvancedSection() {
             )}
             {copied ? t("Copied") : t("Copy diagnostics")}
           </button>
-          {isTauri && (
+          {desktopOnly && (
             <button
               type="button"
               onClick={() => void revealEngineFolder()}
