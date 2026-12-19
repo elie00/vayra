@@ -1,4 +1,6 @@
+import { closeAndroidAddonBrowser, normalizeCapturedAddonUrl } from "./android-addon-browser";
 import { parseCiraDiscoverPayload } from "./cira/invite-code";
+import { isAndroidTauri } from "./platform";
 
 const EVENT = "vayra:deeplink-install";
 const OPEN_EVENT = "vayra:deeplink-open";
@@ -373,10 +375,34 @@ export function parseStremioOpen(url: string): DeepLinkOpen | null {
 function shouldForward(url: string): boolean {
   if (isAppScheme(url)) return true;
   if (url.startsWith("stremio://")) {
-    if (window.__harborInstallerOpen) return true;
+    if (window.__harborInstallerOpen || isAndroidTauri()) return true;
     return !!window.__harborStremioDeeplink;
   }
   return url.includes("manifest.json");
+}
+
+export function createAndroidAddonCaptureHandler(
+  dedupeMs = 2500,
+): (rawUrl: string) => void {
+  let lastCap = "";
+  let lastCapAt = 0;
+  return (rawUrl: string) => {
+    if (typeof rawUrl !== "string" || !rawUrl) return;
+    const normalized = normalizeCapturedAddonUrl(rawUrl);
+    if (!normalized) return;
+    const open = parseStremioOpen(normalized);
+    if (open) {
+      emitDeepLinkOpen(open);
+      closeAndroidAddonBrowser();
+      return;
+    }
+    const now = Date.now();
+    if (normalized === lastCap && now - lastCapAt < dedupeMs) return;
+    lastCap = normalized;
+    lastCapAt = now;
+    emitDeepLinkInstall(normalized);
+    closeAndroidAddonBrowser();
+  };
 }
 
 export async function startDeepLinkBridge(): Promise<() => void> {
@@ -384,6 +410,10 @@ export async function startDeepLinkBridge(): Promise<() => void> {
     typeof window !== "undefined" &&
     ("__TAURI__" in window || "__TAURI_INTERNALS__" in window);
   if (!isTauri) return () => {};
+  const androidCapture = isAndroidTauri() ? createAndroidAddonCaptureHandler() : null;
+  if (androidCapture) {
+    window.__VAYRA_ADDON_CAPTURE__ = androidCapture;
+  }
   try {
     const mod = await import("@tauri-apps/plugin-deep-link");
     const handle = (urls: string[]) => {
@@ -504,6 +534,9 @@ export async function startDeepLinkBridge(): Promise<() => void> {
       if (launchLink) handle([launchLink]);
     } catch {}
     return () => {
+      if (androidCapture && window.__VAYRA_ADDON_CAPTURE__ === androidCapture) {
+        delete window.__VAYRA_ADDON_CAPTURE__;
+      }
       try {
         unlisten();
       } catch {}
@@ -519,6 +552,10 @@ export async function startDeepLinkBridge(): Promise<() => void> {
     };
   } catch (e) {
     console.warn("[harbor] deep-link bridge failed", e);
-    return () => {};
+    return () => {
+      if (androidCapture && window.__VAYRA_ADDON_CAPTURE__ === androidCapture) {
+        delete window.__VAYRA_ADDON_CAPTURE__;
+      }
+    };
   }
 }

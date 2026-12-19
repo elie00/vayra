@@ -5,7 +5,8 @@ import { installFromUrl } from "@/lib/addon-store";
 import { isAdultText } from "@/lib/addons-store/adult-filter";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
 import { clearPendingDeepLink } from "@/lib/deep-link";
-import { isLinuxDesktop, isWeb } from "@/lib/platform";
+import { hasAndroidAddonBrowser, openAndroidAddonBrowser } from "@/lib/android-addon-browser";
+import { isAndroidTauri, isLinuxDesktop, isWeb } from "@/lib/platform";
 import { openUrl } from "@/lib/window";
 import { normalizeInstallUrl, trustedInstallerMessage } from "@/lib/installer-message";
 import { HarborLoader } from "@/components/harbor-loader";
@@ -31,6 +32,9 @@ export function openInstallerViewport(
   // Linux: the in-page iframe can't capture the addon's stremio:// install link
   // (WebKitGTK refuses the scheme). Route through the VAYRA Browser window, where
   // browser.rs intercepts the link and feeds it into the deep-link install bridge.
+  if (isAndroidTauri() && hasAndroidAddonBrowser()) {
+    if (openAndroidAddonBrowser(url, title)) return;
+  }
   if (isLinuxDesktop()) {
     void import("@tauri-apps/api/core").then(({ invoke }) => {
       invoke("browser_open", { url }).catch(() => {

@@ -1,0 +1,30 @@
+# Hub natif de sources de lecture (Android)
+@cible android
+
+restart
+wait Accueil 20000
+tap Menu
+settle
+tap Addons
+settle
+expect visible "Sources"
+expect visible "Communautaire"
+expect visible "Installés"
+expect visible "Configurer les sources de lecture"
+expect visible "Sans débrideur (gratuit)"
+
+tap "Sans débrideur (gratuit)"
+settle
+
+tap "Communautaire"
+settle
+expect visible "Les mieux notés"
+expect visible "En hausse"
+
+tap "Installés"
+settle
+
+back
+settle
+expect current Accueil
+expect noerrors

@@ -152,24 +152,54 @@ export function AddonDetail({
 
   return (
     <main ref={mainRef} className="h-full overflow-y-auto px-12 pb-0 pt-24">
-      <header className="relative isolate -mx-12 -mt-24 flex min-h-[460px] items-start gap-10 px-12 pt-32 pb-10">
+      <header className="relative isolate -mx-4 -mt-20 flex min-h-0 flex-col items-start gap-6 px-4 pt-24 pb-8 sm:-mx-12 sm:-mt-24 sm:min-h-[460px] sm:flex-row sm:gap-10 sm:px-12 sm:pt-32 sm:pb-10">
         <DetailHeaderBackdrop
           logo={resolveAddonLogo(m?.logo, resolved.transportUrl) ?? undefined}
           background={m?.background ?? undefined}
         />
-        <div className="relative shrink-0">
-          <AddonLogo
-            addonId={idOf(resolved)}
-            addonName={nameOf(resolved)}
-            manifestLogo={resolveAddonLogo(m?.logo, resolved.transportUrl)}
-            size="4xl"
-          />
+        <div className="relative flex w-full items-start justify-between gap-4 sm:w-auto sm:shrink-0">
+          <div className="shrink-0">
+            <div className="sm:hidden">
+              <AddonLogo
+                addonId={idOf(resolved)}
+                addonName={nameOf(resolved)}
+                manifestLogo={resolveAddonLogo(m?.logo, resolved.transportUrl)}
+                size="2xl"
+              />
+            </div>
+            <div className="hidden sm:block">
+              <AddonLogo
+                addonId={idOf(resolved)}
+                addonName={nameOf(resolved)}
+                manifestLogo={resolveAddonLogo(m?.logo, resolved.transportUrl)}
+                size="4xl"
+              />
+            </div>
+          </div>
+          {community && (
+            <button
+              type="button"
+              onClick={openRate}
+              className="relative flex items-baseline gap-1.5 leading-none transition-opacity hover:opacity-80 sm:hidden"
+              title={t("Rate on stremio-addons.net")}
+            >
+              <Star
+                size={18}
+                strokeWidth={2.4}
+                fill="currentColor"
+                className="text-accent harbor-rating-star"
+              />
+              <span className="text-[24px] font-semibold tabular-nums leading-none text-ink">
+                {community.stars.toLocaleString()}
+              </span>
+            </button>
+          )}
         </div>
         {community && (
           <button
             type="button"
             onClick={openRate}
-            className="absolute end-12 top-32 flex items-baseline gap-2 leading-none transition-opacity hover:opacity-80"
+            className="absolute end-12 top-32 hidden items-baseline gap-2 leading-none transition-opacity hover:opacity-80 sm:flex"
             title={t("Rate on stremio-addons.net")}
           >
             <Star
@@ -183,13 +213,13 @@ export function AddonDetail({
             </span>
           </button>
         )}
-        <div className="relative flex min-w-0 flex-1 flex-col gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-[0.32em] text-ink-subtle">
+        <div className="relative flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto">
+          <span className="break-words text-[11px] font-bold uppercase tracking-[0.22em] text-ink-subtle sm:tracking-[0.32em]">
             {c?.tags.includes("official") ? t("Official") : t("Community")} ·{" "}
             {categoryLabel(c?.category ?? categorizeAddon(resolved)) ?? t("Addon")}
-            {m?.id && <> · <span className="font-mono normal-case tracking-normal">{m.id}</span></>}
+            {m?.id && <> · <span className="font-mono normal-case tracking-normal break-all">{m.id}</span></>}
           </span>
-          <h1 ref={titleRef} tabIndex={-1} className="font-display text-[36px] font-medium leading-tight tracking-tight text-ink">
+          <h1 ref={titleRef} tabIndex={-1} className="break-words font-display text-[28px] font-medium leading-tight tracking-tight text-ink sm:text-[36px]">
             {nameOf(resolved)}
           </h1>
           {risingEntry && (

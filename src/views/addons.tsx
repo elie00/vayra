@@ -360,11 +360,21 @@ export function AddonsView() {
         <MobileAddons
           allAddons={allAddons}
           installed={installed}
+          installedIds={installedIds}
           loading={loading}
+          categories={saCategories}
+          browseMode={browseMode}
+          onBrowseModeChange={setBrowseMode}
+          categoryFilter={categoryFilter}
+          onCategoryFilterChange={setCategoryFilter}
+          showAdultAddons={settings.showAdultAddons}
           onOpen={openAddonDetail}
           onInstall={onInstall}
           onInstallUrl={onInstallUrl}
           onManage={onManage}
+          onUninstall={onUninstall}
+          onReorder={() => setReorderOpen(true)}
+          onRefetch={refetch}
         />
         {overlays}
       </main>
