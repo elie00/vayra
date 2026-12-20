@@ -8,7 +8,7 @@ import { Topbar } from "@/chrome/topbar";
 import { useT } from "@/lib/i18n";
 import { useActiveKid } from "@/lib/profiles";
 import { LoaderLogoOrText } from "./loader-logo-or-text";
-import { readinessScore, type EngineStats } from "@/lib/torrent/engine-stats";
+import type { EngineStats } from "@/lib/torrent/engine-stats";
 import { peerProblem, type PeerProblem } from "@/lib/torrent/peer-problem";
 import { isBundledEngineUrl, isLocalEngineUrl } from "@/lib/stremio-server";
 import { StreamLoadingBar } from "./stream-loading-bar";
@@ -19,7 +19,7 @@ const SLOW_SOURCE_HINT_MS = 20_000;
 function fmtSpeed(bps: number): string {
   if (bps >= 1024 ** 2) return `${(bps / 1024 ** 2).toFixed(1)} MB/s`;
   if (bps >= 1024) return `${(bps / 1024).toFixed(0)} KB/s`;
-  return "warming up";
+  return `${Math.round(bps)} B/s`;
 }
 
 function fmtBytes(bytes: number): string {
@@ -54,10 +54,17 @@ export function CinematicPlayerLoader({
   const enginePeers = engineStats ? (engineStats.unchoked > 0 ? engineStats.unchoked : engineStats.peers) : 0;
   const engineSpeed = engineStats?.downloadSpeed ?? 0;
   const engineDownloaded = engineStats?.downloaded ?? 0;
-  const showEngineActivity = isInfoHash && !!engineStats && (enginePeers > 0 || engineSpeed > 0);
-  const streamBytes = src.streamRef?.size ?? engineStats?.streamLen ?? null;
-  const ready = isInfoHash ? readinessScore(engineStats ?? null, true) : 0;
-  const heavyForP2p = isInfoHash && streamBytes != null && streamBytes > 20 * 1024 ** 3;
+  const showEngineActivity = isInfoHash && (enginePeers > 0 || engineSpeed > 0 || engineDownloaded > 0);
+  const fileOpened = snap.durationSec > 0 || snap.videoWidth > 0 || snap.audioTracks?.length > 0;
+  const stage = snap.buffering
+    ? t("Buffering")
+    : fileOpened
+      ? t("Waiting for the first frame")
+      : engineDownloaded > 0
+        ? t("Opening video file")
+        : enginePeers > 0
+          ? t("Waiting for video data")
+          : t("Finding peers");
   const everPlayedRef = useRef(false);
   const hasProgress = usePlaybackFlag(() => getPlaybackPosition() > 0.3);
   // Prefer the real first-frame signal when the engine reports it (mpv / html5):
@@ -83,7 +90,7 @@ export function CinematicPlayerLoader({
   const showing =
     forceShow ||
     (!everPlayedRef.current && snap.errorCode == null && snap.status !== "ended");
-  const done = !showing && snap.errorCode == null;
+  const done = !showing && everPlayedRef.current && snap.errorCode == null;
   const [mounted, setMounted] = useState(showing);
   // A torrent still loading after 20 s: say so and point to the next source,
   // rather than wait for the player's own notice at 50 s.
@@ -201,9 +208,9 @@ export function CinematicPlayerLoader({
         )}
         {isInfoHash ? (
           <div className="flex w-full max-w-sm flex-col items-center gap-3">
-            <StreamLoadingBar key={src.url} ready={ready} done={done} />
-            <p className="text-[12.5px] font-medium uppercase tracking-[0.18em] text-white/70">
-              {snap.buffering ? t("Buffering") : t("Preparing stream")}
+            <StreamLoadingBar label={stage} done={done} />
+            <p role="status" className="text-[12.5px] font-medium uppercase tracking-[0.18em] text-white/70">
+              {stage}
             </p>
           </div>
         ) : (
@@ -221,26 +228,25 @@ export function CinematicPlayerLoader({
         )}
         {!kid && showEngineActivity && (
           <p className="rounded-full border border-white/12 bg-[#0e1a26]/88 px-3.5 py-1 text-[12px] font-medium tracking-wide text-white/70 tabular-nums backdrop-blur-xl">
-            {enginePeers} {enginePeers === 1 ? t("peer") : t("peers")} · {fmtSpeed(engineSpeed)}
+            {enginePeers} {enginePeers === 1 ? t("peer") : t("peers")}
+            {engineSpeed > 0 ? ` · ${fmtSpeed(engineSpeed)}` : ""}
             {engineDownloaded > 0 ? ` · ${fmtBytes(engineDownloaded)}` : ""}
-          </p>
-        )}
-        {!kid && heavyForP2p && (
-          <p className="max-w-md rounded-2xl border border-white/25 bg-[#0e1a26]/88 px-4 py-2.5 text-[12.5px] leading-relaxed text-[#bfd0df] backdrop-blur-xl">
-            {t("Heads up: this is a large file for peer-to-peer streaming, so it can take a while to start. A 1080p source or a debrid service will load faster.")}
+            {engineDownloaded > 0 && engineStats?.streamLen ? ` / ${fmtBytes(engineStats.streamLen)}` : ""}
           </p>
         )}
       </div>
-      {lagging && onNextSource && (
-        <p className="absolute bottom-24 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl">
-          {t("This source is taking a while.")} {t("You can try the next one.")}
-        </p>
-      )}
       {/* A stream that takes long can be swapped right here: the screen used to
           advise another source while offering only "Cancel". */}
       {/* Centred between the edges rather than from the middle, which capped the
           row at half the width and wrapped the labels on a phone. */}
       <div className="absolute inset-x-4 bottom-[calc(2.5rem+var(--vayra-safe-bottom,0px))] z-10 flex flex-wrap items-center justify-center gap-3">
+        {lagging && onNextSource && (
+          <div className="flex basis-full justify-center">
+            <p className="rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 py-1.5 text-center text-[12.5px] font-medium text-white/85 backdrop-blur-xl">
+              {t("This source is taking a while.")} {t("You can try the next one.")}
+            </p>
+          </div>
+        )}
         <button type="button" onClick={onCancel} className="flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#0e1a26]/88 px-6 text-[13.5px] font-medium text-white/85 backdrop-blur-xl transition-[border-color,background-color,color] hover:border-white/25 hover:bg-white/14 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
           {isLocal ? (
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>

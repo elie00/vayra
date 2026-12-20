@@ -466,6 +466,7 @@ export function useAutoRetry(params: {
       const st = engineStatsRef.current;
       if (
         !st ||
+        st.finished ||
         shouldSuppressTorrentFailover({
           rendered: snapRef.current.rendered,
           status: snapRef.current.status,
@@ -488,7 +489,7 @@ export function useAutoRetry(params: {
       const flow = slowFlowRef.current;
       const slow = torrentTooSlow({
         fileBytes: st.streamLen,
-        runtimeMin: parseRuntimeMinutes(src.meta.runtime),
+        runtimeMin: src.episode?.runtime || parseRuntimeMinutes(src.meta.runtime),
         type: src.meta.type === "movie" ? "movie" : "series",
         ageMs: now - start.at,
         flowingMs: flow ? now - flow.at : null,
@@ -501,7 +502,7 @@ export function useAutoRetry(params: {
       if (!slowFailoverAbortRef.current) triggerAutoRetry(reason);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isP2pEngine, snap.status, src.meta.runtime, src.meta.type, failoverToDebrid, triggerAutoRetry]);
+  }, [isP2pEngine, snap.status, src.episode?.runtime, src.meta.runtime, src.meta.type, failoverToDebrid, triggerAutoRetry]);
 
   useEffect(() => {
     if (!isP2pEngine || snap.status === "ended") return;
