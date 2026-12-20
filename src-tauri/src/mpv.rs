@@ -8,6 +8,9 @@ use libmpv2::events::{Event, EventContext, PropertyData};
 use libmpv2::mpv_node::MpvNode;
 use libmpv2::{Format, Mpv, MpvInitializer};
 
+mod startup;
+use startup::StartupCache;
+
 fn mpv_argv_command(mpv: &Mpv, argv: &[&str]) -> Result<(), String> {
     let cstrings: Vec<CString> = argv
         .iter()
@@ -78,6 +81,7 @@ pub struct MpvState {
 
 struct MpvSession {
     mpv: Arc<Mpv>,
+    startup: StartupCache,
     #[cfg(any(windows, target_os = "linux"))]
     embedded: bool,
 }
@@ -744,10 +748,14 @@ pub async fn mpv_start(
             eprintln!("[mpv] observe {} failed: {}", name, e);
         }
     }
-    spawn_event_loop(app.clone(), mpv_arc.clone(), event_ctx, want_embed, args.mac_edr.unwrap_or(false));
+    let startup = StartupCache::new(&mpv_arc, is_live);
+    spawn_event_loop(
+        app.clone(), mpv_arc.clone(), event_ctx, want_embed,
+        args.mac_edr.unwrap_or(false), startup,
+    );
 
     eprintln!("[harbor::mpv] loadfile {}", args.url);
-    if let Err(e) = mpv_argv_command(&mpv_arc, &["loadfile", &args.url, "replace"]) {
+    if let Err(e) = startup.command(&mpv_arc, &["loadfile", &args.url, "replace"]) {
         eprintln!("[harbor::mpv] loadfile FAILED: {}", e);
         #[cfg(target_os = "macos")]
         if use_render_api {
@@ -771,6 +779,7 @@ pub async fn mpv_start(
 
     *g = Some(MpvSession {
         mpv: mpv_arc,
+        startup,
         #[cfg(windows)]
         embedded: embed_hwnd.is_some(),
         #[cfg(target_os = "linux")]
@@ -817,10 +826,12 @@ fn spawn_event_loop(
     mut ctx: EventContext,
     embedded: bool,
     mac_edr: bool,
+    startup: StartupCache,
 ) {
     std::thread::spawn(move || {
         let mut last_timepos: Option<std::time::Instant> = None;
         let mut load_timer = crate::playback_metrics::LoadTimer::default();
+        let mut restore_by = None;
         #[cfg(windows)]
         let reassert_gen = Arc::new(std::sync::atomic::AtomicU64::new(0));
         #[cfg(not(windows))]
@@ -829,6 +840,14 @@ fn spawn_event_loop(
         let _ = mac_edr;
         loop {
             let res = ctx.wait_event(0.5);
+            // A missed restart or a decoder needing more data must not leave the
+            // small startup window in place for the rest of the episode.
+            if restore_by.is_some_and(|deadline| std::time::Instant::now() >= deadline)
+                && !matches!(&res, Some(Ok(Event::EndFile(_) | Event::StartFile | Event::Shutdown)))
+            {
+                startup.restore(&mpv_keepalive);
+                restore_by = None;
+            }
             match res {
                 Some(Ok(event)) => {
                     let mut shutdown = false;
@@ -841,11 +860,24 @@ fn spawn_event_loop(
                         eprintln!("[harbor::mpv] end-file reason={:?}, peak memory {} MB", reason, peak);
                     }
                     match &event {
-                        Event::StartFile => load_timer.on_start(std::time::Instant::now()),
-                        Event::FileLoaded => load_timer.on_loaded(std::time::Instant::now()),
+                        Event::StartFile => {
+                            restore_by = None;
+                            load_timer.on_start(std::time::Instant::now());
+                        }
+                        Event::EndFile(_) => restore_by = None,
+                        Event::FileLoaded => {
+                            let now = std::time::Instant::now();
+                            load_timer.on_loaded(now);
+                            if startup.is_limited(&mpv_keepalive) {
+                                restore_by = Some(now + Duration::from_secs(5));
+                            }
+                        }
                         Event::PlaybackRestart => {
                             if let Some(line) = load_timer.on_restart(std::time::Instant::now()) {
                                 eprintln!("{line}");
+                            }
+                            if restore_by.take().is_some() {
+                                startup.restore(&mpv_keepalive);
                             }
                         }
                         _ => {}
@@ -985,9 +1017,9 @@ pub async fn mpv_command(
     state: State<'_, MpvState>,
     cmd: Vec<Value>,
 ) -> Result<(), String> {
-    let mpv = {
+    let (mpv, startup) = {
         let g = state.inner.lock().await;
-        g.as_ref().map(|s| s.mpv.clone()).ok_or_else(|| "mpv not started".to_string())?
+        g.as_ref().map(|s| (s.mpv.clone(), s.startup)).ok_or_else(|| "mpv not started".to_string())?
     };
     if cmd.is_empty() {
         return Err("empty command".into());
@@ -1002,7 +1034,7 @@ pub async fn mpv_command(
     for s in &tail {
         argv.push(s.as_str());
     }
-    mpv_argv_command(&mpv, &argv)
+    startup.command(&mpv, &argv)
 }
 
 const MPV_ALLOWED_COMMANDS: &[&str] = &[
