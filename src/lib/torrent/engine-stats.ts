@@ -1,5 +1,5 @@
 import { engineBaseFor, getStremioServerUrl, isLocalEngineUrl } from "@/lib/stremio-server";
-import { torrentEngineStats } from "@/lib/torrent/local-engine";
+import { engineFileFromUrl, torrentEngineStats } from "@/lib/torrent/local-engine";
 import { noteSwarmPeers } from "@/lib/torrent/swarm-health";
 import { noteP2pThroughput } from "@/lib/torrent/p2p-throughput";
 
@@ -110,9 +110,17 @@ export async function fetchEngineStats(
 ): Promise<StatsFetch> {
   if (url && isLocalEngineUrl(url)) {
     try {
-      const raw = await torrentEngineStats(infoHash, fileIdx < 0 ? null : fileIdx);
+      // Restored sessions may only know the pack. The URL names the file mpv reads.
+      const file = engineFileFromUrl(url);
+      const idx = file?.infoHash === infoHash.toLowerCase() ? file.fileIdx : fileIdx;
+      const raw = await torrentEngineStats(infoHash, idx < 0 ? null : idx);
       if (!raw) return { kind: "down" };
-      const stats = parseEngineStats(raw, prev);
+      const stats = parseEngineStats(
+        idx >= 0 && raw.streamLen > 0
+          ? { ...raw, downloaded: raw.streamProgress, finished: raw.streamProgress >= raw.streamLen }
+          : raw,
+        prev,
+      );
       // No peers yet early in a stream proves nothing; a failure records the zero.
       if (stats.peers > 0) noteSwarmPeers(infoHash, stats.peers);
       noteP2pThroughput(stats.downloadSpeed);
@@ -135,17 +143,6 @@ export async function fetchEngineStats(
   } catch {
     return { kind: "down" };
   }
-}
-
-export function readinessScore(s: EngineStats | null, isInfoHash: boolean): number {
-  if (!isInfoHash) return 100;
-  if (!s) return 0;
-  const peers = s.unchoked > 0 ? s.unchoked : s.peers;
-  const peerScore = Math.min(1, peers / 8) * 20;
-  const minDownload = Math.min(8 * 1024 * 1024, Math.max(2 * 1024 * 1024, (s.streamLen ?? 0) * 0.008));
-  const downloadedScore = Math.min(1, s.downloaded / minDownload) * 70;
-  const speedScore = Math.min(1, s.downloadSpeed / (1024 * 1024)) * 10;
-  return Math.min(99, peerScore + downloadedScore + speedScore);
 }
 
 export { GENUINE_FAILURE_WINDOW_MS, COLD_CONNECT_DEADLINE_MS, ENGINE_DOWN_STRIKES };

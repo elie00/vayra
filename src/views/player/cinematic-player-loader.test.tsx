@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
-import type { EngineStats } from "@/lib/torrent/engine-stats";
+import { parseEngineStats, type EngineStats } from "@/lib/torrent/engine-stats";
 import { setPlaybackClock } from "@/lib/player/playback-clock";
 import type { PlayerSrc } from "@/lib/view";
 
@@ -12,7 +12,6 @@ vi.mock("@/lib/profiles", () => ({ useActiveKid: () => null }));
 vi.mock("@/chrome/topbar", () => ({ Topbar: () => null }));
 vi.mock("@/components/harbor-loader", () => ({ HarborLoader: () => null }));
 vi.mock("./loader-logo-or-text", () => ({ LoaderLogoOrText: () => null }));
-vi.mock("./stream-loading-bar", () => ({ StreamLoadingBar: () => null }));
 
 import { CinematicPlayerLoader } from "./cinematic-player-loader";
 
@@ -47,6 +46,36 @@ it("offers the next source while a stream loads, and the source list", () => {
   act(() => button("Choose another source")!.click());
   expect(onCancel).toHaveBeenCalledOnce();
   unmount();
+});
+
+it("keeps startup indeterminate until the first frame even with a fast multi-episode torrent", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const src = { ...torrent, streamRef: { size: 85 * 1024 ** 3 } };
+  const update = (stats: EngineStats | null, changes: Partial<PlayerSnapshot> = {}) => {
+    act(() => root.render(
+      <CinematicPlayerLoader src={src} snap={{ ...snap, ...changes }} engineStats={stats} onCancel={vi.fn()} />,
+    ));
+    return host.querySelector('[role="progressbar"]')!;
+  };
+  expect(update(null).getAttribute("aria-label")).toBe("Finding peers");
+  const peers = parseEngineStats({ peers: 20 }, null);
+  expect(update(peers).getAttribute("aria-label")).toBe("Waiting for video data");
+  const stats = {
+    ...peers, downloaded: 112 * 1024 ** 2, downloadSpeed: 7.3 * 1024 ** 2, streamLen: 6.5 * 1024 ** 3,
+  };
+  const bar = update(stats);
+  expect(bar.getAttribute("aria-label")).toBe("Opening video file");
+  expect(bar.hasAttribute("aria-valuenow")).toBe(false);
+  expect(host.textContent).toContain("20 peers · 7.3 MB/s · 112.0 MB / 6.50 GB");
+  expect(host.textContent).not.toContain("large file");
+  const opened = { status: "playing" as const, durationSec: 3600, rendered: false };
+  expect(update(stats, opened).getAttribute("aria-label")).toBe("Waiting for the first frame");
+  expect(bar.hasAttribute("aria-valuenow")).toBe(false);
+  expect(update(stats, { ...opened, buffering: true }).getAttribute("aria-label")).toBe("Buffering");
+  expect(update(stats, { ...opened, rendered: true }).getAttribute("aria-valuenow")).toBe("100");
+  act(() => root.unmount());
 });
 
 it("has no next source for a file on this computer", () => {

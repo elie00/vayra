@@ -1,25 +1,17 @@
-import { useEffect, useState } from "react";
-
-export function StreamLoadingBar({ ready, done }: { ready: number; done: boolean }) {
-  const [pct, setPct] = useState(0);
-  useEffect(() => {
-    setPct((cur) => (done ? 100 : Math.max(cur, ready)));
-  }, [ready, done]);
-  const indeterminate = pct < 1 && !done;
-
+// A torrent can have hundreds of megabytes without the particular piece needed
+// to open the video. Only the player knows when startup has actually finished.
+export function StreamLoadingBar({ label, done }: { label: string; done: boolean }) {
   return (
-    <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-white/12">
-      {indeterminate ? (
-        <div
-          className="h-full w-2/5 rounded-full bg-white/85"
-          style={{ animation: "stremio-progress 1.4s ease-in-out infinite" }}
-        />
-      ) : (
-        <div
-          className="harbor-barberpole h-full rounded-full bg-white"
-          style={{ width: `${pct}%`, transition: `width ${done ? 350 : 1900}ms linear` }}
-        />
-      )}
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={done ? 100 : undefined}
+      className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-white/12"
+    >
+      <div className={done
+        ? "h-full w-full rounded-full bg-white"
+        : "h-full w-2/5 rounded-full bg-white/85 motion-safe:animate-[stremio-progress_1.4s_ease-in-out_infinite] motion-reduce:mx-auto"}
+      />
     </div>
   );
 }
