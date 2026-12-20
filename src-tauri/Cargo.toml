@@ -94,6 +94,7 @@ block2 = "0.6"
 core-foundation = "0.10"
 
 [patch.crates-io]
+librqbit = { path = "vendor/librqbit" }
 # librqbit 9 uses utp 0.7, whose upstream manifest still pins ringbuf 0.4.
 librqbit-utp = { path = "vendor/librqbit-utp" }
 librqbit-upnp = { path = "vendor/librqbit-upnp" }
