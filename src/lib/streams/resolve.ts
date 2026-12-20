@@ -399,6 +399,8 @@ async function tryLocalEngine(
   return {
     url: engineUrl,
     fileIdx: chosenIdx,
+    // The add-on can advertise the whole season. Use the actual episode.
+    filesize: added.files.find((file) => file.idx === chosenIdx)?.length,
     filename: filename ?? undefined,
     notWebReady: stream.behaviorHints?.notWebReady,
     subtitles: stream.subtitles?.map((s) => ({ url: s.url, lang: s.lang, id: s.id })),

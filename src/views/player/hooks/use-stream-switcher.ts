@@ -145,13 +145,13 @@ export function useStreamSwitcher(params: {
       setLiveUrl(playUrl);
       setLiveStreamRef({
         infoHash: stream.infoHash ?? null,
-        fileIdx: stream.fileIdx ?? null,
+        fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
         addonId: stream.addonId ?? null,
         title: stream.title ?? null,
         parsedTitle: stream.parsedTitle ?? null,
         resolution: stream.resolution ?? null,
         source: stream.source ?? null,
-        size: stream.size ?? null,
+        size: r.data.filesize ?? stream.size ?? null,
         bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
         cachedSlugs: Object.entries(stream.cached ?? {})
           .filter(([, v]) => v === true)
@@ -162,14 +162,14 @@ export function useStreamSwitcher(params: {
           src.meta.id,
           {
             infoHash: stream.infoHash ?? null,
-            fileIdx: stream.fileIdx ?? null,
+            fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
             addonId: stream.addonId ?? null,
             url: playUrl,
             title: src.meta.name,
             parsedTitle: stream.parsedTitle ?? null,
             resolution: stream.resolution ?? null,
             source: stream.source ?? null,
-            size: stream.size ?? null,
+            size: r.data.filesize ?? stream.size ?? null,
             bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
             cachedSlugs: Object.entries(stream.cached ?? {})
               .filter(([, v]) => v === true)

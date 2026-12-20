@@ -306,7 +306,7 @@ export function usePickHandler({
           releaseGroup: stream.releaseGroupNormalized ?? null,
           source: stream.source ?? null,
           bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-          size: stream.size ?? null,
+          size: r.data.filesize ?? stream.size ?? null,
           cachedSlugs: Object.entries(stream.cached ?? {})
             .filter(([, v]) => v === true)
             .map(([k]) => k),
@@ -324,7 +324,7 @@ export function usePickHandler({
           parsedTitle: stream.parsedTitle ?? null,
           resolution: stream.resolution ?? null,
           source: stream.source ?? null,
-          size: stream.size ?? null,
+          size: r.data.filesize ?? stream.size ?? null,
           bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
           cachedSlugs: Object.entries(stream.cached ?? {})
             .filter(([, v]) => v === true)

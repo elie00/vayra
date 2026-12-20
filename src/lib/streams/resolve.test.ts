@@ -84,6 +84,7 @@ describe("resolveStream over the local engine", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.data.fileIdx).toBe(1);
+    expect(r.data.filesize).toBe(500);
     expect(r.data.url).toBe(
       "http://127.0.0.1:11470/stream/abcdef0123456789abcdef0123456789abcdef01/1",
     );
@@ -141,6 +142,7 @@ describe("resolveStream over the local engine", () => {
 
     const r = await resolveStream({ ...batch, fileIdx: 0 }, [], new AbortController().signal, true, true);
     expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.filesize).toBe(9000);
     expect(mocks.torrentEngineAdd).toHaveBeenCalledWith(
       expect.stringContaining("magnet:?xt=urn:btih:"),
       [],
