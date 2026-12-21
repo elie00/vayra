@@ -1,0 +1,279 @@
+// VAYRA modification to librqbit 9.0.1. Only used when a stream actually
+// blocks on a large file's header or index. All state lives under the existing
+// torrent lock. The ordinary disk, piece verification and wakeup path is shared.
+use super::{PeerHandle, PieceTracker};
+use librqbit_core::lengths::{ChunkInfo, ValidPieceIndex};
+use std::time::{Duration, Instant};
+
+const MIB: u64 = 1024 * 1024;
+const MAX_PENDING: usize = 16; // 256 KiB per peer, also subject to the peer's reqq
+const RETRY: Duration = Duration::from_millis(1200);
+
+pub(crate) enum Work {
+    Piece(ValidPieceIndex),
+    Block(ChunkInfo),
+    Wait,
+}
+
+#[derive(Clone, Copy)]
+enum Slot {
+    Free,
+    Requested(PeerHandle, Instant),
+    // Claim *before* disk I/O. A late reply cannot overwrite a block, including
+    // while the completed piece is being verified outside the torrent lock.
+    Claimed,
+}
+
+pub(super) struct OpeningPiece {
+    pub(super) index: ValidPieceIndex,
+    pub(super) started: Instant,
+    blocks: Vec<(ChunkInfo, Slot)>,
+}
+
+impl PieceTracker {
+    pub(crate) fn prioritize_opening(&mut self, offset: u64, len: u64, pos: u64) -> bool {
+        let lengths = *self.chunks.get_lengths();
+        if len < 32 * MIB
+            || pos >= len
+            || !(MIB..=16 * MIB).contains(&(lengths.default_piece_length() as u64))
+        {
+            return false;
+        }
+        let mut added = false;
+        // A tail reader can arrive before the first read at offset zero. In
+        // either order start with the actual header and final file piece,
+        // even when an 8 MiB tail request straddles the previous piece.
+        if pos != 0 && len - pos > 8 * MIB {
+            return false;
+        }
+        for at in [0, len - 1] {
+            let Some(current) = lengths.compute_current_piece(at, offset) else {
+                continue;
+            };
+            let index = current.id;
+            if self.opening.len() >= 2
+                || self.chunks.is_piece_have(index)
+                || !self.chunks.get_selected_pieces()[index.get_usize()]
+                || self.inflight.contains_key(&index)
+                || self.is_opening(index)
+            {
+                continue;
+            }
+            self.chunks.reserve_needed_piece(index);
+            self.opening.push(OpeningPiece {
+                index,
+                started: Instant::now(),
+                blocks: lengths
+                    .iter_chunk_infos(index)
+                    .map(|c| (c, Slot::Free))
+                    .collect(),
+            });
+            added = true;
+        }
+        added
+    }
+
+    pub(crate) fn is_opening(&self, index: ValidPieceIndex) -> bool {
+        self.opening.iter().any(|p| p.index == index)
+    }
+
+    pub(crate) fn opening_work(
+        &mut self,
+        peer: PeerHandle,
+        outstanding: usize,
+        has: impl Fn(ValidPieceIndex) -> bool,
+        already_requested: impl Fn(&ChunkInfo) -> bool,
+        now: Instant,
+    ) -> Option<Work> {
+        let mut waiting = false;
+        let mut retry = None;
+        for piece in &mut self.opening {
+            if !has(piece.index) {
+                continue;
+            }
+            waiting = true;
+            if outstanding >= MAX_PENDING {
+                return Some(Work::Wait);
+            }
+            for (chunk, slot) in &mut piece.blocks {
+                match *slot {
+                    Slot::Free if !already_requested(chunk) => {
+                        *slot = Slot::Requested(peer, now);
+                        return Some(Work::Block(*chunk));
+                    }
+                    Slot::Requested(other, sent)
+                        if other != peer
+                            && retry.is_none()
+                            && now.saturating_duration_since(sent) >= RETRY
+                            && !already_requested(chunk) =>
+                    {
+                        retry = Some((*chunk, slot));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        // Keep the original request live. Either response may win, once.
+        if let Some((chunk, slot)) = retry {
+            *slot = Slot::Requested(peer, now);
+            return Some(Work::Block(chunk));
+        }
+        waiting.then_some(Work::Wait)
+    }
+
+    pub(super) fn release_opening(&mut self, peer: PeerHandle) {
+        for piece in &mut self.opening {
+            for (_, slot) in &mut piece.blocks {
+                if matches!(*slot, Slot::Requested(owner, _) if owner == peer) {
+                    *slot = Slot::Free;
+                }
+            }
+        }
+    }
+
+    pub(crate) fn claim_opening_block(&mut self, chunk: &ChunkInfo) -> bool {
+        let Some(piece) = self
+            .opening
+            .iter_mut()
+            .find(|p| p.index == chunk.piece_index)
+        else {
+            return false;
+        };
+        let Some((_, slot)) = piece.blocks.get_mut(chunk.chunk_index as usize) else {
+            return false;
+        };
+        if !matches!(slot, Slot::Requested(..)) {
+            return false;
+        }
+        *slot = Slot::Claimed;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{bitv::BitV, chunk_tracker::ChunkTracker, file_info::FileInfo, type_aliases::BF};
+    use librqbit_core::lengths::Lengths;
+
+    const SIZE: u64 = 47 * MIB + 123;
+    fn tracker() -> PieceTracker {
+        let lengths = Lengths::new(SIZE, 8 * MIB as u32).unwrap();
+        let have = BF::from_boxed_slice(vec![0].into_boxed_slice());
+        let selected = BF::from_boxed_slice(vec![0xfc].into_boxed_slice());
+        let files = vec![FileInfo {
+            relative_filename: "test.mkv".into(),
+            offset_in_torrent: 0,
+            len: SIZE,
+            piece_range: 0..6,
+            attrs: Default::default(),
+        }];
+        PieceTracker::new(ChunkTracker::new(have.into_dyn(), selected, lengths, &files).unwrap())
+    }
+
+    fn peer(port: u16) -> PeerHandle {
+        ([127, 0, 0, 1], port).into()
+    }
+
+    fn get_block(t: &mut PieceTracker, port: u16, now: Instant) -> ChunkInfo {
+        let Some(Work::Block(c)) = t.opening_work(peer(port), 0, |_| true, |_| false, now) else {
+            panic!("no block")
+        };
+        c
+    }
+
+    #[test]
+    fn header_is_split_and_only_final_piece_is_prioritized_for_index() {
+        let mut t = tracker();
+        let now = Instant::now();
+        assert!(!t.prioritize_opening(0, SIZE, 12 * MIB));
+        assert!(t.prioritize_opening(0, SIZE, SIZE - 8 * MIB));
+        assert!(!t.prioritize_opening(0, SIZE, 0));
+        assert_eq!(
+            t.opening.iter().map(|p| p.index.get()).collect::<Vec<_>>(),
+            [0, 5]
+        );
+        let one = get_block(&mut t, 1, now);
+        let two = get_block(&mut t, 2, now);
+        assert_eq!(one.piece_index, two.piece_index);
+        assert_ne!(one.chunk_index, two.chunk_index);
+        assert!(matches!(
+            t.opening_work(peer(2), MAX_PENDING, |_| true, |_| false, now),
+            Some(Work::Wait)
+        ));
+        assert!(
+            t.opening_work(peer(2), 0, |_| false, |_| false, now)
+                .is_none()
+        );
+        let Some(Work::Block(tail)) = t.opening_work(peer(3), 0, |p| p.get() == 5, |_| false, now)
+        else {
+            panic!()
+        };
+        assert_eq!(tail.piece_index.get(), 5);
+        assert_eq!(t.opening[1].blocks.last().unwrap().0.size, 123);
+    }
+
+    #[test]
+    fn retries_missing_blocks_only_and_late_data_cannot_overwrite() {
+        let mut t = tracker();
+        let now = Instant::now();
+        t.prioritize_opening(0, SIZE, 0);
+        let slow = get_block(&mut t, 1, now);
+        let total: usize = t.opening.iter().map(|piece| piece.blocks.len()).sum();
+        for _ in 1..total {
+            let other = get_block(&mut t, 2, now);
+            assert!(t.claim_opening_block(&other));
+        }
+        assert!(matches!(
+            t.opening_work(peer(2), 0, |_| true, |_| false, now),
+            Some(Work::Wait)
+        ));
+        assert!(matches!(
+            t.opening_work(peer(1), 0, |_| true, |_| false, now + RETRY),
+            Some(Work::Wait)
+        ));
+        assert_eq!(get_block(&mut t, 2, now + RETRY), slow);
+        assert!(t.claim_opening_block(&slow));
+        assert!(!t.claim_opening_block(&slow));
+        assert!(t.take_inflight(slow.piece_index).is_some());
+        assert!(!t.chunks.is_piece_have(slow.piece_index));
+        assert!(!t.prioritize_opening(0, SIZE, 0));
+        t.mark_piece_hash_ok(slow.piece_index);
+        assert!(t.chunks.is_piece_have(slow.piece_index));
+        assert!(!t.prioritize_opening(0, SIZE, 0));
+    }
+
+    #[test]
+    fn disconnect_releases_only_missing_blocks_and_bad_piece_requeues() {
+        let mut t = tracker();
+        let now = Instant::now();
+        t.prioritize_opening(0, SIZE, 0);
+        let done = get_block(&mut t, 1, now);
+        let pending = get_block(&mut t, 1, now);
+        assert!(t.claim_opening_block(&done));
+        t.release_pieces_owned_by(peer(1));
+        assert_eq!(get_block(&mut t, 2, now), pending);
+        assert!(!t.claim_opening_block(&done));
+        t.mark_piece_hash_failed(done.piece_index);
+        assert!(!t.chunks.is_piece_have(done.piece_index));
+        assert!(t.prioritize_opening(0, SIZE, 0));
+        assert_eq!(get_block(&mut t, 2, now).piece_index.get(), 5);
+        assert!(!t.claim_opening_block(&pending));
+    }
+
+    #[test]
+    fn opening_respects_episode_offset_and_pause_restores_queue() {
+        let mut t = tracker();
+        assert!(!t.prioritize_opening(0, 31 * MIB, 0));
+        assert!(t.prioritize_opening(9 * MIB, SIZE - 9 * MIB, 0));
+        assert!(
+            t.opening
+                .iter()
+                .all(|p| p.index.get() == 1 || p.index.get() == 5)
+        );
+        let chunks = t.into_chunks();
+        let mut resumed = PieceTracker::new(chunks);
+        assert!(resumed.prioritize_opening(0, SIZE, 0));
+        assert_eq!(resumed.opening.len(), 2);
+    }
+}

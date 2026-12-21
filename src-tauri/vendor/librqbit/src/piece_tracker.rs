@@ -14,6 +14,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+// VAYRA: split only the two opening pieces across peers.
+mod opening;
+pub(crate) use opening::Work;
+
 use buffers::ByteBuf;
 use librqbit_core::lengths::ValidPieceIndex;
 use peer_binary_protocol::Piece;
@@ -78,6 +82,7 @@ where
 /// - State transitions maintain invariants
 pub struct PieceTracker {
     chunks: ChunkTracker,
+    opening: Vec<opening::OpeningPiece>,
     inflight: HashMap<ValidPieceIndex, InflightPiece>,
 }
 
@@ -89,6 +94,7 @@ impl PieceTracker {
         Self {
             chunks,
             inflight: HashMap::new(),
+            opening: Vec::new(),
         }
     }
 
@@ -103,6 +109,9 @@ impl PieceTracker {
     /// need to be put back in the queue so they can be re-downloaded on resume.
     pub fn into_chunks(mut self) -> ChunkTracker {
         // Requeue all in-flight pieces so they'll be re-downloaded on resume
+        for piece in self.opening {
+            self.chunks.mark_piece_broken_if_not_have(piece.index);
+        }
         for piece in self.inflight.into_keys() {
             self.chunks.mark_piece_broken_if_not_have(piece);
         }
@@ -136,6 +145,7 @@ impl PieceTracker {
         for piece in &mut req.priority_pieces {
             if !self.chunks.is_piece_have(piece)
                 && !self.inflight.contains_key(&piece)
+                && !self.is_opening(piece)
                 && (req.peer_has_piece)(piece)
             {
                 return self.reserve_piece(piece, req.peer);
@@ -150,7 +160,7 @@ impl PieceTracker {
             .collect();
 
         for piece in queued {
-            if (req.peer_has_piece)(piece) {
+            if !self.is_opening(piece) && (req.peer_has_piece)(piece) {
                 return self.reserve_piece(piece, req.peer);
             }
         }
@@ -225,17 +235,24 @@ impl PieceTracker {
     /// Note: Does NOT mark the piece as downloaded - caller should do hash check
     /// and then call `mark_piece_hash_ok` or `mark_piece_hash_failed`.
     pub fn take_inflight(&mut self, piece: ValidPieceIndex) -> Option<Duration> {
+        // Keep the reservation through verification so another stream cannot
+        // reserve the same bytes while the hash is being checked.
+        if let Some(shared) = self.opening.iter().find(|p| p.index == piece) {
+            return Some(shared.started.elapsed());
+        }
         let inflight = self.inflight.remove(&piece)?;
         Some(inflight.started.elapsed())
     }
 
     /// Mark piece as downloaded after successful hash verification.
     pub fn mark_piece_hash_ok(&mut self, piece: ValidPieceIndex) {
+        self.opening.retain(|p| p.index != piece);
         self.chunks.mark_piece_downloaded(piece);
     }
 
     /// Mark piece as failed after hash verification failure - requeues the piece.
     pub fn mark_piece_hash_failed(&mut self, piece: ValidPieceIndex) {
+        self.opening.retain(|p| p.index != piece);
         self.chunks.mark_piece_broken_if_not_have(piece);
     }
 
@@ -244,6 +261,7 @@ impl PieceTracker {
     /// Moves all pieces owned by the peer from IN_FLIGHT back to QUEUED.
     /// Returns the number of pieces released.
     pub fn release_pieces_owned_by(&mut self, peer: PeerHandle) -> usize {
+        self.release_opening(peer);
         // Collect pieces to release (can't modify while iterating)
         let pieces_to_release: Vec<_> = self
             .inflight
@@ -295,7 +313,10 @@ impl PieceTracker {
         file_infos: &FileInfos,
         new_only_files: &HashSet<usize>,
     ) -> anyhow::Result<crate::chunk_tracker::HaveNeededSelected> {
-        self.chunks.update_only_files(file_infos, new_only_files)
+        let result = self.chunks.update_only_files(file_infos, new_only_files)?;
+        self.opening
+            .retain(|p| self.chunks.get_selected_pieces()[p.index.get_usize()]);
+        Ok(result)
     }
 
     /// Update per-file have bytes when a piece completes. Returns remaining bytes for the file.

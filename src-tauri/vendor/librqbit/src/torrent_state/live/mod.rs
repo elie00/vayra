@@ -91,7 +91,7 @@ use crate::{
     peer_connection::{
         PeerConnection, PeerConnectionHandler, PeerConnectionOptions, WriterRequest,
     },
-    piece_tracker::{AcquireRequest, AcquireResult, PieceTracker},
+    piece_tracker::{AcquireRequest, AcquireResult, PieceTracker, Work},
     session::CheckedIncomingConnection,
     session_stats::SessionStats,
     stream_connect::ConnectionKind,
@@ -687,6 +687,18 @@ impl TorrentStateLive {
         reason: &'static str,
     ) -> TimedExistence<RwLockWriteGuard<'_, TorrentStateLocked>> {
         TimedExistence::new(timeit(reason, || self._locked.write()), reason)
+    }
+
+    // VAYRA: wake peers that were waiting on an empty download queue.
+    pub(crate) fn prioritize_opening(&self, offset: u64, len: u64, pos: u64) {
+        let added = self
+            .lock_write("prioritize_opening")
+            .pieces
+            .as_mut()
+            .is_some_and(|p| p.prioritize_opening(offset, len, pos));
+        if added {
+            self.new_pieces_notify.notify_waiters();
+        }
     }
 
     fn set_peer_live(&self, handle: PeerHandle, h: Handshake, connection_kind: ConnectionKind) {
@@ -1408,10 +1420,8 @@ impl PeerHandler {
         Ok(())
     }
 
-    /// Acquire a piece for this peer: try steal (10x) → reserve → steal (3x).
-    ///
-    /// Returns the piece index to download, or None if no pieces are available.
-    fn acquire_next_piece(&self) -> crate::Result<Option<ValidPieceIndex>> {
+    /// Prefer a block needed to open the stream, then use ordinary piece scheduling.
+    fn acquire_next_piece(&self) -> crate::Result<Option<Work>> {
         if self.is_choked() {
             debug!("we are choked, can't acquire piece");
             return Ok(None);
@@ -1434,6 +1444,15 @@ impl PeerHandler {
                     ..
                 } = &mut **g;
                 let pieces = pieces.as_mut().ok_or(Error::ChunkTrackerEmpty)?;
+                if let Some(work) = pieces.opening_work(
+                    self.addr,
+                    live.requested_inflight_count(),
+                    |p| bf.get(p.get_usize()).is_some_and(|v| *v),
+                    |c| live.inflight_requests_debug().contains(c),
+                    Instant::now(),
+                ) {
+                    return Ok(Some(work));
+                }
                 let result = pieces.acquire_piece(AcquireRequest {
                     peer: self.addr,
                     peer_avg_time: self.counters.average_piece_download_time(),
@@ -1451,13 +1470,13 @@ impl PeerHandler {
                 match result {
                     AcquireResult::Reserved(piece) => {
                         trace!("reserved piece {}", piece);
-                        Ok(Some(piece))
+                        Ok(Some(Work::Piece(piece)))
                     }
                     AcquireResult::Stolen { piece, from_peer } => {
                         debug!("stole piece {} from {}", piece, from_peer);
                         // Store steal info to process after releasing peer lock to avoid deadlock
                         steal_info = Some((from_peer, piece));
-                        Ok(Some(piece))
+                        Ok(Some(Work::Piece(piece)))
                     }
                     AcquireResult::NoneAvailable => Ok(None),
                 }
@@ -1666,8 +1685,20 @@ impl PeerHandler {
 
             // Acquire a piece using the strategy: try steal (10x) → reserve → steal (3x).
             let new_piece_notify = self.state.new_pieces_notify.notified();
-            let next = match self.acquire_next_piece()? {
-                Some(next) => next,
+            let (next, single) = match self.acquire_next_piece()? {
+                Some(Work::Piece(piece)) => (piece, None),
+                Some(Work::Block(chunk)) => (chunk.piece_index, Some(chunk)),
+                Some(Work::Wait) => {
+                    let Some(slots) = self.request_slots_changed() else {
+                        return Ok(());
+                    };
+                    tokio::select! {
+                        _ = slots.notified() => {},
+                        _ = new_piece_notify => {},
+                        _ = tokio::time::sleep(Duration::from_millis(80)) => {},
+                    }
+                    continue;
+                }
                 None => {
                     debug!("no pieces to request");
                     match aframe!(tokio::time::timeout(
@@ -1684,7 +1715,10 @@ impl PeerHandler {
                 }
             };
 
-            for chunk in self.state.lengths.iter_chunk_infos(next) {
+            let whole = single
+                .is_none()
+                .then(|| self.state.lengths.iter_chunk_infos(next));
+            for chunk in single.into_iter().chain(whole.into_iter().flatten()) {
                 let request = Request {
                     index: next.get(),
                     begin: chunk.offset,
@@ -1840,23 +1874,36 @@ impl PeerHandler {
                     .get(piece.index as usize)
                     .map(|l| l.read());
 
-                match g.get_pieces()?.get_inflight(chunk_info.piece_index) {
-                    Some(inflight) if inflight.peer == addr => {}
-                    Some(inflight) => {
-                        debug!(
-                            "in-flight piece {} was stolen by {}, ignoring",
-                            chunk_info.piece_index, inflight.peer
-                        );
+                // VAYRA: only the first requested reply for each opening block
+                // gets a write permit, even if a slow peer replies after a retry.
+                if g.get_pieces()?.is_opening(chunk_info.piece_index) {
+                    drop(g);
+                    if !state
+                        .lock_write("claim_opening_block")
+                        .get_pieces_mut()?
+                        .claim_opening_block(chunk_info)
+                    {
                         return Ok(());
                     }
-                    None => {
-                        debug!(
-                            "in-flight piece {} not found. it was probably completed by someone else",
-                            chunk_info.piece_index
-                        );
-                        return Ok(());
-                    }
-                };
+                } else {
+                    match g.get_pieces()?.get_inflight(chunk_info.piece_index) {
+                        Some(inflight) if inflight.peer == addr => {}
+                        Some(inflight) => {
+                            debug!(
+                                "in-flight piece {} was stolen by {}, ignoring",
+                                chunk_info.piece_index, inflight.peer
+                            );
+                            return Ok(());
+                        }
+                        None => {
+                            debug!(
+                                "in-flight piece {} not found. it was probably completed by someone else",
+                                chunk_info.piece_index
+                            );
+                            return Ok(());
+                        }
+                    };
+                }
 
                 ppl
             };
