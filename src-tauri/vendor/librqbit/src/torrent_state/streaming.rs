@@ -198,6 +198,13 @@ impl AsyncRead for FileStream {
             have
         }));
         if !have {
+            // VAYRA: register only on a real cache miss and outside the
+            // with_chunk_tracker read lock. A new stream may immediately seek.
+            if (self.position == 0 || self.file_len - self.position <= 8 * 1024 * 1024)
+                && let Some(live) = self.torrent.live()
+            {
+                live.prioritize_opening(self.file_torrent_abs_offset, self.file_len, self.position);
+            }
             debug!(stream_id = self.stream_id, file_id = self.file_id, piece_id = %current.id, "poll pending, not have");
             return Poll::Pending;
         }

@@ -3,3 +3,16 @@
 Upstream is [librqbit 9.0.1](https://github.com/ikatson/rqbit/tree/a499d2f243d124e144aef137afe7cb304a6e3f36/crates/librqbit) from crates.io, under Apache-2.0. The source, manifests, build script, examples and test fixtures come from the published crate. The optional web UI is unused and omitted. This copy uses the same copyright notice as the sibling rqbit crates.
 
 The local patch is needed because the upstream public streaming API can order pieces but cannot distribute requests within a piece. Revisit this patch when upgrading rqbit.
+
+## Opening large videos
+
+On a cache miss at the start or in the last 8 MiB, the stream promotes the first and last pieces of the selected file. The offset is relative to the file within the torrent. Only files of at least 32 MiB with piece sizes of 1–16 MiB qualify. Cached pieces and pieces already owned by a peer keep their existing state.
+
+The torrent reserves up to two pieces for shared work. Each available peer can request up to 16 blocks at a time, within its regular request window. After 1.2 s an idle peer can also request a missing block. All replies go through the existing per-peer request checks. The first accepted reply claims its disk write under the torrent lock. Normal whole-piece verification still controls availability to readers. Disconnects free unclaimed requests and pausing returns incomplete pieces to the queue.
+
+From the repository root, run the focused scheduler and loopback tests with
+
+```sh
+cargo test --manifest-path src-tauri/vendor/librqbit/Cargo.toml --target-dir src-tauri/target --lib --no-default-features --features rust-tls -- piece_tracker test_e2e_stream
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+```
