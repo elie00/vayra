@@ -13,14 +13,16 @@ use crate::{
 
 use super::test_util::create_default_random_dir_with_torrents;
 
-async fn e2e_stream() -> anyhow::Result<()> {
+// VAYRA: run the existing byte-for-byte stream test with large opening
+// pieces too, delaying the first connection until a cold read is pending.
+async fn e2e_stream(size: usize, piece_length: u32, cold: bool) -> anyhow::Result<()> {
     setup_test_logging();
-    let files = create_default_random_dir_with_torrents(1, 8192, Some("test_e2e_stream"));
+    let files = create_default_random_dir_with_torrents(1, size, Some("test_e2e_stream"));
     let torrent = create_torrent(
         files.path(),
         CreateTorrentOptions {
             name: None,
-            piece_length: Some(1024),
+            piece_length: Some(piece_length),
             ..Default::default()
         },
         &BlockingSpawner::new(1),
@@ -35,7 +37,7 @@ async fn e2e_stream() -> anyhow::Result<()> {
             peer_id: Some(TestPeerMetadata::good().as_peer_id()),
             persistence: None,
             listen: Some(crate::listen::ListenerOptions {
-                listen_addr: (Ipv4Addr::LOCALHOST, 16001).into(),
+                listen_addr: (Ipv4Addr::LOCALHOST, 0).into(),
                 ..Default::default()
             }),
             ..Default::default()
@@ -92,7 +94,7 @@ async fn e2e_stream() -> anyhow::Result<()> {
             AddTorrent::from_bytes(torrent.as_bytes()?),
             Some(crate::AddTorrentOptions {
                 paused: false,
-                initial_peers: Some(vec![peer]),
+                initial_peers: (!cold).then_some(vec![peer]),
                 ..Default::default()
             }),
         )
@@ -104,8 +106,20 @@ async fn e2e_stream() -> anyhow::Result<()> {
 
     info!("client torrent initialized, starting stream");
 
-    let mut stream = client_handle.stream(0).await?;
-    let mut buf = Vec::<u8>::with_capacity(8192);
+    let mut stream = client_handle.clone().stream(0).await?;
+    if cold {
+        let mut first = [0; 1];
+        assert!(
+            timeout(Duration::from_millis(25), stream.read(&mut first))
+                .await
+                .is_err()
+        );
+        let live = client_handle.live().unwrap();
+        let zero = client_handle.with_metadata(|m| m.lengths().validate_piece_index(0).unwrap())?;
+        assert!(live.lock_read("test").get_pieces()?.is_opening(zero));
+        live.add_peer_if_not_seen(peer)?;
+    }
+    let mut buf = Vec::<u8>::with_capacity(size);
     stream.read_to_end(&mut buf).await?;
 
     if buf != orig_content {
@@ -117,5 +131,14 @@ async fn e2e_stream() -> anyhow::Result<()> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn test_e2e_stream() -> anyhow::Result<()> {
-    timeout(Duration::from_secs(10), e2e_stream()).await?
+    timeout(Duration::from_secs(10), e2e_stream(8192, 1024, false)).await?
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn test_e2e_stream_cold_opening() -> anyhow::Result<()> {
+    timeout(
+        Duration::from_secs(30),
+        e2e_stream(32 * 1024 * 1024 + 123, 1024 * 1024, true),
+    )
+    .await?
 }
