@@ -8,7 +8,7 @@ The local patch is needed because the upstream public streaming API can order pi
 
 On a cache miss at the start or in the last 8 MiB, the stream promotes the first and last pieces of the selected file. The offset is relative to the file within the torrent. Only files of at least 32 MiB with piece sizes of 1–16 MiB qualify. Cached pieces and pieces already owned by a peer keep their existing state.
 
-The torrent reserves up to two pieces for shared work. Each available peer can request up to 16 blocks at a time, within its regular request window. After 1.2 s an idle peer can also request a missing block. All replies go through the existing per-peer request checks. The first accepted reply claims its disk write under the torrent lock. Normal whole-piece verification still controls availability to readers. Disconnects free unclaimed requests and pausing returns incomplete pieces to the queue.
+The torrent reserves up to four pieces for shared work. On a cold start this includes up to two following pieces to keep playback running, limited to 16 MiB of extra read-ahead. Each available peer can request up to 16 blocks at a time, within its regular request window. After 350 ms a second peer can request a missing block. Further retries wait at least two seconds. All replies go through the existing per-peer request checks. The first accepted reply claims its disk write under the torrent lock. Normal whole-piece verification still controls availability to readers. Disconnects free unclaimed requests and pausing returns incomplete pieces to the queue.
 
 From the repository root, run the focused scheduler and loopback tests with
 
