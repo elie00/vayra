@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-// VAYRA: split only the two opening pieces across peers.
+// VAYRA: share opening blocks across peers.
 mod opening;
 pub(crate) use opening::Work;
 
@@ -77,7 +77,7 @@ where
 /// Wraps a [`ChunkTracker`] with tracking of which pieces are currently being downloaded
 /// (in-flight) and by which peer. This ensures that:
 ///
-/// - A piece is only assigned to one peer at a time (unless stolen)
+/// - Ordinary pieces have one owner. Opening pieces reserve individual blocks.
 /// - Pieces are properly requeued when a peer dies
 /// - State transitions maintain invariants
 pub struct PieceTracker {

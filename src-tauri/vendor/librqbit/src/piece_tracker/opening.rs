@@ -7,7 +7,10 @@ use std::time::{Duration, Instant};
 
 const MIB: u64 = 1024 * 1024;
 const MAX_PENDING: usize = 16; // 256 KiB per peer, also subject to the peer's reqq
-const RETRY: Duration = Duration::from_millis(1200);
+// Cover a few RTTs before trying a second peer, then back off to bound
+// retransmissions on a slow swarm.
+const RETRY: Duration = Duration::from_millis(350);
+const BACKOFF: Duration = Duration::from_secs(2);
 
 pub(crate) enum Work {
     Piece(ValidPieceIndex),
@@ -18,7 +21,7 @@ pub(crate) enum Work {
 #[derive(Clone, Copy)]
 enum Slot {
     Free,
-    Requested(PeerHandle, Instant),
+    Requested(PeerHandle, Instant, Duration),
     // Claim *before* disk I/O. A late reply cannot overwrite a block, including
     // while the completed piece is being verified outside the torrent lock.
     Claimed,
@@ -46,12 +49,21 @@ impl PieceTracker {
         if pos != 0 && len - pos > 8 * MIB {
             return false;
         }
-        for at in [0, len - 1] {
+        // One large piece can be only a few seconds of high-bitrate video.
+        // Fetch the next pieces after the header and index for uninterrupted playback.
+        let stride = u64::from(lengths.default_piece_length());
+        let cold = lengths
+            .compute_current_piece(0, offset)
+            .is_some_and(|p| !self.chunks.is_piece_have(p.id));
+        let next = [stride, 2 * stride]
+            .into_iter()
+            .filter(|&at| cold && at < len && at <= 16 * MIB);
+        for at in [0, len - 1].into_iter().chain(next) {
             let Some(current) = lengths.compute_current_piece(at, offset) else {
                 continue;
             };
             let index = current.id;
-            if self.opening.len() >= 2
+            if self.opening.len() >= 4
                 || self.chunks.is_piece_have(index)
                 || !self.chunks.get_selected_pieces()[index.get_usize()]
                 || self.inflight.contains_key(&index)
@@ -86,7 +98,6 @@ impl PieceTracker {
         now: Instant,
     ) -> Option<Work> {
         let mut waiting = false;
-        let mut retry = None;
         for piece in &mut self.opening {
             if !has(piece.index) {
                 continue;
@@ -95,16 +106,17 @@ impl PieceTracker {
             if outstanding >= MAX_PENDING {
                 return Some(Work::Wait);
             }
+            let mut retry = None;
             for (chunk, slot) in &mut piece.blocks {
                 match *slot {
                     Slot::Free if !already_requested(chunk) => {
-                        *slot = Slot::Requested(peer, now);
+                        *slot = Slot::Requested(peer, now, RETRY);
                         return Some(Work::Block(*chunk));
                     }
-                    Slot::Requested(other, sent)
+                    Slot::Requested(other, sent, delay)
                         if other != peer
                             && retry.is_none()
-                            && now.saturating_duration_since(sent) >= RETRY
+                            && now.saturating_duration_since(sent) >= delay
                             && !already_requested(chunk) =>
                     {
                         retry = Some((*chunk, slot));
@@ -112,11 +124,12 @@ impl PieceTracker {
                     _ => {}
                 }
             }
-        }
-        // Keep the original request live. Either response may win, once.
-        if let Some((chunk, slot)) = retry {
-            *slot = Slot::Requested(peer, now);
-            return Some(Work::Block(chunk));
+            // Recover a stalled opening block before starting the next piece.
+            // Keep the original request live. Either response may win, once.
+            if let Some((chunk, slot)) = retry {
+                *slot = Slot::Requested(peer, now, BACKOFF);
+                return Some(Work::Block(chunk));
+            }
         }
         waiting.then_some(Work::Wait)
     }
@@ -124,7 +137,7 @@ impl PieceTracker {
     pub(super) fn release_opening(&mut self, peer: PeerHandle) {
         for piece in &mut self.opening {
             for (_, slot) in &mut piece.blocks {
-                if matches!(*slot, Slot::Requested(owner, _) if owner == peer) {
+                if matches!(*slot, Slot::Requested(owner, _, _) if owner == peer) {
                     *slot = Slot::Free;
                 }
             }
@@ -191,7 +204,7 @@ mod tests {
         assert!(!t.prioritize_opening(0, SIZE, 0));
         assert_eq!(
             t.opening.iter().map(|p| p.index.get()).collect::<Vec<_>>(),
-            [0, 5]
+            [0, 5, 1, 2]
         );
         let one = get_block(&mut t, 1, now);
         let two = get_block(&mut t, 2, now);
@@ -233,6 +246,10 @@ mod tests {
             Some(Work::Wait)
         ));
         assert_eq!(get_block(&mut t, 2, now + RETRY), slow);
+        assert!(matches!(
+            t.opening_work(peer(3), 0, |_| true, |_| false, now + RETRY + RETRY),
+            Some(Work::Wait)
+        ));
         assert!(t.claim_opening_block(&slow));
         assert!(!t.claim_opening_block(&slow));
         assert!(t.take_inflight(slow.piece_index).is_some());
@@ -269,11 +286,11 @@ mod tests {
         assert!(
             t.opening
                 .iter()
-                .all(|p| p.index.get() == 1 || p.index.get() == 5)
+                .all(|p| matches!(p.index.get(), 1 | 2 | 3 | 5))
         );
         let chunks = t.into_chunks();
         let mut resumed = PieceTracker::new(chunks);
         assert!(resumed.prioritize_opening(0, SIZE, 0));
-        assert_eq!(resumed.opening.len(), 2);
+        assert_eq!(resumed.opening.len(), 4);
     }
 }
