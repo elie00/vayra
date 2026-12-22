@@ -140,9 +140,13 @@ fn handle_stamp(file: &std::fs::File, expected: Option<&str>) -> std::io::Result
         // SAFETY: file owns the live handle and info is writable for the entire call.
         unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
             .map_err(std::io::Error::other)?;
-        Ok(format!("win2:{}:{}:{}:{}:{}:{}", info.dwVolumeSerialNumber,
-            info.nFileIndexHigh, info.nFileIndexLow, info.ftCreationTime.dwHighDateTime,
-            info.ftCreationTime.dwLowDateTime, meta.len()))
+        // NTFS can inherit a recently deleted destination's creation time
+        // on rename. Only the volume, file ID and size survive that move.
+        if info.nFileIndexHigh == 0 && info.nFileIndexLow == 0 {
+            return Err(std::io::Error::other("File identity unavailable"));
+        }
+        Ok(format!("win2:{}:{}:{}:{}:{}", info.dwVolumeSerialNumber,
+            info.nFileIndexHigh, info.nFileIndexLow, info.nFileSizeHigh, info.nFileSizeLow))
     }
     #[cfg(unix)]
     {
@@ -1694,6 +1698,8 @@ mod tests {
         assert_eq!(std::fs::read(dest).unwrap(), b"other");
         std::fs::remove_file(dest).unwrap();
         let receipt = publish_download(&files).unwrap();
+        assert!(download_file_valid(dest.to_owned(), 5, receipt.file.clone()).await);
+        assert_eq!(std::fs::read(dest).unwrap(), b"saved");
         std::fs::rename(dest, root.path().join("moved")).unwrap();
         std::fs::write(dest, b"other").unwrap();
         verify_dest_inside_root(&name, root.path()).unwrap();
