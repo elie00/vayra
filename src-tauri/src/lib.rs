@@ -911,6 +911,7 @@ pub fn run() {
             download::download_file_exists,
             download::download_file_valid,
             download::download_available_space,
+            download::download_write_subtitle_sidecar,
             user_files::vayra_list_dir_files,
             user_files::vayra_read_text_file,
             user_files::vayra_write_text_file,

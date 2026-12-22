@@ -86,7 +86,13 @@ export async function validatedDownloadSource(
     episode: resolvedEpisode,
     url: item.path,
     ...formatPlayerTitleInfo(item.title, item.subtitle ?? undefined, resolvedEpisode),
-    subtitles: item.subtitles?.length ? item.subtitles : undefined,
+    subtitles: item.subtitles?.length
+      ? item.subtitles.map((s) => ({
+          id: s.id,
+          url: s.localPath || s.url,
+          lang: s.lang,
+        }))
+      : undefined,
     notWebReady: true,
     resume: true,
   };

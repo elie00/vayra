@@ -1107,8 +1107,8 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
                 val format = g.getTrackFormat(ti)
                 val selected = g.isTrackSelected(ti)
                 when (g.type) {
-                    C.TRACK_TYPE_AUDIO -> audio.put(trackJson("a:$gi:$ti", format.label, format.language, selected))
-                    C.TRACK_TYPE_TEXT -> subs.put(trackJson("s:$gi:$ti", format.label, format.language, selected))
+                    C.TRACK_TYPE_AUDIO -> audio.put(trackJson("a:$gi:$ti", format, selected))
+                    C.TRACK_TYPE_TEXT -> subs.put(trackJson("s:$gi:$ti", format, selected))
                 }
             }
         }
@@ -1121,12 +1121,25 @@ class HarborExoBridge(private val activity: Activity, private val webView: WebVi
         stateJson = json.toString()
     }
 
-    private fun trackJson(id: String, label: String?, lang: String?, selected: Boolean): JSONObject {
+    private fun trackJson(id: String, format: androidx.media3.common.Format, selected: Boolean): JSONObject {
         val o = JSONObject()
         o.put("id", id)
-        o.put("label", label ?: lang ?: id)
-        o.put("lang", lang ?: JSONObject.NULL)
+        o.put("label", format.label ?: format.language ?: id)
+        o.put("lang", format.language ?: JSONObject.NULL)
         o.put("selected", selected)
+        o.put("forced", (format.selectionFlags and C.SELECTION_FLAG_FORCED) != 0)
+        o.put("default", (format.selectionFlags and C.SELECTION_FLAG_DEFAULT) != 0)
+        o.put(
+            "hearingImpaired",
+            (format.roleFlags and (C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND or C.ROLE_FLAG_TRANSCRIBES_DIALOG)) != 0
+        )
+        o.put("audioDescription", (format.roleFlags and C.ROLE_FLAG_DESCRIBES_VIDEO) != 0)
+        o.put("commentary", (format.roleFlags and C.ROLE_FLAG_COMMENTARY) != 0)
+        val codec = format.codecs ?: format.sampleMimeType
+        o.put("codec", codec ?: JSONObject.NULL)
+        if (format.channelCount > 0) {
+            o.put("channelCount", format.channelCount)
+        }
         return o
     }
 

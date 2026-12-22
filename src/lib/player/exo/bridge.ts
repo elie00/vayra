@@ -24,7 +24,19 @@ import { classifyPlayerError } from "../error-classify";
 //   - EMBEDDED tracks stay native; selecting one clears the JS overlay and
 //     Harbor's subtitle style is mapped onto setSubStyle (best-effort).
 
-type ExoTrack = { id: string; label?: string; lang?: string; selected?: boolean };
+type ExoTrack = {
+  id: string;
+  label?: string;
+  lang?: string;
+  selected?: boolean;
+  forced?: boolean;
+  default?: boolean;
+  hearingImpaired?: boolean;
+  audioDescription?: boolean;
+  commentary?: boolean;
+  codec?: string;
+  channelCount?: number;
+};
 
 type ExoState = {
   position?: number;
@@ -218,13 +230,34 @@ export function createExoBridge(): PlayerBridge {
     }
   };
 
-  const audioInfo = (t: ExoTrack): TrackInfo => ({
-    id: t.id,
-    label: t.label || (t.lang ? t.lang.toUpperCase() : "Audio"),
-    lang: t.lang,
-    kind: "audio",
-    selected: t.selected === true,
-  });
+  const formatExoChannels = (count?: number): string | undefined => {
+    if (typeof count !== "number" || count <= 0) return undefined;
+    if (count === 1) return "1.0";
+    if (count === 2) return "2.0";
+    if (count === 6) return "5.1";
+    if (count === 8) return "7.1";
+    return `${count}ch`;
+  };
+
+  const audioInfo = (t: ExoTrack): TrackInfo => {
+    const baseLabel = t.label || (t.lang ? t.lang.toUpperCase() : "Audio");
+    const tags: string[] = [];
+    if (t.audioDescription && !/\b(?:ad|audio\s*desc)/i.test(baseLabel)) tags.push("AD");
+    if (t.commentary && !/\bcommentary\b/i.test(baseLabel)) tags.push("Commentary");
+    const label = tags.length > 0 ? `${baseLabel} (${tags.join(", ")})` : baseLabel;
+    return {
+      id: t.id,
+      label,
+      title: t.label,
+      lang: t.lang,
+      kind: "audio",
+      selected: t.selected === true,
+      codec: t.codec || undefined,
+      channelCount: typeof t.channelCount === "number" && t.channelCount > 0 ? t.channelCount : undefined,
+      channels: formatExoChannels(t.channelCount),
+      default: t.default === true || undefined,
+    };
+  };
 
   const rebuildSubtitleTracks = () => {
     const jsInfos: TrackInfo[] = jsSubs.map((t) => ({
@@ -239,9 +272,14 @@ export function createExoBridge(): PlayerBridge {
     const nativeInfos: TrackInfo[] = nativeSubs.map((t) => ({
       id: t.id,
       label: t.label || (t.lang ? t.lang.toUpperCase() : "Subtitle"),
+      title: t.label,
       lang: t.lang,
       kind: "subtitle",
       selected: selectedKind === "native" && t.selected === true,
+      codec: t.codec || undefined,
+      forced: t.forced === true || undefined,
+      default: t.default === true || undefined,
+      hearingImpaired: t.hearingImpaired === true || undefined,
     }));
     snap.subtitleTracks = [...jsInfos, ...nativeInfos];
   };

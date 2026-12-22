@@ -342,25 +342,30 @@ fn apply_pre_init(
     let opt = |k: &str, v: &str| {
         let _ = init.set_property(k, v);
     };
-    if args.hdr_to_sdr.unwrap_or(false) {
-        opt("tone-mapping", "spline");
-        opt("gamut-mapping-mode", "perceptual");
-        opt("hdr-compute-peak", "yes");
-        opt("hdr-contrast-recovery", "0.30");
-        opt("hdr-peak-percentile", "99.995");
-        opt("dither-depth", "auto");
-    } else {
+    let display_hdr = {
         #[cfg(windows)]
         {
-            opt("target-colorspace-hint", "yes");
-            if embed_hwnd.is_some() {
-                opt("gpu-api", "d3d11");
-            }
+            embed_hwnd
+                .and_then(|h| h.parse::<isize>().ok())
+                .map(monitor_hdr_active)
+                .unwrap_or(true)
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(not(windows))]
         {
-            opt("target-colorspace-hint", "yes");
+            true
         }
+    };
+    for (k, v) in resolve_hdr_pipeline_options(
+        args.hdr_to_sdr.unwrap_or(false),
+        display_hdr,
+        cfg!(windows),
+        cfg!(target_os = "macos"),
+    ) {
+        opt(k, v);
+    }
+    #[cfg(windows)]
+    if !args.hdr_to_sdr.unwrap_or(false) && display_hdr && embed_hwnd.is_some() {
+        opt("gpu-api", "d3d11");
     }
     opt("sub-codepage", "utf8:cp1252");
 
@@ -1278,6 +1283,31 @@ pub async fn mpv_set_hdr_stage(_app: AppHandle, active: bool) -> Result<(), Stri
     Ok(())
 }
 
+/// Pure HDR/SDR pipeline decision shared across Windows HDR/SDR fallback and macOS EDR.
+pub(crate) fn resolve_hdr_pipeline_options(
+    hdr_to_sdr: bool,
+    display_hdr_active: bool,
+    is_windows: bool,
+    is_macos: bool,
+) -> Vec<(&'static str, &'static str)> {
+    // Explicit HDR→SDR toggle OR Windows running on an SDR-only monitor:
+    // automatically engage perceptual spline tone-mapping instead of washed-out passthrough.
+    if hdr_to_sdr || (is_windows && !display_hdr_active) {
+        return vec![
+            ("tone-mapping", "spline"),
+            ("gamut-mapping-mode", "perceptual"),
+            ("hdr-compute-peak", "yes"),
+            ("hdr-contrast-recovery", "0.30"),
+            ("hdr-peak-percentile", "99.995"),
+            ("dither-depth", "auto"),
+        ];
+    }
+    if is_windows || is_macos {
+        return vec![("target-colorspace-hint", "yes")];
+    }
+    Vec::new()
+}
+
 #[tauri::command]
 pub async fn display_hdr_active(_app: AppHandle) -> Result<bool, String> {
     #[cfg(windows)]
@@ -1293,7 +1323,29 @@ pub async fn display_hdr_active(_app: AppHandle) -> Result<bool, String> {
         };
         return Ok(monitor_hdr_active(hwnd.0 as isize));
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        let window = match _app.get_webview_window("main") {
+            Some(w) => w,
+            None => return Ok(false),
+        };
+        let ns_window_ptr = match window.ns_window() {
+            Ok(ptr) => ptr as i64,
+            Err(_) => return Ok(false),
+        };
+        let (tx, rx) = tokio::sync::oneshot::channel::<bool>();
+        if _app
+            .run_on_main_thread(move || {
+                let _ = tx.send(crate::mpv_render_mac::window_supports_edr(ns_window_ptr));
+            })
+            .is_err()
+        {
+            return Ok(false);
+        }
+        return Ok(rx.await.unwrap_or(false));
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Ok(false)
     }
@@ -2396,5 +2448,21 @@ mod tests {
 
         assert_eq!(gunzip_bounded(&gz, 1024).unwrap().len(), 1024);
         assert!(gunzip_bounded(&gz, 512).is_err());
+    }
+
+    #[test]
+    fn hdr_pipeline_falls_back_to_sdr_tonemap_on_windows_sdr_and_keeps_passthrough_on_hdr() {
+        let win_sdr = super::resolve_hdr_pipeline_options(false, false, true, false);
+        assert!(win_sdr.contains(&("tone-mapping", "spline")));
+        assert!(win_sdr.contains(&("hdr-compute-peak", "yes")));
+
+        let win_hdr = super::resolve_hdr_pipeline_options(false, true, true, false);
+        assert_eq!(win_hdr, vec![("target-colorspace-hint", "yes")]);
+
+        let mac_hdr = super::resolve_hdr_pipeline_options(false, true, false, true);
+        assert_eq!(mac_hdr, vec![("target-colorspace-hint", "yes")]);
+
+        let explicit_sdr = super::resolve_hdr_pipeline_options(true, true, false, true);
+        assert!(explicit_sdr.contains(&("tone-mapping", "spline")));
     }
 }

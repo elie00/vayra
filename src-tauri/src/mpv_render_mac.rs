@@ -503,3 +503,20 @@ fn schedule_redraw() {
         dispatch_async_f(main_queue(), std::ptr::null_mut(), redraw_cb);
     }
 }
+
+/// Returns true when the macOS screen hosting `ns_window_ptr` advertises EDR
+/// headroom (> 1.0), indicating an HDR/XDR-capable display.
+pub fn window_supports_edr(ns_window_ptr: i64) -> bool {
+    if ns_window_ptr == 0 {
+        return false;
+    }
+    unsafe {
+        let raw_window: *mut AnyObject = ns_window_ptr as *mut AnyObject;
+        let screen: *mut AnyObject = msg_send![raw_window, screen];
+        if screen.is_null() {
+            return false;
+        }
+        let potential: f64 = msg_send![screen, maximumPotentialExtendedDynamicRangeColorComponentValue];
+        potential.is_finite() && potential > 1.0
+    }
+}

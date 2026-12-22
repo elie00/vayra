@@ -18,6 +18,7 @@ import {
 import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { buildDefaultFilename, sanitizeName } from "./filename";
 import { DEFAULT_DOWNLOAD_POLICY, remainingBudget, sanitizeDownloadPolicy, type DownloadPolicy } from "./policy";
+import { bundleDownloadSubtitles, isExpiredLinkError } from "./subtitle-bundler";
 import {
   downloadFileExists,
   removeDownloadFile,
@@ -28,6 +29,7 @@ import {
 
 export type DownloadSubtitleRef = {
   url: string;
+  localPath?: string;
   lang?: string;
   id?: string;
   title?: string;
@@ -601,10 +603,22 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
   let restart = false;
   handle.promise
     .then(() => {
-      if (items.get(id)?.status === "removing") return;
+      const doneItem = items.get(id);
+      if (!doneItem || doneItem.status === "removing") return;
       patch(id, { status: "done", ratio: 1, bytesPerSec: 0 });
       requestHeaders.delete(id);
       downloadFallbacks.delete(id);
+      if (doneItem.subtitles?.some((s) => !s.localPath && /^https?:\/\//i.test(s.url))) {
+        void bundleDownloadSubtitles(doneItem.path, doneItem.subtitles)
+          .then((bundled) => {
+            if (items.get(id)?.status === "done") {
+              patch(id, { subtitles: bundled });
+            }
+          })
+          .catch(() => {
+            /* keep original subtitle refs on bundler failure */
+          });
+      }
     })
     .catch(async (e: unknown) => {
       if (items.get(id)?.status === "removing") return;
@@ -641,6 +655,26 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
         return;
       }
       const msg = failureMessage(e);
+      if (isExpiredLinkError(e) || isExpiredLinkError(msg)) {
+        const candidates = downloadFallbacks.get(id);
+        if (candidates && candidates.length > 0) {
+          while (candidates.length > 0) {
+            const candidate = candidates.shift()!;
+            const resolved = await candidate.resolve().catch(() => null);
+            if (resolved?.url) {
+              requestHeaders.set(id, resolved.headers ? { ...resolved.headers } : undefined);
+              patch(id, {
+                url: resolved.url,
+                streamLabel: resolved.streamLabel ?? items.get(id)?.streamLabel ?? null,
+                error: null,
+                bytesPerSec: 0,
+              });
+              restart = true;
+              return;
+            }
+          }
+        }
+      }
       patch(id, { status: "error", error: msg, bytesPerSec: 0 });
       if (isDiskFullError(e) || isDiskFullError(msg)) {
         haltQueueOnDiskFull();
@@ -752,6 +786,26 @@ export function resumeDownload(id: string): void {
     return;
   }
   startOrQueue(id);
+}
+
+/**
+ * Updates an expired/protected download URL while keeping its partial `.part`
+ * bytes and receipt intact, then resumes transfer immediately.
+ */
+export function resumeDownloadWithFreshUrl(
+  id: string,
+  freshUrl: string,
+  headers?: Record<string, string> | null,
+): boolean {
+  const item = items.get(id);
+  if (!item || !freshUrl.trim()) return false;
+  if (item.status !== "paused" && item.status !== "interrupted" && item.status !== "error") {
+    return false;
+  }
+  requestHeaders.set(id, headers ? { ...headers } : undefined);
+  patch(id, { url: freshUrl.trim(), error: null });
+  resumeDownload(id);
+  return true;
 }
 
 export function removeDownload(id: string): Promise<boolean> {

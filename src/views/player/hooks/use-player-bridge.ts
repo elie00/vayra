@@ -48,7 +48,7 @@ export function usePlayerBridge(params: {
       : autoFallbackTried
         ? "mpv"
         : settings.playerEngine;
-  const bridgeKey = `${chosenEngine}|${anime4kOn}|${settings.playerHdrToSdr}|${embedActive}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}`;
+  const bridgeKey = `${chosenEngine}|${anime4kOn}|${settings.playerHdrToSdr}|${settings.playerMacEdr}|${embedActive}|${anime4kOn ? settings.playerAnime4kShaders.join(",") : ""}|${svpOn}|${svpOn ? settings.svpVpyPath : ""}`;
   const [bridgeReady, setBridgeReady] = useState(false);
   useEffect(() => {
     const host = videoMountRef.current;
@@ -77,6 +77,7 @@ export function usePlayerBridge(params: {
         hdrToSdr: settings.playerHdrToSdr,
         embed: embedActive,
         d3d11Flip: settings.playerD3d11Flip,
+        macEdr: settings.playerMacEdr,
         anime4kShaders: anime4kOn && settings.playerAnime4kShaders.length > 0
           ? settings.playerAnime4kShaders
           : [],

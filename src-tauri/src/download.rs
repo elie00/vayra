@@ -530,6 +530,64 @@ pub async fn download_available_space(path: String) -> Result<u64, String> {
     { let _ = path; Err("Storage information unavailable".to_string()) }
 }
 
+const MAX_SIDECAR_SUBTITLE_BYTES: usize = 4 * 1024 * 1024;
+const SIDECAR_SUBTITLE_EXTS: &[&str] = &["srt", "vtt", "ass", "ssa", "sub"];
+
+fn build_sidecar_subtitle_path(video_path: &Path, lang: &str, ext: &str) -> Result<PathBuf, String> {
+    let clean_ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+    if !SIDECAR_SUBTITLE_EXTS.contains(&clean_ext.as_str()) {
+        return Err(format!("Unsupported subtitle extension: {}", clean_ext));
+    }
+    let parent = video_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| "Video path has no parent directory".to_string())?;
+    let stem = video_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty() && !s.contains('/') && !s.contains('\\'))
+        .ok_or_else(|| "Invalid video filename".to_string())?;
+    let clean_lang: String = lang
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(12)
+        .collect();
+    let suffix = if clean_lang.is_empty() {
+        "sub".to_string()
+    } else {
+        clean_lang.to_ascii_lowercase()
+    };
+    Ok(parent.join(format!("{}.{}.{}", stem, suffix, clean_ext)))
+}
+
+#[tauri::command]
+pub async fn download_write_subtitle_sidecar(
+    video_path: String,
+    lang: String,
+    ext: String,
+    content: String,
+) -> Result<String, String> {
+    if content.len() > MAX_SIDECAR_SUBTITLE_BYTES {
+        return Err("Subtitle file exceeds 4 MiB limit".into());
+    }
+    let target = build_sidecar_subtitle_path(Path::new(&video_path), &lang, &ext)?;
+    let parent = target
+        .parent()
+        .ok_or_else(|| "Missing subtitle destination directory".to_string())?
+        .to_path_buf();
+    tokio::fs::create_dir_all(&parent)
+        .await
+        .map_err(|e| format!("create subtitle dir: {}", e))?;
+    let tmp = target.with_extension(format!("{}.tmp", ext.trim().trim_start_matches('.')));
+    tokio::fs::write(&tmp, content.as_bytes())
+        .await
+        .map_err(|e| format!("write subtitle sidecar: {}", e))?;
+    tokio::fs::rename(&tmp, &target)
+        .await
+        .map_err(|e| format!("finalize subtitle sidecar: {}", e))?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 pub fn download_cancel(state: State<'_, DownloadState>, id: String) {
     if let Some(task) = state.tasks.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
@@ -2071,6 +2129,35 @@ mod tests {
         assert!(res.is_ok(), "fallback single-stream download failed");
         let actual = tokio::fs::read(&dest).await.unwrap();
         assert_eq!(actual, expected);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn writes_sidecar_subtitle_next_to_video_and_rejects_bad_extensions() {
+        let dir = std::env::temp_dir().join(format!("vayra-sub-sidecar-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("S01E01.mkv");
+        let saved = download_write_subtitle_sidecar(
+            video.to_string_lossy().into_owned(),
+            "../fr/../../bad".into(),
+            "srt".into(),
+            "1\n00:00:01,000 --> 00:00:03,000\nBonjour\n".into(),
+        )
+        .await
+        .unwrap();
+        let saved_path = PathBuf::from(&saved);
+        assert_eq!(saved_path.parent().unwrap(), dir.as_path());
+        assert!(saved_path.file_name().unwrap().to_string_lossy().ends_with(".srt"));
+        assert!(tokio::fs::read_to_string(&saved_path).await.unwrap().contains("Bonjour"));
+
+        let bad_ext = download_write_subtitle_sidecar(
+            video.to_string_lossy().into_owned(),
+            "en".into(),
+            "exe".into(),
+            "nope".into(),
+        )
+        .await;
+        assert!(bad_ext.is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
