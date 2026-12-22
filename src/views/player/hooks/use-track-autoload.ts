@@ -171,6 +171,8 @@ export function useTrackAutoload(params: {
   const autoSubIdRef = useRef<string | null>(null);
   useEffect(() => {
     autoSubIdRef.current = null;
+    autoTrackKeyRef.current = null;
+    prefsAppliedRef.current = null;
   }, [src.url]);
 
   const preselectAppliedRef = useRef<string | null>(null);
@@ -193,8 +195,8 @@ export function useTrackAutoload(params: {
     bridgeRef.current?.setAudioDevice?.(settings.audioDevice);
   }, [engine, settings.audioDevice, bridgeRef]);
   useEffect(() => {
-    const subIdSig = snap.subtitleTracks.map((t) => t.id).join(",");
-    const audioIdSig = snap.audioTracks.map((t) => t.id).join(",");
+    const subIdSig = snap.subtitleTracks.map((t) => [t.id, t.lang].join(":")).join(",");
+    const audioIdSig = snap.audioTracks.map((t) => [t.id, t.lang].join(":")).join(",");
     const key = `${src.url}|${audioIdSig}|${subIdSig}`;
     if (autoTrackKeyRef.current === key) return;
     if (snap.audioTracks.length === 0 && snap.subtitleTracks.length === 0) return;

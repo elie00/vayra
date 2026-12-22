@@ -1,3 +1,4 @@
+import { importLanguages, portableLanguages, type LanguageChoice } from "@/lib/player-prefs";
 import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { lumaStore } from "@/lib/luma/store";
 import { LUMA_RESUME_RETENTION_MS, lumaTitleKey } from "@/lib/luma/types";
@@ -12,7 +13,7 @@ import type { UnifiedResume } from "@/lib/unified-resumes";
 // phones, and each phone's own back to the Mac, sealed in transit by Rust.
 
 /** One place the Mac left off, as VAYRA Connect carries it. */
-export type ConnectResume = {
+export type ConnectResume = LanguageChoice & {
   metaId: string;
   mediaType: "movie" | "series";
   season?: number;
@@ -31,7 +32,7 @@ export function connectResumes(resumes: UnifiedResume[]): ConnectResume[] {
   if (!activeProfileIsPrimary()) return [];
   return resumes.flatMap((resume) => {
     const carried = resume.kind === "local" ? fromLuma(resume.entry) : fromLibrary(resume.item);
-    return carried ? [carried] : [];
+    return carried ? [{ ...carried, ...portableLanguages(carried.metaId) }] : [];
   });
 }
 
@@ -109,7 +110,7 @@ export const publishHistory = (history: ConnectResume[]) => invoke("connect_publ
 /** The phone's resume points minus those it just took from the Mac, so a spot
  *  never travels back to where it came from. */
 export function ownResumes(mine: ConnectResume[], fromMac: ConnectResume[] | null | undefined): ConnectResume[] {
-  const spot = (r: ConnectResume) => `${r.metaId}:${r.season ?? ""}:${r.episode ?? ""}:${r.updatedAt}`;
+  const spot = (r: ConnectResume) => `${r.metaId}:${r.season ?? ""}:${r.episode ?? ""}:${r.updatedAt}:${r.languageUpdatedAt ?? 0}`;
   const received = new Set((fromMac ?? []).map(spot));
   return mine.filter((resume) => !received.has(spot(resume)));
 }
@@ -134,6 +135,7 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
         !Number.isFinite(r.durationMs) || r.durationMs < 150_000 ||
         viewingProgress(r.positionMs, r.durationMs).resume < 5_000) continue;
     if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
+    importLanguages(r.metaId, r);
     const key = "catalog:" + r.metaId;
     if ((latest.get(key) ?? 0) > r.updatedAt ||
         resumeChangedAt(r.metaId, r.season, r.episode) >= r.updatedAt) continue;
