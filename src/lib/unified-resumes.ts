@@ -14,18 +14,21 @@ export function unifiedResumes(local: LumaResumeEntry[], connected: LibraryItem[
     if (b.at !== a.at) return b.at - a.at;
     if (a.kind === "connected" && a.item.upNext && b.kind !== "connected") return -1;
     if (b.kind === "connected" && b.item.upNext && a.kind !== "connected") return 1;
-    return a.kind === "local" ? -1 : 1;
+    return a.kind === b.kind ? 0 : a.kind === "local" ? -1 : 1;
   });
   const ids = new Set<string>();
-  const names = new Set<string>();
+  const names = new Map<string, boolean>();
   return candidates.filter((candidate) => {
     const id = candidate.kind === "local" ? (candidate.entry.ref.kind === "catalog" ? candidate.entry.ref.metaId : `local:${candidate.entry.ref.entryId}`) : candidate.item._id;
     const title = candidate.kind === "local" ? candidate.entry.presentation.title : candidate.item.name;
     const type = candidate.kind === "local" ? candidate.entry.ref.mediaType : candidate.item.type;
     const name = titleKey(title, type);
-    if (ids.has(id) || (title.trim() && names.has(name))) return false;
-    ids.add(id);
-    if (title.trim()) names.add(name);
+    // Do not merge two catalogue works solely because their titles match.
+    const file = candidate.kind === "local" && candidate.entry.ref.kind === "local-library";
+    const key = (type === "movie" ? "movie:" : "series:") + id;
+    if (ids.has(key) || (title.trim() && names.has(name) && names.get(name) !== file)) return false;
+    ids.add(key);
+    if (title.trim()) names.set(name, file);
     return true;
   });
 }
