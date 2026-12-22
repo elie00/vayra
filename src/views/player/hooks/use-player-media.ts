@@ -35,6 +35,7 @@ const PLATFORM_CAPABILITIES = currentPlatformCapabilities();
 
 export function usePlayerMedia(params: {
   src: PlayerSrc;
+  selectedSrc?: PlayerSrc;
   snap: PlayerSnapshot;
   engine: "html5" | "mpv" | "exo";
   settings: ReturnType<typeof useSettings>["settings"];
@@ -112,7 +113,7 @@ export function usePlayerMedia(params: {
 
   const { resolvedImdbId, resolvedImdbVerified, resolutionSettled } = useTrackAutoload({
     bridgeRef,
-    src,
+    src: params.selectedSrc ?? src,
     snap,
     engine,
     settings,
