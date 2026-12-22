@@ -12,9 +12,9 @@ export type SpoilerMask = { thumb: boolean; title: boolean; desc: boolean };
 const CLEAR: SpoilerMask = { thumb: false, title: false, desc: false };
 
 export const SPOILER_THUMB_CLASS =
-  "blur-[14px] scale-[1.04] transition-[filter,transform] duration-200 group-hover:blur-[0px] group-hover:scale-100";
+  "blur-[14px] scale-[1.04] transition-[filter,transform] duration-200";
 export const SPOILER_TEXT_CLASS =
-  "blur-[5px] select-none transition-[filter] duration-200 group-hover:blur-[0px]";
+  "blur-[5px] select-none transition-[filter] duration-200";
 
 export function spoilerMaskFor(
   s: SpoilerSettings,
@@ -30,20 +30,13 @@ export function spoilerMaskFor(
   };
 }
 
-/**
- * Whether an episode's own page should hold its images behind a reveal. The list
- * masks above peek on hover, which a full-bleed hero image cannot do: this one
- * waits for a deliberate click instead.
- *
- * An episode already started has nothing left to give away, and the toggle sits
- * inside "Blur spoilers", so it means nothing on its own.
- */
+/** A pause near the beginning cannot make the rest of an episode safe. */
 export function episodePageBlurred(
   s: SpoilerSettings,
-  opts: { started: boolean },
+  opts: { watched: boolean },
 ): boolean {
   if (!s.hideSpoilers || !s.blurEpisodes) return false;
-  return !opts.started;
+  return !opts.watched;
 }
 
 export function spoilerActive(mask: SpoilerMask): boolean {

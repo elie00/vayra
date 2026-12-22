@@ -106,7 +106,7 @@ export function EpisodeGridCard({
         </div>
         <div className="flex flex-col gap-0.5 px-0.5">
           <span className="flex items-center gap-1.5">
-            <span className={`line-clamp-2 text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+            <span aria-hidden={spoiler?.title} className={`line-clamp-2 text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
               {g.title}
             </span>
             {g.filler && <FillerBadge />}
@@ -115,7 +115,7 @@ export function EpisodeGridCard({
             {g.seasonLabel ? `${g.seasonLabel} · E${g.number}` : `E${g.number}`}
             {g.runtime ? ` · ${t("{n} min", { n: g.runtime })}` : ""}
           </span>
-          {settings.showEpisodeDescription && g.overview && (
+          {settings.showEpisodeDescription && !spoiler?.desc && g.overview && (
             <p
               className={`mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-ink-muted ${spoiler?.desc ? SPOILER_TEXT_CLASS : ""}`}
             >
@@ -231,7 +231,7 @@ function EpisodePreview({
             </>
           )}
         </span>
-        {g.overview && (
+        {!spoiler?.desc && g.overview && (
           <div className="max-h-28 overflow-y-auto pe-1 text-[12.5px] leading-relaxed text-ink-muted [scrollbar-width:thin]">
             {g.overview}
           </div>

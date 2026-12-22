@@ -201,7 +201,7 @@ function AnimeEpisodeStripCard({
             <EpisodeRatingBadge value={ep.rating} isImdb={!!ep.ratingIsImdb} />
           </span>
         )}
-        {ep.synopsis && (
+        {!spoiler?.desc && ep.synopsis && (
           <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-[#0c141b]/95 via-[#0c141b]/60 to-transparent p-2 pt-10 text-start pointer-events-none opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             <p className="line-clamp-5 text-[9.5px] leading-[1.35] text-white/95 drop-shadow-md">
               {ep.synopsis}
@@ -230,7 +230,7 @@ function AnimeEpisodeStripCard({
           className="flex min-w-0 flex-1 flex-col gap-0.5 text-start focus-visible:outline-none"
         >
           <span className="flex items-center gap-2">
-            <span className={`truncate text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+            <span aria-hidden={spoiler?.title} className={`truncate text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
               {ep.title || t("Episode {n}", { n: ep.number })}
             </span>
             {ep.filler && <FillerBadge />}
