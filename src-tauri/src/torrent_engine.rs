@@ -15,9 +15,11 @@ mod trackers;
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, UNIX_EPOCH};
 
+use futures_util::StreamExt;
 use librqbit::api::TorrentIdOrHash;
 use librqbit::dht::{Dht, DhtPersistenceConfig};
 use librqbit::{
@@ -737,11 +739,8 @@ fn add_opts(
 /// Acquire an initialized torrent handle: fetch metadata under a bounded
 /// timeout and retry ONCE with fresh side-DHT peers before hard-failing (B7).
 ///
-/// Concurrency (B7): the side-DHT `seed_peers` lookup runs with a short budget
-/// and its peers are handed to librqbit as `initial_peers`, while librqbit's
-/// own tracker + DHT discovery proceeds concurrently — the lookup no longer
-/// adds a serial multi-second tax ahead of the metadata fetch. On a metadata
-/// timeout we pull fresh DHT peers and re-add once instead of dead-ending.
+/// Feed side-DHT results directly into the magnet resolver alongside its
+/// trackers and DHT. No extra task outlives the request.
 async fn acquire_handle(
     session: &Arc<Session>,
     magnet: &str,
@@ -795,41 +794,42 @@ async fn acquire_handle(
         }
     }
 
-    let seed = if cached_torrent_bytes.is_some() {
-        Vec::new()
-    } else {
-        match current_side_dht() {
-            Some(d) => dht_boot::seed_peers(&d, magnet, 40, DHT_SEED_BUDGET).await,
-            None => Vec::new(),
-        }
-    };
-
-    let attempt = |seed: Vec<SocketAddr>, meta_timeout: Duration, bytes: Option<Vec<u8>>| {
-        let opts = add_opts(paused, only_files.clone(), trackers.clone(), seed);
-        async move {
-            let src = match bytes {
-                Some(b) => AddTorrent::from_bytes(b),
-                None => AddTorrent::from_url(magnet),
-            };
-            let added = timeout(
-                meta_timeout,
-                session.add_torrent(src, Some(opts)),
-            )
-            .await
-            .map_err(|_| "metadata timed out".to_string())?
-            .map_err(|e| format!("{e:#}"))?;
-            let handle = added
-                .into_handle()
-                .ok_or_else(|| "torrent added as list-only".to_string())?;
-            Ok::<_, String>(handle)
-        }
-    };
-
     let started = std::time::Instant::now();
-    let first_peers = seed.len();
-    let handle = match attempt(seed, first_metadata_wait(first_peers), cached_torrent_bytes).await {
-        Ok(h) => h,
-        Err(e) if e == "metadata timed out" => {
+    let discovered = Arc::new(AtomicUsize::new(0));
+    let mut opts = add_opts(paused, only_files.clone(), trackers.clone(), Vec::new());
+    if cached_torrent_bytes.is_none() {
+        if let (Some(dht), Some(id)) = (current_side_dht(), dht_boot::info_hash_from_magnet(magnet)) {
+            let count = discovered.clone();
+            let peers = dht.get_peers(id, None)
+                .take(40)
+                .take_until(tokio::time::sleep(DHT_SEED_BUDGET))
+                .inspect(move |_| {
+                    count.fetch_add(1, Ordering::Relaxed);
+                });
+            opts.metadata_peers = Some(Box::pin(peers));
+        }
+    }
+
+    let source = match cached_torrent_bytes {
+        Some(b) => AddTorrent::from_bytes(b),
+        None => AddTorrent::from_url(magnet),
+    };
+    let first = {
+        // Keep the same in-flight resolver and its connections when side-DHT
+        // activity earns the longer deadline. Drop it before retrying.
+        let mut add = session.add_torrent(source, Some(opts));
+        let short = first_metadata_wait(0);
+        match timeout(short, &mut add).await {
+            Err(_) if discovered.load(Ordering::Relaxed) > 0 => {
+                timeout(first_metadata_wait(1) - short, add).await
+            }
+            other => other,
+        }
+    };
+    let first_peers = discovered.load(Ordering::Relaxed);
+    let added = match first {
+        Ok(result) => result.map_err(|e| format!("{e:#}"))?,
+        Err(_) => {
             let fresh = match current_side_dht() {
                 Some(d) => dht_boot::seed_peers(&d, magnet, 40, DHT_SEED_BUDGET).await,
                 None => Vec::new(),
@@ -839,12 +839,14 @@ async fn acquire_handle(
                 return Err("metadata timed out after retry: no peers found".to_string());
             }
             eprintln!("[torrent-engine] metadata timed out, retrying with {} fresh peers", fresh.len());
-            attempt(fresh, META_TIMEOUT_RETRY, None)
+            let opts = add_opts(paused, only_files, trackers, fresh);
+            timeout(META_TIMEOUT_RETRY, session.add_torrent(AddTorrent::from_url(magnet), Some(opts)))
                 .await
-                .map_err(|e| format!("metadata timed out after retry: {e}"))?
+                .map_err(|_| "metadata timed out after retry".to_string())?
+                .map_err(|e| format!("metadata timed out after retry: {e:#}"))?
         }
-        Err(e) => return Err(e),
     };
+    let handle = added.into_handle().ok_or_else(|| "torrent added as list-only".to_string())?;
     eprintln!(
         "[torrent-engine] metadata in {:.1}s ({first_peers} DHT peers)",
         started.elapsed().as_secs_f64()
