@@ -38,6 +38,7 @@ pub enum DownloadEvent {
     Canceled { received: u64 },
 }
 
+#[derive(Debug)]
 enum DownloadEnd {
     Canceled(u64),
     Failed(String),
@@ -118,17 +119,70 @@ fn fingerprint(meta: &std::fs::Metadata) -> String {
     }
 }
 
-fn file_stamp(path: &str) -> Result<Option<String>, String> {
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) if meta.is_file() => Ok(Some(fingerprint(&meta))),
-        Ok(_) => Err("The download path no longer points to a regular file".into()),
+// A Windows directory entry can have stale timestamps while the writer is
+// open. Compare the volume and file ID from both handles, including for a
+// same-length replacement made in the same clock tick.
+fn handle_stamp(file: &std::fs::File, expected: Option<&str>) -> std::io::Result<String> {
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(std::io::Error::other("Expected a regular file"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+        // Read old receipts with the old format only until the next save.
+        if expected.is_some_and(|id| !id.starts_with("win2:")) {
+            return Ok(fingerprint(&meta));
+        }
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: file owns the live handle and info is writable for the entire call.
+        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
+            .map_err(std::io::Error::other)?;
+        Ok(format!("win2:{}:{}:{}:{}:{}:{}", info.dwVolumeSerialNumber,
+            info.nFileIndexHigh, info.nFileIndexLow, info.ftCreationTime.dwHighDateTime,
+            info.ftCreationTime.dwLowDateTime, meta.len()))
+    }
+    #[cfg(unix)]
+    {
+        let _ = expected;
+        Ok(fingerprint(&meta))
+    }
+}
+
+fn current_stamp(path: &str, expected: Option<&str>) -> Result<Option<String>, String> {
+    #[cfg(windows)]
+    let stamp = {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::{FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES};
+        std::fs::OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES.0)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(path)
+            .and_then(|file| handle_stamp(&file, expected))
+    };
+    #[cfg(unix)]
+    let stamp = {
+        let _ = expected;
+        std::fs::symlink_metadata(path).and_then(|meta| {
+            if meta.is_file() { Ok(fingerprint(&meta)) }
+            else { Err(std::io::Error::other("Expected a regular file")) }
+        })
+    };
+    match stamp {
+        Ok(id) => Ok(Some(id)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
 
+fn file_stamp(path: &str) -> Result<Option<String>, String> {
+    current_stamp(path, None)
+}
+
 fn verify_ownership(path: &str, expected: &Option<String>) -> Result<bool, String> {
-    let current = file_stamp(path)?;
+    let current = current_stamp(path, expected.as_deref())?;
     if current.is_some() && &current != expected {
         return Err("File identity changed or unavailable. The file was preserved.".into());
     }
@@ -143,7 +197,7 @@ fn legacy_file_stamp(
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.is_file() => {
             if allow_any_regular || expected_bytes.is_some_and(|n| n > 0 && meta.len() == n) {
-                Ok(Some(fingerprint(&meta)))
+                file_stamp(path)
             } else {
                 Err("File identity changed or unavailable. The file was preserved.".into())
             }
@@ -180,7 +234,7 @@ impl TransferFiles {
                 opts.custom_flags(libc::O_NOFOLLOW);
             }
             let file = opts.open(path).map_err(|e| e.to_string())?;
-            if exists && Some(fingerprint(&file.metadata().map_err(|e| e.to_string())?)) != *stamp {
+            if exists && Some(handle_stamp(&file, stamp.as_deref()).map_err(|e| e.to_string())?) != *stamp {
                 return Err("Download file changed".into());
             }
             Ok(file)
@@ -190,7 +244,7 @@ impl TransferFiles {
         let sidecar = match open(&resume, &previous.resume) {
             Ok(file) => file,
             Err(e) => {
-                if previous.part.is_none() && verify_ownership(&part, &data.metadata().ok().map(|m| fingerprint(&m))) == Ok(true) {
+                if previous.part.is_none() && verify_ownership(&part, &handle_stamp(&data, None).ok()) == Ok(true) {
                     let _ = std::fs::remove_file(part);
                 }
                 return Err(e);
@@ -229,8 +283,8 @@ impl TransferFiles {
     fn receipt(&self) -> DownloadReceipt {
         DownloadReceipt {
             file: None,
-            part: self.data.metadata().ok().map(|m| fingerprint(&m)),
-            resume: self.sidecar.metadata().ok().map(|m| fingerprint(&m)),
+            part: handle_stamp(&self.data, None).ok(),
+            resume: handle_stamp(&self.sidecar, None).ok(),
         }
     }
 }
@@ -241,14 +295,28 @@ fn io_failure(error: std::io::Error) -> DownloadEnd {
 
 fn publish_download(files: &TransferFiles) -> Result<DownloadReceipt, DownloadEnd> {
     let [part, _] = artifact_paths(&files.dest);
-    let stamp = Some(fingerprint(&files.data.metadata().map_err(io_failure)?));
+    let stamp = Some(handle_stamp(&files.data, None).map_err(io_failure)?);
     if !verify_ownership(&part, &stamp).map_err(DownloadEnd::Failed)? {
         return Err(DownloadEnd::Failed("Missing download".into()));
     }
     // Never overwrite another file or delete a partial after a collision.
-    let mut path = tempfile::TempPath::try_from_path(&part).map_err(io_failure)?;
-    path.disable_cleanup(true);
-    path.persist_noclobber(&files.dest).map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {}", e.error)))?;
+    #[cfg(windows)]
+    {
+        use windows::{core::HSTRING, Win32::Storage::FileSystem::MoveFileW};
+        // MoveFileW never replaces a destination. Avoid changing the attributes
+        // of a still-open part on a failed move, so a retry uses the same file.
+        let from = HSTRING::from(part.as_str());
+        let to = HSTRING::from(files.dest.as_str());
+        // SAFETY: both UTF-16 strings remain alive until MoveFileW returns.
+        unsafe { MoveFileW(&from, &to) }
+            .map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {e}")))?;
+    }
+    #[cfg(unix)]
+    {
+        let mut path = tempfile::TempPath::try_from_path(&part).map_err(io_failure)?;
+        path.disable_cleanup(true);
+        path.persist_noclobber(&files.dest).map_err(|e| DownloadEnd::Failed(format!("Cannot save download: {}", e.error)))?;
+    }
     if !verify_ownership(&files.dest, &stamp).map_err(DownloadEnd::Failed)? {
         return Err(DownloadEnd::Failed("Download moved after saving".into()));
     }
@@ -490,9 +558,10 @@ pub async fn download_file_exists(path: String) -> Result<bool, String> {
 #[tauri::command]
 pub async fn download_file_valid(path: String, expected_bytes: u64, stamp: Option<String>) -> bool {
     if path.ends_with(".part") || expected_bytes == 0 { return false; }
-    tokio::fs::symlink_metadata(path).await
-        .map(|m| m.is_file() && m.len() == expected_bytes && stamp.is_none_or(|id| id == fingerprint(&m)))
-        .unwrap_or(false)
+    tokio::task::spawn_blocking(move || {
+        std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() == expected_bytes)
+            && (stamp.is_none() || verify_ownership(&path, &stamp) == Ok(true))
+    }).await.unwrap_or(false)
 }
 
 #[tauri::command]
@@ -1624,7 +1693,7 @@ mod tests {
         assert!(copy_from_cache(&cache, &files, &Channel::new(|_| Ok(())), None).await.is_err());
         assert_eq!(std::fs::read(dest).unwrap(), b"other");
         std::fs::remove_file(dest).unwrap();
-        let receipt = publish_download(&files).ok().unwrap();
+        let receipt = publish_download(&files).unwrap();
         std::fs::rename(dest, root.path().join("moved")).unwrap();
         std::fs::write(dest, b"other").unwrap();
         verify_dest_inside_root(&name, root.path()).unwrap();
