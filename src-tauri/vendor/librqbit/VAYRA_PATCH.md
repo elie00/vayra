@@ -4,6 +4,10 @@ Upstream is [librqbit 9.0.1](https://github.com/ikatson/rqbit/tree/a499d2f243d12
 
 The local patch is needed because the upstream public streaming API can order pieces but cannot distribute requests within a piece. Revisit this patch when upgrading rqbit.
 
+## Magnet discovery
+
+The optional `metadata_peers` stream lets a second DHT lookup supply contacts to the same magnet resolver as the trackers and primary DHT. A magnet added paused would normally drop that stream before file selection. For a public torrent the session retains up to 40 distinct contacts in memory, starting with the peer that supplied valid metadata. Unpausing still performs normal peer discovery. The extra stream and addresses are never serialized. The paused-magnet loopback test uses this stream as the only source of peers and checks the full downloaded content.
+
 ## Opening large videos
 
 On a cache miss at the start or in the last 8 MiB, the stream promotes the first and last pieces of the selected file. The offset is relative to the file within the torrent. Only files of at least 32 MiB with piece sizes of 1–16 MiB qualify. Cached pieces and pieces already owned by a peer keep their existing state.

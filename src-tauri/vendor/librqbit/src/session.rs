@@ -280,6 +280,10 @@ pub struct AddTorrentOptions {
     /// Initial peers to start of with.
     pub initial_peers: Option<Vec<SocketAddr>>,
 
+    /// VAYRA: optional live discovery alongside tracker and DHT magnet resolution.
+    #[serde(skip)]
+    pub metadata_peers: Option<PeerStream>,
+
     /// Max concurrent connected peers.
     pub peer_limit: Option<usize>,
 
@@ -1252,7 +1256,11 @@ impl Session {
                     (metadata, peer_rx)
                 }
                 None => {
-                    let peer_rx = make_peer_rx().context(
+                    let peer_rx = merge_two_optional_streams(
+                        make_peer_rx(),
+                        opts.metadata_peers.take(),
+                    )
+                    .context(
                         "no known way to resolve peers (no DHT, no trackers, no initial_peers)",
                     )?;
                     let resolved_magnet = self
@@ -1304,6 +1312,17 @@ impl Session {
                 seen_peers,
                 torrent_bytes: metadata.torrent_bytes,
             }));
+        }
+
+        // A paused magnet drops peer_rx. Keep a bounded, in-memory head start
+        // for unpause, including the peer that actually supplied the metadata.
+        if opts.paused && !metadata.info.info().private && !seen_peers.is_empty() {
+            let peers = opts.initial_peers.get_or_insert_with(Vec::new);
+            for peer in seen_peers.into_iter().take(40) {
+                if !peers.contains(&peer) {
+                    peers.push(peer);
+                }
+            }
         }
 
         let storage_factory = opts
@@ -1655,6 +1674,7 @@ impl Session {
                 info_bytes,
                 rx,
                 seen,
+                source,
             } => {
                 trace!(?info, "received result from DHT");
                 let info = info.validate()?;
@@ -1666,7 +1686,9 @@ impl Session {
                     )?,
                     peer_rx: rx,
                     seen_peers: {
-                        let seen = seen.into_iter().collect_vec();
+                        let seen = std::iter::once(source)
+                            .chain(seen.into_iter().filter(|p| *p != source))
+                            .collect_vec();
                         for peer in &seen {
                             trace!(?peer, "seen")
                         }
