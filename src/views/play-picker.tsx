@@ -95,6 +95,7 @@ export function PlayPicker({
   attempt,
   intent,
   resume,
+  handoffSec,
   seasonEpisodes,
 }: {
   meta: Meta;
@@ -103,6 +104,7 @@ export function PlayPicker({
   attempt?: number;
   intent?: PickerIntent;
   resume?: boolean;
+  handoffSec?: number;
   seasonEpisodes?: PlayEpisode[];
 }) {
   const t = useT();
@@ -438,7 +440,8 @@ export function PlayPicker({
 
   const [pendingPreselect, setPendingPreselect] = useState<PlayerSrc | null>(null);
   const openPlayerGated = useCallback(
-    (s: PlayerSrc) => {
+    (source: PlayerSrc) => {
+      const s = handoffSec == null ? source : { ...source, handoffSec };
       const applicable =
         settings.subtitlePreselect &&
         !isDownload &&
@@ -454,7 +457,7 @@ export function PlayPicker({
       setResolving(null);
       setPendingPreselect(s);
     },
-    [settings.subtitlePreselect, isDownload, inSession, openPlayer],
+    [settings.subtitlePreselect, isDownload, inSession, openPlayer, handoffSec],
   );
 
   const [seasonProgress, setSeasonProgress] = useState<SeasonDownloadProgress | null>(null);

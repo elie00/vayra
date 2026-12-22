@@ -1024,25 +1024,12 @@ function Shell() {
             if (meta.type === "movie" && g.parentalHiddenTabs.movies) return;
             if (meta.type === "series" && g.parentalHiddenTabs.shows) return;
           }
-          const launch = () =>
-            openPicker({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }, episode, {
-              autoPlay: true,
-              resume: true,
-            });
-          if (typeof startSec === "number" && Number.isFinite(startSec) && startSec > 5) {
-            void import("@/lib/resume")
-              .then(({ saveResumeMs }) => {
-                if (!cancelled) {
-                  saveResumeMs(meta.id, Math.floor(startSec * 1000), episode?.season, episode?.episode);
-                }
-              })
-              .catch(() => {})
-              .finally(() => {
-                if (!cancelled) launch();
-              });
-          } else {
-            launch();
-          }
+          openPicker({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }, episode, {
+            autoPlay: true,
+            resume: true,
+            handoffSec: typeof startSec === "number" && Number.isFinite(startSec) && startSec >= 0
+              ? startSec : undefined,
+          });
         }),
       )
       .then((unlisten) => {
@@ -1506,13 +1493,14 @@ function Shell() {
             <SectionErrorBoundary label={picker.meta.name} resetKey={`${picker.meta.id}-${picker.attempt ?? 0}`}>
               <Suspense fallback={<ViewLoading />}>
                 <PlayPicker
-                  key={`picker-${picker.meta.id}-${picker.episode?.season ?? ""}-${picker.episode?.episode ?? ""}-${picker.attempt ?? 0}-${picker.intent ?? "play"}`}
+                  key={`picker-${picker.meta.id}-${picker.episode?.season ?? ""}-${picker.episode?.episode ?? ""}-${picker.attempt ?? 0}-${picker.intent ?? "play"}-${picker.handoffSec ?? ""}`}
                   meta={picker.meta}
                   episode={picker.episode}
                   autoPlay={picker.intent === "play" || picker.intent == null ? picker.autoPlay : false}
                   attempt={picker.attempt}
                   intent={picker.intent}
                   resume={picker.resume}
+                  handoffSec={picker.handoffSec}
                   seasonEpisodes={picker.seasonEpisodes}
                 />
               </Suspense>

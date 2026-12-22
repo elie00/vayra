@@ -96,7 +96,12 @@ export function useBridgeLoad(params: {
       const minutes = runtimeMin ?? parseRuntimeMinutes(src.meta.runtime) ?? 0;
       // Kick off tail-index prefetch immediately before any cloud resume lookup
       // so MKV cues / MP4 moov arrive in parallel with startup.
-      const shouldResume = !isLive && !src.startFromZero && !guestInRoom && resumePlaybackRef.current;
+      // Explicit transfers have priority over local/cloud history and work
+      // even in private mode. A cancelled picker never creates a resume point.
+      const transfer = isFirstLoad && !guestInRoom && !isLive && !src.startFromZero &&
+        src.handoffSec != null && Number.isFinite(src.handoffSec) && src.handoffSec >= 0
+        ? src.handoffSec : null;
+      const shouldResume = transfer == null && !isLive && !src.startFromZero && !guestInRoom && resumePlaybackRef.current;
       const saved = shouldResume ? readResumeEntry(src.meta.id, season, episode) : null;
       const atLocalInitial = shouldResume ? resumeChangedAt(src.meta.id, season, episode) : 0;
       const lumaInitial = shouldResume
@@ -107,7 +112,7 @@ export function useBridgeLoad(params: {
           ? 0
           : lumaInitial.ms
         : (saved?.ms ?? 0);
-      const localStartSec = localMs / 1000;
+      const localStartSec = transfer ?? localMs / 1000;
       if (engineFile?.infoHash && engineFile.fileIdx != null && !guestInRoom) {
         void torrentEnginePrefetch(
           engineFile.infoHash,
@@ -164,7 +169,7 @@ export function useBridgeLoad(params: {
         (runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0);
       const finishedNearEnd =
         resolved.finished || isCompletedPlayback(startMs, durationMs);
-      const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
+      const startSec = transfer ?? ((!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000);
       const remembered = shouldResume ? readPlayback(src.meta.id, season, episode) : null;
       const hadPreviousCopy =
         remembered?.previousDurationSec != null || remembered?.previousEdition != null;
@@ -199,10 +204,11 @@ export function useBridgeLoad(params: {
           lastPlayedAt,
         });
       }
-      const autoResumeSec = !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
+      const autoResumeSec = transfer == null && !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
         ? startSec - 4 : startSec;
       const eligibleForPrompt =
         isFirstLoad &&
+        transfer == null &&
         !isAutoRetry &&
         !isLive &&
         resumePromptRef.current &&
@@ -235,7 +241,7 @@ export function useBridgeLoad(params: {
             ? undefined
             : eligibleForPrompt
               ? undefined
-              : autoResumeSec > 5
+              : transfer != null || autoResumeSec > 5
                 ? autoResumeSec
                 : isFirstLoad
                   ? undefined
@@ -247,7 +253,7 @@ export function useBridgeLoad(params: {
         return;
       }
       if (cancelled || bridgeRef.current !== bridge) return;
-      if (!eligibleForPrompt && !guestInRoom && startSec > 5) {
+      if (transfer == null && !eligibleForPrompt && !guestInRoom && startSec > 5) {
         let durationHandled = false;
         unsubscribeFromDuration = bridge.subscribe((s) => {
           if (cancelled || durationHandled || s.durationSec <= 0) return;

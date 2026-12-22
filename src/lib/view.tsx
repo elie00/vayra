@@ -53,6 +53,8 @@ export type PlayerSrc = {
   autoFired?: boolean;
   resume?: boolean;
   startFromZero?: boolean;
+  /** One-shot paired transfer. Never persisted while choosing a source. */
+  handoffSec?: number;
   streamRef?: PlayerStreamRef;
   liveProgram?: string;
   isLive?: boolean;
@@ -126,7 +128,7 @@ export type Frame =
   | { kind: "grid"; grid: GridSpec }
   | { kind: "award"; awardType: import("./providers/wikidata").AwardType }
   | { kind: "anime-award"; sourceId: import("./anime-awards").AwardSourceId }
-  | { kind: "picker"; meta: Meta; episode?: PlayEpisode; autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; seasonEpisodes?: PlayEpisode[] }
+  | { kind: "picker"; meta: Meta; episode?: PlayEpisode; autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; handoffSec?: number; seasonEpisodes?: PlayEpisode[] }
   | { kind: "player"; src: PlayerSrc }
   | { kind: "match-detail"; game: SportsGame };
 
@@ -186,11 +188,11 @@ type ViewValue = {
   animeAwardSource: import("./anime-awards").AwardSourceId | null;
   openAnimeAward: (s: import("./anime-awards").AwardSourceId) => void;
   homeResetTick: number;
-  picker: { meta: Meta; episode?: PlayEpisode; autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; seasonEpisodes?: PlayEpisode[] } | null;
+  picker: { meta: Meta; episode?: PlayEpisode; autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; handoffSec?: number; seasonEpisodes?: PlayEpisode[] } | null;
   openPicker: (
     meta: Meta,
     episode?: PlayEpisode,
-    opts?: { autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; seasonEpisodes?: PlayEpisode[] },
+    opts?: { autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; handoffSec?: number; seasonEpisodes?: PlayEpisode[] },
   ) => void;
   player: PlayerSrc | null;
   openPlayer: (src: PlayerSrc) => void;
@@ -430,7 +432,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   const matchDetailGame = top.kind === "match-detail" ? top.game : null;
   const picker = useMemo(
     () => top.kind === "picker"
-      ? { meta: top.meta, episode: top.episode, autoPlay: top.autoPlay, attempt: top.attempt, intent: top.intent, resume: top.resume, seasonEpisodes: top.seasonEpisodes }
+      ? { meta: top.meta, episode: top.episode, autoPlay: top.autoPlay, attempt: top.attempt, intent: top.intent, resume: top.resume, handoffSec: top.handoffSec, seasonEpisodes: top.seasonEpisodes }
       : null,
     [top],
   );
@@ -835,7 +837,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
   }, [setNavStack]);
 
   const openPicker = useCallback(
-    (m: Meta, ep?: PlayEpisode, opts?: { autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; seasonEpisodes?: PlayEpisode[] }) => {
+    (m: Meta, ep?: PlayEpisode, opts?: { autoPlay?: boolean; attempt?: number; intent?: PickerIntent; resume?: boolean; handoffSec?: number; seasonEpisodes?: PlayEpisode[] }) => {
       if (opts?.intent && opts.intent !== "play" && !PLATFORM_CAPABILITIES.nativeDownloads) return;
       if (opts?.autoPlay) beginMarathonAdvance();
       setNavStack((cur) => {
@@ -843,6 +845,8 @@ export function ViewProvider({ children }: { children: ReactNode }) {
         if (
           t.kind === "picker" &&
           t.meta.id === m.id &&
+          t.episode?.season === ep?.season && t.episode?.episode === ep?.episode &&
+          t.handoffSec === opts?.handoffSec &&
           (t.attempt ?? 0) === (opts?.attempt ?? 0) &&
           (t.intent ?? "play") === (opts?.intent ?? "play")
         ) {
@@ -856,6 +860,7 @@ export function ViewProvider({ children }: { children: ReactNode }) {
           attempt: opts?.attempt,
           intent: opts?.intent,
           resume: opts?.resume,
+          handoffSec: opts?.handoffSec,
           seasonEpisodes: opts?.seasonEpisodes,
         });
       });

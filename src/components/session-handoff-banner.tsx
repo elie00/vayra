@@ -5,7 +5,6 @@ import { sendToMac, useLinkStatus, useMacPosition } from "@/lib/connect/link";
 import { downloadSnapshot } from "@/lib/download/downloads-store";
 import { playableDownload } from "@/lib/download/offline-playback";
 import { useT } from "@/lib/i18n";
-import { saveResumeMs } from "@/lib/resume";
 import { useView } from "@/lib/view";
 import { openMacRemote } from "@/mobile/mac-remote";
 
@@ -39,8 +38,7 @@ export function SessionHandoffBanner() {
     const ep = state.episode
       ? { season: state.episode.season, episode: state.episode.episode }
       : undefined;
-    const durationMs = state.durationSec > 0 ? Math.round(state.durationSec * 1000) : undefined;
-    saveResumeMs(state.meta.id, posSec * 1000, ep?.season, ep?.episode, durationMs);
+    const handoffSec = posSec;
     const meta = {
       id: state.meta.id,
       type: state.meta.type,
@@ -50,15 +48,15 @@ export function SessionHandoffBanner() {
     void playableDownload(downloadSnapshot(), meta, ep)
       .then((localSrc) => {
         if (localSrc && openPlayer) {
-          openPlayer({ ...localSrc, resume: true });
+          openPlayer({ ...localSrc, resume: true, handoffSec });
         } else if (openPicker) {
-          openPicker(meta, ep, { autoPlay: true, resume: true });
+          openPicker(meta, ep, { autoPlay: true, resume: true, handoffSec });
         } else {
           openMeta(meta, ep ? { episodeHint: ep } : undefined);
         }
       })
       .catch(() => {
-        if (openPicker) openPicker(meta, ep, { autoPlay: true, resume: true });
+        if (openPicker) openPicker(meta, ep, { autoPlay: true, resume: true, handoffSec });
         else openMeta(meta, ep ? { episodeHint: ep } : undefined);
       });
   };

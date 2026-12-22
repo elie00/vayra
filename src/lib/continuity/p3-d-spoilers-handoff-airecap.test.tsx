@@ -146,11 +146,11 @@ describe("P3-D: Proactive SessionHandoffBanner", () => {
     expect(mockedInvoke).toHaveBeenCalledWith("connect_link_send", {
       message: { type: "command", action: "pause" },
     });
-    expect(readResumeMs("tt0141842", 1, 1)).toBeGreaterThanOrEqual(1394_000);
+    expect(readResumeMs("tt0141842", 1, 1)).toBe(0);
     expect(mockOpenPicker).toHaveBeenCalledWith(
       expect.objectContaining({ id: "tt0141842" }),
       { season: 1, episode: 1 },
-      { autoPlay: true, resume: true },
+      { autoPlay: true, resume: true, handoffSec: 1394 },
     );
   });
 });
