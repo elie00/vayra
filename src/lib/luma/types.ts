@@ -43,6 +43,8 @@ export type LumaQueueItem = {
   addedAt: number;
 };
 
+export type LumaResumeIntent = "tick" | "explicit_seek" | "manual" | "finish";
+
 export type LumaResumeEntry = {
   id: string;
   ref: LumaMediaRef;
@@ -50,6 +52,23 @@ export type LumaResumeEntry = {
   positionMs: number;
   durationMs: number;
   updatedAt: number;
+  deviceId?: string;
+  sessionId?: string;
+  revision?: number;
+  intent?: LumaResumeIntent;
+};
+
+export type LumaTombstone = {
+  titleKey: string;
+  deletedAt: number;
+  deviceId?: string;
+};
+
+export type LumaSyncConflict = {
+  titleKey: string;
+  local: LumaResumeEntry;
+  remote: LumaResumeEntry;
+  detectedAt: number;
 };
 
 export type LumaPreferences = {
@@ -66,6 +85,8 @@ export type LumaDocumentV1 = {
   resumes: LumaResumeEntry[];
   /** A finished title must survive a disconnected device coming back online. */
   completed?: LumaResumeEntry[];
+  /** Timestamped deletion markers so reconnecting devices never resurrect cleared titles. */
+  tombstones?: LumaTombstone[];
   preferences: LumaPreferences;
   migration: {
     legacyQueueImported: boolean;
@@ -101,6 +122,7 @@ export type LumaSnapshot = {
   persistence: LumaPersistenceState;
   pendingItemId: string | null;
   lastError: LumaError | null;
+  conflicts?: LumaSyncConflict[];
 };
 
 export type LumaMediaInput = {
@@ -113,6 +135,9 @@ export type LumaProgressInput = LumaMediaInput & {
   durationMs: number;
   updatedAt?: number;
   finished?: boolean;
+  deviceId?: string;
+  sessionId?: string;
+  intent?: LumaResumeIntent;
 };
 
 export function lumaTitleKey(ref: LumaMediaRef): string {

@@ -1,7 +1,7 @@
 import { useCallback, type RefObject } from "react";
 import type { CastDeviceInfo } from "@/lib/cast";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
-import { getPlaybackPosition } from "@/lib/player/playback-clock";
+import { getPlaybackPosition, recordExplicitSeek } from "@/lib/player/playback-clock";
 import { writePlayerPrefs } from "@/lib/player-prefs";
 import type { RoomCommand } from "@/lib/together/protocol";
 import type { VeyaSender } from "./use-veya-sync";
@@ -111,12 +111,13 @@ export function usePlaybackControls(params: {
 
   const seekStep = (delta: number) => {
     const pos = getPlaybackPosition();
+    const target = Math.max(0, pos + delta);
+    recordExplicitSeek(target);
     if (castDevice) {
-      void seekCast(Math.max(0, pos + delta));
+      void seekCast(target);
       return;
     }
     if (!canControl) return;
-    const target = Math.max(0, pos + delta);
     if (remoteVeya?.active) {
       remoteVeya.send({ action: "seek", positionSeconds: target, atMs: Date.now() });
       bridgeRef.current?.seek(target);
@@ -131,12 +132,13 @@ export function usePlaybackControls(params: {
 
   const seekTo = useCallback(
     (sec: number) => {
+      const target = Math.max(0, sec);
+      recordExplicitSeek(target);
       if (castDevice) {
-        void seekCast(Math.max(0, sec));
+        void seekCast(target);
         return;
       }
       if (!canControl) return;
-      const target = Math.max(0, sec);
       if (remoteVeya?.active) {
         remoteVeya.send({ action: "seek", positionSeconds: target, atMs: Date.now() });
         bridgeRef.current?.seek(target);

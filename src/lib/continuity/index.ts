@@ -12,3 +12,13 @@ export {
   resolveDetailSeriesTarget,
   type DetailSeriesTargetInput,
 } from "./detail-target";
+export {
+  clearOutbox,
+  enqueueStremioOutbox,
+  flushStremioOutbox,
+  listOutboxEntries,
+  outboxSize,
+  type OutboxFlushResult,
+  type StremioOutboxItem,
+  type SyncOutboxEntry,
+} from "./outbox";

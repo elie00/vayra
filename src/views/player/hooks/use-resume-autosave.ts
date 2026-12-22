@@ -25,7 +25,7 @@ import { savePlayback } from "@/lib/playback-history";
 import { clearResume, saveResumeMs } from "@/lib/resume";
 import { isAnimeId } from "@/lib/series-episodes";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
-import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
+import { getLastExplicitSeek, getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
 import type { PlayerSrc } from "@/lib/view";
 import { CLOUD_OK } from "@/lib/stremio";
@@ -122,12 +122,15 @@ export function useResumeAutosave(params: {
     const lumaMeta = s.localLibraryEntryId
       ? { ...s.meta, id: `local:${s.localLibraryEntryId}` }
       : s.meta;
+    const seekInfo = getLastExplicitSeek();
+    const recentlySought = seekInfo.at > 0 && Date.now() - seekInfo.at <= 15_000;
     lumaStore().recordProgress({
       meta: lumaMeta,
       episode: s.episode,
       positionMs,
       durationMs,
       finished,
+      intent: finished ? "finish" : recentlySought ? "explicit_seek" : "tick",
     });
     if (!s.episode && s.meta.type === "movie") {
       if (finished) {

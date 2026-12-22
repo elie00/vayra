@@ -3,7 +3,23 @@ import { useSyncExternalStore } from "react";
 let positionSec = 0;
 let bufferedSec = 0;
 let downloadedFraction = 0;
+let lastExplicitSeekAt = 0;
+let lastExplicitSeekPosSec = 0;
 const listeners = new Set<() => void>();
+
+export function recordExplicitSeek(targetSec: number, at = Date.now()): void {
+  lastExplicitSeekAt = at;
+  lastExplicitSeekPosSec = Math.max(0, Number.isFinite(targetSec) ? targetSec : 0);
+}
+
+export function getLastExplicitSeek(): { at: number; posSec: number } {
+  return { at: lastExplicitSeekAt, posSec: lastExplicitSeekPosSec };
+}
+
+export function resetExplicitSeek(): void {
+  lastExplicitSeekAt = 0;
+  lastExplicitSeekPosSec = 0;
+}
 
 export function setPlaybackClock(pos: number, buf: number) {
   if (pos === positionSec && buf === bufferedSec) return;

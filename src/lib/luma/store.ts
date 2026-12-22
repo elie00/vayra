@@ -18,8 +18,17 @@ import {
   type LumaResult,
   type LumaResumeEntry,
   type LumaSnapshot,
+  type LumaSyncConflict,
+  type LumaTombstone,
 } from "./types";
-import { loadLumaDocument, lumaInput, lumaStorageKey, parseLumaStorageEvent, saveLumaDocument } from "./storage";
+import {
+  getOrCreateDeviceId,
+  loadLumaDocument,
+  lumaInput,
+  lumaStorageKey,
+  parseLumaStorageEvent,
+  saveLumaDocument,
+} from "./storage";
 
 type Listener = () => void;
 
@@ -232,8 +241,21 @@ export class LumaStore {
     );
     const started = isStartedPlayback(positionMs, durationMs);
     const completed = isCompletedPlayback(positionMs, durationMs, input.finished);
+    const nextRevision = document.revision + 1;
+    const deviceId = input.deviceId ?? getOrCreateDeviceId();
+    const intent = completed ? "finish" : (input.intent ?? "tick");
     if (!completed && started) {
-      resumes.unshift({ id: rid(), ...mapped, positionMs, durationMs, updatedAt: now });
+      resumes.unshift({
+        id: rid(),
+        ...mapped,
+        positionMs,
+        durationMs,
+        updatedAt: now,
+        deviceId,
+        ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+        revision: nextRevision,
+        intent,
+      });
       undismissCw(
         mapped.ref.kind === "catalog" ? mapped.ref.metaId : `local:${mapped.ref.entryId}`,
       );
@@ -242,11 +264,36 @@ export class LumaStore {
     const completedList = (document.completed ?? []).filter((entry) =>
       lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS);
     if (completed && durationMs >= CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_MS && mapped.ref.kind === "catalog") {
-      completedList.unshift({ id: rid(), ...mapped, positionMs: durationMs, durationMs, updatedAt: now });
+      completedList.unshift({
+        id: rid(),
+        ...mapped,
+        positionMs: durationMs,
+        durationMs,
+        updatedAt: now,
+        deviceId,
+        ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+        revision: nextRevision,
+        intent: "finish",
+      });
       if (completedList.length > LUMA_RESUME_LIMIT) completedList.pop();
     }
-    const next: LumaDocumentV1 = { ...document, resumes, completed: completedList, revision: document.revision + 1, updatedAt: now };
-    this.snapshot = { ...this.snapshot, document: next };
+    const tombstones = (document.tombstones ?? []).filter(
+      (entry) => entry.titleKey !== titleKey && now - entry.deletedAt <= LUMA_RESUME_RETENTION_MS,
+    );
+    const remainingConflicts = (this.snapshot.conflicts ?? []).filter((c) => c.titleKey !== titleKey);
+    const next: LumaDocumentV1 = {
+      ...document,
+      resumes,
+      completed: completedList,
+      tombstones,
+      revision: nextRevision,
+      updatedAt: now,
+    };
+    this.snapshot = {
+      ...this.snapshot,
+      document: next,
+      ...(remainingConflicts.length > 0 ? { conflicts: remainingConflicts } : { conflicts: [] }),
+    };
     this.emit();
     const elapsed = Date.now() - this.lastProgressWriteAt;
     if (elapsed >= 4_000) this.flushProgress();
@@ -279,40 +326,152 @@ export class LumaStore {
     return false;
   }
 
-  /** Resume points from the paired Mac: each is kept unless this device has
-   *  the same title or episode, newer. Returns how many changed. */
+  /** Resume points from a paired device: respects deletion tombstones, deduplicates
+   *  by title key, flags concurrent divergent device progressions, and applies intent. */
   importResumes(entries: Omit<LumaResumeEntry, "id">[]): LumaResult<number> {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
     if (!document.preferences.rememberActivity) return { ok: true, value: 0 };
     const now = Date.now();
+    const activeTombstones = (document.tombstones ?? []).filter(
+      (t) => now - t.deletedAt <= LUMA_RESUME_RETENTION_MS,
+    );
+    const tombstoneByKey = new Map(activeTombstones.map((t) => [t.titleKey, t]));
     const byKey = new Map([...document.resumes, ...(document.completed ?? [])]
       .map((entry) => [lumaTitleKey(entry.ref), entry]));
+    const conflictsByKey = new Map((this.snapshot.conflicts ?? []).map((c) => [c.titleKey, c]));
     let changed = 0;
+    let conflictsChanged = false;
     for (const entry of entries) {
       if (now - entry.updatedAt > LUMA_RESUME_RETENTION_MS) continue;
       const key = lumaTitleKey(entry.ref);
+      const tomb = tombstoneByKey.get(key);
+      if (tomb && tomb.deletedAt >= entry.updatedAt) continue;
       const mine = byKey.get(key);
-      if (mine && mine.updatedAt >= entry.updatedAt) continue;
-      byKey.set(key, { ...entry, id: mine?.id ?? rid() });
+      const remoteEntry: LumaResumeEntry = { ...entry, id: mine?.id ?? rid() };
+      if (mine) {
+        const differentDevice =
+          Boolean(mine.deviceId && remoteEntry.deviceId && mine.deviceId !== remoteEntry.deviceId);
+        const sameEpisode =
+          mine.ref.episode?.season === remoteEntry.ref.episode?.season &&
+          mine.ref.episode?.episode === remoteEntry.ref.episode?.episode;
+        const positionDiverged = Math.abs(mine.positionMs - remoteEntry.positionMs) > 60_000;
+        const bothInProgress =
+          !isCompletedPlayback(mine.positionMs, mine.durationMs) &&
+          !isCompletedPlayback(remoteEntry.positionMs, remoteEntry.durationMs);
+        const remoteExplicit =
+          remoteEntry.intent === "explicit_seek" || remoteEntry.intent === "manual";
+        const mineExplicit = mine.intent === "explicit_seek" || mine.intent === "manual";
+        if (
+          differentDevice &&
+          sameEpisode &&
+          bothInProgress &&
+          positionDiverged &&
+          !remoteExplicit &&
+          !mineExplicit
+        ) {
+          const conflict: LumaSyncConflict = {
+            titleKey: key,
+            local: mine,
+            remote: remoteEntry,
+            detectedAt: now,
+          };
+          conflictsByKey.set(key, conflict);
+          conflictsChanged = true;
+        }
+        if (mine.updatedAt >= remoteEntry.updatedAt) continue;
+      }
+      tombstoneByKey.delete(key);
+      byKey.set(key, remoteEntry);
       changed++;
     }
-    if (changed === 0) return { ok: true, value: 0 };
+    if (changed === 0 && !conflictsChanged) return { ok: true, value: 0 };
+    if (conflictsChanged) {
+      this.snapshot = { ...this.snapshot, conflicts: [...conflictsByKey.values()] };
+    }
+    if (changed === 0) {
+      this.emit();
+      return { ok: true, value: 0 };
+    }
     const sorted = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt);
     const finished = (r: LumaResumeEntry) => isCompletedPlayback(r.positionMs, r.durationMs);
     const resumes = sorted.filter((r) => !finished(r)).slice(0, LUMA_RESUME_LIMIT);
     const completed = sorted.filter(finished).slice(0, LUMA_RESUME_LIMIT);
-    this.commit({ ...document, resumes, completed });
+    const tombstones = [...tombstoneByKey.values()]
+      .sort((a, b) => b.deletedAt - a.deletedAt)
+      .slice(0, LUMA_RESUME_LIMIT * 2);
+    this.commit({ ...document, resumes, completed, tombstones });
     return { ok: true, value: changed };
+  }
+
+  resolveSyncConflict(titleKey: string, choice: "local" | "remote"): LumaResult<undefined> {
+    const blocked = this.blocked();
+    if (blocked) return blocked;
+    const conflicts = this.snapshot.conflicts ?? [];
+    const target = conflicts.find((c) => c.titleKey === titleKey);
+    if (!target) return { ok: true, value: undefined };
+    const chosen = choice === "local" ? target.local : target.remote;
+    const now = Date.now();
+    const document = this.snapshot.document;
+    const resumes = [
+      { ...chosen, updatedAt: Math.max(now, chosen.updatedAt + 1), intent: "manual" as const },
+      ...document.resumes.filter((entry) => lumaTitleKey(entry.ref) !== titleKey),
+    ]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, LUMA_RESUME_LIMIT);
+    this.snapshot = {
+      ...this.snapshot,
+      conflicts: conflicts.filter((c) => c.titleKey !== titleKey),
+    };
+    this.commit({ ...document, resumes });
+    return { ok: true, value: undefined };
+  }
+
+  isTombstoned(titleKey: string, updatedAt: number): boolean {
+    const now = Date.now();
+    return (this.snapshot.document.tombstones ?? []).some(
+      (t) =>
+        t.titleKey === titleKey &&
+        now - t.deletedAt <= LUMA_RESUME_RETENTION_MS &&
+        t.deletedAt >= updatedAt,
+    );
+  }
+
+  private addTombstones(
+    existing: LumaTombstone[] | undefined,
+    titleKeys: string[],
+    now = Date.now(),
+  ): LumaTombstone[] {
+    const deviceId = getOrCreateDeviceId();
+    const map = new Map(
+      (existing ?? [])
+        .filter((t) => now - t.deletedAt <= LUMA_RESUME_RETENTION_MS)
+        .map((t) => [t.titleKey, t]),
+    );
+    for (const key of titleKeys) {
+      if (!key) continue;
+      map.set(key, { titleKey: key, deletedAt: now, deviceId });
+    }
+    return [...map.values()]
+      .sort((a, b) => b.deletedAt - a.deletedAt)
+      .slice(0, LUMA_RESUME_LIMIT * 2);
   }
 
   clearResume(id: string): LumaResult<undefined> {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
-    this.commit({ ...document, resumes: document.resumes.filter((entry) => entry.id !== id),
-      completed: document.completed?.filter((entry) => entry.id !== id) });
+    const removedKeys = [...document.resumes, ...(document.completed ?? [])]
+      .filter((entry) => entry.id === id)
+      .map((entry) => lumaTitleKey(entry.ref));
+    const tombstones = this.addTombstones(document.tombstones, removedKeys);
+    this.commit({
+      ...document,
+      resumes: document.resumes.filter((entry) => entry.id !== id),
+      completed: document.completed?.filter((entry) => entry.id !== id),
+      tombstones,
+    });
     return { ok: true, value: undefined };
   }
 
@@ -320,13 +479,15 @@ export class LumaStore {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
-    const resumes = document.resumes.filter((entry) => {
-      if (entry.ref.kind === "catalog") return entry.ref.metaId !== metaId;
-      return `local:${entry.ref.entryId}` !== metaId && entry.ref.entryId !== metaId;
-    });
-    const completed = document.completed?.filter((entry) => entry.ref.kind !== "catalog" || entry.ref.metaId !== metaId);
-    if (resumes.length === document.resumes.length && completed?.length === document.completed?.length) return { ok: true, value: undefined };
-    this.commit({ ...document, resumes, completed });
+    const matchesMeta = (entry: LumaResumeEntry) =>
+      entry.ref.kind === "catalog"
+        ? entry.ref.metaId === metaId
+        : `local:${entry.ref.entryId}` === metaId || entry.ref.entryId === metaId;
+    const resumes = document.resumes.filter((entry) => !matchesMeta(entry));
+    const completed = document.completed?.filter((entry) => !matchesMeta(entry));
+    const key = metaId.startsWith("local:") ? metaId : `catalog:${metaId}`;
+    const tombstones = this.addTombstones(document.tombstones, [key]);
+    this.commit({ ...document, resumes, completed, tombstones });
     return { ok: true, value: undefined };
   }
 

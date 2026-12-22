@@ -12,6 +12,7 @@ import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { startWindowFullscreenSync, toggleWindowFullscreen } from "@/lib/fullscreen-state";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
+import { flushStremioOutbox } from "@/lib/continuity";
 import { setNativeMemoryActive } from "@/lib/native-memory";
 import { syncEngineCacheOptions } from "@/lib/torrent/engine-config-sync";
 import { forgetUnusedTorrents } from "@/lib/torrent/local-engine";
@@ -313,6 +314,7 @@ export function App() {
                       </Suspense>
                       <AccessibilityNavigation />
                       <WatchlistSync />
+                      <SyncOutboxFlusher />
                       <Suspense fallback={null}>
                         {isMobileTauri() && <MobileIntegration />}
                         {isMobileTauri() && <MobileShell />}
@@ -404,6 +406,21 @@ export function App() {
       </ProfilesProvider>
     </SettingsProvider>
   );
+}
+
+function SyncOutboxFlusher() {
+  const { authKey } = useAuth();
+  const profileId = useProfiles().activeProfile?.id ?? "default";
+  useEffect(() => {
+    if (!authKey) return;
+    void flushStremioOutbox(authKey, profileId);
+    const onOnline = () => {
+      void flushStremioOutbox(authKey, profileId);
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [authKey, profileId]);
+  return null;
 }
 
 function TogetherFloater() {

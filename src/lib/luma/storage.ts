@@ -15,12 +15,36 @@ import {
   type LumaPresentation,
   type LumaQueueItem,
   type LumaResumeEntry,
+  type LumaResumeIntent,
+  type LumaTombstone,
 } from "./types";
 
 const LEGACY_QUEUE_KEY = "harbor.queue.v1";
 const LEGACY_RESUME_KEY = "harbor.localcw.v1";
 const LOCAL_LIBRARY_KEY = "harbor.library.local.v1";
 const LEGACY_MIGRATION_OWNER_KEY = "vayra.luma.legacy-owner.v1";
+const DEVICE_ID_KEY = "vayra.device.id.v1";
+const VALID_INTENTS = new Set<LumaResumeIntent>(["tick", "explicit_seek", "manual", "finish"]);
+
+let cachedDeviceId: string | null = null;
+
+export function getOrCreateDeviceId(): string {
+  if (cachedDeviceId) return cachedDeviceId;
+  try {
+    const existing = cleanText(localStorage.getItem(DEVICE_ID_KEY), 128);
+    if (existing) {
+      cachedDeviceId = existing;
+      return existing;
+    }
+    const created = rid();
+    localStorage.setItem(DEVICE_ID_KEY, created);
+    cachedDeviceId = created;
+    return created;
+  } catch {
+    cachedDeviceId = rid();
+    return cachedDeviceId;
+  }
+}
 
 export function lumaStorageKey(profileId: string): string {
   return `vayra.luma.v1.${encodeURIComponent(profileId || "default")}`;
@@ -134,7 +158,34 @@ function sanitizeResume(value: unknown, now: number, completed = false): LumaRes
     return null;
   }
   if (now - updatedAt > LUMA_RESUME_RETENTION_MS) return null;
-  return { id, ref, presentation, positionMs, durationMs, updatedAt };
+  const deviceId = cleanText(value.deviceId, 128);
+  const sessionId = cleanText(value.sessionId, 128);
+  const revision = finite(value.revision);
+  const rawIntent = typeof value.intent === "string" ? (value.intent as LumaResumeIntent) : undefined;
+  const intent = rawIntent && VALID_INTENTS.has(rawIntent) ? rawIntent : undefined;
+  return {
+    id,
+    ref,
+    presentation,
+    positionMs,
+    durationMs,
+    updatedAt,
+    ...(deviceId ? { deviceId } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(revision != null && revision >= 0 ? { revision: Math.floor(revision) } : {}),
+    ...(intent ? { intent } : {}),
+  };
+}
+
+function sanitizeTombstone(value: unknown, now: number): LumaTombstone | null {
+  if (!isRecord(value)) return null;
+  const titleKey = cleanText(value.titleKey, 540);
+  const deletedAt = finite(value.deletedAt);
+  if (!titleKey || deletedAt == null || deletedAt <= 0 || now - deletedAt > LUMA_RESUME_RETENTION_MS) {
+    return null;
+  }
+  const deviceId = cleanText(value.deviceId, 128);
+  return { titleKey, deletedAt, ...(deviceId ? { deviceId } : {}) };
 }
 
 type ParsedDocument =
@@ -188,6 +239,13 @@ function parseDocument(raw: string, profileId: string, now: number): ParsedDocum
         ? value.completed.map((entry) => sanitizeResume(entry, now, true))
           .filter((entry): entry is LumaResumeEntry => !!entry && entry.ref.kind === "catalog")
           .slice(0, LUMA_RESUME_LIMIT)
+        : [],
+      tombstones: Array.isArray(value.tombstones)
+        ? value.tombstones
+            .map((entry) => sanitizeTombstone(entry, now))
+            .filter((entry): entry is LumaTombstone => Boolean(entry))
+            .sort((a, b) => b.deletedAt - a.deletedAt)
+            .slice(0, LUMA_RESUME_LIMIT * 2)
         : [],
       preferences: {
         autoAdvance: preferences.autoAdvance !== false,

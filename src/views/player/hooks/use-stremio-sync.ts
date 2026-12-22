@@ -1,12 +1,17 @@
 import {
   CONTINUITY_THRESHOLDS,
+  enqueueStremioOutbox,
   isCompletedPlayback,
   isStartedPlayback,
 } from "@/lib/continuity";
 import { useEffect, useRef } from "react";
 import { cloudWriteId, libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
-import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
+import {
+  getLastExplicitSeek,
+  getPlaybackPosition,
+  subscribePlaybackClock,
+} from "@/lib/player/playback-clock";
 import { useProfiles } from "@/lib/profiles";
 import { recordWatchedBy } from "@/lib/watched-by";
 import type { PlayerSrc } from "@/lib/view";
@@ -47,6 +52,7 @@ export function useStremioSync(params: {
   const lastGoodPosRef = useRef(0);
   const wroteOnceRef = useRef(false);
   const loadResetSeenRef = useRef(true);
+  const remoteSupersededAtRef = useRef(0);
   const latestRef = useRef({ src, snap, authKey, canonicalId, resolutionSettled });
   latestRef.current = { src, snap, authKey, canonicalId, resolutionSettled };
 
@@ -75,7 +81,10 @@ export function useStremioSync(params: {
       const pos = getPlaybackPosition() || lastGoodPosRef.current;
       if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return;
       const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
-      void writeLibraryItem(ak, s, sn, base, cid, pos, false, vid).then((mt) => {
+      const ourMs = Math.floor(pos * 1000);
+      const { superseded, explicitSeekAt } = isSupersededByRemote(base, vid, cid, ourMs);
+      if (superseded) return;
+      void writeLibraryItem(ak, s, sn, base, cid, pos, false, vid, explicitSeekAt).then((mt) => {
         if (mt) writtenMtimes.add(mt);
       });
     };
@@ -86,6 +95,7 @@ export function useStremioSync(params: {
     sessionStartRef.current = Date.now();
     lastGoodPosRef.current = 0;
     loadResetSeenRef.current = false;
+    remoteSupersededAtRef.current = 0;
   }, [ourVideoId, src.url]);
 
   useEffect(() => {
@@ -134,6 +144,40 @@ export function useStremioSync(params: {
     return () => window.clearInterval(id);
   }, [authKey, canonicalId]);
 
+  const isSupersededByRemote = (
+    base: LibraryItem | null,
+    vid: string | null,
+    cid: string,
+    ourMs: number,
+  ): { superseded: boolean; explicitSeekAt: number } => {
+    const explicitSeek = getLastExplicitSeek();
+    const explicitSeekAt = explicitSeek.at >= sessionStartRef.current ? explicitSeek.at : 0;
+    const remoteMs = (base?.state?.timeOffset ?? 0) as number;
+    const remoteMtimeStr = (base as { _mtime?: string } | null)?._mtime ?? "";
+    const remoteMtime = Date.parse(remoteMtimeStr);
+    const remoteVid =
+      ((base?.state as Record<string, unknown> | undefined)?.video_id as string | undefined) ?? cid;
+
+    if (
+      !lastWrittenMtimesRef.current.has(remoteMtimeStr) &&
+      remoteVid === vid &&
+      Number.isFinite(remoteMtime) &&
+      remoteMtime > sessionStartRef.current &&
+      remoteMs > ourMs + 60_000
+    ) {
+      if (explicitSeekAt > remoteMtime) {
+        remoteSupersededAtRef.current = 0;
+        return { superseded: false, explicitSeekAt };
+      }
+      remoteSupersededAtRef.current = Math.max(remoteSupersededAtRef.current, remoteMtime);
+      return { superseded: true, explicitSeekAt };
+    }
+    if (remoteSupersededAtRef.current > 0 && explicitSeekAt <= remoteSupersededAtRef.current) {
+      return { superseded: true, explicitSeekAt };
+    }
+    return { superseded: false, explicitSeekAt };
+  };
+
   const writeWithFreshBase = async (isTerminal: boolean, withGet: boolean) => {
     const { src: s, snap: sn, authKey: ak, canonicalId: liveCid, resolutionSettled: settled } = latestRef.current;
     if (!ak || !settled || !loadResetSeenRef.current) return;
@@ -146,23 +190,21 @@ export function useStremioSync(params: {
       withGet || !wroteOnceRef.current ? await libraryGetOne(ak, cid).catch(() => null) : null;
     if (fresh) baseItemRef.current = fresh;
     const base = fresh ?? (baseItemRef.current?._id === cid ? baseItemRef.current : null);
-    const remoteMs = (base?.state?.timeOffset ?? 0) as number;
-    const remoteMtimeStr = (base as { _mtime?: string } | null)?._mtime ?? "";
-    const remoteMtime = Date.parse(remoteMtimeStr);
-    const remoteVid =
-      ((base?.state as Record<string, unknown> | undefined)?.video_id as string | undefined) ?? cid;
     const ourMs = Math.floor(pos * 1000);
-    if (
-      !lastWrittenMtimesRef.current.has(remoteMtimeStr) &&
-      remoteVid === vid &&
-      Number.isFinite(remoteMtime) &&
-      remoteMtime > sessionStartRef.current &&
-      remoteMs > ourMs + 60_000
-    ) {
-      return;
-    }
+    const { superseded, explicitSeekAt } = isSupersededByRemote(base, vid, cid, ourMs);
+    if (superseded) return;
     lastSyncedRef.current = ourMs;
-    const wroteMtime = await writeLibraryItem(ak, s, sn, base, cid, pos, isTerminal);
+    const wroteMtime = await writeLibraryItem(
+      ak,
+      s,
+      sn,
+      base,
+      cid,
+      pos,
+      isTerminal,
+      undefined,
+      explicitSeekAt,
+    );
     if (wroteMtime) {
       lastWrittenMtimesRef.current.add(wroteMtime);
       sessionCidRef.current = cid;
@@ -177,13 +219,19 @@ export function useStremioSync(params: {
     if (!cid) return Promise.resolve();
     const pos = getPlaybackPosition() || lastGoodPosRef.current;
     if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return Promise.resolve();
+    const vid = videoIdFor(s, cid);
     const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
-    return writeLibraryItem(ak, s, sn, base, cid, pos, true).then((mt) => {
+    const ourMs = Math.floor(pos * 1000);
+    const { superseded, explicitSeekAt } = isSupersededByRemote(base, vid, cid, ourMs);
+    if (superseded) return Promise.resolve();
+    return writeLibraryItem(ak, s, sn, base, cid, pos, true, undefined, explicitSeekAt).then((mt) => {
       if (mt) lastWrittenMtimesRef.current.add(mt);
     });
   };
   const writeFlushFastRef = useRef(writeFlushFast);
   writeFlushFastRef.current = writeFlushFast;
+  const writeWithFreshBaseRef = useRef(writeWithFreshBase);
+  writeWithFreshBaseRef.current = writeWithFreshBase;
 
   useEffect(() => {
     const flusher = () => writeFlushFastRef.current();
@@ -206,23 +254,21 @@ export function useStremioSync(params: {
       }
       const ms = pos * 1000;
       if (Math.abs(ms - lastSyncedRef.current) < 4000) return;
-      void writeWithFreshBase(false, false);
+      void writeWithFreshBaseRef.current(false, false);
     }, TICK_MS);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authKey]);
 
   useEffect(() => {
-    if (snap.status === "paused") void writeWithFreshBase(false, true);
-    if (snap.status === "ended" || snap.status === "error") void writeWithFreshBase(true, true);
-
+    if (snap.status === "paused") void writeWithFreshBaseRef.current(false, true);
+    if (snap.status === "ended" || snap.status === "error") void writeWithFreshBaseRef.current(true, true);
   }, [snap.status]);
 
   useEffect(() => {
     return () => {
-      void writeWithFreshBase(true, true);
+      void writeWithFreshBaseRef.current(true, true);
     };
-
   }, []);
 
   useEffect(() => {
@@ -299,6 +345,7 @@ async function writeLibraryItem(
   positionSec: number,
   isTerminal: boolean,
   vidOverride?: string,
+  explicitSeekAt = 0,
 ): Promise<string | null> {
   if (snap.durationSec > 0 && snap.durationSec < STUB_MAX_SEC) return null;
   const baseName = typeof base?.name === "string" ? base.name.trim() : "";
@@ -380,11 +427,17 @@ async function writeLibraryItem(
     behaviorHints,
   };
 
+  const payload = item as unknown as LibraryItem;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    enqueueStremioOutbox(payload, { updatedAt: Date.parse(now), explicitSeekAt });
+    return null;
+  }
   try {
-    await libraryPut(authKey, item as unknown as LibraryItem);
+    await libraryPut(authKey, payload);
     return now;
   } catch (e) {
-    console.warn("[stremio-sync] put failed", e);
+    console.warn("[stremio-sync] put failed — queued in offline outbox", e);
+    enqueueStremioOutbox(payload, { updatedAt: Date.parse(now), explicitSeekAt });
     return null;
   }
 }

@@ -151,8 +151,12 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
     if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
     importLanguages(r.metaId, r);
     const key = "catalog:" + r.metaId;
-    if (seen.has(key) || (latest.get(key) ?? 0) > r.updatedAt ||
-        resumeChangedAt(r.metaId, r.season, r.episode) >= r.updatedAt) continue;
+    if (
+      seen.has(key) ||
+      store.isTombstoned(key, r.updatedAt) ||
+      (latest.get(key) ?? 0) > r.updatedAt ||
+      resumeChangedAt(r.metaId, r.season, r.episode) >= r.updatedAt
+    ) continue;
     seen.add(key);
     accepted.push(r);
   }
