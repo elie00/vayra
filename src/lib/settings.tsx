@@ -130,11 +130,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [settings.theme.backgroundImage]);
 
   const fileTimerRef = useRef(0);
+  const persistedRef = useRef<Settings | null>(null);
   useEffect(() => {
     if (!storageReady) return;
+    persistedRef.current = null;
+    window.clearTimeout(fileTimerRef.current);
     try {
-      persistEffective(settings, sourceRef.current.profileId, sourceRef.current.linked);
-      window.clearTimeout(fileTimerRef.current);
+      const { profileId, linked } = sourceRef.current;
+      const saved = persistEffective(settings, profileId, linked);
+      // A locked vault intentionally skips storage. Never reload a locale
+      // that would disappear again on the very next native launch.
+      if (localStorage.getItem(sourceKeyFor(profileId, linked)) !== saved) return;
+      persistedRef.current = settings;
       fileTimerRef.current = window.setTimeout(() => void persistSettings(settings), 600);
     } catch (e) {
       if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22)) {
@@ -154,13 +161,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (tmdbLangRef.current === eff) return;
-    // Until storage is ready nothing is persisted, so reloading now would drop
-    // the change (the first-run locale cascade) and loop. The persist effect
-    // above runs first in the commit that flips storageReady.
-    if (!storageReady) return;
+    if (!storageReady || persistedRef.current !== settings) return;
     tmdbLangRef.current = eff;
     reloadApp();
-  }, [settings.tmdbLanguage, settings.uiLanguage, storageReady]);
+  }, [settings, storageReady]);
 
   const imgLangRef = useRef<string | null>(null);
   useEffect(() => {
@@ -169,11 +173,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       imgLangRef.current = sig;
       return;
     }
-    if (imgLangRef.current === sig) return;
-    imgLangRef.current = sig;
-    const t = window.setTimeout(() => window.location.reload(), 1200);
+    if (imgLangRef.current === sig || !storageReady || persistedRef.current !== settings) return;
+    const t = window.setTimeout(() => {
+      imgLangRef.current = sig;
+      reloadApp();
+    }, 1200);
     return () => window.clearTimeout(t);
-  }, [settings.tmdbImageLangs]);
+  }, [settings, storageReady]);
 
   useEffect(() => {
     applyTheme(settings.theme);
