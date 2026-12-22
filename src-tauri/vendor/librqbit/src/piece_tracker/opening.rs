@@ -11,9 +11,9 @@ const MIB: u64 = 1024 * 1024;
 fn opening_window(delivered: u32) -> usize {
     match delivered {
         0 => 4,
-        1..=3 => 12,
-        4..=15 => 24,
-        16..=39 => 48,
+        1..=3 => 16,
+        4..=15 => 32,
+        16..=39 => 64,
         _ => 80,
     }
 }
@@ -44,6 +44,9 @@ pub(super) struct OpeningPiece {
     pub(super) index: ValidPieceIndex,
     pub(super) started: Instant,
     blocks: Vec<(ChunkInfo, Slot)>,
+    claimed: usize,
+    // Blocks before this cursor are claimed and can never be released.
+    first_pending: usize,
 }
 
 impl PieceTracker {
@@ -88,6 +91,8 @@ impl PieceTracker {
             self.opening.push(OpeningPiece {
                 index,
                 started: Instant::now(),
+                claimed: 0,
+                first_pending: 0,
                 blocks: lengths
                     .iter_chunk_infos(index)
                     .map(|c| (c, Slot::Free))
@@ -120,8 +125,12 @@ impl PieceTracker {
             if outstanding >= opening_window(delivered) {
                 return Some(Work::Wait);
             }
+            // A handful of stragglers can hold the whole verified piece back.
+            // Give proven peers an earlier rescue window near completion,
+            // without multiplying requests across the entire piece.
+            let finishing = delivered >= 32 && piece.claimed * 8 >= piece.blocks.len() * 7;
             let mut retry = None;
-            for (chunk, slot) in &mut piece.blocks {
+            for (chunk, slot) in &mut piece.blocks[piece.first_pending..] {
                 match *slot {
                     Slot::Free if !already_requested(chunk) => {
                         *slot = Slot::Requested(peer, now, RETRY);
@@ -131,7 +140,9 @@ impl PieceTracker {
                         if other != peer
                             && retry.is_none()
                             && now.saturating_duration_since(sent)
-                                >= if delivered >= 4 {
+                                >= if finishing && delay <= RETRY * 4 {
+                                    delay / 2
+                                } else if delivered >= 4 {
                                     delay
                                 } else {
                                     delay.max(UNPROVEN_RETRY)
@@ -178,6 +189,13 @@ impl PieceTracker {
             return false;
         }
         *slot = Slot::Claimed;
+        piece.claimed += 1;
+        while matches!(
+            piece.blocks.get(piece.first_pending),
+            Some((_, Slot::Claimed))
+        ) {
+            piece.first_pending += 1;
+        }
         true
     }
 }
@@ -286,7 +304,7 @@ mod tests {
         let mut t = tracker();
         let now = Instant::now();
         t.prioritize_opening(0, SIZE, 0);
-        for (delivered, limit) in [(0, 4), (1, 12), (4, 24), (16, 48), (40, 80), (u32::MAX, 80)] {
+        for (delivered, limit) in [(0, 4), (1, 16), (4, 32), (16, 64), (40, 80), (u32::MAX, 80)] {
             assert!(matches!(
                 t.opening_work(peer(1), limit, delivered, |_| true, |_| false, now),
                 Some(Work::Wait)
@@ -296,6 +314,41 @@ mod tests {
                 Some(Work::Block(_))
             ));
         }
+    }
+
+    #[test]
+    fn only_a_proven_peer_can_rescue_the_last_eighth_early() {
+        let mut t = tracker();
+        let now = Instant::now();
+        t.prioritize_opening(0, SIZE, 0);
+        let size = t.opening[0].blocks.len();
+        let chunks: Vec<_> = (0..size).map(|_| get_block(&mut t, 1, now)).collect();
+        let has = |index| index == chunks[0].piece_index;
+        let early = now + RETRY / 2;
+        let last = size * 7 / 8;
+        for chunk in &chunks[1..last] {
+            assert!(t.claim_opening_block(chunk));
+        }
+        assert_eq!(t.opening[0].first_pending, 0);
+        assert!(matches!(
+            t.opening_work(peer(2), 0, 32, has, |_| false, early),
+            Some(Work::Wait)
+        ));
+        assert!(t.claim_opening_block(&chunks[0]));
+        assert_eq!(t.opening[0].first_pending, last);
+        assert!(matches!(
+            t.opening_work(peer(2), 0, 31, has, |_| false, early),
+            Some(Work::Wait)
+        ));
+        assert!(matches!(
+            t.opening_work(peer(2), 0, 32, has, |_| false, early),
+            Some(Work::Block(c)) if c == chunks[last]
+        ));
+        assert!(t.claim_opening_block(&chunks[last]));
+        assert!(!t.claim_opening_block(&chunks[last]));
+        assert_eq!(t.opening[0].claimed, last + 1);
+        t.release_opening(peer(1));
+        assert_eq!(get_block(&mut t, 3, early), chunks[last + 1]);
     }
 
     #[test]
