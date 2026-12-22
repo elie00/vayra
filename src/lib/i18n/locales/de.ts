@@ -333,6 +333,11 @@ const de: Record<string, string> = {
   "Top shared picks": "Beste gemeinsame Tipps",
   "No title matched every constraint. Try relaxing the time limit or adding another genre.": "Kein Titel erfüllt alle Bedingungen. Zeitlimit lockern oder ein weiteres Genre wählen.",
   "Find 3 shared picks": "3 gemeinsame Tipps finden",
+  "Jump to matched scene ({time})": "Zur passenden Szene springen ({time})",
+  "Scene memory": "Szenen-Erinnerung",
+  "Matched watched scenes": "Passende gesehene Szenen",
+  "No watched dialogue matched that scene yet.": "Kein gesehener Dialog passt bisher zu dieser Szene.",
+  "Jump to scene": "Zur Szene springen",
 };
 
 export default de;

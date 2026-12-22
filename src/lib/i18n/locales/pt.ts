@@ -326,6 +326,11 @@ const pt: Record<string, string> = {
   "Top shared picks": "Melhores escolhas em comum",
   "No title matched every constraint. Try relaxing the time limit or adding another genre.": "Nenhum título atendeu a todas as restrições. Tente ampliar o tempo ou adicionar outro gênero.",
   "Find 3 shared picks": "Encontrar 3 escolhas em comum",
+  "Jump to matched scene ({time})": "Ir para a cena correspondente ({time})",
+  "Scene memory": "Memória de cenas",
+  "Matched watched scenes": "Cenas já assistidas correspondentes",
+  "No watched dialogue matched that scene yet.": "Nenhum diálogo já assistido corresponde a esta cena ainda.",
+  "Jump to scene": "Ir para a cena",
 };
 
 export default pt;

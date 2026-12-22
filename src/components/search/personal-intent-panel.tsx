@@ -1,8 +1,10 @@
-import { Bookmark, Clock, Download, Heart, PauseCircle, Play, Sparkles } from "lucide-react";
+import { Bookmark, Clock, Download, Heart, MessageSquareText, PauseCircle, Play, Sparkles } from "lucide-react";
 import { useMemo } from "react";
+import { searchWatchedScenes, type SceneMemoryHit } from "@/lib/continuity/scene-memory";
 import { validatedDownloadSource } from "@/lib/download/offline-playback";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
+import { saveResumeMs } from "@/lib/resume";
 import type { PersonalSearchScope, SearchIntent } from "@/lib/search";
 import {
   resolvePersonalCollection,
@@ -12,10 +14,21 @@ import {
 import { useView } from "@/lib/view";
 import { ResultPoster } from "./result-poster";
 
-type ActiveIntent = Extract<NonNullable<SearchIntent>, { kind: "time_budget" | "personal" }>;
+type ActiveIntent = Extract<NonNullable<SearchIntent>, { kind: "time_budget" | "personal" | "scene_memory" }>;
+
+function formatSec(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`
+    : `${m}:${String(rem).padStart(2, "0")}`;
+}
 
 function iconFor(intent: ActiveIntent) {
   if (intent.kind === "time_budget") return <Clock size={16} strokeWidth={2.1} />;
+  if (intent.kind === "scene_memory") return <MessageSquareText size={16} strokeWidth={2.1} />;
   switch (intent.scope) {
     case "downloads":
       return <Download size={16} strokeWidth={2.1} />;
@@ -33,6 +46,9 @@ function iconFor(intent: ActiveIntent) {
 function headingFor(intent: ActiveIntent, t: ReturnType<typeof useT>): string {
   if (intent.kind === "time_budget") {
     return t("Fits in {minutes} min", { minutes: intent.maxMinutes });
+  }
+  if (intent.kind === "scene_memory") {
+    return t("Matched watched scenes");
   }
   const map: Record<PersonalSearchScope, string> = {
     downloads: t("Downloaded & offline"),
@@ -55,6 +71,7 @@ export function PersonalIntentPanel({
   const { openFilter, openMeta, openPicker, openPlayer } = useView();
 
   const suggestions = useMemo<PersonalSuggestion[]>(() => {
+    if (intent.kind === "scene_memory") return [];
     if (intent.kind === "time_budget") {
       return resolveTimeBudgetSuggestions({
         maxMinutes: intent.maxMinutes,
@@ -63,6 +80,26 @@ export function PersonalIntentPanel({
     }
     return resolvePersonalCollection(intent.scope);
   }, [intent]);
+
+  const sceneHits = useMemo<SceneMemoryHit[]>(() => {
+    if (intent.kind !== "scene_memory") return [];
+    return searchWatchedScenes(intent.sceneQuery);
+  }, [intent]);
+
+  const handleJumpScene = (hit: SceneMemoryHit) => {
+    const ep =
+      typeof hit.season === "number" && typeof hit.episode === "number"
+        ? { season: hit.season, episode: hit.episode }
+        : undefined;
+    saveResumeMs(hit.metaId, hit.timestampSec * 1000, ep?.season, ep?.episode);
+    const meta = { id: hit.metaId, type: hit.type, name: hit.title, poster: hit.poster };
+    if (openPicker) {
+      openPicker(meta, ep, { autoPlay: true, resume: true });
+    } else {
+      openMeta(meta, ep ? { episodeHint: ep } : undefined);
+    }
+    onClose();
+  };
 
   const handleOpenMeta = (item: PersonalSuggestion) => {
     openMeta(
@@ -117,7 +154,13 @@ export function PersonalIntentPanel({
 
   return (
     <section
-      data-personal-intent={intent.kind === "time_budget" ? `time:${intent.maxMinutes}` : intent.scope}
+      data-personal-intent={
+        intent.kind === "time_budget"
+          ? `time:${intent.maxMinutes}`
+          : intent.kind === "scene_memory"
+            ? "scene_memory"
+            : intent.scope
+      }
       className="mb-6 rounded-2xl border border-accent/30 bg-elevated/70 p-4 sm:p-5"
     >
       <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -126,7 +169,11 @@ export function PersonalIntentPanel({
         </span>
         <div className="min-w-0 flex-1">
           <div className="vayra-kicker text-accent">
-            {intent.kind === "time_budget" ? t("Time budget") : t("Your library")}
+            {intent.kind === "time_budget"
+              ? t("Time budget")
+              : intent.kind === "scene_memory"
+                ? t("Scene memory")
+                : t("Your library")}
           </div>
           <h3 className="truncate text-[15px] font-semibold text-ink">
             {headingFor(intent, t)}
@@ -144,7 +191,49 @@ export function PersonalIntentPanel({
         )}
       </div>
 
-      {suggestions.length === 0 ? (
+      {intent.kind === "scene_memory" ? (
+        sceneHits.length === 0 ? (
+          <p className="text-[13px] text-ink-muted">
+            {t("No watched dialogue matched that scene yet.")}
+          </p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {sceneHits.map((hit) => {
+              const epTag =
+                typeof hit.season === "number" && typeof hit.episode === "number"
+                  ? `S${hit.season} E${hit.episode}`
+                  : null;
+              return (
+                <div
+                  key={hit.key}
+                  className="flex min-w-0 items-center gap-3 rounded-xl border border-edge/60 bg-canvas/55 p-3 transition-colors hover:border-edge"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                      <span className="truncate font-semibold text-ink">{hit.title}</span>
+                      {epTag && <span className="font-medium text-accent">{epTag}</span>}
+                      <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[11px] text-ink-muted">
+                        {formatSec(hit.timestampSec)}
+                      </span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-[12.5px] italic text-ink-muted">
+                      “{hit.snippet}”
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleJumpScene(hit)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 py-1.5 text-[11.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
+                  >
+                    <Play size={10} className="fill-current" strokeWidth={0} />
+                    {t("Jump to scene")}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : suggestions.length === 0 ? (
         <p className="text-[13px] text-ink-muted">
           {intent.kind === "time_budget"
             ? t("No personal titles fit this window yet. Browse the catalog for short picks.")

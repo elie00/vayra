@@ -102,7 +102,10 @@ export function SearchOverlay() {
       results.addons.length ||
       results.addonGroups.length));
   const hasPersonalIntent = Boolean(
-    results?.intent && (results.intent.kind === "time_budget" || results.intent.kind === "personal"),
+    results?.intent &&
+      (results.intent.kind === "time_budget" ||
+        results.intent.kind === "personal" ||
+        results.intent.kind === "scene_memory"),
   );
   const noResults =
     results &&
@@ -300,7 +303,12 @@ export function SearchOverlay() {
             </button>
           )}
 
-          {trimmed && !directInput && results?.intent && (results.intent.kind === "time_budget" || results.intent.kind === "personal") && (
+          {trimmed &&
+            !directInput &&
+            results?.intent &&
+            (results.intent.kind === "time_budget" ||
+              results.intent.kind === "personal" ||
+              results.intent.kind === "scene_memory") && (
             <Suspense fallback={null}>
               <PersonalIntentPanel intent={results.intent} onClose={close} />
             </Suspense>

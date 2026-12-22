@@ -58,14 +58,16 @@ export function DurationMismatchChip(props: {
 
 export function SoloDurationMismatchChip(props: {
   mismatch: SoloMismatchInfo | null;
+  alignedTarget?: { targetSec: number; deltaSec: number; confidence: number; matchedLine?: string } | null;
   casting: boolean;
   currentUrl: string;
   switcherOpen: boolean;
+  onJumpAligned?: (targetSec: number) => void;
   onStartOver: () => void;
   onFindCloser: () => void;
 }) {
   const t = useT();
-  const { mismatch, casting, currentUrl, switcherOpen, onStartOver, onFindCloser } = props;
+  const { mismatch, alignedTarget, casting, currentUrl, switcherOpen, onJumpAligned, onStartOver, onFindCloser } = props;
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
   if (!mismatch || casting || switcherOpen) return null;
@@ -91,6 +93,18 @@ export function SoloDurationMismatchChip(props: {
       className="pointer-events-auto absolute bottom-24 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/12 bg-[#0e1a26]/90 py-2 ps-4 pe-2 text-[12.5px] text-white shadow-[0_18px_44px_-14px_rgba(0,0,0,0.75)] backdrop-blur-xl"
     >
       <span className="whitespace-nowrap">{label}</span>
+      {alignedTarget && onJumpAligned && (
+        <button
+          type="button"
+          onClick={() => {
+            setDismissedKey(pairKey);
+            onJumpAligned(alignedTarget.targetSec);
+          }}
+          className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 font-semibold text-canvas transition-opacity hover:opacity-90"
+        >
+          {t("Jump to matched scene ({time})", { time: formatRuntime(alignedTarget.targetSec) })}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {

@@ -24,6 +24,7 @@ import type { usePlayerCast } from "./hooks/use-player-cast";
 import type { useTextSync } from "./hooks/use-text-sync";
 import type { ContextualResumeAdvice } from "@/lib/continuity";
 import type { SoloMismatchInfo } from "./solo-mismatch";
+import type { AlignedSceneTarget } from "./hooks/use-scene-continuity";
 
 const StreamSwitcher = lazy(() =>
   import("@/components/player/stream-switcher").then((m) => ({ default: m.StreamSwitcher })),
@@ -166,6 +167,7 @@ export type PlayerOverlayLayersProps = {
   onPlayWithoutSync: () => void;
   guestHostSource: Room["guestHostSource"];
   soloMismatch: SoloMismatchInfo | null;
+  alignedSceneTarget?: AlignedSceneTarget | null;
   contextualResume: Extract<ContextualResumeAdvice, { kind: "rewind_offer" | "long_break" }> | null;
   liveUrl: string;
   currentInfoHash?: string | null;
@@ -436,9 +438,11 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
         <Suspense fallback={null}>
           <SoloDurationMismatchChip
             mismatch={p.soloMismatch}
+            alignedTarget={p.alignedSceneTarget}
             casting={!!p.cast.castDevice}
             currentUrl={p.liveUrl}
             switcherOpen={p.switcherOpen}
+            onJumpAligned={(targetSec) => p.seekTo(targetSec)}
             onStartOver={() => p.seekTo(0)}
             onFindCloser={p.pickAnotherOrGuide}
           />

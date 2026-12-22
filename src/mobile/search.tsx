@@ -235,7 +235,10 @@ export function MobileSearch() {
                 <span className="truncate">{intent.label}</span>
               </button>
             )}
-            {intent && (intent.kind === "time_budget" || intent.kind === "personal") && (
+            {intent &&
+              (intent.kind === "time_budget" ||
+                intent.kind === "personal" ||
+                intent.kind === "scene_memory") && (
               <PersonalIntentPanel intent={intent} onClose={close} />
             )}
             {liveTv.length > 0 && <LiveTvRow items={liveTv} onClose={close} />}

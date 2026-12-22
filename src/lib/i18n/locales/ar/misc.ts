@@ -846,6 +846,11 @@ const misc: Record<string, string> = {
   "Top shared picks": "أفضل الاختيارات المشتركة",
   "No title matched every constraint. Try relaxing the time limit or adding another genre.": "لم يطابق أي عنوان جميع الشروط. جرّب توسيع المدة أو إضافة نوع آخر.",
   "Find 3 shared picks": "اعثر على 3 اختيارات مشتركة",
+  "Jump to matched scene ({time})": "الانتقال إلى المشهد المطابق ({time})",
+  "Scene memory": "ذاكرة المشاهد",
+  "Matched watched scenes": "المشاهد المشاهَدة المطابقة",
+  "No watched dialogue matched that scene yet.": "لم يطابق أي حوار مشاهَد هذا المشهد بعد.",
+  "Jump to scene": "الانتقال إلى المشهد",
 };
 
 export default misc;

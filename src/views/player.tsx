@@ -43,6 +43,7 @@ import { spoilerMaskFor } from "@/lib/spoilers";
 import { usePlayerWatched } from "./player/hooks/use-player-watched";
 import { useRoomSync } from "./player/hooks/use-room-sync";
 import { useHostSource } from "./player/hooks/use-host-source";
+import { useSceneContinuity } from "./player/hooks/use-scene-continuity";
 import { useLobbyGate } from "./player/hooks/use-lobby-gate";
 import { hostSourceMatchesMedia } from "@/lib/together/room-derive";
 import { useLiveChannelOverlay } from "./player/hooks/use-live-channel-overlay";
@@ -1000,6 +1001,14 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     return advice.kind === "direct" ? null : advice;
   }, [inRoom, isLiveLike, pendingResumeSec, resumeBaseline, soloMismatch]);
 
+  const alignedSceneTarget = useSceneContinuity({
+    src: activeSrc,
+    liveUrl,
+    snap,
+    isLiveLike,
+    soloMismatch,
+  });
+
   const overlayProps: PlayerOverlayLayersProps = {
     snap,
     engine,
@@ -1125,6 +1134,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     onPlayWithoutSync: lobby.playWithoutSync,
     guestHostSource,
     soloMismatch,
+    alignedSceneTarget,
     contextualResume,
     liveUrl,
     currentInfoHash: playStreamRef?.infoHash ?? null,

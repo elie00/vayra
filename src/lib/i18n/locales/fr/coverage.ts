@@ -1893,6 +1893,11 @@ const coverage: Record<string, string> = {
   "Top shared picks": "Meilleurs choix communs",
   "No title matched every constraint. Try relaxing the time limit or adding another genre.": "Aucun titre ne correspond à toutes les contraintes. Essayez d’élargir la durée ou d’ajouter un genre.",
   "Find 3 shared picks": "Trouver 3 choix communs",
+  "Jump to matched scene ({time})": "Aller à la scène correspondante ({time})",
+  "Scene memory": "Mémoire des scènes",
+  "Matched watched scenes": "Scènes déjà vues correspondantes",
+  "No watched dialogue matched that scene yet.": "Aucun dialogue déjà vu ne correspond encore à cette scène.",
+  "Jump to scene": "Aller à la scène",
 };
 
 export default coverage;

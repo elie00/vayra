@@ -75,6 +75,7 @@ export type SearchIntent =
   | { kind: "genre"; genre: string; mediaType: "movie" | "tv"; label: string }
   | { kind: "time_budget"; maxMinutes: number; preferOffline?: boolean; genre?: string; label: string }
   | { kind: "personal"; scope: PersonalSearchScope; label: string }
+  | { kind: "scene_memory"; sceneQuery: string; label: string }
   | null;
 
 export function searchLiveTvChannels(
@@ -421,6 +422,15 @@ function detectPersonalScope(normalized: string): PersonalSearchScope | null {
   return null;
 }
 
+function detectSceneMemoryQuery(normalized: string): string | null {
+  const m = normalized.match(
+    /^(?:(?:retrouve|trouve|cherche)\s+(?:moi\s+)?)?(?:la\s+|le\s+|the\s+)?(?:scene|passage|moment)\b(?:\s+(?:que\s+j['’]ai\s+regarde\w*|ou|where|when|du|de\s+la|de|au|dans|about|with))*\s*(.+)$/,
+  );
+  if (!m) return null;
+  const rest = m[1].trim();
+  return rest.length >= 3 ? rest : null;
+}
+
 export function detectIntent(query: string): SearchIntent {
   const q = query.trim();
 
@@ -431,6 +441,11 @@ export function detectIntent(query: string): SearchIntent {
   }
 
   const lower = normalizeGenre(q);
+  const sceneQuery = detectSceneMemoryQuery(lower);
+  if (sceneQuery) {
+    return { kind: "scene_memory", sceneQuery, label: `Scene: ${sceneQuery}` };
+  }
+
   const timeBudget = parseTimeBudgetMinutes(lower);
   if (timeBudget != null) {
     const preferOffline = TIME_OFFLINE_RE.test(lower) || undefined;

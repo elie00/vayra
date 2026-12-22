@@ -48,3 +48,26 @@ export {
   type RecapEpisodeSummary,
   type SpoilerFreeRecap,
 } from "./narrative-recap";
+export {
+  alignSceneByDialogue,
+  captureDialogueAnchor,
+  clearDialogueAnchors,
+  normalizeDialogueText,
+  readDialogueAnchor,
+  rememberDialogueAnchor,
+  sceneAnchorKey,
+  type ChapterLike,
+  type DialogueAnchor,
+  type SceneAlignmentResult,
+  type SubtitleCueLike,
+} from "./scene-align";
+export {
+  clearSceneMemory,
+  extractSceneQueryTerms,
+  indexWatchedCues,
+  listSceneMemoryEntries,
+  searchWatchedScenes,
+  type SceneMemoryCue,
+  type SceneMemoryEntry,
+  type SceneMemoryHit,
+} from "./scene-memory";
