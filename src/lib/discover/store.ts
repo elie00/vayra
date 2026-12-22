@@ -71,7 +71,7 @@ export function trackEvent(id: string, kind: EventKind, meta?: ProfileSnapshot, 
   if (!id) return;
   ensureScope();
   const now = ts ?? Date.now();
-  const recent = mem.events.findLast((event) => event.id === id && event.kind === kind && Math.abs(now - event.ts) < DUP_WINDOW_MS);
+  const recent = mem.events.find((event) => event.id === id && event.kind === kind && Math.abs(now - event.ts) < DUP_WINDOW_MS);
   if (recent) {
     if (meta) recent.meta = meta;
   } else {

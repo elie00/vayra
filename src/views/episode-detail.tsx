@@ -68,14 +68,14 @@ export function EpisodeDetailView({
   useEffect(() => {
     setRevealed(false);
   }, [seriesId, season, episode]);
+  const resolvedImdb = useTmdbImdbId(seriesMeta?.id);
+  const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : seed?.imdbId ?? null);
   const { watched } = getEpisodeProgress(seriesId, season, episode, episodeData?.runtime ?? null, imdbId ?? null, new Set());
   const blurred = episodePageBlurred(settings, { watched }) && !revealed;
   const protectedText = settings.hideSpoilers && !watched && !revealed;
   const hideTitle = protectedText && settings.spoilerHideTitles;
   const hideDescription = protectedText && settings.spoilerHideDescriptions;
 
-  const resolvedImdb = useTmdbImdbId(seriesMeta?.id);
-  const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : seed?.imdbId ?? null);
   const omdbScores = useOmdbScores(imdbId ?? undefined);
   const episodeImdbId = episodeData?.imdbId ?? undefined;
   const episodeOmdbScores = useOmdbScores(episodeImdbId);
