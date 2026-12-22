@@ -1,5 +1,5 @@
 import type { Meta } from "../cinemeta";
-import { findPersonIdByName, setPersonLabels } from "../feed/daily-rows-people";
+import { findPersonIdByName, setPersonLabels } from "./person-labels";
 import type { TmdbDetail } from "../providers/tmdb";
 import type { ProfileSnapshot } from "./types";
 

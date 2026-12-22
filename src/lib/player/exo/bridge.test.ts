@@ -169,7 +169,7 @@ it("ignores stale loadGen error frames from previous loads", async () => {
       state: { loadGen: 2, error: "ERROR_CODE_IO_NETWORK_CONNECTION_FAILED: real" },
     });
     expect(lastStatus).toBe("error");
-    expect(lastErr).toBe("source");
+    expect(lastErr).toBe("network");
   } finally {
     bridge.destroy();
   }

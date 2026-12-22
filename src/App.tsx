@@ -1,6 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ViewLoading } from "@/components/view-loading";
-import { loadAwardsData } from "@/lib/awards-history";
 import { FloatingBack } from "@/chrome/floating-back";
 import { WindowControls } from "@/chrome/window-controls";
 import { WindowResizeEdges } from "@/chrome/window-resize-edges";
@@ -33,14 +32,10 @@ import { AppFeedbackHost } from "@/components/app-feedback-host";
 import { AccessibilityNavigation } from "@/components/accessibility-navigation";
 import { CiraInviteBridge } from "@/components/cira-invite-bridge";
 import { VaraInviteBridge } from "@/components/vara-invite-bridge";
-import { WatchActivityConsent } from "@/components/watch-activity-consent";
 import { CiraProvider } from "@/lib/cira/provider";
 import { VaraProvider } from "@/lib/vara/provider";
-import { AnilistSyncToast } from "@/components/anilist/anilist-sync-toast";
-import { CacheExpiryToast } from "@/components/cache-expiry-toast";
 import { AnilistAvatarSync } from "@/components/anilist/anilist-avatar-sync";
 import { MalAvatarSync } from "@/components/mal/mal-avatar-sync";
-import { MalSyncToast } from "@/components/mal/mal-sync-toast";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { VayraAccountProvider } from "@/lib/vayra-account";
 import { PrivateBetaLaunchProvider } from "@/lib/private-beta-launch-provider";
@@ -113,6 +108,10 @@ const TogetherLeaveForLiveModal = lazy(() => import("@/components/together-leave
 const PrivateBetaLaunchModal = lazy(() => import("@/components/private-beta-launch-modal").then((m) => ({ default: m.PrivateBetaLaunchModal })));
 const ThemeBackdrop = lazy(() => import("@/components/theme-backdrop").then((m) => ({ default: m.ThemeBackdrop })));
 const MemoryHud = lazy(() => import("@/components/memory-hud").then((m) => ({ default: m.MemoryHud })));
+const WatchActivityConsent = lazy(() => import("@/components/watch-activity-consent").then((m) => ({ default: m.WatchActivityConsent })));
+const AnilistSyncToast = lazy(() => import("@/components/anilist/anilist-sync-toast").then((m) => ({ default: m.AnilistSyncToast })));
+const MalSyncToast = lazy(() => import("@/components/mal/mal-sync-toast").then((m) => ({ default: m.MalSyncToast })));
+const CacheExpiryToast = lazy(() => import("@/components/cache-expiry-toast").then((m) => ({ default: m.CacheExpiryToast })));
 
 const importAnime = () => import("@/views/anime");
 const importCalendar = () => import("@/views/calendar");
@@ -124,7 +123,10 @@ const importAddons = () => import("@/views/addons");
 const importDiscover = () => import("@/views/discover");
 const importCatalogs = () => import("@/views/catalogs");
 // The award page reads the bundled award tables as soon as it renders.
-const importAward = () => Promise.all([import("@/views/award"), loadAwardsData()]).then(([view]) => view);
+const importAward = () =>
+  Promise.all([import("@/views/award"), import("@/lib/awards-history").then((m) => m.loadAwardsData())]).then(
+    ([view]) => view,
+  );
 const importAnimeAward = () => import("@/views/anime-award");
 const importFilter = () => import("@/views/filter");
 const importGrid = () => import("@/views/grid");
@@ -330,7 +332,9 @@ export function App() {
                       <Suspense fallback={null}>
                         {isMobileTauri() && <MacLinkBridge />}
                       </Suspense>
-                      <WatchActivityConsent />
+                      <Suspense fallback={null}>
+                        <WatchActivityConsent />
+                      </Suspense>
                       {currentPlatformCapabilities().salons && (
                         <Suspense fallback={null}>
                           <TogetherFloater />
@@ -339,9 +343,11 @@ export function App() {
                           <TogetherParticipantLeftToast />
                         </Suspense>
                       )}
-                      <AnilistSyncToast />
-                      <MalSyncToast />
-                      <CacheExpiryToast />
+                      <Suspense fallback={null}>
+                        <AnilistSyncToast />
+                        <MalSyncToast />
+                        <CacheExpiryToast />
+                      </Suspense>
                       <AppFeedbackHost />
                       {currentPlatformCapabilities().salons && (
                         <>

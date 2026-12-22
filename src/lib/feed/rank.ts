@@ -1,8 +1,8 @@
 import type { Meta } from "@/lib/cinemeta";
 import type { FeedItem } from "@/lib/feed";
 import { getStore } from "@/lib/discover/store";
+import { findPersonIdByName } from "@/lib/discover/person-labels";
 import { loadStoredSettings } from "@/lib/settings/load";
-import { findPersonIdByName } from "./daily-rows-people";
 import { localeWeights } from "./locale";
 
 type Affinity = ReturnType<typeof getStore>["affinity"];
