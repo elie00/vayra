@@ -4,12 +4,15 @@ import { formatPlayerTitleInfo, parseEpisodeSubtitleMeta } from "@/lib/player/ep
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 import type { DownloadItem } from "./downloads-store";
 
-export function completedDownloadFor(items: DownloadItem[], metaId: string, episode?: PlayEpisode): DownloadItem | undefined {
+export function completedDownloadFor(items: readonly DownloadItem[], metaId: string, episode?: PlayEpisode): DownloadItem | undefined {
   return items.find((d) => d.metaId === metaId && d.status === "done" && d.receivedBytes > 0 &&
+    !d.path.toLowerCase().endsWith(".part") && (d.totalBytes == null || d.totalBytes === d.receivedBytes) &&
     (episode ? d.season === episode.season && d.episode === episode.episode : d.season == null && d.episode == null));
 }
 export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, episode?: PlayEpisode): Promise<PlayerSrc | null> {
-  if (item.status !== "done" || item.path.endsWith(".part") || item.receivedBytes <= 0) return null;
+  if (meta && item.metaId !== meta.id) return null;
+  if (episode && (episode.season !== item.season || episode.episode !== item.episode)) return null;
+  if (item.status !== "done" || item.path.toLowerCase().endsWith(".part") || item.receivedBytes <= 0) return null;
   const expectedBytes = item.totalBytes ?? item.receivedBytes;
   if (expectedBytes !== item.receivedBytes) return null;
   const valid = await invoke<boolean>("download_file_valid", { path: item.path, expectedBytes, stamp: item.receipt?.file ?? null }).catch(() => false);
@@ -51,4 +54,14 @@ export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, e
     notWebReady: true,
     resume: true,
   };
+}
+
+/** A stale receipt for the first copy must not hide another valid download. */
+export async function playableDownload(items: readonly DownloadItem[], meta: Meta, episode?: PlayEpisode) {
+  for (const item of items) {
+    if (!completedDownloadFor([item], meta.id, episode)) continue;
+    const source = await validatedDownloadSource(item, meta, episode);
+    if (source) return source;
+  }
+  return null;
 }
