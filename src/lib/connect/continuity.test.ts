@@ -21,3 +21,10 @@ it("delivers S1E1 to both rail and player, resists late packets and respects pri
   expect(importConnectHistory([{ ...spot, episode: 3, updatedAt: Date.now() }])).toBe(0);
   expect(readResumeEntry(spot.metaId, 1, 3)).toBeNull();
 });
+
+it("never puts a direct stream URL into paired device history", async () => {
+  const { connectResumes } = await import("./history");
+  const entry = { id: "local", ref: { kind: "catalog" as const, mediaType: "movie" as const, metaId: "url:https://example.invalid/video" },
+    presentation: { title: "Test" }, positionMs: 12000, durationMs: 600000, updatedAt: Date.now() };
+  expect(connectResumes([{ kind: "local", entry, at: entry.updatedAt }])).toEqual([]);
+});

@@ -27,12 +27,19 @@ export type ConnectResume = LanguageChoice & {
   updatedAt: number;
 };
 
+// Do not send raw stream addresses, filesystem locations or embedded credentials.
+function portableId(id: string): boolean {
+  return !!id && !/^(?:local|file|iptv|url|https?|magnet|blob):/i.test(id)
+    && !/[\\/?#@]/.test(id) && id !== "__proto__";
+}
+
 /** The Mac's resume points, LUMA and Stremio together; files only this Mac has stay behind. */
 export function connectResumes(resumes: UnifiedResume[]): ConnectResume[] {
   if (!activeProfileIsPrimary()) return [];
   return resumes.flatMap((resume) => {
     const carried = resume.kind === "local" ? fromLuma(resume.entry) : fromLibrary(resume.item);
-    return carried ? [{ ...carried, ...portableLanguages(carried.metaId) }] : [];
+    if (!carried || !portableId(carried.metaId) || (carried.videoId && !portableId(carried.videoId))) return [];
+    return [{ ...carried, ...portableLanguages(carried.metaId) }];
   });
 }
 
@@ -129,7 +136,7 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
   const latest = new Map(document.resumes.map((r) => [lumaTitleKey(r.ref), r.updatedAt]));
   const accepted: ConnectResume[] = [];
   for (const r of [...incoming].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    if (!r.metaId || r.metaId.startsWith("local:") || r.metaId.startsWith("iptv:") ||
+    if (!portableId(r.metaId) || (r.videoId && !portableId(r.videoId)) ||
         !r.title?.trim() || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
         now - r.updatedAt > LUMA_RESUME_RETENTION_MS ||
         !Number.isFinite(r.durationMs) || r.durationMs < 150_000 ||
