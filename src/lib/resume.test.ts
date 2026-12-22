@@ -56,3 +56,13 @@ describe("resume persistence", () => {
     expect(lastPlayedEpisode("movie")).toBeNull();
   });
 });
+
+it("keeps a deliberate rewind and a subsequent removal against old batches", () => {
+  const spot = { id: "series", season: 1, episode: 1, ms: 1394000, durationMs: 3600000, t: 10 };
+  saveResumeBatch([spot, { ...spot, ms: 10000, t: 20 }, spot, { ...spot, t: undefined }]);
+  expect(readResumeEntry("series", 1, 1)).toEqual({ ms: 10000, durationMs: 3600000, t: 20 });
+  clearResume("series", 1, 1);
+  saveResumeBatch([spot]);
+  expect(readResumeEntry("series", 1, 1)).toBeNull();
+  expect(lastPlayedEpisode("series")).toBeNull();
+});

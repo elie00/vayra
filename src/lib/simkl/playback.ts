@@ -1,6 +1,6 @@
 import { simklRequest, SimklApiError } from "./client";
 import { getSession } from "./session";
-import { readResumeMs, saveResumeMs } from "@/lib/resume";
+import { readResumeMs, saveResumeBatch } from "@/lib/resume";
 import type { LibraryItem } from "@/lib/stremio";
 
 type Ids = {
@@ -129,7 +129,7 @@ export async function fetchSimklPlaybackItems(): Promise<LibraryItem[]> {
     items.push(item);
     const existing = readResumeMs(item._id, item.state.season, item.state.episode);
     if (existing <= 0) {
-      saveResumeMs(item._id, item.state.timeOffset, item.state.season, item.state.episode);
+      saveResumeBatch([{ id: item._id, ms: item.state.timeOffset, season: item.state.season, episode: item.state.episode, t: Date.parse(item._mtime) }]);
     }
   }
   return items;
