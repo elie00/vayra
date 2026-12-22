@@ -337,7 +337,7 @@ export function MobileHeroRow({ slides }: { slides: Slide[] }) {
         className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {slides.map((s, i) => (
-          <div key={s.meta.id} inert={i !== Math.min(active, slides.length - 1) || undefined} className="w-full shrink-0 snap-center">
+          <div key={s.meta.id} inert={i !== Math.min(active, slides.length - 1) || undefined} className="w-full shrink-0 snap-center overflow-hidden [&[inert]_.mobile-actions]:invisible">
             <HeroSlide meta={s.meta} label={s.rank.label} />
           </div>
         ))}
