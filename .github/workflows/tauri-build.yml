@@ -157,7 +157,17 @@ jobs:
               -o "${FFMPEG_ASSET}"
             grep "  ${FFMPEG_ASSET}$" checksums.sha256 | sha256check
             mv "${FFMPEG_ASSET}" ffmpeg.zip
-            unzip -j ffmpeg.zip "*/bin/ffmpeg.exe" "*/bin/ffprobe.exe"
+            # Windows runners ship Python but no longer always include unzip.
+            python - <<'PYTHON'
+          from zipfile import ZipFile
+          from pathlib import Path
+          from shutil import copyfileobj
+          with ZipFile("ffmpeg.zip") as archive:
+              for name in ("ffmpeg.exe", "ffprobe.exe"):
+                  member, = [p for p in archive.namelist() if p.endswith("/bin/" + name)]
+                  with archive.open(member) as source, Path(name).open("wb") as target:
+                      copyfileobj(source, target)
+          PYTHON
             mv ffmpeg.exe "ffmpeg-${TARGET}${EXT}"
             mv ffprobe.exe "ffprobe-${TARGET}${EXT}"
           elif [[ "$TARGET" == *"apple"* ]]; then
