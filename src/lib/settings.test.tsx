@@ -7,6 +7,9 @@ import { SettingsProvider } from "./settings";
 
 const file = vi.hoisted(() => ({ release: (_raw: string | null) => {}, reload: vi.fn() }));
 vi.mock("./app-reload", () => ({ reloadApp: file.reload }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => null }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ setDecorations: async () => {} }) }));
+vi.mock("@tauri-apps/api/webview", () => ({ getCurrentWebview: () => ({ setZoom: async () => {} }) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("./settings/file-store", () => ({
   readSettingsFile: () => new Promise<string | null>((resolve) => { file.release = resolve; }),
