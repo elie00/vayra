@@ -120,7 +120,8 @@ let writes: Promise<unknown> = Promise.resolve();
 function writeVault(): Promise<void> {
   const next = writes.catch(() => undefined).then(async () => {
     const sources = vault.sources;
-    const nextRevision = crypto.randomUUID();
+    // Some native webviews expose getRandomValues but not randomUUID.
+    const nextRevision = crypto.randomUUID?.() ?? encode(crypto.getRandomValues(new Uint8Array(16)));
     const body: VaultPayload = {
       ...sources[vault.activeKey], v: 2, sources, revision: nextRevision, recoveryKey,
     };

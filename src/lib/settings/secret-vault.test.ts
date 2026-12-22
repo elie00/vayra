@@ -52,6 +52,15 @@ afterEach(() => {
 });
 
 describe("secret vault", () => {
+  it("can open the OS vault on a webview that only exposes getRandomValues", async () => {
+    const kc = keychain(null);
+    const { vault, store } = await load({});
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    expect(await vault.hydrateSecretVault(SHARED, store.allSourceKeys(), MIRROR)).toBe(true);
+    expect(JSON.parse(kc.value!).revision).toBeTruthy();
+    expect(vault.secretStorageDegraded()).toBe(false);
+  });
+
   it("notifies observers of degraded storage and clears the warning after recovery", async () => {
     const kc = keychain(null, { failWrites: true });
     const { vault, store } = await load({ [SHARED]: blob({ rdKey: "FIXTURE_KEY" }) });
