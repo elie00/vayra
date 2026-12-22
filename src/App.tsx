@@ -721,6 +721,7 @@ function Shell() {
       dir: settings.streamCacheDir || null,
       retentionHours: settings.streamCacheRetentionHours,
       maxGb: settings.streamCacheMaxGb,
+      uploadLimitKbps: settings.streamUploadLimitKbps,
     });
     // Startup reconciliation only: the panel pushes its own changes as they happen.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -51,6 +51,15 @@ const CACHE_LIMITS: Array<{ gb: number; label: string }> = [
   { gb: 100, label: "100 GB" },
 ];
 
+const UPLOAD_LIMITS: Array<{ kbps: number; label: string }> = [
+  { kbps: 0, label: "Unlimited" },
+  { kbps: 250, label: "250 KB/s" },
+  { kbps: 500, label: "500 KB/s" },
+  { kbps: 1024, label: "1 MB/s" },
+  { kbps: 2048, label: "2 MB/s" },
+  { kbps: 5120, label: "5 MB/s" },
+];
+
 export function P2PAdvancedSection() {
   const { settings, update } = useSettings();
   const t = useT();
@@ -76,27 +85,32 @@ export function P2PAdvancedSection() {
 
   const retention = settings.streamCacheRetentionHours;
   const maxGb = settings.streamCacheMaxGb;
+  const uploadLimitKbps = settings.streamUploadLimitKbps ?? 0;
   const customDir = settings.streamCacheDir;
   const cachePath = customDir ? `${customDir}/harbor-stream-cache` : defaultPath;
 
   const setRetention = (h: number) => {
     update({ streamCacheRetentionHours: h });
-    void torrentEngineSetOptions(customDir || null, h, maxGb, false);
+    void torrentEngineSetOptions(customDir || null, h, maxGb, false, uploadLimitKbps);
   };
   const setMaxGb = (g: number) => {
     update({ streamCacheMaxGb: g });
-    void torrentEngineSetOptions(customDir || null, retention, g, false);
+    void torrentEngineSetOptions(customDir || null, retention, g, false, uploadLimitKbps);
+  };
+  const setUploadLimit = (kbps: number) => {
+    update({ streamUploadLimitKbps: kbps });
+    void torrentEngineSetOptions(customDir || null, retention, maxGb, false, kbps);
   };
   const pickDir = async () => {
     const picked = await open({ directory: true, defaultPath: customDir || undefined });
     if (typeof picked === "string") {
       update({ streamCacheDir: picked });
-      void torrentEngineSetOptions(picked, retention, maxGb, true);
+      void torrentEngineSetOptions(picked, retention, maxGb, true, uploadLimitKbps);
     }
   };
   const resetDir = () => {
     update({ streamCacheDir: "" });
-    void torrentEngineSetOptions(null, retention, maxGb, true);
+    void torrentEngineSetOptions(null, retention, maxGb, true, uploadLimitKbps);
   };
   const clearCache = async () => {
     if (!confirmClear) {
@@ -168,6 +182,22 @@ export function P2PAdvancedSection() {
             variant="chip"
             onChange={setMaxGb}
             options={CACHE_LIMITS.map((c) => ({ value: c.gb, label: t(c.label) }))}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2 pt-1">
+          <span className="text-[13.5px] font-semibold text-ink">{t("P2P upload limit")}</span>
+          <p className="text-[12px] leading-relaxed text-ink-subtle">
+            {t("Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.")}
+          </p>
+          <PillChoiceGroup
+            value={uploadLimitKbps}
+            variant="chip"
+            onChange={setUploadLimit}
+            options={UPLOAD_LIMITS.map((u) => ({
+              value: u.kbps,
+              label: u.kbps === 0 ? t("Unlimited") : u.label,
+            }))}
           />
         </div>
 

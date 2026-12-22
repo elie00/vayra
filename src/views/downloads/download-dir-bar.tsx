@@ -168,7 +168,13 @@ export function DownloadDirBar() {
             value={settings.downloadCreateFolders}
             onChange={(v) => update({ downloadCreateFolders: v })}
           />
-          {hasNativeDesktopUx() && <DownloadPolicyControls />}
+          <ToggleRow
+            label={t("Smart download next episode")}
+            note={t("When you finish a downloaded episode, automatically download the next one if storage allows.")}
+            value={settings.smartDownloadNextEpisode}
+            onChange={(v) => update({ smartDownloadNextEpisode: v })}
+          />
+          {hasNativeStorageSpace && <DownloadPolicyControls />}
         </div>
       )}
     </section>

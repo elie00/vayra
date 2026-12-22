@@ -9,12 +9,14 @@ export type EngineCacheOptions = {
   dir: string | null;
   retentionHours: number;
   maxGb: number;
+  uploadLimitKbps?: number;
 };
 
 export type EngineCacheConfig = {
   dir?: string | null;
   retention_hours?: number | null;
   max_gb?: number | null;
+  upload_limit_kbps?: number | null;
 };
 
 /** Nothing to write when the engine already runs on these values. */
@@ -26,7 +28,8 @@ export function engineOptionsDiffer(
   return (
     (have.dir ?? null) !== want.dir ||
     (have.retention_hours ?? null) !== want.retentionHours ||
-    (have.max_gb ?? null) !== want.maxGb
+    (have.max_gb ?? null) !== want.maxGb ||
+    (have.upload_limit_kbps ?? 0) !== (want.uploadLimitKbps ?? 0)
   );
 }
 
@@ -54,5 +57,6 @@ export async function syncEngineCacheOptions(want: EngineCacheOptions): Promise<
     want.retentionHours,
     want.maxGb,
     engineNeedsRestart(want, have),
+    want.uploadLimitKbps ?? 0,
   );
 }

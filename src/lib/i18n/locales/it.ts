@@ -298,6 +298,10 @@ const it: Record<string, string> = {
   "Under 30 min": "Meno di 30 min",
   "Under 45 min": "Meno di 45 min",
   "Under 90 min": "Meno di 90 min",
+  "P2P upload limit": "Limite upload P2P",
+  "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "Limita la velocità di caricamento del motore torrent integrato durante lo streaming o il download.",
+  "Smart download next episode": "Download intelligente del prossimo episodio",
+  "When you finish a downloaded episode, automatically download the next one if storage allows.": "Quando termini un episodio scaricato, scarica automaticamente il successivo se lo spazio lo consente.",
 };
 
 export default it;

@@ -811,6 +811,10 @@ const misc: Record<string, string> = {
   "Under 30 min": "أقل من 30 دقيقة",
   "Under 45 min": "أقل من 45 دقيقة",
   "Under 90 min": "أقل من 90 دقيقة",
+  "P2P upload limit": "حد الرفع P2P",
+  "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "يحدد سرعة رفع محرك التورنت المدمج إلى الأقران أثناء البث أو التنزيل.",
+  "Smart download next episode": "تنزيل ذكي للحلقة التالية",
+  "When you finish a downloaded episode, automatically download the next one if storage allows.": "عند إنهاء حلقة مُنزّلة، يتم تنزيل الحلقة التالية تلقائيًا إذا توفرت مساحة تخزين.",
 };
 
 export default misc;

@@ -414,11 +414,30 @@ pub struct TorrentEngineStats {
     state: String,
 }
 
+fn upload_bps_from_kbps(kbps: Option<u64>) -> Option<std::num::NonZeroU32> {
+    let kb = kbps.unwrap_or(0);
+    if kb == 0 {
+        return None;
+    }
+    let bps = kb.saturating_mul(1024).min(u32::MAX as u64) as u32;
+    std::num::NonZeroU32::new(bps)
+}
+
 async fn new_session(
     dir: &std::path::Path,
     full: bool,
     dht: bool,
     persist_dht: bool,
+) -> Result<Arc<Session>, String> {
+    new_session_with_limits(dir, full, dht, persist_dht, None).await
+}
+
+async fn new_session_with_limits(
+    dir: &std::path::Path,
+    full: bool,
+    dht: bool,
+    persist_dht: bool,
+    upload_limit_kbps: Option<u64>,
 ) -> Result<Arc<Session>, String> {
     tokio::time::timeout(
         Duration::from_secs(20),
@@ -438,6 +457,10 @@ async fn new_session(
                 }),
                 trackers: trackers::as_url_set(),
                 connect: Some(ConnectionOptions { peer_opts: Some(peer_opts()), ..Default::default() }),
+                ratelimits: librqbit::limits::LimitsConfig {
+                    upload_bps: upload_bps_from_kbps(upload_limit_kbps),
+                    download_bps: None,
+                },
                 // `[::]` takes IPv6 peers as well as IPv4 ones on a dual-stack socket.
                 listen: full.then(|| ListenerOptions {
                     listen_addr: (std::net::Ipv6Addr::UNSPECIFIED, free_listen_port()).into(),
@@ -458,6 +481,8 @@ pub struct EngineConfig {
     dir: Option<String>,
     retention_hours: Option<u64>,
     max_gb: Option<u64>,
+    #[serde(default)]
+    upload_limit_kbps: Option<u64>,
 }
 
 fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -530,20 +555,21 @@ async fn init_unlocked(app: AppHandle) -> Result<() , String> {
     .await
     .map_err(|e| format!("engine prep join: {e}"))??;
     trackers::spawn_refresh(dir.clone());
+    let upload_limit_kbps = cfg.upload_limit_kbps;
     let session_fut = async {
-        match new_session(&dir, true, true, true).await {
+        match new_session_with_limits(&dir, true, true, true, upload_limit_kbps).await {
             Ok(s) => Ok((s, 1u8)),
             Err(e1) => {
                 eprintln!("[torrent-engine] tier1 (inbound + warm dht) unavailable ({e1}); trying no-inbound + warm dht");
-                match new_session(&dir, false, true, true).await {
+                match new_session_with_limits(&dir, false, true, true, upload_limit_kbps).await {
                     Ok(s) => Ok((s, 2u8)),
                     Err(e2) => {
                         eprintln!("[torrent-engine] tier2 unavailable ({e2}); trying cold ephemeral dht");
-                        match new_session(&dir, false, true, false).await {
+                        match new_session_with_limits(&dir, false, true, false, upload_limit_kbps).await {
                             Ok(s) => Ok((s, 3u8)),
                             Err(e3) => {
                                 eprintln!("[torrent-engine] tier3 (cold dht) unavailable ({e3}); starting without dht");
-                                new_session(&dir, false, false, false).await.map(|s| (s, 4u8))
+                                new_session_with_limits(&dir, false, false, false, upload_limit_kbps).await.map(|s| (s, 4u8))
                             }
                         }
                     }
@@ -1435,11 +1461,13 @@ pub async fn torrent_engine_set_options(
     retention_hours: u64,
     max_gb: u64,
     restart: bool,
+    upload_limit_kbps: Option<u64>,
 ) -> Result<EngineStatusDto, String> {
     let cfg = EngineConfig {
         dir: dir.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
         retention_hours: Some(retention_hours),
         max_gb: Some(max_gb),
+        upload_limit_kbps: Some(upload_limit_kbps.unwrap_or(0)),
     };
     if let Some(p) = config_path(&app) {
         if let Some(parent) = p.parent() {
@@ -1453,6 +1481,8 @@ pub async fn torrent_engine_set_options(
         stop();
         tokio::time::sleep(Duration::from_millis(600)).await;
         init_unlocked(app).await?;
+    } else if let Some(session) = lock_engine().session.clone() {
+        session.ratelimits.set_upload_bps(upload_bps_from_kbps(cfg.upload_limit_kbps));
     }
     Ok(torrent_engine_status())
 }
@@ -1895,6 +1925,24 @@ mod tests {
         assert!(still_present.is_some());
         assert!(selected.contains(&0));
         assert!(!selected.contains(&1));
+    }
+
+    #[tokio::test]
+    async fn upload_limit_kbps_converts_safely_and_updates_session_ratelimit() {
+        assert_eq!(upload_bps_from_kbps(None), None);
+        assert_eq!(upload_bps_from_kbps(Some(0)), None);
+        assert_eq!(upload_bps_from_kbps(Some(500)).map(|v| v.get()), Some(512_000));
+        assert_eq!(upload_bps_from_kbps(Some(u64::MAX)).map(|v| v.get()), Some(u32::MAX));
+
+        let dir = std::env::temp_dir().join(format!("vayra-uplimit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let session = new_session_with_limits(&dir, false, false, false, Some(250)).await.unwrap();
+        assert_eq!(session.ratelimits.get_upload_bps().map(|v| v.get()), Some(256_000));
+        session.ratelimits.set_upload_bps(upload_bps_from_kbps(Some(1024)));
+        assert_eq!(session.ratelimits.get_upload_bps().map(|v| v.get()), Some(1_048_576));
+        session.ratelimits.set_upload_bps(upload_bps_from_kbps(Some(0)));
+        assert_eq!(session.ratelimits.get_upload_bps(), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Real swarm download with the production peer options, on a throwaway session.

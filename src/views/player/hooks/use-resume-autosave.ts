@@ -184,6 +184,20 @@ export function useResumeAutosave(params: {
             isAnime: isAnimeItem || undefined,
           });
           setManualWatched(id, se, ep, true);
+          if (s.episode) {
+            void import("@/lib/download/smart-next-episode")
+              .then(({ maybeSmartDownloadNextEpisode }) =>
+                maybeSmartDownloadNextEpisode({
+                  meta: s.meta,
+                  episode: s.episode!,
+                  imdbId: s.imdbId ?? null,
+                  playing: s.streamRef,
+                }),
+              )
+              .catch(() => {
+                /* smart download is best-effort */
+              });
+          }
         }
       } else {
         clearManualUnwatched(id, se, ep);

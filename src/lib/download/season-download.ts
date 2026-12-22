@@ -303,3 +303,79 @@ async function runLocalEngineSeasonDownload(args: {
   emit();
   return p;
 }
+
+export type SeasonDownloadAudit = {
+  airedTotal: number;
+  completedCount: number;
+  inProgressCount: number;
+  missingEpisodes: PlayEpisode[];
+  failedEpisodes: PlayEpisode[];
+  missingSubtitleEpisodes: PlayEpisode[];
+};
+
+function normLangPrefix(lang?: string): string {
+  return (lang ?? "").trim().toLowerCase().slice(0, 2);
+}
+
+/**
+ * Inspects a season's aired episodes against local downloads to detect missing
+ * files, failed/interrupted transfers, and completed files lacking preferred
+ * sidecar subtitles so the user can repair gaps before going offline.
+ */
+export function auditSeasonDownloads(args: {
+  metaId: string;
+  aliases?: string[];
+  episodes: PlayEpisode[];
+  downloads: readonly DownloadItem[];
+  preferredSubLangs?: readonly string[];
+}): SeasonDownloadAudit {
+  const idSet = new Set([args.metaId, ...(args.aliases ?? [])].filter(Boolean));
+  const aired = args.episodes.filter(hasAired);
+  const wantedLangs = new Set(
+    (args.preferredSubLangs ?? []).map(normLangPrefix).filter(Boolean),
+  );
+
+  let completedCount = 0;
+  let inProgressCount = 0;
+  const missingEpisodes: PlayEpisode[] = [];
+  const failedEpisodes: PlayEpisode[] = [];
+  const missingSubtitleEpisodes: PlayEpisode[] = [];
+
+  for (const ep of aired) {
+    const matches = args.downloads.filter((d) => {
+      const idOk =
+        idSet.has(d.metaId) ||
+        (Array.isArray(d.aliases) && d.aliases.some((alias) => idSet.has(alias)));
+      return idOk && d.season === ep.season && d.episode === ep.episode;
+    });
+    const done = matches.find((d) => d.status === "done");
+    if (done) {
+      completedCount += 1;
+      if (wantedLangs.size > 0) {
+        const hasWantedSub = (done.subtitles ?? []).some((s) =>
+          wantedLangs.has(normLangPrefix(s.lang)),
+        );
+        if (!hasWantedSub) missingSubtitleEpisodes.push(ep);
+      }
+      continue;
+    }
+    if (matches.some((d) => d.status === "queued" || d.status === "downloading" || d.status === "paused")) {
+      inProgressCount += 1;
+      continue;
+    }
+    if (matches.some((d) => d.status === "error" || d.status === "interrupted")) {
+      failedEpisodes.push(ep);
+      continue;
+    }
+    missingEpisodes.push(ep);
+  }
+
+  return {
+    airedTotal: aired.length,
+    completedCount,
+    inProgressCount,
+    missingEpisodes,
+    failedEpisodes,
+    missingSubtitleEpisodes,
+  };
+}

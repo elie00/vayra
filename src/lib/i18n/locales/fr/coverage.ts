@@ -1859,6 +1859,10 @@ const coverage: Record<string, string> = {
   "Under 30 min": "Moins de 30 min",
   "Under 45 min": "Moins de 45 min",
   "Under 90 min": "Moins de 90 min",
+  "P2P upload limit": "Limite d’envoi P2P",
+  "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "Limite le débit d’envoi du moteur torrent intégré vers les autres pairs pendant la lecture ou le téléchargement.",
+  "Smart download next episode": "Téléchargement intelligent de l’épisode suivant",
+  "When you finish a downloaded episode, automatically download the next one if storage allows.": "Lorsque vous terminez un épisode téléchargé, télécharge automatiquement le suivant si l’espace de stockage le permet.",
 };
 
 export default coverage;

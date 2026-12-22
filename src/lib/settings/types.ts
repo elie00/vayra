@@ -207,6 +207,8 @@ export type Settings = {
   p2pAutoConsent: boolean;
   streamCacheRetentionHours: number;
   streamCacheMaxGb: number;
+  streamUploadLimitKbps: number;
+  smartDownloadNextEpisode: boolean;
   deleteWatchedDownloads: boolean;
   streamCacheDir: string;
   remoteStreamServerUrl: string;

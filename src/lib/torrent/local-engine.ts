@@ -353,9 +353,16 @@ export async function torrentEngineSetOptions(
   retentionHours: number,
   maxGb: number,
   restart: boolean,
+  uploadLimitKbps = 0,
 ): Promise<void> {
   if (!isTauri) return;
-  await invoke("torrent_engine_set_options", { dir, retentionHours, maxGb, restart }).catch((e) =>
+  await invoke("torrent_engine_set_options", {
+    dir,
+    retentionHours,
+    maxGb,
+    restart,
+    uploadLimitKbps: Math.max(0, Math.round(uploadLimitKbps)),
+  }).catch((e) =>
     console.warn("[engine] set options failed", e),
   );
 }

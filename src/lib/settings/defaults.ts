@@ -168,6 +168,8 @@ export const DEFAULT: Settings = {
   p2pAutoConsent: false,
   streamCacheRetentionHours: 24,
   streamCacheMaxGb: 0,
+  streamUploadLimitKbps: 0,
+  smartDownloadNextEpisode: false,
   deleteWatchedDownloads: false,
   streamCacheDir: "",
   remoteStreamServerUrl: "",
