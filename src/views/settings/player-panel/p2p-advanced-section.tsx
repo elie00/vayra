@@ -17,6 +17,24 @@ import { PillChoiceGroup, Section, ToggleRow } from "../shared";
 
 const desktopOnly = hasDesktopFeatures();
 
+export function redactDiagnosticsUrl(raw: string | null | undefined): string | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const hasSensitive =
+      Boolean(parsed.username) ||
+      Boolean(parsed.password) ||
+      (parsed.pathname && parsed.pathname !== "/") ||
+      Boolean(parsed.search) ||
+      Boolean(parsed.hash);
+    const origin = `${parsed.protocol}//${parsed.host}`;
+    return hasSensitive ? `${origin} (redacted)` : origin;
+  } catch {
+    return "[configured (redacted)]";
+  }
+}
+
 const RETENTIONS: Array<{ h: number; label: string }> = [
   { h: 0, label: "Off" },
   { h: 24, label: "1 day" },
@@ -100,7 +118,7 @@ export function P2PAdvancedSection() {
       engine: status,
       directTorrentStream: settings.directTorrentStream,
       p2pAutoConsent: settings.p2pAutoConsent,
-      remoteStreamServerUrl: settings.remoteStreamServerUrl || null,
+      remoteStreamServerUrl: redactDiagnosticsUrl(settings.remoteStreamServerUrl),
       remoteStreamServerStrict: settings.remoteStreamServerStrict,
       userAgent: navigator.userAgent,
     };

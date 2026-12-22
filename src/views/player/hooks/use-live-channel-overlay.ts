@@ -74,6 +74,13 @@ export function useLiveChannelOverlay(params: {
 
   const prevStackRef = useRef<PlayerSrc[]>([]);
   const lastSrcRef = useRef<PlayerSrc | null>(null);
+  const zapGenRef = useRef(0);
+  useEffect(
+    () => () => {
+      zapGenRef.current += 1;
+    },
+    [],
+  );
   useEffect(() => {
     if (!isLive) {
       lastSrcRef.current = null;
@@ -89,6 +96,7 @@ export function useLiveChannelOverlay(params: {
   }, [isLive, src]);
 
   const goPrevChannel = useCallback(() => {
+    zapGenRef.current += 1;
     const stack = prevStackRef.current;
     let prev = stack.pop();
     while (prev && prev.meta.id === lastSrcRef.current?.meta.id) prev = stack.pop();
@@ -97,6 +105,7 @@ export function useLiveChannelOverlay(params: {
 
   const switchChannel = useCallback(
     (channel: IptvChannel, program?: string) => {
+      const gen = ++zapGenRef.current;
       const newMeta: Meta = {
         id: `iptv:${channel.id}`,
         type: "tv",
@@ -124,10 +133,17 @@ export function useLiveChannelOverlay(params: {
         return;
       }
       // An addon channel has no fixed URL: its addon resolves the stream by channel id.
-      void resolveAddonChannelStream(fetchAddonJson, channel).then((stream) => {
-        if (stream) play(stream.url, stream.headers);
-        else emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: channel.name }) });
-      });
+      void resolveAddonChannelStream(fetchAddonJson, channel).then(
+        (stream) => {
+          if (gen !== zapGenRef.current) return;
+          if (stream) play(stream.url, stream.headers);
+          else emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: channel.name }) });
+        },
+        () => {
+          if (gen !== zapGenRef.current) return;
+          emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: channel.name }) });
+        },
+      );
     },
     [replacePlayerSrc, t],
   );

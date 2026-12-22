@@ -4,7 +4,7 @@ import { recentlyPlayed, watchTitleKey } from "@/lib/playback-history";
 import { tmdbDiscover, tmdbTrending } from "@/lib/providers/tmdb";
 import { fetchAwardWinners } from "./award-winners";
 import { localizeFloor } from "./locale";
-import { getDownvotedIds, getUpvotedIds } from "./preferences";
+import { getDownvotedIds } from "./preferences";
 import { rankMetasByAffinity } from "./rank";
 import type { ExpandedRow } from "./daily-rows-types";
 
@@ -53,11 +53,11 @@ export function weightedPickWithoutReplacement<T>(
 }
 
 export function applyExclusions(metas: Meta[]): Meta[] {
-  const voted = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
+  const blocked = getDownvotedIds();
   const watched = recentlyPlayed();
   return metas.filter((m) => {
     if (!m.poster) return false;
-    if (voted.has(m.id)) return false;
+    if (blocked.has(m.id)) return false;
     if (watched.ids.has(m.id)) return false;
     if (watched.titles.has(watchTitleKey(m.name))) return false;
     return true;

@@ -224,7 +224,14 @@ export function useResumeAutosave(params: {
     if (finished && malAutoSyncRef.current && trackId) {
       void syncMalProgress(trackId, ep, s.meta.name);
     }
-    if (engagement.current < TASTE_MIN_SEC || !lumaStore().getSnapshot?.()?.document.preferences.rememberActivity) return;
+    if (
+      sn.status === "error" ||
+      sn.errorCode != null ||
+      engagement.current < TASTE_MIN_SEC ||
+      !lumaStore().getSnapshot?.()?.document.preferences.rememberActivity
+    ) {
+      return;
+    }
     const kind = finished ? "watched" : "play";
     const key = `${id}|${se}|${ep}|${kind}`;
     if (taughtRef.current.has(key)) return;

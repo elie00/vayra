@@ -1,10 +1,32 @@
 import type { Meta } from "../cinemeta";
+import { findPersonIdByName, setPersonLabels } from "../feed/daily-rows-people";
 import type { TmdbDetail } from "../providers/tmdb";
 import type { ProfileSnapshot } from "./types";
 
+function collectIds(explicit?: number[], names?: string[]): number[] {
+  const seen = new Set<number>();
+  for (const id of explicit ?? []) {
+    if (Number.isFinite(id)) seen.add(id);
+  }
+  for (const name of names ?? []) {
+    const id = findPersonIdByName(name);
+    if (id != null) seen.add(id);
+  }
+  return [...seen];
+}
+
 export function profileFromDetail(d: TmdbDetail): ProfileSnapshot {
+  const castSlice = d.cast.slice(0, 5);
+  const labels = new Map<number, string>();
+  for (const person of [...castSlice, ...d.directors, ...d.creators]) {
+    if (Number.isFinite(person.id) && person.name?.trim()) {
+      labels.set(person.id, person.name.trim());
+    }
+  }
+  if (labels.size > 0) setPersonLabels(labels);
+
   return {
-    cast: d.cast.slice(0, 5).map((c) => c.id),
+    cast: castSlice.map((c) => c.id),
     directors: d.directors.map((p) => p.id),
     creators: d.creators.map((p) => p.id),
     genres: d.genres,
@@ -15,14 +37,21 @@ export function profileFromDetail(d: TmdbDetail): ProfileSnapshot {
 }
 
 export function profileFromMeta(m: Meta): ProfileSnapshot {
+  const linkCast: string[] = [];
+  const linkDirectors: string[] = [];
+  for (const link of m.links ?? []) {
+    const cat = link.category?.toLowerCase();
+    if (cat === "cast" && link.name) linkCast.push(link.name);
+    else if ((cat === "director" || cat === "directors") && link.name) linkDirectors.push(link.name);
+  }
   return {
-    cast: [],
-    directors: [],
-    creators: [],
+    cast: collectIds(m.castIds, [...(m.cast ?? []), ...linkCast]),
+    directors: collectIds(m.directorIds, [...(m.director ?? []), ...linkDirectors]),
+    creators: collectIds(m.creatorIds),
     genres: m.genres ?? [],
     keywords: [],
     decade: decadeOf(m.releaseInfo),
-    language: undefined,
+    language: normLang(m.originalLanguage),
   };
 }
 

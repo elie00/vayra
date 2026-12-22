@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { buildCatchupUrl } from "@/lib/iptv/catchup";
@@ -36,9 +36,17 @@ export function useLiveActions(params: {
   const { openPlayer } = useView();
   const { settings } = useSettings();
   const t = useT();
+  const playGenRef = useRef(0);
+  useEffect(
+    () => () => {
+      playGenRef.current += 1;
+    },
+    [],
+  );
 
   const handlePlay = useCallback(
     (ch: IptvChannel) => {
+      const gen = ++playGenRef.current;
       recordChannelPlay(ch);
       const programs = ch.tvgId ? epg?.byChannel.get(ch.tvgId) : undefined;
       const liveProgram = findCurrent(programs, Date.now()).current?.title ?? undefined;
@@ -58,10 +66,17 @@ export function useLiveActions(params: {
         return;
       }
       // An addon channel has no fixed URL: its addon resolves the stream by channel id.
-      void resolveAddonChannelStream(fetchAddonJson, ch).then((stream) => {
-        if (stream) open(stream.url, stream.headers);
-        else emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: ch.name }) });
-      });
+      void resolveAddonChannelStream(fetchAddonJson, ch).then(
+        (stream) => {
+          if (gen !== playGenRef.current) return;
+          if (stream) open(stream.url, stream.headers);
+          else emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: ch.name }) });
+        },
+        () => {
+          if (gen !== playGenRef.current) return;
+          emitAppFeedback({ kind: "error", text: t("{name} has no stream right now.", { name: ch.name }) });
+        },
+      );
     },
     [openPlayer, epg, t],
   );
@@ -73,6 +88,7 @@ export function useLiveActions(params: {
         handlePlay(ch);
         return;
       }
+      playGenRef.current += 1;
       openPlayer({
         meta: synthChannelMeta(ch),
         url,

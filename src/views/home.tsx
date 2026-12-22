@@ -28,7 +28,7 @@ import { useAuth } from "@/lib/auth";
 import { type Meta } from "@/lib/cinemeta";
 import { t, useT, useUiLanguage } from "@/lib/i18n";
 import { useSettings, type StreamingService } from "@/lib/settings";
-import { trackEvent } from "@/lib/discover";
+import { profileFromMeta, trackEvent } from "@/lib/discover";
 import { publishResumeStates } from "@/lib/hover-preview/store";
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { dismissCw, isCwDismissed, restoreDismissedCw, useCwDismissVersion } from "@/lib/cw-dismiss";
@@ -507,7 +507,19 @@ export function Home({ active = true }: { active?: boolean }) {
             const offset = i.state?.timeOffset ?? 0;
             // Imported offsets include seeks, previews and interrupted sessions.
             // Only explicit library additions are useful without a playback clock.
-            if (!i.temp && offset === 0 && !i.state?.flaggedWatched) trackEvent(i._id, "watchlist", undefined, mt);
+            if (!i.temp && offset === 0 && !i.state?.flaggedWatched) {
+              trackEvent(
+                i._id,
+                "watchlist",
+                profileFromMeta({
+                  id: i._id,
+                  type: i.type === "series" ? "series" : "movie",
+                  name: i.name ?? "",
+                  genres: i.isAnime ? ["Animation"] : undefined,
+                }),
+                mt,
+              );
+            }
           }
           saveResumeBatch(resumeEntries);
           try {

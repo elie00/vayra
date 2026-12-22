@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarRange, Clock, Loader2, Search, Tag, X } from "lucide-react";
+import { CalendarRange, Check, Clock, Download, Loader2, Search, Tag, X } from "lucide-react";
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
 import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
@@ -13,6 +13,7 @@ import { animeHitMeta } from "@/components/search/anime-row";
 import { LiveTvRow } from "@/components/search/live-tv-row";
 import { MagnetCard } from "@/components/search/magnet-card";
 import { PeopleRow } from "@/components/search/people-row";
+import { readPersonalTitleStatus } from "@/components/search/personal-state";
 import { UrlCard } from "@/components/search/url-card";
 import { haptic } from "./haptics";
 import { previewMeta } from "./meta-preview";
@@ -67,7 +68,7 @@ export function MobileSearch() {
     addons.length > 0 ||
     addonGroups.length > 0 ||
     intent != null;
-  const nothing = outcome === "no-match" && !hasAnyHit;
+  const nothing = status !== "error" && outcome === "no-match" && !hasAnyHit;
 
   const onIntent = () => {
     if (!intent) return;
@@ -344,6 +345,15 @@ function PosterRail({ title, items, onPick }: { title: string; items: Meta[]; on
 }
 
 function PosterTile({ meta, onPick }: { meta: Meta; onPick: (meta: Meta) => void }) {
+  const t = useT();
+  const personal = readPersonalTitleStatus(meta);
+  const progressLabel = personal.inProgress
+    ? typeof personal.inProgress.season === "number" && typeof personal.inProgress.episode === "number"
+      ? `S${personal.inProgress.season} E${personal.inProgress.episode}`
+      : personal.inProgress.pct != null
+        ? `${personal.inProgress.pct}%`
+        : t("In progress")
+    : null;
   return (
     <button type="button" onClick={() => onPick(meta)} className="flex min-w-0 flex-col gap-1.5 text-start transition-transform active:scale-[0.97]">
       <span className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-elevated ring-1 ring-[var(--cinema-rule)]">
@@ -351,6 +361,42 @@ function PosterTile({ meta, onPick }: { meta: Meta; onPick: (meta: Meta) => void
           <img src={meta.poster} alt="" decoding="async" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           <span className="absolute inset-0 flex items-center p-2 text-center type-caption font-medium text-ink-muted">{meta.name}</span>
+        )}
+        {(progressLabel || personal.watched || personal.offline) && (
+          <span className="absolute inset-x-1.5 top-1.5 flex flex-wrap items-center gap-1">
+            {progressLabel && (
+              <span
+                data-personal-badge="in-progress"
+                className="rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-accent backdrop-blur-sm"
+              >
+                {progressLabel}
+              </span>
+            )}
+            {personal.watched && (
+              <span
+                data-personal-badge="watched"
+                aria-label={t("Watched")}
+                className="inline-flex items-center gap-0.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-sm"
+              >
+                <Check size={9} strokeWidth={2.6} />
+                {t("Watched")}
+              </span>
+            )}
+            {personal.offline && (
+              <span
+                data-personal-badge="offline"
+                aria-label={t("Offline")}
+                className="inline-flex items-center rounded-md bg-black/80 p-1 text-white/90 backdrop-blur-sm"
+              >
+                <Download size={10} strokeWidth={2.3} />
+              </span>
+            )}
+          </span>
+        )}
+        {personal.inProgress?.pct != null && (
+          <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-black/65">
+            <span className="block h-full bg-accent" style={{ width: `${personal.inProgress.pct}%` }} />
+          </span>
         )}
       </span>
       <span className="line-clamp-2 type-footnote font-medium leading-snug text-ink" dir="auto">

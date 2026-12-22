@@ -95,6 +95,7 @@ export function SearchOverlay() {
   const noResults =
     results &&
     trimmed &&
+    status !== "error" &&
     emptySearchOutcome(status, sources) === "no-match" &&
     !results.topMatch &&
     results.people.length === 0 &&

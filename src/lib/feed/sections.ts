@@ -5,7 +5,7 @@ import { getStore } from "@/lib/discover/store";
 import { recentlyPlayed, watchTitleKey } from "@/lib/playback-history";
 import { tmdbDiscover, tmdbMovieRow, tmdbTrending } from "@/lib/providers/tmdb";
 import { localizeFloor } from "./locale";
-import { getDownvotedIds, getUpvotedIds } from "./preferences";
+import { getDownvotedIds } from "./preferences";
 import { rankMetasByAffinity } from "./rank";
 import { MOVIE_GENRES } from "./tags";
 
@@ -17,13 +17,6 @@ const GENRE_ALIAS: Record<string, number> = {
 
 export function genreToTmdbId(name: string): number | undefined {
   return MOVIE_GENRES[name] ?? GENRE_ALIAS[name];
-}
-
-function votedIds(): Set<string> {
-  const ids = new Set<string>();
-  for (const id of getDownvotedIds()) ids.add(id);
-  for (const id of getUpvotedIds()) ids.add(id);
-  return ids;
 }
 
 function tasteSeedGenres(): number[] {
@@ -43,7 +36,7 @@ function tasteSeedGenres(): number[] {
 }
 
 export async function fetchFeatured(tmdbKey: string, settings?: Settings): Promise<Meta[]> {
-  const blocked = votedIds();
+  const blocked = getDownvotedIds();
   const watched = recentlyPlayed();
   const loc = (floor: Record<string, string>) =>
     settings ? localizeFloor(floor, settings, "movie") : floor;

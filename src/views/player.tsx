@@ -59,7 +59,7 @@ import { useStartedNearEnd } from "./player/hooks/use-started-near-end";
 import { useFrameGrab } from "./player/hooks/use-frame-grab";
 import { useClipRecorder } from "./player/hooks/use-clip-recorder";
 import { useGifRecorder } from "./player/hooks/use-gif-recorder";
-import { useSleepTimer } from "./player/hooks/use-sleep-timer";
+import { shouldSuspendAutoAdvanceForSleep, useSleepTimer } from "./player/hooks/use-sleep-timer";
 import { useAutoEndExit } from "./player/hooks/use-auto-end-exit";
 import { useQueueAdvance } from "./player/hooks/use-queue-advance";
 import { usePipMode } from "./player/hooks/use-pip-mode";
@@ -386,11 +386,15 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
 
   const startedNearEndRef = useStartedNearEnd(src.url, snap.status, snap.durationSec);
 
+  const sleepEpisodeKey = src.episode
+    ? `${src.meta.id}|s${src.episode.season}e${src.episode.episode}`
+    : src.meta.id;
   const sleep = useSleepTimer({
     bridgeRef,
     status: snap.status,
     durationSec: snap.durationSec,
     srcUrl: src.url,
+    episodeKey: sleepEpisodeKey,
   });
   const queue = useQueue();
   const luma = useLuma();
@@ -407,8 +411,8 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     });
     return () => { active = false; };
   }, [settings.connectEnabled, luma.document]);
-  const sleepArmed = sleep.mode.kind !== "off";
-  const queueOrSleepArmed = (queue.length > 0 && lumaAuthority === "solo" && luma.document.preferences.autoAdvance) || sleepArmed;
+  const sleepStopsAutoAdvance = shouldSuspendAutoAdvanceForSleep(sleep.mode);
+  const queueOrSleepArmed = (queue.length > 0 && lumaAuthority === "solo" && luma.document.preferences.autoAdvance) || sleepStopsAutoAdvance;
 
   useAutoNextEpisode({
     src,
@@ -828,7 +832,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     startedNearEndRef,
     authority: lumaAuthority,
     autoAdvance: luma.document.preferences.autoAdvance,
-    suspended: sleepArmed,
+    suspended: sleepStopsAutoAdvance,
     openPicker,
     openPlayer,
   });

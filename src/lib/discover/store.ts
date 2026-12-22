@@ -69,15 +69,69 @@ function notify() {
   subs.forEach((fn) => fn());
 }
 
+function profileRichness(meta?: ProfileSnapshot): number {
+  if (!meta) return 0;
+  return (
+    meta.cast.length +
+    meta.directors.length +
+    meta.creators.length +
+    meta.genres.length +
+    meta.keywords.length +
+    (meta.decade ? 1 : 0) +
+    (meta.language ? 1 : 0)
+  );
+}
+
+function mergeProfileSnapshots(
+  preferred: ProfileSnapshot | undefined,
+  fallback: ProfileSnapshot | undefined,
+): ProfileSnapshot | undefined {
+  if (!preferred) return fallback;
+  if (!fallback) return preferred;
+  return {
+    cast: preferred.cast.length > 0 ? preferred.cast : fallback.cast,
+    directors: preferred.directors.length > 0 ? preferred.directors : fallback.directors,
+    creators: preferred.creators.length > 0 ? preferred.creators : fallback.creators,
+    genres: preferred.genres.length > 0 ? preferred.genres : fallback.genres,
+    keywords: preferred.keywords.length > 0 ? preferred.keywords : fallback.keywords,
+    decade: preferred.decade ?? fallback.decade,
+    language: preferred.language ?? fallback.language,
+  };
+}
+
+function richestProfileFor(id: string): ProfileSnapshot | undefined {
+  let best: ProfileSnapshot | undefined;
+  let bestScore = -1;
+  for (let i = mem.events.length - 1; i >= 0; i -= 1) {
+    const ev = mem.events[i];
+    if (ev.id !== id || !ev.meta) continue;
+    const score = profileRichness(ev.meta);
+    if (score > bestScore) {
+      best = ev.meta;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 export function trackEvent(id: string, kind: EventKind, meta?: ProfileSnapshot, ts?: number) {
   if (!id || !isActivityRecordingEnabled()) return;
   ensureScope();
   const now = ts ?? Date.now();
+  const existing = richestProfileFor(id);
+  const resolvedMeta = mergeProfileSnapshots(meta, existing);
+  if (resolvedMeta && profileRichness(resolvedMeta) > profileRichness(existing)) {
+    for (const ev of mem.events) {
+      if (ev.id === id) {
+        ev.meta = mergeProfileSnapshots(ev.meta, resolvedMeta);
+      }
+    }
+  }
   const recent = mem.events.find((event) => event.id === id && event.kind === kind && Math.abs(now - event.ts) < DUP_WINDOW_MS);
   if (recent) {
-    if (meta) recent.meta = meta;
+    if (resolvedMeta) recent.meta = mergeProfileSnapshots(resolvedMeta, recent.meta);
   } else {
-    mem.events.push({ id, kind, ts: now, meta });
+    mem.events.push({ id, kind, ts: now, meta: resolvedMeta });
     while (mem.events.length > MAX_EVENTS) mem.events.shift();
   }
   affinityDirty = true;

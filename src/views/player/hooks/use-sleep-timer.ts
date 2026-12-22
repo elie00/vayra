@@ -28,28 +28,39 @@ export const SLEEP_PRESETS: Array<{ id: string; label: string; mode: SleepMode }
   { id: "ep2", label: "End of next episode", mode: { kind: "end_next_episode", remaining: 2 } },
 ];
 
+export function shouldSuspendAutoAdvanceForSleep(mode: SleepMode): boolean {
+  if (mode.kind === "end_episode") return true;
+  if (mode.kind === "end_next_episode") return mode.remaining <= 1;
+  return false;
+}
+
 export function useSleepTimer(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
   status: string;
   durationSec: number;
   srcUrl: string;
+  episodeKey?: string;
 }): SleepTimerState {
-  const { bridgeRef, status, durationSec, srcUrl } = params;
+  const { bridgeRef, status, durationSec, srcUrl, episodeKey } = params;
+  const effectiveKey = episodeKey ?? srcUrl;
   const [mode, setMode] = useState<SleepMode>({ kind: "off" });
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
-  const lastUrlRef = useRef(srcUrl);
+  const lastKeyRef = useRef(effectiveKey);
+  const handledEndKeyRef = useRef<string | null>(null);
 
   const set = useCallback((next: SleepMode) => {
+    handledEndKeyRef.current = null;
     if (next.kind === "minutes") {
       setMode({ kind: "minutes", total: next.total, firesAt: Date.now() + next.total * 60_000 });
     } else if (next.kind === "end_next_episode") {
-      setMode({ kind: "end_next_episode", remaining: 2 });
+      setMode({ kind: "end_next_episode", remaining: Math.max(1, next.remaining) });
     } else {
       setMode(next);
     }
   }, []);
 
   const cancel = useCallback(() => {
+    handledEndKeyRef.current = null;
     setMode({ kind: "off" });
     setRemainingMs(null);
   }, []);
@@ -78,27 +89,38 @@ export function useSleepTimer(params: {
     if (status !== "ended") return;
     if (durationSec <= 0) return;
     if (getPlaybackPosition() < durationSec - 2) return;
+    if (handledEndKeyRef.current === effectiveKey) return;
+    handledEndKeyRef.current = effectiveKey;
     if (mode.kind === "end_episode") {
       bridgeRef.current?.pause();
       setMode({ kind: "off" });
       return;
     }
-    setMode((cur) =>
-      cur.kind === "end_next_episode" && cur.remaining > 1
-        ? { kind: "end_next_episode", remaining: cur.remaining - 1 }
-        : { kind: "off" },
-    );
-    if (mode.remaining <= 1) bridgeRef.current?.pause();
-  }, [status, durationSec, mode, bridgeRef]);
+    if (mode.remaining <= 1) {
+      bridgeRef.current?.pause();
+      setMode({ kind: "off" });
+      return;
+    }
+    setMode({ kind: "end_next_episode", remaining: mode.remaining - 1 });
+  }, [status, durationSec, mode, bridgeRef, effectiveKey]);
 
   useEffect(() => {
-    if (lastUrlRef.current === srcUrl) return;
-    lastUrlRef.current = srcUrl;
+    if (lastKeyRef.current === effectiveKey) return;
+    const prevKey = lastKeyRef.current;
+    lastKeyRef.current = effectiveKey;
     if (mode.kind === "end_episode") {
       setMode({ kind: "off" });
       setRemainingMs(null);
+      return;
     }
-  }, [srcUrl, mode.kind]);
+    if (mode.kind === "end_next_episode" && handledEndKeyRef.current !== prevKey) {
+      setMode((cur) =>
+        cur.kind === "end_next_episode" && cur.remaining > 1
+          ? { kind: "end_next_episode", remaining: cur.remaining - 1 }
+          : { kind: "off" },
+      );
+    }
+  }, [effectiveKey, mode.kind]);
 
   return { mode, remainingMs, set, cancel };
 }
