@@ -338,6 +338,16 @@ const it: Record<string, string> = {
   "Matched watched scenes": "Scene già viste corrispondenti",
   "No watched dialogue matched that scene yet.": "Nessun dialogo già visto corrisponde ancora a questa scena.",
   "Jump to scene": "Vai alla scena",
+  "Reveal spoiler": "Mostra spoiler",
+  "Spoiler (tap to reveal)": "Spoiler (tocca per rivelare)",
+  "Wrap as spoiler": "Nascondi come spoiler",
+  "Playing on {device}": "In riproduzione su {device}",
+  "Continue here": "Continua qui",
+  "Control": "Controlla",
+  "30s AI recap": "Riassunto IA (30 s)",
+  "Generating recap…": "Generazione riassunto…",
+  "AI recap (spoiler-free)": "Riassunto IA (senza spoiler)",
+  "Could not generate AI recap right now.": "Impossibile generare il riassunto IA al momento.",
 };
 
 export default it;

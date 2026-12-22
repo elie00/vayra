@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { nameColor } from "@/lib/together/colors";
 import type { PanelCorner } from "@/lib/player-chrome";
 import type { ChatMessage } from "@/lib/together/provider";
+import { SpoilerText } from "@/components/spoiler-text";
 import type { Participant } from "@/lib/together/protocol";
 import { useSelfIdentity } from "@/lib/together/use-self-identity";
 import { useT } from "@/lib/i18n";
@@ -187,7 +188,7 @@ function Bubble({
         style={{ marginTop: 2, paddingInlineStart: isSelf ? 0 : 32 }}
       >
         <span className="break-words rounded-2xl border border-white/10 bg-black/55 px-3 py-1.5 text-[13.5px] leading-snug text-white backdrop-blur-xl">
-          {message.text}
+          <SpoilerText text={message.text} />
         </span>
       </div>
     );
@@ -214,7 +215,9 @@ function Bubble({
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-white/55">
           {message.name}
         </span>
-        <span className="break-words text-[13.5px] leading-snug text-white">{message.text}</span>
+        <span className="break-words text-[13.5px] leading-snug text-white">
+          <SpoilerText text={message.text} />
+        </span>
       </div>
     </div>
   );

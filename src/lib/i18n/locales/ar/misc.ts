@@ -851,6 +851,16 @@ const misc: Record<string, string> = {
   "Matched watched scenes": "المشاهد المشاهَدة المطابقة",
   "No watched dialogue matched that scene yet.": "لم يطابق أي حوار مشاهَد هذا المشهد بعد.",
   "Jump to scene": "الانتقال إلى المشهد",
+  "Reveal spoiler": "إظهار الحرق",
+  "Spoiler (tap to reveal)": "حرق (اضغط للإظهار)",
+  "Wrap as spoiler": "إخفاء كحرق",
+  "Playing on {device}": "يُعرض الآن على {device}",
+  "Continue here": "المتابعة هنا",
+  "Control": "التحكم",
+  "30s AI recap": "ملخص ذكاء اصطناعي (30 ث)",
+  "Generating recap…": "جارٍ إنشاء الملخص…",
+  "AI recap (spoiler-free)": "ملخص ذكاء اصطناعي (بدون حرق)",
+  "Could not generate AI recap right now.": "تعذّر إنشاء ملخص الذكاء الاصطناعي حاليًا.",
 };
 
 export default misc;

@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
-import { BookOpen, Play, RotateCcw, ShieldCheck, Users, X } from "lucide-react";
-import type { SpoilerFreeRecap } from "@/lib/continuity/narrative-recap";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, Play, RotateCcw, ShieldCheck, Sparkles, Users, X } from "lucide-react";
+import { providerForModel } from "@/lib/ai-models";
+import { generateAiSpoilerFreeRecap, type SpoilerFreeRecap } from "@/lib/continuity/narrative-recap";
 import { useT } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 
 export function NarrativeRecapModal({
@@ -16,8 +18,37 @@ export function NarrativeRecapModal({
   onResume?: (rewindSec?: number) => void;
 }) {
   const t = useT();
+  const { settings } = useSettings();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
+  const [aiText, setAiText] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState(false);
+
+  const model = settings.aiSearchModel || "";
+  const aiKey =
+    providerForModel(model) === "groq"
+      ? (settings.aiGroqKey || "").trim()
+      : (settings.aiSearchKey || "").trim();
+
+  const requestAiRecap = async () => {
+    if (!recap || !aiKey || aiLoading) return;
+    setAiLoading(true);
+    setAiError(false);
+    try {
+      const text = await generateAiSpoilerFreeRecap(recap, {
+        apiKey: aiKey,
+        model,
+        language: settings.uiLanguage || "fr",
+      });
+      if (text) setAiText(text);
+      else setAiError(true);
+    } catch {
+      setAiError(true);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -79,6 +110,35 @@ export function NarrativeRecapModal({
             </p>
           ) : (
             <div className="flex flex-col gap-5">
+              {aiKey && (
+                <section className="rounded-xl border border-accent/30 bg-accent/10 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+                      <Sparkles size={12} strokeWidth={2.2} aria-hidden />
+                      {t("AI recap (spoiler-free)")}
+                    </span>
+                    {!aiText && (
+                      <button
+                        type="button"
+                        disabled={aiLoading}
+                        onClick={() => void requestAiRecap()}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-[12px] font-semibold text-canvas transition-opacity hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Sparkles size={12} />
+                        {aiLoading ? t("Generating recap…") : t("30s AI recap")}
+                      </button>
+                    )}
+                  </div>
+                  {aiText && (
+                    <p className="mt-2 text-[13px] leading-relaxed text-ink">{aiText}</p>
+                  )}
+                  {aiError && (
+                    <p className="mt-2 text-[12px] text-ink-muted">
+                      {t("Could not generate AI recap right now.")}
+                    </p>
+                  )}
+                </section>
+              )}
               <section className="flex flex-col gap-2.5">
                 <h3 className="flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-ink-subtle">
                   <BookOpen size={12} strokeWidth={2.2} aria-hidden />

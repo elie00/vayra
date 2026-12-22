@@ -42,7 +42,9 @@ export {
   type SeriesLifecycleStatus,
 } from "./series-lifecycle";
 export {
+  buildAiRecapPrompt,
   buildSpoilerFreeRecap,
+  generateAiSpoilerFreeRecap,
   type RecapCharacter,
   type RecapEpisodeInput,
   type RecapEpisodeSummary,

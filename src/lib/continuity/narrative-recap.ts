@@ -137,3 +137,80 @@ export function buildSpoilerFreeRecap(input: {
     resumeHint,
   };
 }
+
+/**
+ * Builds a strictly spoiler-bounded prompt from an already-filtered
+ * `SpoilerFreeRecap` (which excludes the current unfinished episode, all future
+ * episodes, and unseen guest stars).
+ */
+export function buildAiRecapPrompt(recap: SpoilerFreeRecap, language = "fr"): {
+  system: string;
+  user: string;
+} {
+  const episodeLines = recap.episodes
+    .map((ep) => `- ${ep.code} (${ep.name}): ${ep.overview || "No summary provided."}`)
+    .join("\n");
+  const castLines = recap.characters
+    .map((c) => (c.character ? `${c.character} (${c.name})` : c.name))
+    .join(", ");
+
+  const system =
+    `You are a strictly spoiler-free TV recap assistant. Write a concise 30-second recap (3 to 5 crisp sentences) in language "${language}" using ONLY the already-watched episode facts supplied below. NEVER mention, hint at, or speculate about any later episodes, future deaths, twists, or characters not listed below.`;
+  const user = [
+    `Series: ${recap.seriesName}`,
+    `Last watched episode: ${recap.lastWatchedCode ?? "Unknown"}`,
+    `Already-watched episodes:\n${episodeLines}`,
+    castLines ? `Key characters already introduced: ${castLines}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return { system, user };
+}
+
+export async function generateAiSpoilerFreeRecap(
+  recap: SpoilerFreeRecap,
+  opts: {
+    apiKey: string;
+    model: string;
+    language?: string;
+    fetcher?: typeof fetch;
+  },
+): Promise<string | null> {
+  const key = opts.apiKey.trim();
+  if (!key || recap.episodes.length === 0) return null;
+  const { DEFAULT_AI_MODEL, migrateModelId, providerForModel } = await import("@/lib/ai-models");
+  const isGroq = providerForModel(opts.model) === "groq";
+  const url = isGroq
+    ? "https://api.groq.com/openai/v1/chat/completions"
+    : "https://openrouter.ai/api/v1/chat/completions";
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${key}`,
+    "Content-Type": "application/json",
+  };
+  if (!isGroq) {
+    headers["HTTP-Referer"] = "https://harbor.site";
+    headers["X-Title"] = "VAYRA";
+  }
+  const { system, user } = buildAiRecapPrompt(recap, opts.language);
+  const runFetch = opts.fetcher ?? fetch;
+  const res = await runFetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: migrateModelId(opts.model.trim()) || DEFAULT_AI_MODEL,
+      temperature: 0.25,
+      max_tokens: 240,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const text = data.choices?.[0]?.message?.content?.trim() ?? "";
+  return text.length > 0 ? text : null;
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SpoilerText } from "@/components/spoiler-text";
 import { useTogether, type ChatMessage } from "@/lib/together/provider";
 import { useView } from "@/lib/view";
 
@@ -99,7 +100,9 @@ function ChatBubble({
         >
           {msg.name}
         </span>
-        <p className="break-words text-[12.5px] leading-snug text-ink">{msg.text}</p>
+        <p className="break-words text-[12.5px] leading-snug text-ink">
+          <SpoilerText text={msg.text} />
+        </p>
       </div>
     </div>
   );

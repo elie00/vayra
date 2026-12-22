@@ -36,6 +36,9 @@ import { unifiedResumes } from "@/lib/unified-resumes";
 const SyncConflictBanner = lazy(() =>
   import("@/components/sync-conflict-banner").then((m) => ({ default: m.SyncConflictBanner })),
 );
+const SessionHandoffBanner = lazy(() =>
+  import("@/components/session-handoff-banner").then((m) => ({ default: m.SessionHandoffBanner })),
+);
 
 // Mobile-first Home (streaming-app model: hero, Continue Watching, poster rails). Rendered from `Home` in
 // src/views/home.tsx when isMobileTauri(); every data hook still runs in the
@@ -92,6 +95,10 @@ export function MobileHome({
     <main className="flex-1 overflow-y-auto px-4 pt-[calc(5rem+var(--harbor-status-bar,1.75rem))]">
       <div className="flex flex-col gap-8 pt-2">
         {heroSlides.length > 0 && <MobileHeroRow slides={heroSlides} />}
+
+        <Suspense fallback={null}>
+          <SessionHandoffBanner />
+        </Suspense>
 
         {(luma.conflicts?.length ?? 0) > 0 && (
           <Suspense fallback={null}>

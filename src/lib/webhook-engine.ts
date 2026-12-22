@@ -299,7 +299,8 @@ export async function runWebhookTick(
       const aborted = commit(state, "legacy fire", channelResults, totalFired);
       if (aborted) return aborted;
       const text = headlineForSource(source, newItems.length);
-      const result = await fireWebhook(channel, url, { text, items: newItems });
+      const safeItems = redactWebhookSpoilers(newItems, settings.hideSpoilers);
+      const result = await fireWebhook(channel, url, { text, items: safeItems });
       channelResults.push({ kind: `${source}/${channel}`, ...result });
       if (result.ok) totalFired += newItems.length;
     }
@@ -353,7 +354,8 @@ export async function runWebhookTick(
     for (const channel of targets) {
       const url = channel === "discord" ? discordUrl! : telegramUrl!;
       const text = `VAYRA rule "${rule.name}": ${newMatched.length} new ${newMatched.length === 1 ? "release" : "releases"}`;
-      const result = await fireWebhook(channel, url, { text, items: newMatched });
+      const safeItems = redactWebhookSpoilers(newMatched, settings.hideSpoilers);
+      const result = await fireWebhook(channel, url, { text, items: safeItems });
       channelResults.push({ kind: `rule:${rule.id}/${channel}`, ...result });
       if (result.ok) totalFired += newMatched.length;
     }
@@ -361,6 +363,19 @@ export async function runWebhookTick(
 
   saveLastFiredState(state);
   return { fired: totalFired, channels: channelResults };
+}
+
+export function redactWebhookSpoilers(
+  items: readonly CalendarItem[],
+  hideSpoilers: boolean,
+): CalendarItem[] {
+  if (!hideSpoilers) return [...items];
+  return items.map((item) => {
+    if (item.type !== "tv") return { ...item, overview: "" };
+    // Strip episode titles after " — " or " - " while keeping the show title + episode code.
+    const safeName = item.name.replace(/\s+[—–-]\s+(?!S\d+E\d+).*$/i, "").trim() || item.name;
+    return { ...item, name: safeName, overview: "" };
+  });
 }
 
 function headlineForSource(source: SourceKey, count: number): string {

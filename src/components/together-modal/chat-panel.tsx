@@ -1,5 +1,6 @@
-import { Send } from "lucide-react";
+import { EyeOff, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { SpoilerText } from "@/components/spoiler-text";
 import type { ChatMessage } from "@/lib/together/provider";
 import type { Participant } from "@/lib/together/protocol";
 import { useT } from "@/lib/i18n";
@@ -54,7 +55,9 @@ export function ChatPanel({
                 <span className="text-[10.5px] font-medium" style={{ color: color ?? undefined }}>
                   {m.name}
                 </span>
-                <span className="text-[12.5px] leading-tight text-ink">{m.text}</span>
+                <span className="text-[12.5px] leading-tight text-ink">
+                  <SpoilerText text={m.text} />
+                </span>
               </div>
             </div>
           );
@@ -68,6 +71,15 @@ export function ChatPanel({
           placeholder={t("Message")}
           className="h-9 flex-1 rounded-lg border border-edge/70 bg-surface/85 px-2.5 text-[12.5px] text-ink outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/60"
         />
+        <button
+          type="button"
+          onClick={() => setDraft((cur) => (cur.trim() ? `||${cur.trim()}||` : "||||"))}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-edge/70 bg-surface/85 text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          aria-label={t("Wrap as spoiler")}
+          title={t("Wrap as spoiler")}
+        >
+          <EyeOff size={13} strokeWidth={2.2} />
+        </button>
         <button
           onClick={send}
           disabled={!draft.trim()}

@@ -1898,6 +1898,16 @@ const coverage: Record<string, string> = {
   "Matched watched scenes": "Scènes déjà vues correspondantes",
   "No watched dialogue matched that scene yet.": "Aucun dialogue déjà vu ne correspond encore à cette scène.",
   "Jump to scene": "Aller à la scène",
+  "Reveal spoiler": "Afficher le spoiler",
+  "Spoiler (tap to reveal)": "Spoiler (cliquer pour révéler)",
+  "Wrap as spoiler": "Masquer en spoiler",
+  "Playing on {device}": "En lecture sur {device}",
+  "Continue here": "Continuer ici",
+  "Control": "Contrôler",
+  "30s AI recap": "Résumé IA (30 s)",
+  "Generating recap…": "Génération du résumé…",
+  "AI recap (spoiler-free)": "Résumé IA (sans spoiler)",
+  "Could not generate AI recap right now.": "Impossible de générer le résumé IA pour le moment.",
 };
 
 export default coverage;

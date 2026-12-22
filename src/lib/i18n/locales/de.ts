@@ -338,6 +338,16 @@ const de: Record<string, string> = {
   "Matched watched scenes": "Passende gesehene Szenen",
   "No watched dialogue matched that scene yet.": "Kein gesehener Dialog passt bisher zu dieser Szene.",
   "Jump to scene": "Zur Szene springen",
+  "Reveal spoiler": "Spoiler anzeigen",
+  "Spoiler (tap to reveal)": "Spoiler (zum Anzeigen tippen)",
+  "Wrap as spoiler": "Als Spoiler markieren",
+  "Playing on {device}": "Läuft auf {device}",
+  "Continue here": "Hier fortsetzen",
+  "Control": "Steuern",
+  "30s AI recap": "30-Sek.-KI-Rückblick",
+  "Generating recap…": "Rückblick wird erstellt…",
+  "AI recap (spoiler-free)": "KI-Rückblick (spoilerfrei)",
+  "Could not generate AI recap right now.": "KI-Rückblick konnte gerade nicht erstellt werden.",
 };
 
 export default de;
