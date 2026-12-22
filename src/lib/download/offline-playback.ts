@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import { resumeChangedAt } from "@/lib/resume";
+import { readPlayerPrefs } from "@/lib/player-prefs";
 import type { Meta } from "@/lib/cinemeta";
 import { formatPlayerTitleInfo, parseEpisodeSubtitleMeta } from "@/lib/player/episode-display";
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
@@ -81,8 +83,27 @@ export async function validatedDownloadSource(
       type: resolvedEpisode == null ? "movie" : "series",
       poster: item.poster ?? undefined,
     };
+  // Only follow a catalog link already attached to this validated copy.
+  // Keep anime/local numbering untouched. Use the same key for the reader,
+  // autosave and language choices, including an explicit deletion/restart.
+  const candidates = [...new Set([item.metaId, ...(item.aliases ?? []), resolvedMeta.id])];
+  const catalogIds = candidates.filter((id) => /^(?:tt[0-9]+|tmdb:(?:(?:tv|movie):)?[0-9]+)$/.test(id));
+  const imdb = [item.metaId, ...(item.aliases ?? [])].find((key) => /^tt[0-9]+$/.test(key));
+  let id = resolvedMeta.id;
+  if (imdb && catalogIds.includes(id) && catalogIds.includes(item.metaId)) {
+    const rank = (key: string) => ({
+      key,
+      at: resumeChangedAt(key, resolvedEpisode?.season, resolvedEpisode?.episode),
+      prefs: readPlayerPrefs(key)?.languageUpdatedAt ?? 0,
+    });
+    id = catalogIds.map(rank).sort((a, b) =>
+      b.at - a.at || b.prefs - a.prefs || Number(b.key === imdb) - Number(a.key === imdb),
+    )[0].key;
+  }
   return {
-    meta: resolvedMeta,
+    meta: id === resolvedMeta.id ? resolvedMeta : { ...resolvedMeta, id },
+    ...(imdb && catalogIds.includes(id) && catalogIds.includes(item.metaId)
+      ? { imdbId: imdb, imdbIdVerified: true } : {}),
     episode: resolvedEpisode,
     url: item.path,
     ...formatPlayerTitleInfo(item.title, item.subtitle ?? undefined, resolvedEpisode),

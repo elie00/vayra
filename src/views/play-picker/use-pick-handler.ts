@@ -265,7 +265,7 @@ export function usePickHandler({
             streamLabel: label,
             url: r.data.url,
             headers: r.data.headers,
-            aliases: imdbId && imdbId !== meta.id ? [imdbId] : undefined,
+            aliases: imdbIdVerified && imdbId && imdbId !== meta.id ? [imdbId] : undefined,
             subtitles: r.data.subtitles,
             fallbacks: fallbacks.length > 0 ? fallbacks : undefined,
           });
