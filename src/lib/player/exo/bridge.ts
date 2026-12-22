@@ -8,6 +8,7 @@ import {
   type TrackInfo,
 } from "../bridge";
 import { fetchAndParse, findActiveCue, type SubCue } from "@/lib/subtitles/parser";
+import { classifyPlayerError } from "../error-classify";
 
 // Bridge over the native ExoPlayer (media3) exposed by the Android app as
 // window.HarborExo. The native PlayerView is composited BEHIND a transparent
@@ -342,7 +343,7 @@ export function createExoBridge(): PlayerBridge {
     if (st.error) {
       snap.status = "error";
       snap.errorMessage = st.error;
-      snap.errorCode = "source";
+      snap.errorCode = classifyPlayerError(st.error, "source");
     } else if (st.ended === true) {
       snap.status = "ended";
       snap.buffering = false;

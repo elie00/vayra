@@ -2,7 +2,7 @@ import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { dwarn } from "@/lib/debug";
 import { hasUncachedMarker } from "./cached";
 import { magnetFromHash, type DebridStore, type DirectLink } from "@/lib/debrid/types";
-import { lastEngineAddError, torrentEngineAdd, torrentEngineSelect, torrentEnginePreload } from "@/lib/torrent/local-engine";
+import { lastEngineAddError, torrentEngineAdd, torrentEngineSelect, torrentEnginePreload, torrentEngineRemove } from "@/lib/torrent/local-engine";
 import { fullDownloadEnabled, startFullDownload } from "@/lib/torrent/full-download";
 import {
   directTorrentEnabled,
@@ -371,16 +371,30 @@ async function tryLocalEngine(
 ): Promise<DirectLink | null> {
   if (signal?.aborted || !stream.infoHash || !localTorrentAllowed()) return null;
   const addIdx = typeof stream.fileIdx === "number" && stream.fileIdx >= 0 ? stream.fileIdx : undefined;
-  const added = await raceAbort(
-    torrentEngineAdd(
-      magnetFromHash(stream.infoHash),
-      trackersFromSources(stream.sources),
-      addIdx,
-      true,
-    ),
-    signal,
+  let returnedLink = false;
+  let cleanedUp = false;
+  const cleanupOrphan = (infoHash: string) => {
+    if (cleanedUp || returnedLink) return;
+    cleanedUp = true;
+    void torrentEngineRemove(infoHash, false);
+  };
+  const addPromise = torrentEngineAdd(
+    magnetFromHash(stream.infoHash),
+    trackersFromSources(stream.sources),
+    addIdx,
+    true,
   );
-  if (!added || added.files.length === 0 || signal?.aborted) return null;
+  if (signal) {
+    void addPromise.then((res) => {
+      if (signal.aborted && res?.info_hash) cleanupOrphan(res.info_hash);
+    }).catch(() => {});
+  }
+  const added = await raceAbort(addPromise, signal);
+  if (!added) return null;
+  if (added.files.length === 0 || signal?.aborted) {
+    cleanupOrphan(added.info_hash);
+    return null;
+  }
   const filename = stream.behaviorHints?.filename ?? stream.behaviorHints?.fileName ?? null;
   let chosenIdx = stream.fileIdx;
   if (chosenIdx == null || chosenIdx < 0) {
@@ -392,10 +406,14 @@ async function tryLocalEngine(
   }
   if (added.started_file_idx !== chosenIdx) {
     await raceAbort(torrentEngineSelect(added.info_hash, chosenIdx), signal);
-    if (signal?.aborted) return null;
+    if (signal?.aborted) {
+      cleanupOrphan(added.info_hash);
+      return null;
+    }
   }
   const engineUrl = `${added.stream_base}/${added.info_hash.toLowerCase()}/${chosenIdx}`;
   if (fullDownloadEnabled()) startFullDownload(added.info_hash.toLowerCase(), engineUrl);
+  returnedLink = true;
   return {
     url: engineUrl,
     fileIdx: chosenIdx,

@@ -757,12 +757,21 @@ async fn acquire_handle(
             let st = existing.stats();
             let is_error = matches!(st.state, librqbit::TorrentStatsState::Error) || st.error.is_some();
             let is_initializing = matches!(st.state, librqbit::TorrentStatsState::Initializing { .. });
+            let hash_str = id.as_string();
+            let has_saved = !lock_saved_files()
+                .get(&hash_key(&hash_str))
+                .map(|s| s.is_empty())
+                .unwrap_or(true);
+            let is_live_active = existing.live().is_some();
             let has_new_tracker = trackers.iter().any(|raw| {
                 url::Url::parse(raw)
                     .ok()
                     .is_some_and(|u| !existing.shared().trackers.contains(&u))
             });
-            if !is_error && !has_new_tracker {
+            // Never tear down a healthy torrent that is actively live-streaming or
+            // holds saved download files just to merge additional trackers.
+            let reuse_existing = !is_error && (!has_new_tracker || has_saved || is_live_active);
+            if reuse_existing {
                 if is_initializing {
                     let init_ok = timeout(INIT_TIMEOUT, existing.wait_until_initialized())
                         .await
@@ -1217,11 +1226,28 @@ pub async fn torrent_engine_stats(
     })
 }
 
-#[tauri::command]
-pub async fn torrent_engine_remove(info_hash: String, delete_files: bool) -> Result<(), String> {
-    prefetch::cancel(&info_hash);
-    let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
-    let id = TorrentIdOrHash::parse(&info_hash).map_err(|e| e.to_string())?;
+async fn remove_or_narrow(
+    session: &Arc<Session>,
+    info_hash: &str,
+    delete_files: bool,
+) -> Result<bool, String> {
+    let id = TorrentIdOrHash::parse(info_hash).map_err(|e| e.to_string())?;
+    if !delete_files {
+        let saved = lock_saved_files()
+            .get(&hash_key(info_hash))
+            .cloned()
+            .unwrap_or_default();
+        if !saved.is_empty() {
+            if let Some(handle) = session.get(id) {
+                // Keep saved downloads alive and drop only non-saved streamed files.
+                session
+                    .update_only_files(&handle, &saved)
+                    .await
+                    .map_err(|e| format!("{e:#}"))?;
+                return Ok(false);
+            }
+        }
+    }
     // librqbit forgets the torrent's metadata with it: note its finished files first.
     if let (false, Some(handle), Some(dir)) = (delete_files, session.get(id), current_dir()) {
         let complete = complete_files_of(&handle);
@@ -1234,6 +1260,14 @@ pub async fn torrent_engine_remove(info_hash: String, delete_files: bool) -> Res
         .delete(id, delete_files)
         .await
         .map_err(|e| format!("{e:#}"))?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn torrent_engine_remove(info_hash: String, delete_files: bool) -> Result<(), String> {
+    prefetch::cancel(&info_hash);
+    let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
+    let _ = remove_or_narrow(&session, &info_hash, delete_files).await?;
     Ok(())
 }
 
@@ -1769,6 +1803,98 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(selected.contains(&0));
         assert!(selected.contains(&1));
+    }
+
+    #[tokio::test]
+    async fn acquire_handle_preserves_saved_torrent_when_new_tracker_requested() {
+        let dir = std::env::temp_dir().join(format!("vayra-preserve-saved-{}", std::process::id()));
+        let content = dir.join("pack");
+        std::fs::create_dir_all(&content).unwrap();
+        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
+        let options = librqbit::CreateTorrentOptions {
+            name: None,
+            trackers: Vec::new(),
+            piece_length: Some(16 * 1024),
+        };
+        let torrent = librqbit::create_torrent(&content, options, &librqbit::spawn_utils::BlockingSpawner::new(1))
+            .await
+            .unwrap()
+            .as_bytes()
+            .unwrap();
+        let session = new_session(&dir, false, false, false).await.unwrap();
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(torrent),
+                Some(add_opts(true, Some(vec![0]), vec!["http://127.0.0.1:9/tr1".into()], Vec::new())),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        timeout(Duration::from_secs(10), handle.wait_until_initialized()).await.unwrap().unwrap();
+        let hash = handle.info_hash().as_string();
+        let magnet = build_magnet(&hash);
+        remember_saved(&hash, &[0]);
+
+        let reused = acquire_handle(
+            &session,
+            &magnet,
+            true,
+            Some(vec![0]),
+            vec!["http://127.0.0.1:9/tr2".into()],
+        )
+        .await
+        .unwrap();
+
+        let same_instance = Arc::ptr_eq(&handle, &reused);
+        forget_saved(&hash, &[0]);
+        let _ = session.delete(TorrentIdOrHash::Hash(reused.info_hash()), false).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(same_instance, "saved torrent handle must be reused instead of deleted/recreated");
+    }
+
+    #[tokio::test]
+    async fn remove_or_narrow_keeps_saved_files_intact_instead_of_deleting() {
+        let dir = std::env::temp_dir().join(format!("vayra-narrow-saved-{}", std::process::id()));
+        let content = dir.join("pack");
+        std::fs::create_dir_all(&content).unwrap();
+        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
+        std::fs::write(content.join("e02.mkv"), vec![2u8; 64 * 1024]).unwrap();
+        let options = librqbit::CreateTorrentOptions {
+            name: None,
+            trackers: Vec::new(),
+            piece_length: Some(16 * 1024),
+        };
+        let torrent = librqbit::create_torrent(&content, options, &librqbit::spawn_utils::BlockingSpawner::new(1))
+            .await
+            .unwrap()
+            .as_bytes()
+            .unwrap();
+        let session = new_session(&dir, false, false, false).await.unwrap();
+        let handle = session
+            .add_torrent(
+                AddTorrent::from_bytes(torrent),
+                Some(add_opts(true, Some(vec![0, 1]), Vec::new(), Vec::new())),
+            )
+            .await
+            .unwrap()
+            .into_handle()
+            .unwrap();
+        timeout(Duration::from_secs(10), handle.wait_until_initialized()).await.unwrap().unwrap();
+        let hash = handle.info_hash().as_string();
+        remember_saved(&hash, &[0]);
+
+        let deleted = remove_or_narrow(&session, &hash, false).await.unwrap();
+        let still_present = session.get(TorrentIdOrHash::Hash(handle.info_hash()));
+        let selected = still_present.as_ref().and_then(|h| h.only_files()).unwrap_or_default();
+
+        forget_saved(&hash, &[0]);
+        let _ = session.delete(TorrentIdOrHash::Hash(handle.info_hash()), false).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!deleted, "torrent holding saved files must not be deleted");
+        assert!(still_present.is_some());
+        assert!(selected.contains(&0));
+        assert!(!selected.contains(&1));
     }
 
     /// Real swarm download with the production peer options, on a throwaway session.

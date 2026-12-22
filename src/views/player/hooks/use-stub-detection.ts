@@ -40,7 +40,7 @@ export function useStubDetection(params: {
         if (!flag) return;
         const sf = {
           infoHash: src.streamRef?.infoHash ?? undefined,
-          fileIdx: undefined,
+          fileIdx: src.streamRef?.fileIdx ?? undefined,
           url: src.url,
           addonId: src.streamRef?.addonId ?? "",
           title: src.streamRef?.title ?? src.title,

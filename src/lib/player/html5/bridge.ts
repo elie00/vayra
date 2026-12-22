@@ -15,6 +15,7 @@ import { mapErrorCode, mapErrorMessage } from "./error-map";
 import { mountCustomPip } from "./pip";
 import { deriveHtml5PlaybackState } from "./playback-state";
 import { browserMediaHeaders } from "./request-headers";
+import { classifyPlayerError, type PlayerErrorCode } from "../error-classify";
 
 let DOCUMENT_PIP_KNOWN_BROKEN = false;
 
@@ -31,6 +32,8 @@ export function createHtml5Bridge(): PlayerBridge {
   let mediaSessionBound = false;
   let pendingVolume = 1;
   let hls: Hls | null = null;
+  let hlsFatalError: { code: PlayerErrorCode; message: string } | null = null;
+  let hlsMediaRecoveryTried = false;
   let tsPlayer: ReturnType<typeof mpegts.createPlayer> | null = null;
   let isLiveSrc = false;
   let audioProbeDone = false;
@@ -84,11 +87,14 @@ export function createHtml5Bridge(): PlayerBridge {
     if (video.error) {
       snap.errorCode = mapErrorCode(video.error.code);
       snap.errorMessage = mapErrorMessage(video.error.code);
+    } else if (hlsFatalError) {
+      snap.errorCode = hlsFatalError.code;
+      snap.errorMessage = hlsFatalError.message;
     }
     const playback = deriveHtml5PlaybackState({
       paused: video.paused,
       ended: video.ended,
-      hasError: video.error !== null,
+      hasError: video.error !== null || hlsFatalError !== null,
       readyState: video.readyState,
       currentTime: video.currentTime,
       rendered: snap.rendered,
@@ -349,6 +355,8 @@ export function createHtml5Bridge(): PlayerBridge {
         try { hls.destroy(); } catch {}
         hls = null;
       }
+      hlsFatalError = null;
+      hlsMediaRecoveryTried = false;
       teardownTs();
       if (video) {
         try {
@@ -370,6 +378,8 @@ export function createHtml5Bridge(): PlayerBridge {
         try { hls.destroy(); } catch {}
         hls = null;
       }
+      hlsFatalError = null;
+      hlsMediaRecoveryTried = false;
       teardownTs();
       try {
         if (video.src) {
@@ -411,6 +421,27 @@ export function createHtml5Bridge(): PlayerBridge {
         hls.attachMedia(video);
         hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, refreshSnapshot);
         hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, refreshSnapshot);
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (!data?.fatal) return;
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !hlsMediaRecoveryTried && hls) {
+            hlsMediaRecoveryTried = true;
+            hls.recoverMediaError();
+            return;
+          }
+          const code: PlayerErrorCode =
+            data.type === Hls.ErrorTypes.NETWORK_ERROR
+              ? "network"
+              : data.type === Hls.ErrorTypes.MEDIA_ERROR
+                ? "codec"
+                : classifyPlayerError(data.details, "source");
+          const detail = data.details ? `${data.type}: ${data.details}` : String(data.type ?? "error");
+          hlsFatalError = { code, message: `HLS ${detail}` };
+          snap.status = "error";
+          snap.buffering = false;
+          snap.errorCode = code;
+          snap.errorMessage = hlsFatalError.message;
+          emit();
+        });
       } else if (isTs && mpegts.isSupported()) {
         tsPlayer = mpegts.createPlayer(
           { type: "mpegts", url: src.url, isLive: true, cors: true },
@@ -786,6 +817,8 @@ export function createHtml5Bridge(): PlayerBridge {
         try { hls.destroy(); } catch {}
         hls = null;
       }
+      hlsFatalError = null;
+      hlsMediaRecoveryTried = false;
       teardownTs();
       if (pipWindow) {
         try {

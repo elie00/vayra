@@ -292,6 +292,18 @@ export function useAutoRetry(params: {
         return;
       }
       autoRetriedRef.current = true;
+      const isLoopback = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(src.url);
+      const deadRef = src.streamRef
+        ? {
+            ...src.streamRef,
+            url: isLoopback ? undefined : src.url,
+          }
+        : isLoopback
+          ? null
+          : { url: src.url, title: src.title };
+      if (deadRef) {
+        markStreamDead(deadRef, reason, STUB_TTL_MS);
+      }
       const nextAttempt = currentAttempt + 1;
       console.warn(`[player] ${reason} — retrying with candidate #${nextAttempt}`);
       if (bridgeRef.current) {
@@ -307,7 +319,7 @@ export function useAutoRetry(params: {
         { autoPlay: true, attempt: nextAttempt, resume: src.resume },
       );
     },
-    [hasStarted, isLocal, isLive, src.attempt, src.url, src.meta, src.episode, src.headers, src.autoFired, src.resume, bridgeRef, instantPlay, inRoom, openPicker, showSourceError],
+    [hasStarted, isLocal, isLive, src.attempt, src.url, src.meta, src.episode, src.headers, src.autoFired, src.resume, src.streamRef, src.title, bridgeRef, instantPlay, inRoom, openPicker, showSourceError],
   );
 
   /**
@@ -557,7 +569,7 @@ export function useAutoRetry(params: {
         stremioServerTranscode &&
         (!isP2pEngine || engineFailure) &&
         !transcodedTriedRef.current &&
-        effectiveErrorCode === "decode" &&
+        (effectiveErrorCode === "decode" || effectiveErrorCode === "codec") &&
         transcodedUrl == null
       ) {
         transcodedTriedRef.current = true;
@@ -821,6 +833,18 @@ export function useAutoRetry(params: {
       return;
     }
     autoRetriedRef.current = true;
+    const isLoopback = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(src.url);
+    const deadRef = src.streamRef
+      ? {
+          ...src.streamRef,
+          url: isLoopback ? undefined : src.url,
+        }
+      : isLoopback
+        ? null
+        : { url: src.url, title: src.title };
+    if (deadRef) {
+      markStreamDead(deadRef, "user-skipped-loading", STUB_TTL_MS);
+    }
     if (bridgeRef.current) {
       bridgeRef.current.destroy();
       bridgeRef.current = null;
@@ -828,7 +852,7 @@ export function useAutoRetry(params: {
     const nextAttempt = (src.attempt ?? 0) + 1;
     if (nextAttempt >= 2) clearOnePickerCache(src.meta, src.episode);
     openPicker(src.meta, src.episode, { autoPlay: true, attempt: nextAttempt, resume: src.resume });
-  }, [isLocal, isLive, hasStarted, onPickAnother, bridgeRef, src.attempt, src.meta, src.episode, src.resume, openPicker]);
+  }, [isLocal, isLive, hasStarted, onPickAnother, bridgeRef, src.attempt, src.meta, src.episode, src.resume, src.streamRef, src.title, src.url, openPicker]);
 
   return {
     slowLoad,

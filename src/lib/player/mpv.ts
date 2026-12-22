@@ -7,6 +7,7 @@ import { emitAppFeedback } from "@/lib/app-feedback";
 import { hasNativeDesktopUx } from "@/lib/platform";
 import { t } from "@/lib/i18n";
 import { parseInlineCueText } from "@/lib/subtitles/parser";
+import { classifyPlayerError } from "./error-classify";
 import {
   emptySnapshot,
   type PlayerBridge,
@@ -137,6 +138,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let lastTimePosAfterLoad: number | null = null;
   let lastSubTextAss = "";
   let lastSubTextPlain = "";
+  let lastErrorLog = "";
   const urlByExternalFilename = new Map<string, string>();
 
   const clearGeomKickTimeouts = () => {
@@ -254,6 +256,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         (prefix.includes("vapoursynth") && (level === "fatal" || level === "error"))
       ) {
         handleSvpFilterFailure();
+      } else if ((level === "fatal" || level === "error") && text.trim()) {
+        lastErrorLog = prefix ? `[${prefix}] ${text.trim()}` : text.trim();
       }
       return;
     }
@@ -406,14 +410,17 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       if (Date.now() < suppressEndFileUntil) return;
       if (reason && reason !== "eof") {
         snap.status = "error";
-        snap.errorCode = "decode";
-        snap.errorMessage = `mpv ended playback: ${reason}`;
+        snap.errorCode = classifyPlayerError(lastErrorLog || reason, "decode");
+        snap.errorMessage = lastErrorLog
+          ? `mpv ended playback (${reason}): ${lastErrorLog}`
+          : `mpv ended playback: ${reason}`;
       } else {
         snap.status = "ended";
       }
       emit();
     } else if (raw.event === "file-loaded") {
       resumeReloadPending = false;
+      lastErrorLog = "";
       snap.status = viewerPaused ? "paused" : "playing";
       snap.errorCode = null;
       snap.errorMessage = null;
@@ -488,6 +495,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       lastTimePosAfterLoad = null;
       currentSource = { ...src, headers: src.headers ? { ...src.headers } : undefined };
       svpFilterFailed = false;
+      lastErrorLog = "";
       snap.status = "loading";
       snap.errorCode = null;
       snap.errorMessage = null;
@@ -583,14 +591,16 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             extraOptions: opts.extraOptions || undefined,
           },
         });
-        if (destroyed) {
-          invoke("mpv_stop").catch(() => {});
+        if (destroyed || ownLoadGeneration !== loadGeneration) {
+          if (destroyed) {
+            invoke("mpv_stop").catch(() => {});
+          }
           return;
         }
         mpvStarted = true;
         if (opts.embed) {
           await invoke("mpv_set_property", { name: "sub-visibility", value: false }).catch(() => {});
-          if (destroyed) return;
+          if (destroyed || ownLoadGeneration !== loadGeneration) return;
         }
         if (opts.embed && opts.getEmbedRect && geomTimer == null) {
           let lastRect: MpvRect | null = null;

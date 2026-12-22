@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   torrentEngineAdd: vi.fn(),
   torrentEngineSelect: vi.fn(),
+  torrentEngineRemove: vi.fn(),
   localTorrentAllowed: vi.fn(),
   fullDownloadEnabled: vi.fn(),
   lastEngineAddError: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("@/lib/torrent/local-engine", () => ({
   lastEngineAddError: mocks.lastEngineAddError,
   torrentEngineAdd: mocks.torrentEngineAdd,
   torrentEngineSelect: mocks.torrentEngineSelect,
+  torrentEngineRemove: mocks.torrentEngineRemove,
 }));
 vi.mock("@/lib/torrent/full-download", () => ({
   fullDownloadEnabled: mocks.fullDownloadEnabled,
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.localTorrentAllowed.mockReturnValue(true);
   mocks.fullDownloadEnabled.mockReturnValue(false);
   mocks.torrentEngineSelect.mockResolvedValue(undefined);
+  mocks.torrentEngineRemove.mockResolvedValue(undefined);
   mocks.lastEngineAddError.mockReturnValue(null);
 });
 
@@ -150,5 +153,50 @@ describe("resolveStream over the local engine", () => {
       true,
     );
     expect(mocks.torrentEngineSelect).not.toHaveBeenCalled();
+  });
+
+  it("removes a late-resolving torrent if the caller aborts during torrentEngineAdd", async () => {
+    let resolveAdd!: (v: unknown) => void;
+    mocks.torrentEngineAdd.mockImplementation(
+      () => new Promise((r) => { resolveAdd = r; }),
+    );
+    const ac = new AbortController();
+    const pending = resolveStream(batch, [], ac.signal, true, true);
+    ac.abort();
+    const res = await pending;
+    expect(res.ok).toBe(false);
+
+    resolveAdd({
+      info_hash: "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      stream_base: "http://127.0.0.1:11470/stream",
+      files: [{ idx: 0, name: "movie.mkv", length: 9000 }],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mocks.torrentEngineRemove).toHaveBeenCalledWith(
+      "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      false,
+    );
+  });
+
+  it("removes an added torrent if aborted during torrentEngineSelect", async () => {
+    mocks.torrentEngineAdd.mockResolvedValue({
+      info_hash: "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      stream_base: "http://127.0.0.1:11470/stream",
+      files: [
+        { idx: 0, name: "Show.S01E01.mkv", length: 900 },
+        { idx: 1, name: "Show.S01E02.mkv", length: 900 },
+      ],
+    });
+    const ac = new AbortController();
+    mocks.torrentEngineSelect.mockImplementation(async () => {
+      ac.abort();
+    });
+    const res = await resolveStream(batch, [], ac.signal, true, true, { season: 1, episode: 2, absolute: null });
+    expect(res.ok).toBe(false);
+    expect(mocks.torrentEngineRemove).toHaveBeenCalledWith(
+      "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+      false,
+    );
   });
 });
