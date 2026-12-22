@@ -41,3 +41,10 @@ export {
   type SeriesLifecycleEntry,
   type SeriesLifecycleStatus,
 } from "./series-lifecycle";
+export {
+  buildSpoilerFreeRecap,
+  type RecapCharacter,
+  type RecapEpisodeInput,
+  type RecapEpisodeSummary,
+  type SpoilerFreeRecap,
+} from "./narrative-recap";

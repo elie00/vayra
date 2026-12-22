@@ -4,9 +4,9 @@ import {
   resolveDetailSeriesTarget,
 } from "@/lib/continuity";
 import { useLuma } from "@/lib/luma";
-import { saveResumeBatch } from "@/lib/resume";
+import { readResumeEntry, saveResumeBatch, saveResumeMs } from "@/lib/resume";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
+import { BookOpen, Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
 import { animeDetails, type FranchiseEntry } from "@/lib/providers/anime-detail";
 import { imdbToKitsu, tmdbTvToKitsu } from "@/lib/providers/anime-mapping";
 import { kitsuAnime } from "@/lib/providers/kitsu";
@@ -117,6 +117,9 @@ const MobileDetail = lazy(() =>
 );
 const TrailerOverlay = lazy(() =>
   import("./detail/trailer-overlay").then((m) => ({ default: m.TrailerOverlay })),
+);
+const NarrativeRecapModal = lazy(() =>
+  import("@/components/narrative-recap-modal").then((m) => ({ default: m.NarrativeRecapModal })),
 );
 const DetailHeroTrailer = lazy(() =>
   import("./detail/detail-hero-trailer").then((m) => ({ default: m.DetailHeroTrailer })),
@@ -229,6 +232,11 @@ export function DetailView({
   const luma = useLuma();
   const [loading, setLoading] = useState(true);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [recapLoading, setRecapLoading] = useState(false);
+  const [recapData, setRecapData] = useState<
+    import("@/lib/continuity/narrative-recap").SpoilerFreeRecap | null
+  >(null);
   const [layout, setLayout] = useState<DetailCustomization>(loadDetailCustomization);
   const [layoutEdit, setLayoutEdit] = useState(false);
   const [scores, setScores] = useState<OmdbScores | null>(null);
@@ -395,6 +403,9 @@ export function DetailView({
     setStreamers([]);
     setBackdrops([]);
     setBackdropIdx(0);
+    setRecapOpen(false);
+    setRecapData(null);
+    setRecapLoading(false);
     setCinemetaFull(meta.videos && meta.videos.length > 0 ? meta : null);
     if (meta.id.startsWith("tt") && !addonNative) {
       fetchCinemetaMeta(narrowMediaType(meta.type), meta.id)
@@ -1097,6 +1108,117 @@ export function DetailView({
     [isSeries, meta.id, detail?.imdbId, luma.document],
   );
 
+  const canShowRecap =
+    isSeries &&
+    !upcoming &&
+    lastPlay != null &&
+    (lastPlay.season > 1 || lastPlay.episode > 1 || stremioWatched.size > 0);
+
+  const openRecap = useCallback(async () => {
+    if (!lastPlay) return;
+    setRecapOpen(true);
+    setRecapLoading(true);
+    try {
+      const [{ buildSpoilerFreeRecap }, { tmdbSeasonEpisodes }] = await Promise.all([
+        import("@/lib/continuity/narrative-recap"),
+        import("@/lib/providers/tmdb"),
+      ]);
+      type RecapEp = import("@/lib/continuity/narrative-recap").RecapEpisodeInput;
+      let episodes: RecapEp[] = [];
+      if (isAnime && animeEpisodes.length > 0) {
+        episodes = animeEpisodes.map((e) => ({
+          season: e.seasonNumber || 1,
+          episode: e.number,
+          name: e.title || undefined,
+          overview: e.synopsis || undefined,
+        }));
+      } else {
+        const seasonsToLoad: number[] = [];
+        if (lastPlay.season > 1 && lastPlay.episode <= 3) {
+          seasonsToLoad.push(lastPlay.season - 1);
+        }
+        seasonsToLoad.push(lastPlay.season);
+        if (detail?.id && settingsRef.current.tmdbKey) {
+          const loaded = await Promise.all(
+            seasonsToLoad.map((s) =>
+              tmdbSeasonEpisodes(settingsRef.current.tmdbKey, detail.id, s).catch(() => []),
+            ),
+          );
+          episodes = loaded.flat().map((e) => ({
+            season: e.seasonNumber,
+            episode: e.episodeNumber,
+            name: e.name || undefined,
+            overview: e.overview || undefined,
+          }));
+        }
+        if (episodes.length === 0 && cinemetaFull?.videos?.length) {
+          episodes = cinemetaFull.videos
+            .filter(
+              (v): v is typeof v & { season: number; episode: number } =>
+                typeof v.season === "number" &&
+                v.season >= 1 &&
+                typeof v.episode === "number" &&
+                v.episode >= 1,
+            )
+            .map((v) => ({
+              season: v.season,
+              episode: v.episode,
+              name: v.title || v.name || undefined,
+              overview: v.overview || v.description || undefined,
+            }));
+        }
+      }
+      const resumeEntry =
+        readResumeEntry(meta.id, lastPlay.season, lastPlay.episode) ??
+        (detail?.imdbId ? readResumeEntry(detail.imdbId, lastPlay.season, lastPlay.episode) : null);
+      const positionSec =
+        resumeEntry && resumeEntry.ms > 0 ? Math.floor(resumeEntry.ms / 1000) : undefined;
+      const recap = buildSpoilerFreeRecap({
+        seriesName: title || meta.name,
+        episodes,
+        cast: detail?.cast?.slice(0, 6).map((c) => ({
+          name: c.name,
+          character: c.character || undefined,
+          profile: c.profilePath ?? undefined,
+        })),
+        currentEpisode: {
+          season: lastPlay.season,
+          episode: lastPlay.episode,
+          positionSec,
+        },
+        isEpisodeWatched: (s, e) => {
+          const manual = manualWatchedState(meta.id, s, e);
+          if (manual === false) return false;
+          if (manual === true) return true;
+          if (stremioWatched.has(`${s}:${e}`)) return true;
+          return s < lastPlay.season || (s === lastPlay.season && e < lastPlay.episode);
+        },
+      });
+      setRecapData(recap);
+    } finally {
+      setRecapLoading(false);
+    }
+  }, [animeEpisodes, cinemetaFull?.videos, detail?.cast, detail?.id, detail?.imdbId, isAnime, lastPlay, meta.id, meta.name, stremioWatched, title]);
+
+  const handleRecapResume = useCallback(
+    (rewindSec?: number) => {
+      if (rewindSec && rewindSec > 0 && lastPlay) {
+        const entry =
+          readResumeEntry(meta.id, lastPlay.season, lastPlay.episode) ??
+          (detail?.imdbId ? readResumeEntry(detail.imdbId, lastPlay.season, lastPlay.episode) : null);
+        if (entry && entry.ms > 0) {
+          const nextMs = Math.max(0, entry.ms - rewindSec * 1000);
+          saveResumeMs(meta.id, nextMs, lastPlay.season, lastPlay.episode, entry.durationMs);
+          if (detail?.imdbId && detail.imdbId !== meta.id) {
+            saveResumeMs(detail.imdbId, nextMs, lastPlay.season, lastPlay.episode, entry.durationMs);
+          }
+        }
+      }
+      void smartPlay(false);
+    },
+    [detail?.imdbId, lastPlay, meta.id, smartPlay],
+  );
+
   const smartPlayLabel = inSession && !liveContext
     ? t("Play Together")
     : isSeries && lastPlay
@@ -1372,6 +1494,16 @@ export function DetailView({
                     className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 px-4.5 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
                   >
                     {t("Choose another source")}
+                  </button>
+                )}
+                {canShowRecap && actionStage < 2 && (
+                  <button
+                    type="button"
+                    onClick={() => void openRecap()}
+                    className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--cinema-rule,var(--color-edge-soft))] bg-surface/85 px-4.5 text-[13.5px] font-medium text-ink backdrop-blur-xl transition-[color,background-color,border-color,transform] duration-150 hover:border-edge hover:bg-elevated focus-visible:ring-2 focus-visible:ring-accent/60 active:scale-[0.98]"
+                  >
+                    <BookOpen size={15} strokeWidth={2.1} aria-hidden />
+                    {t("Recap so far")}
                   </button>
                 )}
                 {actionStage < 2 && (
@@ -1781,6 +1913,16 @@ export function DetailView({
             title={title}
             logo={logo}
             onClose={() => setTrailerOpen(false)}
+          />
+        </Suspense>
+      )}
+      {recapOpen && (
+        <Suspense fallback={null}>
+          <NarrativeRecapModal
+            recap={recapData}
+            loading={recapLoading}
+            onClose={() => setRecapOpen(false)}
+            onResume={handleRecapResume}
           />
         </Suspense>
       )}

@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { ArrowLeft, RadioTower, Settings as SettingsIcon, Users } from "lucide-react";
+import { lazy, Suspense, useRef, useState } from "react";
+import { ArrowLeft, RadioTower, Settings as SettingsIcon, Sparkles, Users } from "lucide-react";
 import { useCira } from "@/lib/cira/provider";
 import { useT } from "@/lib/i18n";
 import { hasNativeDesktopUx } from "@/lib/platform";
@@ -8,6 +8,10 @@ import { useScrollMemory, useView } from "@/lib/view";
 import { FriendsTab } from "./salons/friends-tab";
 import { GroupsTab } from "./salons/groups-tab";
 import { SalonsTab } from "./salons/salons-tab";
+
+const GroupPickerModal = lazy(() =>
+  import("@/components/together/group-picker-modal").then((m) => ({ default: m.GroupPickerModal })),
+);
 
 type SalonsSubTab = "rooms" | "groups" | "friends";
 
@@ -20,6 +24,7 @@ export function SalonsView({ active }: { active: boolean }) {
   const { status: varaStatus, invitations, activeRoom, refresh: refreshVara } = useVara();
   const { openSettings, canGoBack, goBack, meta } = useView();
   const [tab, setTab] = useState<SalonsSubTab>("rooms");
+  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const backLabel = meta ? t("Back to {title}", { title: meta.name }) : t("common.back");
 
   const incomingInvitationsCount = invitations.filter((inv) => inv.direction === "incoming").length;
@@ -59,14 +64,22 @@ export function SalonsView({ active }: { active: boolean }) {
                 {t("Private synchronized watch rooms, shared collections, and your close Circle.")}
               </p>
             </div>
-            {me && (
-              <div className="flex items-center gap-2">
-                {activeRoom && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/14 px-3 py-1 text-[12px] font-medium text-accent ring-1 ring-accent/40">
-                    <RadioTower size={12} aria-hidden />
-                    {t("Room active")}
-                  </span>
-                )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setGroupPickerOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-accent/40 bg-accent/14 px-3 text-[12.5px] font-semibold text-ink transition-colors hover:bg-accent/22 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <Sparkles size={13} className="text-accent" aria-hidden />
+                {t("What should we watch?")}
+              </button>
+              {me && activeRoom && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/14 px-3 py-1 text-[12px] font-medium text-accent ring-1 ring-accent/40">
+                  <RadioTower size={12} aria-hidden />
+                  {t("Room active")}
+                </span>
+              )}
+              {me && (
                 <button
                   type="button"
                   onClick={() => openSettings("cira")}
@@ -75,8 +88,8 @@ export function SalonsView({ active }: { active: boolean }) {
                   <SettingsIcon size={13} aria-hidden />
                   {t("Circle settings")}
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {me && (
@@ -208,6 +221,11 @@ export function SalonsView({ active }: { active: boolean }) {
           </>
         )}
       </div>
+      {groupPickerOpen && (
+        <Suspense fallback={null}>
+          <GroupPickerModal onClose={() => setGroupPickerOpen(false)} />
+        </Suspense>
+      )}
     </main>
   );
 }
