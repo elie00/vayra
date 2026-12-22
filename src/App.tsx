@@ -932,9 +932,9 @@ function Shell() {
         onConnectCommand((command) => {
           // Where a paired phone left off joins this Mac's Continue Watching.
           if (command.type === "history") {
-            void Promise.all([import("@/lib/connect/history"), import("@/lib/luma")]).then(([{ lumaResumesFromConnect }, { lumaStore }]) =>
-              lumaStore().importResumes(lumaResumesFromConnect(command.history)),
-            );
+            void import("@/lib/connect/history").then(({ importConnectHistory }) => {
+              if (!cancelled) importConnectHistory(command.history);
+            });
             return;
           }
           if (command.type !== "load") return;

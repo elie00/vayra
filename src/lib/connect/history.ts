@@ -1,3 +1,8 @@
+import { activeProfileIsPrimary } from "@/lib/active-profile-id";
+import { lumaStore } from "@/lib/luma/store";
+import { LUMA_RESUME_RETENTION_MS, lumaTitleKey } from "@/lib/luma/types";
+import { resumeChangedAt, saveResumeBatch } from "@/lib/resume";
+import { viewingProgress } from "@/lib/viewing-progress";
 import { invoke } from "@tauri-apps/api/core";
 import type { LumaResumeEntry } from "@/lib/luma/types";
 import { episodeFromVideoId, type LibraryItem } from "@/lib/stremio";
@@ -23,6 +28,7 @@ export type ConnectResume = {
 
 /** The Mac's resume points, LUMA and Stremio together; files only this Mac has stay behind. */
 export function connectResumes(resumes: UnifiedResume[]): ConnectResume[] {
+  if (!activeProfileIsPrimary()) return [];
   return resumes.flatMap((resume) => {
     const carried = resume.kind === "local" ? fromLuma(resume.entry) : fromLibrary(resume.item);
     return carried ? [carried] : [];
@@ -57,7 +63,7 @@ function fromLibrary(item: LibraryItem): ConnectResume | null {
   const threePartAnime = /^(kitsu|mal|anilist|anidb):/.test(item._id) && (videoId ?? "").split(":").length === 3;
   const episode = !series
     ? null
-    : state.season && state.episode
+    : state.season != null && state.episode
       ? { season: state.season, episode: state.episode }
       : threePartAnime
         ? null
@@ -110,3 +116,36 @@ export function ownResumes(mine: ConnectResume[], fromMac: ConnectResume[] | nul
 
 /** Hands this phone's own resume points to the paired Mac; rejects while it is away. */
 export const sendHistoryToMac = (history: ConnectResume[]) => invoke("connect_link_send_history", { history });
+
+/** Connect currently pairs devices, without a remote profile selector. Only
+ *  exchange the primary history and always project it into the player's store. */
+export function importConnectHistory(incoming: ConnectResume[]): number {
+  if (!activeProfileIsPrimary()) return 0;
+  const store = lumaStore();
+  const { document, persistence } = store.getSnapshot();
+  if (!document.preferences.rememberActivity || persistence === "future-schema") return 0;
+  const now = Date.now();
+  const latest = new Map(document.resumes.map((r) => [lumaTitleKey(r.ref), r.updatedAt]));
+  const accepted: ConnectResume[] = [];
+  for (const r of [...incoming].sort((a, b) => b.updatedAt - a.updatedAt)) {
+    if (!r.metaId || r.metaId.startsWith("local:") || r.metaId.startsWith("iptv:") ||
+        !r.title?.trim() || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
+        now - r.updatedAt > LUMA_RESUME_RETENTION_MS ||
+        !Number.isFinite(r.durationMs) || r.durationMs < 150_000 ||
+        viewingProgress(r.positionMs, r.durationMs).resume < 5_000) continue;
+    if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
+    const key = "catalog:" + r.metaId;
+    if ((latest.get(key) ?? 0) > r.updatedAt ||
+        resumeChangedAt(r.metaId, r.season, r.episode) >= r.updatedAt) continue;
+    latest.set(key, r.updatedAt);
+    accepted.push(r);
+  }
+  if (!accepted.length) return 0;
+  const result = store.importResumes(lumaResumesFromConnect(accepted));
+  if (!result.ok) return 0;
+  saveResumeBatch(accepted.map((r) => ({
+    id: r.metaId, season: r.season, episode: r.episode,
+    ms: r.positionMs, durationMs: r.durationMs, t: r.updatedAt,
+  })));
+  return accepted.length;
+}
