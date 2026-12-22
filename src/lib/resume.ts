@@ -1,6 +1,6 @@
 const KEY = "harbor.resume";
 
-type Entry = { ms: number; t: number };
+type Entry = { ms: number; t: number; durationMs?: number };
 
 function entryKey(id: string, season?: number, episode?: number): string {
   if (typeof season === "number" && typeof episode === "number") {
@@ -31,13 +31,14 @@ export function saveResumeMs(
   ms: number,
   season?: number,
   episode?: number,
+  durationMs?: number,
 ): void {
   if (!Number.isFinite(ms) || ms < 0) return;
   if (typeof season === "number" && typeof episode === "number") {
     if (season < 0 || episode < 1) return;
   }
   const all = readAll();
-  all[entryKey(id, season, episode)] = { ms, t: Date.now() };
+  all[entryKey(id, season, episode)] = { ms, t: Date.now(), ...(durationMs && durationMs > 0 ? { durationMs } : {}) };
   writeAll(all);
 }
 
@@ -70,10 +71,10 @@ export function readResumeEntry(
   id: string,
   season?: number,
   episode?: number,
-): { ms: number; t: number } | null {
+): { ms: number; t: number; durationMs?: number } | null {
   const all = readAll();
   const e = all[entryKey(id, season, episode)];
-  return e ? { ms: e.ms, t: e.t } : null;
+  return e ? { ...e } : null;
 }
 
 export function clearResume(id: string, season?: number, episode?: number): void {

@@ -1,3 +1,4 @@
+import { viewingProgress } from "@/lib/viewing-progress";
 import { useCallback, useEffect, useRef } from "react";
 import { markAnimeWatching, syncAnimeProgress } from "@/lib/anilist/sync";
 import { markMalWatching, syncMalProgress } from "@/lib/mal/sync";
@@ -20,7 +21,6 @@ import { CLOUD_OK } from "@/lib/stremio";
 const TICK_MS = 4000;
 const MIN_POSITION_SEC = 5;
 const TASTE_MIN_SEC = 90;
-const FINISHED_RATIO = 0.9;
 const STUB_MAX_SEC = 150;
 
 const isAnimeId = (id: string) =>
@@ -81,13 +81,12 @@ export function useResumeAutosave(params: {
     if (!id || id.startsWith("iptv:")) return;
     if (sn.durationSec > 0 && sn.durationSec < STUB_MAX_SEC) return;
     if (pos < MIN_POSITION_SEC) return;
-    const finished =
-      (sn.durationSec > 0 && pos / sn.durationSec >= FINISHED_RATIO) || sn.status === "ended";
+    const { finished } = viewingProgress(pos, sn.durationSec, sn.status === "ended");
     const positionMs = Math.floor(pos * 1000);
     const durationMs = Math.max(0, Math.floor(sn.durationSec * 1000));
     lastSavedRef.current = positionMs;
     if (finished) clearResume(id, se, ep);
-    else saveResumeMs(id, positionMs, se, ep);
+    else saveResumeMs(id, positionMs, se, ep, durationMs);
 
     const lumaMeta = s.localLibraryEntryId
       ? { ...s.meta, id: `local:${s.localLibraryEntryId}` }

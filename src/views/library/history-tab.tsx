@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { Clock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -406,7 +407,7 @@ function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[]): HistoryEntr
       season: ep?.season,
       episode: ep?.episode,
       progress,
-      watched: item.state?.flaggedWatched === 1 || progress >= 0.9,
+      watched: item.state?.flaggedWatched === 1 || progress >= FINISHED_RATIO,
       durationMs: dur,
       timeOffsetMs: off,
       watchedAt: parseTs(item.state?.lastWatched ?? item._mtime),

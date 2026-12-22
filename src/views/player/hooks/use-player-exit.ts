@@ -1,3 +1,4 @@
+import { viewingProgress } from "@/lib/viewing-progress";
 import { useCallback, type RefObject } from "react";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import { clearPlayback, readPlayback, savePlayback, streamMatchesEntry } from "@/lib/playback-history";
@@ -59,9 +60,9 @@ export function usePlayerExit(params: {
     if (Number.isFinite(pos) && pos > 0) {
       const sn = snapRef?.current;
       const finished =
-        sn?.status === "ended" || (sn != null && sn.durationSec > 0 && pos / sn.durationSec >= 0.9);
+        viewingProgress(pos, sn?.durationSec ?? 0, sn?.status === "ended").finished;
       if (finished) clearResume(src.meta.id, season, episode);
-      else saveResumeMs(src.meta.id, pos * 1000, season, episode);
+      else saveResumeMs(src.meta.id, pos * 1000, season, episode, (sn?.durationSec ?? 0) * 1000);
       if (liveStreamRef && pos >= REMEMBER_MIN_SEC) {
         savePlayback(
           src.meta.id,

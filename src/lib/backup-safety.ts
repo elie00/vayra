@@ -111,7 +111,7 @@ const localCw = object({ id, type: choice("movie", "series"), name: text, season
 const activitySchemas: Record<string, Rule> = {
   "harbor.watchlist.v1": list((value) => typeof value === "string" ? id(value) : media(value)),
   "harbor.library.local.v1": list(libraryEntry),
-  "harbor.resume": dictionary(object({ ms: number, t: number }, ["ms", "t"])),
+  "harbor.resume": dictionary(object({ ms: number, t: number, durationMs: number }, ["ms", "t"])),
   "harbor.localcw.v1": dictionary(localCw),
   "harbor.moviewatched.v1": list(id), "harbor.watchedFlag.v1": list(id),
   "harbor.manualwatched.v1": list(id), "harbor.manualunwatched.v1": list(id), "harbor.manualwatched.dismissed.v1": list(id),

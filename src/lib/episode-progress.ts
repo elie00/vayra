@@ -1,3 +1,4 @@
+import { viewingProgress } from "@/lib/viewing-progress";
 import { t } from "@/lib/i18n";
 import { manualWatchedState } from "@/lib/manual-watched";
 import { lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
@@ -8,7 +9,6 @@ export type EpisodeProgress = {
   startedAt: number;
 };
 
-const WATCHED_THRESHOLD = 0.85;
 const SEASON_DONE_RATIO = 0.9;
 
 export function resumeDefaultSeason(
@@ -65,7 +65,7 @@ export function getEpisodeProgress(
 ): EpisodeProgress {
   const resumeIds =
     traktImdbId && traktImdbId !== resumeId ? [resumeId, traktImdbId] : [resumeId];
-  let entry: { ms: number; t: number } | null = null;
+  let entry: ReturnType<typeof readResumeEntry> = null;
   for (const id of resumeIds) {
     const e = readResumeEntry(id, season, episode);
     if (e && (!entry || e.t > entry.t)) entry = e;
@@ -82,7 +82,7 @@ export function getEpisodeProgress(
 
   const ms = entry?.ms ?? 0;
   const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60 * 1000 : 0;
-  const ratio = durationMs > 0 && ms > 0 ? Math.min(1, ms / durationMs) : 0;
+  const { ratio, finished } = viewingProgress(ms, entry?.durationMs || durationMs);
 
   const traktKey = traktImdbId ? `imdb:${traktImdbId}:${traktSeason ?? season}:${traktEpisode ?? episode}` : null;
   const traktDone = traktKey ? traktWatched.has(traktKey) : false;
@@ -99,7 +99,7 @@ export function getEpisodeProgress(
 
   return {
     ratio: done ? 1 : ratio,
-    watched: done || ratio >= WATCHED_THRESHOLD,
+    watched: done || finished,
     startedAt,
   };
 }

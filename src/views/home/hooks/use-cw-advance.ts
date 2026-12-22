@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useState } from "react";
 import { fetchEpisodeList, nextUnwatchedAfter } from "@/lib/series-episodes";
 import type { Meta } from "@/lib/cinemeta";
@@ -7,7 +8,6 @@ import { simklWatchedForId, statusForId, type WatchlistStatus } from "@/lib/simk
 import { cwSortKey, episodeFromVideoId, isAnimeCwItem, libraryMetaType, type LibraryItem } from "@/lib/stremio";
 import { nextEpAired, resurfaceCandidates, type AnimeMode } from "@/lib/cw-resurface";
 
-const FINISHED_RATIO = 0.9;
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
 const EPISODE_LIST_CACHE_MAX = 200;
 

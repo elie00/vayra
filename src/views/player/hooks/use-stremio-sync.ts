@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useRef } from "react";
 import { cloudWriteId, libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
@@ -9,7 +10,6 @@ import type { PlayerSrc } from "@/lib/view";
 const TICK_MS = 30000;
 const BASE_REFRESH_MS = 30000;
 const MIN_POSITION_SEC = 6;
-const CREDITS_RATIO = 0.9;
 const STUB_MAX_SEC = 150;
 
 let activeFlusher: (() => Promise<void>) | null = null;
@@ -329,7 +329,7 @@ async function writeLibraryItem(
   const nowFlagged = playedReal && ((durationMs > 0 && watchedRatio > 0.7) || snap.status === "ended");
   const creditsReset =
     isTerminal &&
-    ((durationMs > 0 && watchedRatio >= CREDITS_RATIO) || snap.status === "ended") &&
+    ((durationMs > 0 && watchedRatio >= FINISHED_RATIO) || snap.status === "ended") &&
     !src.episode &&
     playedReal;
 

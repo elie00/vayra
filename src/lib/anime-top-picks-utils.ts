@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import type { Meta } from "@/lib/cinemeta";
 import { score, topEntries } from "@/lib/discover/affinity";
 import { profileFromMeta } from "@/lib/discover/profile";
@@ -110,7 +111,7 @@ function isFinished(item: LibraryItem): boolean {
   if (!s) return false;
   if (s.flaggedWatched === 1) return true;
   if (s.watched) return true;
-  return s.duration > 0 && s.timeOffset / s.duration >= 0.9;
+  return s.duration > 0 && s.timeOffset / s.duration >= FINISHED_RATIO;
 }
 
 export function finishedFranchises(libItems: LibraryItem[]): {
