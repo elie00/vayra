@@ -1,4 +1,4 @@
-import { viewingProgress } from "@/lib/viewing-progress";
+import { isCompletedPlayback, isStartedPlayback } from "@/lib/continuity";
 import { useCallback, type RefObject } from "react";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import { clearPlayback, readPlayback, savePlayback, streamMatchesEntry } from "@/lib/playback-history";
@@ -57,12 +57,13 @@ export function usePlayerExit(params: {
   const closePlayer = useCallback(async () => {
     await captureExitSnapshot();
     const pos = getPlaybackPosition();
-    if (Number.isFinite(pos) && pos > 0) {
-      const sn = snapRef?.current;
-      const finished =
-        viewingProgress(pos, sn?.durationSec ?? 0, sn?.status === "ended").finished;
+    const sn = snapRef?.current;
+    const positionMs = Number.isFinite(pos) && pos > 0 ? pos * 1000 : 0;
+    const durationMs = Math.max(0, (sn?.durationSec ?? 0) * 1000);
+    if (isStartedPlayback(positionMs, durationMs)) {
+      const finished = isCompletedPlayback(positionMs, durationMs, sn?.status === "ended");
       if (finished) clearResume(src.meta.id, season, episode);
-      else saveResumeMs(src.meta.id, pos * 1000, season, episode, (sn?.durationSec ?? 0) * 1000);
+      else saveResumeMs(src.meta.id, positionMs, season, episode, durationMs);
       if (liveStreamRef && pos >= REMEMBER_MIN_SEC) {
         savePlayback(
           src.meta.id,

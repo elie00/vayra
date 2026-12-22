@@ -1,9 +1,9 @@
 import { activeProfileIsPrimary } from "@/lib/active-profile-id";
+import { CONTINUITY_THRESHOLDS, isCompletedPlayback } from "@/lib/continuity";
 import type { Meta } from "@/lib/cinemeta";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import type { PlayEpisode } from "@/lib/view";
 import {
-  LUMA_FINISHED_RATIO,
   LUMA_QUEUE_LIMIT,
   LUMA_RESUME_LIMIT,
   LUMA_RESUME_RETENTION_MS,
@@ -126,7 +126,13 @@ function sanitizeResume(value: unknown, now: number, completed = false): LumaRes
   const durationMs = finite(value.durationMs);
   const updatedAt = finite(value.updatedAt);
   if (!id || !ref || !presentation || positionMs == null || durationMs == null || updatedAt == null) return null;
-  if (positionMs < 0 || durationMs < 150_000 || (positionMs / durationMs >= LUMA_FINISHED_RATIO) !== completed) return null;
+  if (
+    positionMs < 0 ||
+    durationMs < CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_MS ||
+    isCompletedPlayback(positionMs, durationMs) !== completed
+  ) {
+    return null;
+  }
   if (now - updatedAt > LUMA_RESUME_RETENTION_MS) return null;
   return { id, ref, presentation, positionMs, durationMs, updatedAt };
 }

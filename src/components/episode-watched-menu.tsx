@@ -8,6 +8,7 @@ import {
   setManualWatchedUpTo,
   type ManualWatchedMeta,
 } from "@/lib/manual-watched";
+import { clearResume } from "@/lib/resume";
 import { sendEpisodesWatchedEvent } from "@/lib/addon-events";
 import { markEpisodesWatched, unmarkEpisodeWatched } from "@/lib/simkl/history";
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
@@ -54,9 +55,11 @@ export function EpisodeWatchedMenu({
     };
   }, [onClose]);
 
+  const effectiveMetaId = target.metaId ?? metaId;
+
   const showIds = (() => {
     if (!simklConnected) return null;
-    const r = stremioIdToSimklTarget(metaId, { season: target.season, episode: target.episode });
+    const r = stremioIdToSimklTarget(effectiveMetaId, { season: target.season, episode: target.episode });
     if (!r.ok) return null;
     if (r.target.kind === "episode") return r.target.show.ids;
     if (r.target.kind === "anime-episode") return r.target.anime.ids;
@@ -78,8 +81,9 @@ export function EpisodeWatchedMenu({
           icon={<EyeOff size={14} strokeWidth={2} />}
           label={t("Mark as unwatched")}
           onClick={() => {
-            setManualWatched(metaId, target.season, target.episode, false);
-            void sendEpisodesWatchedEvent(metaId, [target], false);
+            setManualWatched(effectiveMetaId, target.season, target.episode, false);
+            if (effectiveMetaId !== metaId) clearResume(metaId, target.season, target.episode);
+            void sendEpisodesWatchedEvent(effectiveMetaId, [target], false);
             if (showIds) void unmarkEpisodeWatched(showIds, target.season, target.episode);
             onClose();
           }}
@@ -90,9 +94,9 @@ export function EpisodeWatchedMenu({
             icon={<Check size={14} strokeWidth={2} />}
             label={t("Mark as watched")}
             onClick={() => {
-              recordManualWatchedMeta(metaId, meta);
-              setManualWatched(metaId, target.season, target.episode, true);
-              void sendEpisodesWatchedEvent(metaId, [target], true);
+              recordManualWatchedMeta(effectiveMetaId, meta);
+              setManualWatched(effectiveMetaId, target.season, target.episode, true);
+              void sendEpisodesWatchedEvent(effectiveMetaId, [target], true);
               if (showIds) void markEpisodesWatched(showIds, target.season, [target.episode]);
               onClose();
             }}
@@ -101,19 +105,19 @@ export function EpisodeWatchedMenu({
             icon={<Eye size={14} strokeWidth={2} />}
             label={t("Mark watched up to here")}
             onClick={() => {
-              recordManualWatchedMeta(metaId, meta);
+              recordManualWatchedMeta(effectiveMetaId, meta);
               if (allEpisodes && allEpisodes.length > 0) {
                 const upTo = allEpisodes.filter(
                   (e) =>
                     e.season < target.season ||
                     (e.season === target.season && e.episode <= target.episode),
                 );
-                setManualWatchedMany(metaId, upTo, true);
-                void sendEpisodesWatchedEvent(metaId, upTo, true);
+                setManualWatchedMany(effectiveMetaId, upTo, true);
+                void sendEpisodesWatchedEvent(effectiveMetaId, upTo, true);
               } else {
-                setManualWatchedUpTo(metaId, target.season, target.episode, true);
+                setManualWatchedUpTo(effectiveMetaId, target.season, target.episode, true);
                 const upTo = Array.from({ length: target.episode }, (_, i) => ({ season: target.season, episode: i + 1 }));
-                void sendEpisodesWatchedEvent(metaId, upTo, true);
+                void sendEpisodesWatchedEvent(effectiveMetaId, upTo, true);
               }
               if (showIds) {
                 const eps = Array.from({ length: target.episode }, (_, i) => i + 1);

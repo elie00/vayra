@@ -143,6 +143,15 @@ export function setManualWatched(
   setManualWatchedMany(metaId, [{ season, episode }], watched, importedAt);
 }
 
+export function clearManualUnwatched(metaId: string, season: number, episode: number): void {
+  const off = unwatchedSet();
+  const k = key(metaId, season, episode);
+  if (!off.has(k)) return;
+  const nextOff = new Set(off);
+  nextOff.delete(k);
+  persist(new Set(watchedSet()), nextOff);
+}
+
 export function setManualWatchedUpTo(
   metaId: string,
   season: number,

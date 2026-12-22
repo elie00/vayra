@@ -1,4 +1,4 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity";
 import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { registerEvictable } from "@/lib/maintenance";
 import { isMovieWatchedLocal } from "@/lib/movie-watched";
@@ -58,6 +58,7 @@ export type LibraryItem = {
     season?: number;
     episode?: number;
     timeWatched?: number;
+    timesWatched?: number;
     flaggedWatched?: number;
     watched?: string;
     video_id?: string;
@@ -123,19 +124,19 @@ export function isCwMember(i: LibraryItem): boolean {
   const duration = i.state.duration ?? 0;
   const offset = i.state.timeOffset ?? 0;
   if (i.type === "movie") {
-    if (duration > 0 && offset / duration >= FINISHED_RATIO) return false;
+    if (isCompletedPlayback(offset, duration)) return false;
     if (offset > 0) return true;
     if ((i.state.flaggedWatched ?? 0) > 0) return false;
     const local = resumeForItem(i)?.ms ?? 0;
     if (local <= 0) return false;
-    if (duration > 0 && local / duration >= FINISHED_RATIO) return false;
+    if (isCompletedPlayback(local, duration)) return false;
     return true;
   }
   if (offset > 0) return true;
   if ((i.state.flaggedWatched ?? 0) > 0) return false;
   const local = resumeForItem(i)?.ms ?? 0;
   if (local <= 0) return false;
-  if (duration > 0 && local / duration >= FINISHED_RATIO) return false;
+  if (isCompletedPlayback(local, duration)) return false;
   return true;
 }
 
@@ -324,11 +325,46 @@ export async function removeStremioBookmark(authKey: string, id: string): Promis
   const existing = await libraryGetOne(authKey, id).catch(() => null);
   if (!existing) return;
   const hasProgress =
-    (existing.state?.timeOffset ?? 0) > 0 || (existing.state?.flaggedWatched ?? 0) > 0;
+    (existing.state?.timeOffset ?? 0) > 0 ||
+    (existing.state?.timeWatched ?? 0) > 0 ||
+    (existing.state?.timesWatched ?? 0) > 0 ||
+    (existing.state?.flaggedWatched ?? 0) > 0 ||
+    Boolean(existing.state?.watched);
   await libraryPut(authKey, {
     ...existing,
     removed: true,
     temp: hasProgress,
     _mtime: new Date().toISOString(),
+  });
+}
+
+export async function removeStremioHistoryItem(authKey: string, id: string): Promise<void> {
+  const existing = await libraryGetOne(authKey, id).catch(() => null);
+  if (!existing) return;
+  const now = new Date().toISOString();
+  const baseState = existing.state ?? { timeOffset: 0, duration: 0 };
+  const clearedState = {
+    ...baseState,
+    timeOffset: 0,
+    timeWatched: 0,
+    timesWatched: 0,
+    flaggedWatched: 0,
+    watched: null as unknown as string,
+    lastWatched: null as unknown as string,
+  };
+  if (!existing.removed && !existing.temp) {
+    await libraryPut(authKey, {
+      ...existing,
+      state: clearedState,
+      _mtime: now,
+    });
+    return;
+  }
+  await libraryPut(authKey, {
+    ...existing,
+    removed: true,
+    temp: false,
+    state: clearedState,
+    _mtime: now,
   });
 }

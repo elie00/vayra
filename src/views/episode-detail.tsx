@@ -287,7 +287,7 @@ export function EpisodeDetailView({
 
   const handlePlay = useCallback(() => {
     if (!seriesMeta || !playEpisode) return;
-    openPicker(seriesMeta, playEpisode, { autoPlay: settings.instantPlay });
+    openPicker(seriesMeta, playEpisode, { autoPlay: settings.instantPlay, resume: true });
   }, [seriesMeta, playEpisode, openPicker, settings.instantPlay]);
 
   const handleSeriesClick = useCallback(() => {

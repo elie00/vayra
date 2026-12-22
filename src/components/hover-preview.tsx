@@ -310,7 +310,7 @@ export function HoverPreview() {
         resume.season != null && resume.episode != null
           ? { season: resume.season, episode: resume.episode }
           : undefined;
-      viewRef.current.openPicker(payload.meta, episode, { autoPlay: settingsRef.current.instantPlay });
+      viewRef.current.openPicker(payload.meta, episode, { autoPlay: settingsRef.current.instantPlay, resume: true });
     } else {
       viewRef.current.openMeta(payload.meta);
     }

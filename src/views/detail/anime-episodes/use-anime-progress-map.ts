@@ -4,7 +4,15 @@ import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { spoilerMaskFor, type SpoilerMask } from "@/lib/spoilers";
 import { animeSeasonKey } from "./anime-season-key";
 
-const NO_PROGRESS: EpisodeProgress = { ratio: 0, watched: false, startedAt: 0 };
+const NO_PROGRESS: EpisodeProgress = {
+  ratio: 0,
+  watched: false,
+  startedAt: 0,
+  started: false,
+  inProgress: false,
+  softWatched: false,
+  completed: false,
+};
 
 export function useAnimeProgressMap({
   episodes,
@@ -25,8 +33,8 @@ export function useAnimeProgressMap({
   mwVersion: number;
   settings: Parameters<typeof spoilerMaskFor>[0];
 }) {
-  void mwVersion;
   const progressById = useMemo(() => {
+    void mwVersion;
     const m = new Map<number, EpisodeProgress>();
     const add = (ep: KitsuEpisode) => {
       if (m.has(ep.id)) return;
@@ -52,7 +60,7 @@ export function useAnimeProgressMap({
     for (const ep of episodes) add(ep);
     for (const ep of displayEpisodes) add(ep);
     return m;
-  }, [episodes, displayEpisodes, metaId, traktWatched, anilistWatched, malWatched]);
+  }, [episodes, displayEpisodes, metaId, traktWatched, anilistWatched, malWatched, mwVersion]);
 
   const progressFor = (ep: KitsuEpisode) => progressById.get(ep.id) ?? NO_PROGRESS;
 

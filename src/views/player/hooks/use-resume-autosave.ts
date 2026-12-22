@@ -1,5 +1,10 @@
+import {
+  CONTINUITY_THRESHOLDS,
+  isCompletedPlayback,
+  isStartedPlayback,
+} from "@/lib/continuity";
+import { undismissCw } from "@/lib/cw-dismiss";
 import { playedSeconds } from "@/lib/viewing-progress";
-import { viewingProgress } from "@/lib/viewing-progress";
 import { useCallback, useEffect, useRef } from "react";
 import { markAnimeWatching, syncAnimeProgress } from "@/lib/anilist/sync";
 import { markMalWatching, syncMalProgress } from "@/lib/mal/sync";
@@ -10,7 +15,11 @@ import { isDetectedAnime } from "@/lib/anime-detect";
 import { clearLocalCw, localCwEntry, saveLocalCw } from "@/lib/local-cw";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { lumaStore } from "@/lib/luma";
-import { recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
+import {
+  clearManualUnwatched,
+  recordManualWatchedMeta,
+  setManualWatched,
+} from "@/lib/manual-watched";
 import { isMovieWatchedLocal, setMovieWatchedLocal } from "@/lib/movie-watched";
 import { savePlayback } from "@/lib/playback-history";
 import { clearResume, saveResumeMs } from "@/lib/resume";
@@ -22,9 +31,9 @@ import type { PlayerSrc } from "@/lib/view";
 import { CLOUD_OK } from "@/lib/stremio";
 
 const TICK_MS = 4000;
-const MIN_POSITION_SEC = 5;
+const MIN_POSITION_SEC = CONTINUITY_THRESHOLDS.STARTED_POSITION_SEC;
 const TASTE_MIN_SEC = 90;
-const STUB_MAX_SEC = 150;
+const STUB_MAX_SEC = CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_SEC;
 
 const animeTrackId = (s: PlayerSrc): string | null => {
   if (isAnimeId(s.meta.id)) return s.meta.id;
@@ -100,13 +109,15 @@ export function useResumeAutosave(params: {
     const id = s.meta.id;
     if (!id || id.startsWith("iptv:")) return;
     if (sn.durationSec > 0 && sn.durationSec < STUB_MAX_SEC) return;
-    if (pos < MIN_POSITION_SEC) return;
-    const { finished } = viewingProgress(pos, sn.durationSec, sn.status === "ended");
     const positionMs = Math.floor(pos * 1000);
     const durationMs = Math.max(0, Math.floor(sn.durationSec * 1000));
+    if (!isStartedPlayback(positionMs, durationMs)) return;
+    const finished = isCompletedPlayback(positionMs, durationMs, sn.status === "ended");
     lastSavedRef.current = positionMs;
     if (finished) clearResume(id, se, ep);
     else saveResumeMs(id, positionMs, se, ep, durationMs);
+    undismissCw(id);
+    if (s.localLibraryEntryId) undismissCw(`local:${s.localLibraryEntryId}`);
 
     const lumaMeta = s.localLibraryEntryId
       ? { ...s.meta, id: `local:${s.localLibraryEntryId}` }
@@ -135,23 +146,22 @@ export function useResumeAutosave(params: {
     const isSeriesLike = s.meta.type === "series" || s.meta.type === "anime" || isAnimeId(id);
     const isAnimeItem =
       s.meta.type === "anime" || isAnimeId(id) || !!s.episode?.kitsuStreamId || isDetectedAnime(id);
-    if (
-      isSeriesLike &&
-      typeof se === "number" &&
-      typeof ep === "number" &&
-      finished
-    ) {
-      const manualKey = `${id}|${se}|${ep}|manual`;
-      if (!taughtRef.current.has(manualKey)) {
-        taughtRef.current.add(manualKey);
-        recordManualWatchedMeta(id, {
-          type: "series",
-          name: s.meta.name,
-          poster: s.meta.poster,
-          background: s.meta.background,
-          isAnime: isAnimeItem || undefined,
-        });
-        setManualWatched(id, se, ep, true);
+    if (isSeriesLike && typeof se === "number" && typeof ep === "number") {
+      if (finished) {
+        const manualKey = `${id}|${se}|${ep}|manual`;
+        if (!taughtRef.current.has(manualKey)) {
+          taughtRef.current.add(manualKey);
+          recordManualWatchedMeta(id, {
+            type: "series",
+            name: s.meta.name,
+            poster: s.meta.poster,
+            background: s.meta.background,
+            isAnime: isAnimeItem || undefined,
+          });
+          setManualWatched(id, se, ep, true);
+        }
+      } else {
+        clearManualUnwatched(id, se, ep);
       }
     }
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -189,7 +199,7 @@ export function useResumeAutosave(params: {
     if (finished && malAutoSyncRef.current && trackId) {
       void syncMalProgress(trackId, ep, s.meta.name);
     }
-    if (engagement.current < TASTE_MIN_SEC || !lumaStore().getSnapshot().document.preferences.rememberActivity) return;
+    if (engagement.current < TASTE_MIN_SEC || !lumaStore().getSnapshot?.()?.document.preferences.rememberActivity) return;
     const kind = finished ? "watched" : "play";
     const key = `${id}|${se}|${ep}|${kind}`;
     if (taughtRef.current.has(key)) return;
@@ -247,9 +257,11 @@ export function useResumeAutosave(params: {
     const onUnload = () => persistNow(true);
     window.addEventListener("pagehide", onUnload);
     window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("vayra:flush-persist", onUnload);
     return () => {
       window.removeEventListener("pagehide", onUnload);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("vayra:flush-persist", onUnload);
     };
   }, [persistNow]);
 }

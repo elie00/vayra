@@ -1,3 +1,5 @@
+import { CONTINUITY_THRESHOLDS } from "../continuity";
+
 export const DWELL_MS = 450;
 export const FETCH_INTENT_MS = 150;
 export const DATA_GRACE_MS = 250;
@@ -37,7 +39,7 @@ export const LATE_ART_FADE_MS = 240;
 export const GUTTER_PX = 20;
 export const TOPBAR_INSET_PX = 88;
 export const BAR_MIN_FRACTION = 0.04;
-export const FRESH_FRACTION = 0.95;
+export const FRESH_FRACTION = CONTINUITY_THRESHOLDS.COMPLETED_RATIO;
 
 export const PANEL_W_COMPACT = 344;
 export const PANEL_W_DEFAULT = 368;

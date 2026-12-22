@@ -1,4 +1,4 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity";
 import { useEffect, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import { useDownloads } from "@/lib/download/downloads-store";
@@ -35,7 +35,7 @@ function isFinishedSeries(i: LibraryItem): boolean {
   if ((i.type !== "series" && i.type !== "anime" && !ANIME_ID.test(i._id)) || !i.state) return false;
   const dur = i.state.duration ?? 0;
   const off = i.state.timeOffset ?? 0;
-  if (dur > 0 && off / dur >= FINISHED_RATIO) return true;
+  if (isCompletedPlayback(off, dur)) return true;
   return (i.state.flaggedWatched ?? 0) > 0 && (dur <= 0 || off === 0);
 }
 
@@ -214,7 +214,7 @@ export function useCwAdvance(
             const finaleEp = list[list.length - 1];
             const dur = i.state?.duration ?? 0;
             const off = i.state?.timeOffset ?? 0;
-            const midEpisode = off > 0 && dur > 0 && off / dur < FINISHED_RATIO;
+            const midEpisode = off > 0 && !isCompletedPlayback(off, dur);
             const freshMidResume =
               animeMode === "only" &&
               midEpisode &&

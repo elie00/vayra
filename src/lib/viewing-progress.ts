@@ -1,5 +1,7 @@
+import { CONTINUITY_THRESHOLDS } from "@/lib/continuity";
+
 /** All inputs must use the same time unit. A missing duration never implies completion. */
-export const FINISHED_RATIO = 0.9;
+export const FINISHED_RATIO = CONTINUITY_THRESHOLDS.COMPLETED_RATIO;
 
 export function viewingProgress(position: number, duration: number, ended = false) {
   const valid = Number.isFinite(position) && position > 0;

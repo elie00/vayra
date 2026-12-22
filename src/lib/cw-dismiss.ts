@@ -1,103 +1,171 @@
 import { useSyncExternalStore } from "react";
-import { clearResume, saveResumeMs } from "./resume";
-import { episodeFromVideoId, libraryPut, type LibraryItem } from "./stremio";
+import { viewingKey } from "./active-profile-id";
+import type { LibraryItem } from "./stremio";
 
+const DISMISSED_KEY = "harbor.cw.dismissed.v1";
 const SIMKL_KEY = "harbor.cw.dismissed.simkl";
-const dismissed = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
-(() => {
+let cachedKey = "";
+let cachedRaw: string | null = null;
+let cachedSet = new Set<string>();
+
+let cachedSimklRaw: string | null = null;
+let cachedSimklSet = new Set<string>();
+
+function readDismissedSet(): Set<string> {
   try {
-    const raw = JSON.parse(localStorage.getItem(SIMKL_KEY) ?? "[]");
-    const arr = Array.isArray(raw) ? (raw as string[]) : [];
-    const migrated = arr.map((v) => (v.startsWith("simkl|") ? v : `simkl|${v}`));
-    if (migrated.some((v, i) => v !== arr[i])) {
-      localStorage.setItem(SIMKL_KEY, JSON.stringify(migrated));
+    const key = viewingKey(DISMISSED_KEY);
+    const raw = localStorage.getItem(key);
+    if (key === cachedKey && raw === cachedRaw) return cachedSet;
+    cachedKey = key;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedSet = new Set();
+      return cachedSet;
     }
-    for (const v of migrated) dismissed.add(v);
+    const arr = JSON.parse(raw);
+    cachedSet = new Set(Array.isArray(arr) ? arr.filter((v): v is string => typeof v === "string") : []);
+    return cachedSet;
+  } catch {
+    return new Set();
+  }
+}
+
+function writeDismissedSet(next: Set<string>): void {
+  const key = viewingKey(DISMISSED_KEY);
+  const raw = JSON.stringify([...next]);
+  cachedKey = key;
+  cachedRaw = raw;
+  cachedSet = next;
+  try {
+    localStorage.setItem(key, raw);
   } catch {}
-})();
+}
+
+function readSimklSet(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SIMKL_KEY);
+    if (raw === cachedSimklRaw) return cachedSimklSet;
+    cachedSimklRaw = raw;
+    if (!raw) {
+      cachedSimklSet = new Set();
+      return cachedSimklSet;
+    }
+    const parsed = JSON.parse(raw);
+    const arr = Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    const migrated = arr.map((v) => (v.startsWith("simkl|") ? v : `simkl|${v}`));
+    cachedSimklSet = new Set(migrated);
+    if (migrated.some((v, i) => v !== arr[i])) {
+      const nextRaw = JSON.stringify([...cachedSimklSet]);
+      cachedSimklRaw = nextRaw;
+      localStorage.setItem(SIMKL_KEY, nextRaw);
+    }
+    return cachedSimklSet;
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSimklSet(next: Set<string>): void {
+  const raw = JSON.stringify([...next]);
+  cachedSimklRaw = raw;
+  cachedSimklSet = next;
+  try {
+    localStorage.setItem(SIMKL_KEY, raw);
+  } catch {}
+}
 
 function emit(): void {
   version += 1;
   listeners.forEach((l) => l());
 }
 
+export function isCwDismissedId(metaId: string): boolean {
+  if (!metaId) return false;
+  return readDismissedSet().has(metaId);
+}
+
 export function isCwDismissed(item: LibraryItem): boolean {
   return (
-    dismissed.has(item._id) ||
-    (item.external === "simkl" && dismissed.has(`simkl|${item._id}`))
+    isCwDismissedId(item._id) ||
+    (item.external === "simkl" && readSimklSet().has(`simkl|${item._id}`))
   );
+}
+
+export function dismissCwById(metaId: string, opts?: { external?: "simkl" }): void {
+  if (!metaId) return;
+  let changed = false;
+  const set = readDismissedSet();
+  if (!set.has(metaId)) {
+    const next = new Set(set);
+    next.add(metaId);
+    writeDismissedSet(next);
+    changed = true;
+  }
+  if (opts?.external === "simkl") {
+    const simkl = readSimklSet();
+    const simklKey = `simkl|${metaId}`;
+    if (!simkl.has(simklKey)) {
+      const nextSimkl = new Set(simkl);
+      nextSimkl.add(simklKey);
+      writeSimklSet(nextSimkl);
+      changed = true;
+    }
+  }
+  if (changed) emit();
 }
 
 export function dismissCw(item: LibraryItem, authKey: string | null): void {
-  const id = item._id;
-  dismissed.add(id);
-  if (item.external === "simkl") {
-    dismissed.add(`simkl|${id}`);
-    try {
-      const raw = JSON.parse(localStorage.getItem(SIMKL_KEY) ?? "[]");
-      const set = new Set(Array.isArray(raw) ? (raw as string[]) : []);
-      set.add(`simkl|${id}`);
-      localStorage.setItem(SIMKL_KEY, JSON.stringify([...set]));
-    } catch {}
-    emit();
-    return;
-  }
-  emit();
-  if (!authKey || !item.state) return;
-  const vid = item.state.video_id ?? "";
-  const kitsuThreeSeg =
-    /^(kitsu|mal|anilist|anidb):/.test(id) && vid.split(":").length === 3;
-  const se = kitsuThreeSeg ? null : episodeFromVideoId(item.state.video_id);
-  clearResume(
-    id,
-    item.state.season ?? (kitsuThreeSeg ? 1 : se?.season),
-    item.state.episode ?? (kitsuThreeSeg ? Number(vid.split(":")[2]) : se?.episode),
-  );
-  void libraryPut(authKey, {
-    ...item,
-    state: { ...item.state, timeOffset: 0 },
-    _mtime: new Date().toISOString(),
-  }).catch(() => {});
+  void authKey;
+  dismissCwById(item._id, item.external === "simkl" ? { external: "simkl" } : undefined);
 }
 
 export function restoreDismissedCw(item: LibraryItem, authKey: string | null): void {
-  const id = item._id;
-  dismissed.delete(id);
+  void authKey;
+  let changed = false;
+  const set = readDismissedSet();
+  if (set.has(item._id)) {
+    const next = new Set(set);
+    next.delete(item._id);
+    writeDismissedSet(next);
+    changed = true;
+  }
   if (item.external === "simkl") {
-    dismissed.delete(`simkl|${id}`);
-    try {
-      const raw = JSON.parse(localStorage.getItem(SIMKL_KEY) ?? "[]");
-      const filtered = (Array.isArray(raw) ? (raw as string[]) : []).filter(
-        (v) => v !== `simkl|${id}` && v !== id,
-      );
-      localStorage.setItem(SIMKL_KEY, JSON.stringify(filtered));
-    } catch {}
-    emit();
-    return;
+    const simkl = readSimklSet();
+    const simklKey = `simkl|${item._id}`;
+    if (simkl.has(simklKey) || simkl.has(item._id)) {
+      const nextSimkl = new Set(simkl);
+      nextSimkl.delete(simklKey);
+      nextSimkl.delete(item._id);
+      writeSimklSet(nextSimkl);
+      changed = true;
+    }
   }
-  emit();
-  if (!item.state) return;
-  const offset = item.state.timeOffset ?? 0;
-  if (offset > 0) {
-    const vid = item.state.video_id ?? "";
-    const kitsuThreeSeg =
-      /^(kitsu|mal|anilist|anidb):/.test(id) && vid.split(":").length === 3;
-    const se = kitsuThreeSeg ? null : episodeFromVideoId(item.state.video_id);
-    saveResumeMs(
-      id,
-      offset,
-      item.state.season ?? (kitsuThreeSeg ? 1 : se?.season),
-      item.state.episode ?? (kitsuThreeSeg ? Number(vid.split(":")[2]) : se?.episode),
-    );
+  if (changed) emit();
+}
+
+export function undismissCw(metaId: string): void {
+  if (!metaId) return;
+  let changed = false;
+  const set = readDismissedSet();
+  if (set.has(metaId)) {
+    const next = new Set(set);
+    next.delete(metaId);
+    writeDismissedSet(next);
+    changed = true;
   }
-  if (!authKey) return;
-  void libraryPut(authKey, {
-    ...item,
-    _mtime: new Date().toISOString(),
-  }).catch(() => {});
+  const simkl = readSimklSet();
+  const simklKey = `simkl|${metaId}`;
+  if (simkl.has(simklKey) || simkl.has(metaId)) {
+    const nextSimkl = new Set(simkl);
+    nextSimkl.delete(simklKey);
+    nextSimkl.delete(metaId);
+    writeSimklSet(nextSimkl);
+    changed = true;
+  }
+  if (changed) emit();
 }
 
 function subscribe(cb: () => void): () => void {

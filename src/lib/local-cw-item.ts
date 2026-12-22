@@ -1,7 +1,6 @@
+import { isCompletedPlayback } from "@/lib/continuity";
 import type { LocalCwEntry } from "@/lib/local-cw";
 import type { LibraryItem } from "@/lib/stremio";
-
-const FINISHED_RATIO = 0.9;
 
 export function localCwToLibraryItem(e: LocalCwEntry): LibraryItem {
   const defaultVid =
@@ -25,7 +24,7 @@ export function localCwToLibraryItem(e: LocalCwEntry): LibraryItem {
       episode: e.episode,
       video_id: e.videoId ?? defaultVid,
       flaggedWatched:
-        e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= FINISHED_RATIO) ? 1 : 0,
+        isCompletedPlayback(e.positionMs, e.durationMs, e.finished === true) ? 1 : 0,
       lastWatched: stamp,
     },
     removed: false,

@@ -1,8 +1,9 @@
 import { activeProfileId } from "@/lib/active-profile-id";
+import { CONTINUITY_THRESHOLDS, isCompletedPlayback, isStartedPlayback } from "@/lib/continuity";
+import { undismissCw } from "@/lib/cw-dismiss";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
 import {
-  LUMA_FINISHED_RATIO,
   LUMA_QUEUE_LIMIT,
   LUMA_RESUME_LIMIT,
   LUMA_RESUME_RETENTION_MS,
@@ -229,18 +230,22 @@ export class LumaStore {
     let resumes = document.resumes.filter(
       (entry) => lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS,
     );
-    const ratioFinished = durationMs > 0 && positionMs / durationMs >= LUMA_FINISHED_RATIO;
-    if (!input.finished && !ratioFinished && durationMs >= 150_000 && positionMs >= 5_000) {
+    const started = isStartedPlayback(positionMs, durationMs);
+    const completed = isCompletedPlayback(positionMs, durationMs, input.finished);
+    if (!completed && started) {
       resumes.unshift({ id: rid(), ...mapped, positionMs, durationMs, updatedAt: now });
+      undismissCw(
+        mapped.ref.kind === "catalog" ? mapped.ref.metaId : `local:${mapped.ref.entryId}`,
+      );
     }
     resumes = resumes.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, LUMA_RESUME_LIMIT);
-    const completed = (document.completed ?? []).filter((entry) =>
+    const completedList = (document.completed ?? []).filter((entry) =>
       lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS);
-    if ((input.finished || ratioFinished) && durationMs >= 150_000 && mapped.ref.kind === "catalog") {
-      completed.unshift({ id: rid(), ...mapped, positionMs: durationMs, durationMs, updatedAt: now });
-      if (completed.length > LUMA_RESUME_LIMIT) completed.pop();
+    if (completed && durationMs >= CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_MS && mapped.ref.kind === "catalog") {
+      completedList.unshift({ id: rid(), ...mapped, positionMs: durationMs, durationMs, updatedAt: now });
+      if (completedList.length > LUMA_RESUME_LIMIT) completedList.pop();
     }
-    const next: LumaDocumentV1 = { ...document, resumes, completed, revision: document.revision + 1, updatedAt: now };
+    const next: LumaDocumentV1 = { ...document, resumes, completed: completedList, revision: document.revision + 1, updatedAt: now };
     this.snapshot = { ...this.snapshot, document: next };
     this.emit();
     const elapsed = Date.now() - this.lastProgressWriteAt;
@@ -295,7 +300,7 @@ export class LumaStore {
     }
     if (changed === 0) return { ok: true, value: 0 };
     const sorted = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt);
-    const finished = (r: LumaResumeEntry) => r.durationMs > 0 && r.positionMs / r.durationMs >= LUMA_FINISHED_RATIO;
+    const finished = (r: LumaResumeEntry) => isCompletedPlayback(r.positionMs, r.durationMs);
     const resumes = sorted.filter((r) => !finished(r)).slice(0, LUMA_RESUME_LIMIT);
     const completed = sorted.filter(finished).slice(0, LUMA_RESUME_LIMIT);
     this.commit({ ...document, resumes, completed });

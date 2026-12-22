@@ -210,7 +210,7 @@ describe("EpisodeDetailView", () => {
         imdbSeason: 3,
         imdbEpisode: 2,
       }),
-      { autoPlay: false },
+      { autoPlay: false, resume: true },
     );
   });
 

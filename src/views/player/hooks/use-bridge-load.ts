@@ -1,4 +1,5 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { CONTINUITY_THRESHOLDS, isCompletedPlayback } from "@/lib/continuity";
+import { lumaStore, type LumaResumeEntry } from "@/lib/luma";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import { readResumeEntry, resumeChangedAt, saveResumeBatch } from "@/lib/resume";
@@ -85,7 +86,15 @@ export function useBridgeLoad(params: {
       // so MKV cues / MP4 moov arrive in parallel with startup.
       const shouldResume = !isLive && !src.startFromZero && !guestInRoom && resumePlaybackRef.current;
       const saved = shouldResume ? readResumeEntry(src.meta.id, season, episode) : null;
-      const localMs = saved?.ms ?? 0;
+      const atLocalInitial = shouldResume ? resumeChangedAt(src.meta.id, season, episode) : 0;
+      const lumaInitial = shouldResume
+        ? resolveLumaCandidate(src, season, episode, atLocalInitial, saved?.t ?? 0)
+        : null;
+      const localMs = lumaInitial
+        ? lumaInitial.finished
+          ? 0
+          : lumaInitial.ms
+        : (saved?.ms ?? 0);
       const localStartSec = localMs / 1000;
       if (engineFile?.infoHash && engineFile.fileIdx != null && !guestInRoom) {
         void torrentEnginePrefetch(
@@ -100,30 +109,49 @@ export function useBridgeLoad(params: {
         src,
         cloudWriteId(src.meta.id, src.imdbId ?? null, src.imdbIdVerified === true),
       );
-      const resolved = !shouldResume || (isAutoRetry && localMs > 0)
-        ? { ms: localMs, fromRemote: false, finished: false }
-        : await resolveStartMs(
-            src.meta.id,
-            season,
-            episode,
-            authKey,
-            src.imdbId ?? null,
-            src.imdbIdVerified === true,
-            openingVid,
-            localMs,
-          );
+      const resolved = !shouldResume
+        ? { ms: 0, fromRemote: false, fromLuma: false, finished: false }
+        : isAutoRetry && localMs > 0
+          ? lumaInitial
+            ? {
+                ms: lumaInitial.ms,
+                fromRemote: false,
+                fromLuma: true,
+                finished: lumaInitial.finished,
+                at: lumaInitial.at,
+                duration: lumaInitial.duration,
+              }
+            : { ms: localMs, fromRemote: false, fromLuma: false, finished: false }
+          : await resolveStartMs(
+              src,
+              season,
+              episode,
+              authKey,
+              openingVid,
+              saved?.ms ?? 0,
+            );
       // A newer episode or a replacement bridge may already be playing.
       if (cancelled || bridgeRef.current !== bridge) return;
-      if (resolved.fromRemote) {
-        saveResumeBatch([{ id: src.meta.id, ms: resolved.ms, season, episode,
-          t: resolved.at, durationMs: resolved.duration, cleared: resolved.finished }]);
+      if (resolved.fromRemote || resolved.fromLuma) {
+        saveResumeBatch([
+          {
+            id: src.meta.id,
+            ms: resolved.ms,
+            season,
+            episode,
+            t: resolved.at,
+            durationMs: resolved.duration,
+            cleared: resolved.finished,
+          },
+        ]);
       }
       firstLoadRef.current = false;
       const startMs = resolved.ms;
-      const durationMs = (resolved.fromRemote ? resolved.duration : saved?.durationMs)
-        || (runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0);
+      const durationMs =
+        (resolved.fromRemote || resolved.fromLuma ? resolved.duration : saved?.durationMs) ||
+        (runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0);
       const finishedNearEnd =
-        resolved.finished || (durationMs > 0 && startMs / durationMs >= FINISHED_RATIO);
+        resolved.finished || isCompletedPlayback(startMs, durationMs);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
       const autoResumeSec = !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
         ? startSec - 4 : startSec;
@@ -181,7 +209,7 @@ export function useBridgeLoad(params: {
           // complete before seek, even if subscribe has yet to return.
           durationHandled = true;
           stopDurationCheck();
-          if (startSec >= s.durationSec - 20) bridge.seek(0);
+          if (startSec >= s.durationSec - CONTINUITY_THRESHOLDS.COMPLETED_REMAINING_SEC) bridge.seek(0);
         });
         if (durationHandled) stopDurationCheck();
       }
@@ -223,17 +251,105 @@ export function useBridgeLoad(params: {
   return { pendingResumeSec, acknowledgeResume, pendingSeekSec, clearPendingSeek };
 }
 
+type LumaCandidate = {
+  ms: number;
+  finished: boolean;
+  at: number;
+  duration: number;
+};
+
+function resolveLumaCandidate(
+  src: PlayerSrc,
+  season: number | undefined,
+  episode: number | undefined,
+  atLocal: number,
+  savedAt: number,
+): LumaCandidate | null {
+  const doc = lumaStore().getSnapshot?.()?.document;
+  if (!doc || !doc.preferences?.rememberActivity) return null;
+  const now = Date.now();
+  const isSeriesTarget = typeof season === "number" && typeof episode === "number";
+  const matchesRef = (ref: LumaResumeEntry["ref"]): boolean => {
+    if (ref.kind === "local-library") {
+      const localMatch =
+        (src.localLibraryEntryId && ref.entryId === src.localLibraryEntryId) ||
+        src.meta.id === `local:${ref.entryId}`;
+      if (!localMatch) return false;
+    } else {
+      const catalogMatch =
+        ref.metaId === src.meta.id ||
+        (src.imdbIdVerified === true && !!src.imdbId && ref.metaId === src.imdbId);
+      if (!catalogMatch) return false;
+    }
+    if (isSeriesTarget) {
+      return ref.episode?.season === season && ref.episode?.episode === episode;
+    }
+    return !ref.episode;
+  };
+
+  let best: { entry: LumaResumeEntry; isCompleted: boolean } | null = null;
+  for (const entry of doc.resumes ?? []) {
+    if (!matchesRef(entry.ref)) continue;
+    if (entry.updatedAt <= atLocal || entry.updatedAt > now + 300_000) continue;
+    if (!best || entry.updatedAt > best.entry.updatedAt) {
+      best = {
+        entry,
+        isCompleted: isCompletedPlayback(entry.positionMs, entry.durationMs),
+      };
+    }
+  }
+  for (const entry of doc.completed ?? []) {
+    if (!matchesRef(entry.ref)) continue;
+    if (entry.updatedAt <= atLocal || entry.updatedAt > now + 300_000) continue;
+    if (!best || entry.updatedAt > best.entry.updatedAt) {
+      best = { entry, isCompleted: true };
+    }
+  }
+  if (!best) return null;
+  if (best.isCompleted) {
+    return {
+      ms: 0,
+      finished: true,
+      at: best.entry.updatedAt,
+      duration: best.entry.durationMs,
+    };
+  }
+  if (best.entry.updatedAt <= savedAt) return null;
+  return {
+    ms: best.entry.positionMs,
+    finished: false,
+    at: best.entry.updatedAt,
+    duration: best.entry.durationMs,
+  };
+}
+
 async function resolveStartMs(
-  metaId: string,
+  src: PlayerSrc,
   season: number | undefined,
   episode: number | undefined,
   authKey: string | null,
-  imdbId: string | null,
-  imdbVerified: boolean,
   openingVid: string | null,
   local: number,
-): Promise<{ ms: number; fromRemote: boolean; finished: boolean; at?: number; duration?: number }> {
-  if (!authKey) return { ms: local, fromRemote: false, finished: false };
+): Promise<{ ms: number; fromRemote: boolean; fromLuma: boolean; finished: boolean; at?: number; duration?: number }> {
+  const metaId = src.meta.id;
+  const imdbId = src.imdbId ?? null;
+  const imdbVerified = src.imdbIdVerified === true;
+  if (!authKey) {
+    const atLocal = resumeChangedAt(metaId, season, episode);
+    const saved = readResumeEntry(metaId, season, episode);
+    const luma = resolveLumaCandidate(src, season, episode, atLocal, saved?.t ?? 0);
+    if (luma) {
+      return {
+        ms: luma.ms,
+        fromRemote: false,
+        fromLuma: true,
+        finished: luma.finished,
+        at: luma.at,
+        duration: luma.duration,
+      };
+    }
+    return { ms: saved?.ms ?? local, fromRemote: false, fromLuma: false, finished: false };
+  }
   const matchesEpisode = (
     item: { state?: { season?: number; episode?: number; video_id?: string } } | null,
   ) => {
@@ -273,18 +389,32 @@ async function resolveStartMs(
   // Re-read after the await. A paired device may have advanced (or rewound)
   // this very episode while the library lookup was running.
   const atLocal = resumeChangedAt(metaId, season, episode);
-  const localNow = readResumeEntry(metaId, season, episode)?.ms ?? 0;
+  const savedNow = readResumeEntry(metaId, season, episode);
+  const localNow = savedNow?.ms ?? 0;
+  const lumaNow = resolveLumaCandidate(src, season, episode, atLocal, savedNow?.t ?? 0);
+  const floorAt = Math.max(atLocal, lumaNow?.at ?? 0);
   for (const remote of remotes) {
     if (!remote || !matchesEpisode(remote)) continue;
     const at = Date.parse(remote.state?.lastWatched ?? remote._mtime ?? "");
     const dated = Number.isFinite(at);
-    if ((atLocal && (!dated || at <= atLocal)) || at > Date.now() + 300_000) continue;
+    if ((floorAt && (!dated || at <= floorAt)) || at > Date.now() + 300_000) continue;
     const ms = remote.state?.timeOffset ?? 0;
     const duration = remote.state?.duration ?? 0;
-    const finished = (ms === 0 && remote.state?.flaggedWatched === 1) ||
-      (duration > 0 && ms / duration >= FINISHED_RATIO);
+    const finished =
+      (ms === 0 && remote.state?.flaggedWatched === 1) ||
+      isCompletedPlayback(ms, duration);
     if (!Number.isFinite(ms) || (ms <= 0 && !finished)) continue;
-    return { ms, fromRemote: true, finished, at: dated ? at : undefined, duration };
+    return { ms, fromRemote: true, fromLuma: false, finished, at: dated ? at : undefined, duration };
   }
-  return { ms: localNow, fromRemote: false, finished: false };
+  if (lumaNow) {
+    return {
+      ms: lumaNow.ms,
+      fromRemote: false,
+      fromLuma: true,
+      finished: lumaNow.finished,
+      at: lumaNow.at,
+      duration: lumaNow.duration,
+    };
+  }
+  return { ms: localNow, fromRemote: false, fromLuma: false, finished: false };
 }

@@ -96,6 +96,8 @@ export async function unmarkMetaWatched(meta: Meta): Promise<void> {
   const cid = cloudWriteId(meta.id, null, false);
   if (narrowMediaType(meta.type) === "movie") {
     setMovieWatchedLocal(meta.id, false);
+    clearLocalCw(meta.id);
+    clearResume(meta.id);
     lumaStore().clearResumeForMeta(meta.id);
     if (cid) void sendLibraryEvent("movie", cid, "unwatched");
     return;

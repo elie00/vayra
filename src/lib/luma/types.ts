@@ -1,11 +1,11 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { CONTINUITY_THRESHOLDS } from "@/lib/continuity";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode } from "@/lib/view";
 
 export const LUMA_SCHEMA_VERSION = 1 as const;
 export const LUMA_QUEUE_LIMIT = 50;
 export const LUMA_RESUME_LIMIT = 60;
-export const LUMA_FINISHED_RATIO = FINISHED_RATIO;
+export const LUMA_FINISHED_RATIO = CONTINUITY_THRESHOLDS.COMPLETED_RATIO;
 export const LUMA_RESUME_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 
 export type LumaMediaType = "movie" | "series";

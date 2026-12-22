@@ -1,4 +1,8 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import {
+  CONTINUITY_THRESHOLDS,
+  isCompletedPlayback,
+  isStartedPlayback,
+} from "@/lib/continuity";
 import { useEffect, useRef } from "react";
 import { cloudWriteId, libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
@@ -9,8 +13,8 @@ import type { PlayerSrc } from "@/lib/view";
 
 const TICK_MS = 30000;
 const BASE_REFRESH_MS = 30000;
-const MIN_POSITION_SEC = 6;
-const STUB_MAX_SEC = 150;
+const MIN_POSITION_SEC = CONTINUITY_THRESHOLDS.STARTED_POSITION_SEC;
+const STUB_MAX_SEC = CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_SEC;
 
 let activeFlusher: (() => Promise<void>) | null = null;
 
@@ -57,7 +61,7 @@ export function useStremioSync(params: {
       const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
       const seeded = base?.state as { video_id?: string; timeOffset?: number } | undefined;
       const alreadyResumed =
-        seeded?.video_id === vid && (seeded?.timeOffset ?? 0) > MIN_POSITION_SEC * 1000;
+        seeded?.video_id === vid && (seeded?.timeOffset ?? 0) > CONTINUITY_THRESHOLDS.STARTED_POSITION_MS;
       if (ak && cid && base && !alreadyResumed) {
         void writeLibraryItem(ak, s, sn, base, cid, 0.001, false, vid).then((mt) => {
           if (mt) lastWrittenMtimesRef.current.add(mt);
@@ -69,7 +73,7 @@ export function useStremioSync(params: {
       const cid = sessionCidRef.current ?? latestRef.current.canonicalId;
       if (!ak || !cid || !vid) return;
       const pos = getPlaybackPosition() || lastGoodPosRef.current;
-      if (pos < MIN_POSITION_SEC) return;
+      if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return;
       const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
       void writeLibraryItem(ak, s, sn, base, cid, pos, false, vid).then((mt) => {
         if (mt) writtenMtimes.add(mt);
@@ -136,7 +140,7 @@ export function useStremioSync(params: {
     const cid = sessionCidRef.current ?? liveCid;
     if (!cid) return;
     const pos = getPlaybackPosition() || lastGoodPosRef.current;
-    if (pos < MIN_POSITION_SEC || sn.durationSec <= 0) return;
+    if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return;
     const vid = videoIdFor(s, cid);
     const fresh =
       withGet || !wroteOnceRef.current ? await libraryGetOne(ak, cid).catch(() => null) : null;
@@ -172,7 +176,7 @@ export function useStremioSync(params: {
     const cid = sessionCidRef.current ?? liveCid;
     if (!cid) return Promise.resolve();
     const pos = getPlaybackPosition() || lastGoodPosRef.current;
-    if (pos < MIN_POSITION_SEC || sn.durationSec <= 0) return Promise.resolve();
+    if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return Promise.resolve();
     const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
     return writeLibraryItem(ak, s, sn, base, cid, pos, true).then((mt) => {
       if (mt) lastWrittenMtimesRef.current.add(mt);
@@ -196,7 +200,7 @@ export function useStremioSync(params: {
       const active = sn.status === "playing" || castActiveRef?.current === true;
       if (!active || !loadResetSeenRef.current) return;
       const pos = getPlaybackPosition();
-      if (pos < MIN_POSITION_SEC || sn.durationSec <= 0) return;
+      if (!isStartedPlayback(pos * 1000, sn.durationSec * 1000)) return;
       if (import.meta.env.DEV && Date.now() - sessionStartRef.current > 30000 && !wroteOnceRef.current) {
         console.warn("[stremio-sync] playing >30s with zero successful cloud writes");
       }
@@ -308,7 +312,6 @@ async function writeLibraryItem(
   const baseState = (baseRecord?.state ?? {}) as Record<string, unknown>;
   const offsetMs = Math.max(0, Math.floor(positionSec * 1000));
   const durationMs = Math.max(0, Math.floor(snap.durationSec * 1000));
-  const watchedRatio = positionSec / Math.max(1, snap.durationSec);
   const isSeries = src.meta.type === "series" || !!src.episode;
   const videoId = vidOverride ?? videoIdFor(src, canonicalId) ?? canonicalId;
   const prevVideoId = typeof baseState.video_id === "string" ? baseState.video_id : null;
@@ -326,12 +329,9 @@ async function writeLibraryItem(
   const durationShrunk =
     !src.episode && priorDuration > 0 && durationMs > 0 && durationMs < priorDuration * 0.7;
   const playedReal = snap.status !== "error" && !durationShrunk;
-  const nowFlagged = playedReal && ((durationMs > 0 && watchedRatio > 0.7) || snap.status === "ended");
-  const creditsReset =
-    isTerminal &&
-    ((durationMs > 0 && watchedRatio >= FINISHED_RATIO) || snap.status === "ended") &&
-    !src.episode &&
-    playedReal;
+  const completed = isCompletedPlayback(offsetMs, durationMs, snap.status === "ended");
+  const nowFlagged = playedReal && completed;
+  const creditsReset = isTerminal && completed && !src.episode && playedReal;
 
   const state: StremioLibraryItemState = {
     lastWatched: now,

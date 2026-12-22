@@ -1,5 +1,5 @@
 import { viewingKey } from "@/lib/active-profile-id";
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity";
 const KEY = "harbor.localcw.v1";
 const MAX = 60;
 
@@ -53,9 +53,7 @@ function writeAll(all: Record<string, LocalCwEntry>): void {
 export function saveLocalCw(entry: LocalCwEntry): void {
   if (!entry.id || (entry.type !== "movie" && entry.type !== "series")) return;
   const all = { ...readAll() };
-  const finished =
-    entry.finished === true ||
-    (entry.durationMs > 0 && entry.positionMs / entry.durationMs >= FINISHED_RATIO);
+  const finished = isCompletedPlayback(entry.positionMs, entry.durationMs, entry.finished === true);
   if (finished && entry.type === "movie") {
     if (!(entry.id in all)) return;
     delete all[entry.id];

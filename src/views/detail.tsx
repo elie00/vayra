@@ -1,4 +1,10 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import {
+  isCompletedPlayback,
+  resolveDetailMovieResumeMs,
+  resolveDetailSeriesTarget,
+} from "@/lib/continuity";
+import { useLuma } from "@/lib/luma";
+import { saveResumeBatch } from "@/lib/resume";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
 import { animeDetails, type FranchiseEntry } from "@/lib/providers/anime-detail";
@@ -17,16 +23,8 @@ import { fetchAddonMeta } from "@/lib/addons";
 import { hasProgrammeGuide, programmesOf } from "@/lib/addon-epg";
 import { resolveMeta } from "@/lib/meta-resource";
 import { useMdblistScores } from "@/lib/providers/mdblist";
-import { lastPlayedEpisode, readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
-import { localCwEntry } from "@/lib/local-cw";
-import { getEpisodeProgress } from "@/lib/episode-progress";
-import {
-  offlineCatalogEpisodesFor,
-  saveCachedEpisodes,
-  synthesizeNextEpisode,
-} from "@/lib/offline-episodes";
-import { nextUnwatchedAfter } from "@/lib/series-episodes";
+import { saveCachedEpisodes } from "@/lib/offline-episodes";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
 import { harborImdbTitle } from "@/lib/providers/harbor-imdb";
 import { awardSummary, useAwards } from "@/lib/providers/wikidata";
@@ -227,6 +225,7 @@ export function DetailView({
   );
   const [libraryItem, setLibraryItem] = useState<LibraryItem | null>(null);
   const { authKey } = useAuth();
+  const luma = useLuma();
   const [loading, setLoading] = useState(true);
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [layout, setLayout] = useState<DetailCustomization>(loadDetailCustomization);
@@ -551,7 +550,7 @@ export function DetailView({
     const episode = series ? st.episode ?? se?.episode : undefined;
     if (series && (isAnime || season == null || !episode)) return;
     saveResumeBatch([{ id: meta.id, season, episode, t, ms: st.timeOffset, durationMs: st.duration,
-      cleared: st.duration > 0 && st.timeOffset / st.duration >= FINISHED_RATIO }]);
+      cleared: isCompletedPlayback(st.timeOffset, st.duration) }]);
   }, [libraryItem, meta.id, isAnime]);
 
   useEffect(() => {
@@ -870,105 +869,39 @@ export function DetailView({
   const upcoming = !loading && isTitleUpcoming(detail, meta);
   const currentFranchiseId = animeCanonicalId ?? meta.id;
 
-  const lastPlay = useMemo(() => {
-    if (episodeHint) return episodeHint;
-    const candidates: Array<{ season: number; episode: number; t: number; finished?: boolean }> = [];
-    const ids = Array.from(
-      new Set(
-        [
-          meta.id,
-          animeCanonicalId,
-          detail?.imdbId ?? null,
-          detail?.id != null ? `tmdb:tv:${detail.id}` : null,
-        ].filter((x): x is string => !!x),
-      ),
-    );
-    for (const id of ids) {
-      const lc = localCwEntry(id);
-      if (
-        lc?.type === "series" &&
-        typeof lc.season === "number" &&
-        typeof lc.episode === "number" &&
-        lc.season >= 1 &&
-        lc.episode >= 1
-      ) {
-        const finished =
-          lc.finished === true || (lc.durationMs > 0 && lc.positionMs / lc.durationMs >= 0.9);
-        candidates.push({ season: lc.season, episode: lc.episode, t: lc.t, finished });
-      }
-      const lp = lastPlayedEpisode(id);
-      if (lp && lp.season >= 1 && lp.episode >= 1) {
-        candidates.push({ season: lp.season, episode: lp.episode, t: lp.t });
-      }
-    }
-    if (!isAnime) {
-      const st = libraryItem?.state;
-      if (libraryItem?.type === "series" && st && (st.timeOffset ?? 0) > 0) {
-        const se = episodeFromVideoId(st.video_id);
-        const season = st.season ?? se?.season;
-        const episode = st.episode ?? se?.episode;
-        if (typeof season === "number" && typeof episode === "number" && season >= 1 && episode >= 1) {
-          const mt = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
-          candidates.push({ season, episode, t: Number.isFinite(mt) ? mt : 0 });
-        }
-      }
-    }
-    if (candidates.length === 0) return null;
-    candidates.sort((a, b) => b.t - a.t);
-    const best = candidates[0];
-    if (best.finished) {
-      const cur = { season: best.season, episode: best.episode };
-      const emptySet = new Set<string>();
-      const imdbKey = detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null);
-      const isWatched = (s: number, e: number) => {
-        if (s === cur.season && e === cur.episode) return true;
-        return getEpisodeProgress(meta.id, s, e, null, imdbKey, emptySet, stremioWatched).watched;
-      };
-      const loadedAnime =
-        isAnime && animeEpisodes.length > 0
-          ? animeEpisodes.map((e) => ({ season: e.seasonNumber || 1, episode: e.number }))
-          : [];
-      const loadedCinemeta =
-        !isAnime && cinemetaFull?.videos?.length
-          ? cinemetaFull.videos
-              .filter((v) => typeof v.season === "number" && v.season >= 1 && typeof v.episode === "number" && v.episode >= 1)
-              .map((v) => ({ season: v.season!, episode: v.episode! }))
-          : [];
-      const { episodes: offlineEps, hasCachedCatalog } = offlineCatalogEpisodesFor({
-        id: animeCanonicalId ?? meta.id,
-        name: title || meta.name,
-      });
-      const list =
-        loadedAnime.length > 0
-          ? loadedAnime
-          : loadedCinemeta.length > 0
-            ? loadedCinemeta
-            : offlineEps;
-      if (list.length > 0) {
-        const nextEp = nextUnwatchedAfter(list, cur, isWatched);
-        if (nextEp) return { season: nextEp.season, episode: nextEp.episode };
-        if (loadedAnime.length > 0 || loadedCinemeta.length > 0 || hasCachedCatalog) {
-          return cur;
-        }
-      }
-      const synth = synthesizeNextEpisode(animeCanonicalId ?? meta.id, cur, isWatched);
-      if (synth) return { season: synth.season, episode: synth.episode };
-    }
-    return { season: best.season, episode: best.episode };
-  }, [
-    meta.id,
-    meta.name,
-    title,
-    animeCanonicalId,
-    detail?.imdbId,
-    detail?.id,
-    libraryItem,
-    isAnime,
-    episodeHint,
-    animeEpisodes,
-    cinemetaFull?.videos,
-    stremioWatched,
-  ]);
+  const lastPlay = useMemo(
+    () =>
+      resolveDetailSeriesTarget({
+        metaId: meta.id,
+        metaName: meta.name,
+        title,
+        animeCanonicalId,
+        imdbId: detail?.imdbId ?? null,
+        tmdbNumericId: detail?.id ?? null,
+        isAnime,
+        episodeHint,
+        libraryItem,
+        lumaDocument: luma.document,
+        animeEpisodes,
+        cinemetaVideos: cinemetaFull?.videos,
+        stremioWatched,
+      }),
+    [
+      meta.id,
+      meta.name,
+      title,
+      animeCanonicalId,
+      detail?.imdbId,
+      detail?.id,
+      libraryItem,
+      isAnime,
+      episodeHint,
+      animeEpisodes,
+      cinemetaFull?.videos,
+      stremioWatched,
+      luma.document,
+    ],
+  );
 
   useEffect(() => {
     const videos = cinemetaFull?.videos;
@@ -1053,7 +986,7 @@ export function DetailView({
 
   const smartPlay = useCallback(async (forcePicker = false) => {
     if (inSession) claimHost(true);
-    const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: !forcePicker && settings.instantPlay };
+    const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: true };
     const launch = (episode: PlayEpisode | undefined) => {
       const stream = () => openPicker(playMeta, episode, opts);
       if (forcePicker) {
@@ -1150,12 +1083,24 @@ export function DetailView({
     }
     launch({ season: 1, episode: 1 });
   }, [isSeries, isAnime, animeEpisodes, lastPlay, openPicker, openPlayer, playMeta, settings.instantPlay, settings.localPlaybackMode, update, inSession, claimHost, authKey, meta.id, detail?.imdbId, cinemetaFull?.videos]);
+  const movieResumeMs = useMemo(
+    () =>
+      isSeries
+        ? 0
+        : resolveDetailMovieResumeMs({
+            metaId: meta.id,
+            imdbId: detail?.imdbId ?? null,
+            lumaDocument: luma.document,
+          }),
+    [isSeries, meta.id, detail?.imdbId, luma.document],
+  );
+
   const smartPlayLabel = inSession && !liveContext
     ? t("Play Together")
     : isSeries && lastPlay
       ? t("Resume S{s}:E{e}", { s: lastPlay.season, e: lastPlay.episode })
-      : hasNativeDesktopUx() && !isSeries && (readResumeEntry(meta.id)?.ms ?? 0) > 0
-        ? t("Resume at {time}", { time: `${Math.floor((readResumeEntry(meta.id)?.ms ?? 0) / 60000)}:${String(Math.floor((readResumeEntry(meta.id)?.ms ?? 0) / 1000) % 60).padStart(2, "0")}` })
+      : hasNativeDesktopUx() && !isSeries && movieResumeMs > 0
+        ? t("Resume at {time}", { time: `${Math.floor(movieResumeMs / 60000)}:${String(Math.floor(movieResumeMs / 1000) % 60).padStart(2, "0")}` })
         : t("Play");
 
   const heroPills = (

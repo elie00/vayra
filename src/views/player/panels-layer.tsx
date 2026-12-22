@@ -1,3 +1,4 @@
+import { lumaStore } from "@/lib/luma";
 import { readResumeEntry } from "@/lib/resume";
 import { Suspense, lazy } from "react";
 import { ResumePrompt } from "@/components/player/resume-prompt";
@@ -115,7 +116,21 @@ export function PanelsLayer({
           resumeSec={pendingResumeSec}
           totalSec={durationSec}
           title={currentEpisode ? `${resumeTitle} · S${currentEpisode.season} E${currentEpisode.episode}` : resumeTitle}
-          savedAt={readResumeEntry(meta.id, currentEpisode?.season, currentEpisode?.episode)?.t}
+          savedAt={
+            readResumeEntry(meta.id, currentEpisode?.season, currentEpisode?.episode)?.t ??
+            lumaStore()
+              .getSnapshot?.()
+              ?.document.resumes.find(
+                (entry) =>
+                  ((entry.ref.kind === "catalog" && entry.ref.metaId === meta.id) ||
+                    (entry.ref.kind === "local-library" &&
+                      meta.id === `local:${entry.ref.entryId}`)) &&
+                  (currentEpisode
+                    ? entry.ref.episode?.season === currentEpisode.season &&
+                      entry.ref.episode?.episode === currentEpisode.episode
+                    : !entry.ref.episode),
+              )?.updatedAt
+          }
           onRecap={onRecap}
           onResume={onResume}
           onStartOver={onStartOver}

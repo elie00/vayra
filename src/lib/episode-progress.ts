@@ -1,4 +1,4 @@
-import { viewingProgress } from "@/lib/viewing-progress";
+import { evaluateContinuity } from "@/lib/continuity";
 import { t } from "@/lib/i18n";
 import { manualWatchedState } from "@/lib/manual-watched";
 import { lastPlayedEpisode, readResumeEntry } from "@/lib/resume";
@@ -7,9 +7,13 @@ export type EpisodeProgress = {
   ratio: number;
   watched: boolean;
   startedAt: number;
+  started: boolean;
+  inProgress: boolean;
+  softWatched: boolean;
+  completed: boolean;
 };
 
-const SEASON_DONE_RATIO = 0.9;
+const SEASON_DONE_RATIO = 1;
 
 export function resumeDefaultSeason(
   seriesId: string,
@@ -78,11 +82,45 @@ export function getEpisodeProgress(
   const manualSelf = manualWatchedState(resumeId, season, episode);
   const manualCanon = canonDiffers ? manualWatchedState(resumeId, canonS, canonE) : undefined;
   const manual = manualSelf !== undefined ? manualSelf : manualCanon;
-  if (manual === false) return { ratio: 0, watched: false, startedAt };
 
   const ms = entry?.ms ?? 0;
-  const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60 * 1000 : 0;
-  const { ratio, finished } = viewingProgress(ms, entry?.durationMs || durationMs);
+  const runtimeDurationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60 * 1000 : 0;
+  const effDurationMs = entry?.durationMs || runtimeDurationMs;
+
+  const buildProgress = (
+    ratio: number,
+    watched: boolean,
+    started: boolean,
+    inProgress: boolean,
+    softWatched: boolean,
+    completed: boolean,
+  ): EpisodeProgress => {
+    const out = { ratio, watched, startedAt } as EpisodeProgress;
+    Object.defineProperties(out, {
+      started: { value: started, enumerable: false, configurable: true },
+      inProgress: { value: inProgress, enumerable: false, configurable: true },
+      softWatched: { value: softWatched, enumerable: false, configurable: true },
+      completed: { value: completed, enumerable: false, configurable: true },
+    });
+    return out;
+  };
+
+  if (manual === false) {
+    const continuity = evaluateContinuity({
+      positionMs: ms,
+      durationMs: effDurationMs,
+      manualOverride: "unwatched",
+    });
+    const completed = ms > 0 && continuity.completed;
+    return buildProgress(
+      ms > 0 ? continuity.ratio : 0,
+      completed,
+      continuity.started,
+      continuity.inProgress,
+      false,
+      completed,
+    );
+  }
 
   const traktKey = traktImdbId ? `imdb:${traktImdbId}:${traktSeason ?? season}:${traktEpisode ?? episode}` : null;
   const traktDone = traktKey ? traktWatched.has(traktKey) : false;
@@ -95,13 +133,23 @@ export function getEpisodeProgress(
       manualWatchedState(id, season, episode) === true ||
       (canonDiffers && manualWatchedState(id, canonS, canonE) === true),
   );
-  const done = manualDone || traktDone || stremioDone || anilistDone || simklDone || malDone;
+  const trackerDone = traktDone || stremioDone || anilistDone || simklDone || malDone;
+  const done = manualDone || trackerDone;
+  const continuity = evaluateContinuity({
+    positionMs: ms,
+    durationMs: effDurationMs,
+    manualOverride: manualDone ? "watched" : null,
+    trackerConfirmed: trackerDone,
+  });
 
-  return {
-    ratio: done ? 1 : ratio,
-    watched: done || finished,
-    startedAt,
-  };
+  return buildProgress(
+    done ? 1 : continuity.ratio,
+    done || continuity.completed,
+    continuity.started,
+    !done && continuity.inProgress,
+    done || continuity.watched,
+    done || continuity.completed,
+  );
 }
 
 /** Reads as "Watched {ago}" beside an episode, so it goes through the catalog

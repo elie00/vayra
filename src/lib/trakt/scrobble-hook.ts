@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTrakt } from "./provider";
 import { TRAKT_API_BASE, TRAKT_API_VERSION, TRAKT_CLIENT_ID } from "./config";
 import { getSession } from "./session";
+import { CONTINUITY_THRESHOLDS } from "@/lib/continuity";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
 import type { PlayerSrc } from "@/lib/view";
@@ -14,8 +15,8 @@ type Snap = {
 
 type LastAction = "start" | "pause" | "stop" | null;
 
-const STUB_MAX_SEC = 150;
-const WATCHED_MARK_PCT = 70;
+const STUB_MAX_SEC = CONTINUITY_THRESHOLDS.MIN_TRACKABLE_DURATION_SEC;
+const WATCHED_MARK_PCT = CONTINUITY_THRESHOLDS.COMPLETED_RATIO * 100;
 
 export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }): void {
   const { isConnected, resolveTarget, scrobble } = useTrakt();
