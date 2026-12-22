@@ -279,10 +279,6 @@
   .mobile-pages span { transition: width 180ms ease, background-color 180ms ease; }
 }
 
-:is([data-os="macos"], [data-os="windows"]) [data-explore-categories] { gap: 7px; }
-:is([data-os="macos"], [data-os="windows"]) [data-explore-categories] button {
-  min-height: 42px; border-radius: var(--control-corner); color: var(--color-ink);
-}
 :is([data-os="macos"], [data-os="windows"]) [data-settings-nav] {
   background: var(--cinema-sidebar-tint);
   border-inline-end: 0;

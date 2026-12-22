@@ -1,5 +1,9 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, ArrowUpRight, Film, Layers, Sparkles, Tv } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, ArrowUpRight } from "lucide-react";
+import { AnimeIcon } from "@/components/icons/anime-icon";
+import { CollectionsIcon } from "@/components/icons/collections-icon";
+import { MoviesIcon } from "@/components/icons/movies-icon";
+import { TvIcon } from "@/components/icons/tv-icon";
 import { BackToTop } from "@/components/back-to-top";
 import { CollectionsRow } from "@/components/collections-row";
 import { CriticsPick } from "@/components/critics-pick";
@@ -14,7 +18,7 @@ import { ScrollRootContext } from "@/components/row";
 import type { Meta } from "@/lib/cinemeta";
 import { fetchCriticsPickList, fetchFeatured, getPool, selectDailyRows, type FeedItem } from "@/lib/feed";
 import { getStore, subscribe as subscribeTaste } from "@/lib/discover/store";
-import { getDownvotedIds, getUpvotedIds, subscribePrefs } from "@/lib/feed/preferences";
+import { getDownvotedIds, subscribePrefs } from "@/lib/feed/preferences";
 import { recentlyPlayed, subscribePlayback, watchTitleKey } from "@/lib/playback-history";
 import { useParental, type LockableTab } from "@/lib/parental";
 import { useSettings } from "@/lib/settings";
@@ -86,7 +90,7 @@ export function Discover({ active = true }: { active?: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
-    const hidden = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
+    const hidden = new Set<string>(getDownvotedIds());
     getPool(settings.tmdbKey).then(async (p) => {
       if (cancelled) return;
       const { filterQueuePool } = await import("@/lib/feed/skipped");
@@ -126,7 +130,7 @@ export function Discover({ active = true }: { active?: boolean }) {
     };
     const offTaste = subscribeTaste(bump);
     const offPrefs = subscribePrefs(() => {
-      const blocked = new Set<string>([...getDownvotedIds(), ...getUpvotedIds()]);
+      const blocked = new Set<string>(getDownvotedIds());
       setFeatured((prev) => prev.filter((m) => !blocked.has(m.id)));
       setQueue((prev) => prev.filter((it) => !blocked.has(it.meta.id)));
       setCriticsPickList((prev) => prev.filter((m) => !blocked.has(m.id)));
@@ -208,18 +212,20 @@ export function Discover({ active = true }: { active?: boolean }) {
       if (cur >= MAX_RAIL_PAGES) return;
       const def = dailyRows.find((r) => r.id === railId);
       if (!def) return;
+      const gen = genRef.current;
       const next = cur + 1;
       railLoadingRef.current[railId] = true;
       def
         .fetch(next)
         .then((list) => {
+          if (genRef.current !== gen) return;
           railPagesRef.current[railId] = next;
           if (list.length < MIN_PAGE_YIELD) railExhaustedRef.current[railId] = true;
           setRails((prev) => ({ ...prev, [railId]: [...(prev[railId] ?? []), ...list] }));
         })
         .catch(() => {})
         .finally(() => {
-          railLoadingRef.current[railId] = false;
+          if (genRef.current === gen) railLoadingRef.current[railId] = false;
         });
     },
     [dailyRows],
@@ -269,15 +275,15 @@ export function Discover({ active = true }: { active?: boolean }) {
     const items: Array<{
       id: string;
       label: string;
-      icon: typeof Film;
+      renderIcon: (active: boolean) => ReactNode;
       onClick: () => void;
       hide?: boolean;
       parentalKey?: LockableTab;
     }> = [
-      { id: "movies", label: "nav.movies", icon: Film, onClick: () => setView("movies" as View), parentalKey: "movies" },
-      { id: "shows", label: "nav.shows", icon: Tv, onClick: () => setView("shows" as View), parentalKey: "shows" },
-      { id: "anime", label: "nav.anime", icon: Sparkles, onClick: () => setView("anime" as View), hide: settings.hideContent.anime, parentalKey: "anime" },
-      { id: "collections", label: "Collections", icon: Layers, onClick: openCollections, hide: !settings.tmdbKey },
+      { id: "movies", label: "nav.movies", renderIcon: (isActive) => <MoviesIcon active={isActive} />, onClick: () => setView("movies" as View), parentalKey: "movies" },
+      { id: "shows", label: "nav.shows", renderIcon: (isActive) => <TvIcon active={isActive} />, onClick: () => setView("shows" as View), parentalKey: "shows" },
+      { id: "anime", label: "nav.anime", renderIcon: (isActive) => <AnimeIcon active={isActive} />, onClick: () => setView("anime" as View), hide: settings.hideContent.anime, parentalKey: "anime" },
+      { id: "collections", label: "Collections", renderIcon: (isActive) => <CollectionsIcon active={isActive} />, onClick: openCollections, hide: !settings.tmdbKey },
     ];
     return items.filter((it) => !it.hide && !(locked && it.parentalKey && hiddenTabs[it.parentalKey]));
   }, [settings.hideContent.anime, settings.tmdbKey, locked, hiddenTabs, setView, openCollections]);
@@ -301,62 +307,66 @@ export function Discover({ active = true }: { active?: boolean }) {
       }`}
     >
       <ScrollRootContext.Provider value={scrollEl}>
-        <div data-tauri-drag-region className="flex flex-col gap-12">
-          <header className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-end justify-between gap-5">
+        <div data-tauri-drag-region className="flex flex-col gap-10">
+          <div className="flex flex-col gap-7">
+            <header className="flex flex-col gap-4">
               <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="vayra-kicker">{t("Discoveries")}</span>
                 <h1 className="mac-page-title">{t("Explore")}</h1>
-                <p className="max-w-[58ch] text-[14px] leading-relaxed text-ink-muted">
+                <p className="max-w-[56ch] text-[14px] leading-relaxed text-ink-muted">
                   {t("Browse curated shelves, genres, origins, and universes.")}
                 </p>
               </div>
-              <CatalogCustomizeBar
-                editMode={pageRows.editMode}
-                hasChanges={hasPageRowChanges(pageRows.custom)}
-                onToggleEdit={() => pageRows.setEditMode((v) => !v)}
-                onReset={() => pageRows.persist(resetPageRows())}
-              />
-            </div>
 
-            {universes.length > 0 && (
-              <nav data-explore-categories aria-label={t("Explore categories")} className="flex flex-wrap items-center gap-2">
-                {universes.map(({ id, label, icon: Icon, onClick }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={onClick}
-                    className="group inline-flex min-h-10 items-center gap-2 rounded-xl border border-edge/70 bg-surface/85 px-3.5 py-2 text-[13px] font-medium text-ink-muted transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/45 hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {universes.length > 0 ? (
+                  <nav
+                    data-explore-categories
+                    aria-label={t("Explore categories")}
+                    className="inline-flex flex-wrap items-center gap-1 rounded-full border border-ink/[0.09] bg-ink/[0.045] p-1 shadow-[0_12px_32px_-18px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md"
                   >
-                    <Icon size={14} strokeWidth={2} className="text-ink-subtle transition-colors group-hover:text-accent" />
-                    <span>{t(label)}</span>
-                    <ArrowUpRight size={12} strokeWidth={2} className="text-ink-subtle/70 opacity-60 transition-[opacity,transform,color] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0" />
-                  </button>
-                ))}
-              </nav>
-            )}
-            <div className="vayra-header-rule" aria-hidden="true" />
-          </header>
-
-          <AskHarbor />
-          {Object.values(failedRails).some(Boolean) && (
-            <div className="vayra-surface flex flex-wrap items-center justify-between gap-4 border-edge/70 px-5 py-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <AlertCircle size={17} strokeWidth={2} className="shrink-0 text-accent" aria-hidden="true" />
-                <p role="alert" className="text-[13.5px] text-ink-muted">
-                  {t("Some recommendations could not be loaded. Check your connection and try again.")}
-                </p>
+                    {universes.map(({ id, label, renderIcon, onClick }) => (
+                      <ExploreCategoryButton
+                        key={id}
+                        label={t(label)}
+                        renderIcon={renderIcon}
+                        onClick={onClick}
+                      />
+                    ))}
+                  </nav>
+                ) : (
+                  <div />
+                )}
+                <CatalogCustomizeBar
+                  editMode={pageRows.editMode}
+                  hasChanges={hasPageRowChanges(pageRows.custom)}
+                  onToggleEdit={() => pageRows.setEditMode((v) => !v)}
+                  onReset={() => pageRows.persist(resetPageRows())}
+                />
               </div>
-              <button
-                type="button"
-                className="mac-secondary-button"
-                onClick={() => setRetryTick((n) => n + 1)}
-              >
-                {t("Retry")}
-              </button>
-            </div>
-          )}
-          <FeaturedBanner items={featured} />
+              <div className="vayra-header-rule" aria-hidden="true" />
+            </header>
+
+            <AskHarbor />
+            {Object.values(failedRails).some(Boolean) && (
+              <div className="vayra-surface flex flex-wrap items-center justify-between gap-4 border-edge/70 px-5 py-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <AlertCircle size={17} strokeWidth={2} className="shrink-0 text-accent" aria-hidden="true" />
+                  <p role="alert" className="text-[13.5px] text-ink-muted">
+                    {t("Some recommendations could not be loaded. Check your connection and try again.")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="mac-secondary-button"
+                  onClick={() => setRetryTick((n) => n + 1)}
+                >
+                  {t("Retry")}
+                </button>
+              </div>
+            )}
+            <FeaturedBanner items={featured} />
+          </div>
 
           {pageRows.editMode
             ? editRails.map((item) => {
@@ -426,3 +436,37 @@ export function Discover({ active = true }: { active?: boolean }) {
 }
 
 export { Discover as DiscoverView };
+
+function ExploreCategoryButton({
+  label,
+  renderIcon,
+  onClick,
+}: {
+  label: string;
+  renderIcon: (active: boolean) => ReactNode;
+  onClick: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={(event) => setFocused(event.currentTarget.matches(":focus-visible"))}
+      onBlur={() => setFocused(false)}
+      className="group inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium text-ink-muted transition-[background-color,color] duration-150 hover:bg-ink/[0.09] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+    >
+      <span className="inline-flex shrink-0 text-ink-muted transition-colors group-hover:text-accent [&_svg]:h-[17px] [&_svg]:w-[17px]">
+        {renderIcon(hovered || focused)}
+      </span>
+      <span>{label}</span>
+      <ArrowUpRight
+        size={12}
+        strokeWidth={2}
+        className="text-ink-subtle/70 opacity-60 transition-[opacity,transform,color] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0"
+      />
+    </button>
+  );
+}

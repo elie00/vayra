@@ -56,14 +56,14 @@ export function SidePanel({
       : [];
 
   return (
-    <aside className="vayra-surface flex flex-col gap-4 self-stretch border-edge/70 p-4 sm:p-5">
-      <div className="flex flex-col gap-2.5 border-b border-edge/60 pb-3.5">
+    <aside className="flex flex-col gap-4 self-stretch overflow-hidden rounded-[22px] border border-ink/[0.09] bg-ink/[0.035] p-5 shadow-[0_24px_60px_-28px_rgba(4,10,18,0.72),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl">
+      <div className="flex flex-col gap-2.5 border-b border-ink/[0.08] pb-4">
         <div className="flex items-start justify-between gap-2.5">
-          <h4 className="line-clamp-2 font-display text-[18px] font-semibold leading-tight tracking-[-0.015em] text-ink">
+          <h4 className="line-clamp-2 font-display text-[19px] font-semibold leading-tight tracking-[-0.02em] text-ink">
             {meta.name}
           </h4>
           {live.value && (
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-edge/70 bg-elevated/85 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-ink/[0.1] bg-ink/[0.06] px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-ink">
               {live.isImdb ? (
                 <ImdbIcon className="h-[11px] w-auto rounded-[2px]" />
               ) : (
@@ -84,7 +84,7 @@ export function SidePanel({
           <button
             type="button"
             onClick={() => onOpenLightbox({ images: lightboxImages, startIndex: 0, title: meta.name })}
-            className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border border-edge/70 bg-elevated/70 px-3 py-1 text-[11.5px] font-medium text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="inline-flex min-h-8 items-center gap-1.5 self-start rounded-full border border-ink/[0.1] bg-ink/[0.06] px-3 py-1.5 text-[11.5px] font-medium text-ink-muted transition-[border-color,background-color,color] duration-150 hover:border-ink/[0.18] hover:bg-ink/[0.11] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <Images size={12} strokeWidth={2} aria-hidden="true" />
             <span>{t("View stills")}</span>
@@ -95,12 +95,9 @@ export function SidePanel({
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="vayra-kicker">{t("In this selection")}</span>
-          <span className="text-[11px] font-semibold tabular-nums text-ink-subtle">
-            {String(activeIndex + 1).padStart(2, "0")}/{String(items.length).padStart(2, "0")}
-          </span>
         </div>
 
-        <div className="flex max-h-[248px] flex-col gap-1.5 overflow-y-auto pe-0.5">
+        <div className="flex max-h-[256px] flex-col gap-1.5 overflow-y-auto pb-5 [mask-image:linear-gradient(to_bottom,#000_0%,#000_84%,transparent_100%)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {items.map((item, idx) => {
             const isActive = idx === activeIndex;
             const thumb = item.background ?? item.poster;
@@ -110,13 +107,13 @@ export function SidePanel({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelect(idx)}
-                className={`group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-start transition-[border-color,background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                className={`group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-start transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                   isActive
-                    ? "bg-accent/16 text-ink ring-1 ring-inset ring-accent/35"
-                    : "border border-transparent bg-transparent text-ink-muted hover:border-edge-soft/75 hover:bg-elevated/60 hover:text-ink"
+                    ? "bg-ink/[0.11] text-ink ring-1 ring-inset ring-ink/[0.14] shadow-[0_8px_20px_-14px_rgba(0,0,0,0.55)]"
+                    : "bg-transparent text-ink-muted hover:bg-ink/[0.06] hover:text-ink"
                 }`}
               >
-                <div className="relative h-10 w-[72px] shrink-0 overflow-hidden rounded-lg bg-canvas">
+                <div className="relative h-11 w-[78px] shrink-0 overflow-hidden rounded-lg bg-[#0c141b] ring-1 ring-inset ring-white/[0.10]">
                   {thumb ? (
                     <img
                       src={thumb}

@@ -1,5 +1,6 @@
 import { ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import type { Meta } from "@/lib/cinemeta";
 import { trackEvent } from "@/lib/discover/store";
 import { getVote, setVote, subscribePrefs, type FeedVote } from "@/lib/feed/preferences";
@@ -34,12 +35,23 @@ export function ThumbsDock({ meta }: { meta: Meta }) {
     const next = vote === v ? null : v;
     setVote(metaId, next, next ? { name: meta.name, type: meta.type } : undefined);
     if (next === "up") trackEvent(metaId, "vote_up", profileFromMeta(meta));
-    else if (next === "down") trackEvent(metaId, "vote_down", profileFromMeta(meta));
+    else if (next === "down") {
+      trackEvent(metaId, "vote_down", profileFromMeta(meta));
+      emitAppFeedback({
+        kind: "info",
+        text: t("Show me less like this"),
+        durationMs: 4500,
+        action: {
+          label: t("Undo"),
+          onAction: () => setVote(metaId, null),
+        },
+      });
+    }
     if (showHint) dismiss("featured-thumbs");
   };
   return (
     <div
-      className="absolute bottom-6 end-6 flex items-center gap-1.5"
+      className="absolute bottom-6 end-6 z-10 flex items-center gap-1.5"
       onClick={(e) => e.stopPropagation()}
     >
       <Tooltip label={t("Show me less like this")}>
@@ -129,7 +141,7 @@ function ThumbButton({
       className={`flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         active
           ? activeClass
-          : "border-white/12 bg-[#0e1a26]/88 text-white/85 hover:border-white/30 hover:bg-[#182b3e] hover:text-white"
+          : "border-white/[0.15] bg-white/[0.10] text-white/90 hover:border-white/[0.28] hover:bg-white/[0.20] hover:text-white"
       }`}
     >
       {children}

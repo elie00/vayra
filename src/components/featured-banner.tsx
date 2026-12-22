@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Meta } from "@/lib/cinemeta";
@@ -52,16 +53,40 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <h2 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-ink sm:text-[26px]">
           {t("Featured & Recommended")}
         </h2>
-        <span className="text-[11.5px] font-medium tabular-nums tracking-[0.14em] text-ink-subtle">
-          {String(safeActive + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
-        </span>
+        {items.length > 1 ? (
+          <div className="inline-flex items-center gap-1 rounded-full border border-ink/[0.1] bg-ink/[0.05] p-1 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label={t("Previous")}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/[0.1] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <ChevronLeft size={14} strokeWidth={2.2} className="dir-icon" />
+            </button>
+            <span className="px-2 text-[11.5px] font-semibold tabular-nums tracking-[0.12em] text-ink-muted">
+              {String(safeActive + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
+            </span>
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label={t("Next")}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/[0.1] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <ChevronRight size={14} strokeWidth={2.2} className="dir-icon" />
+            </button>
+          </div>
+        ) : (
+          <span className="text-[11.5px] font-medium tabular-nums tracking-[0.14em] text-ink-subtle">
+            {String(safeActive + 1).padStart(2, "0")} / {String(items.length).padStart(2, "0")}
+          </span>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 min-[1060px]:grid-cols-[minmax(0,1fr)_316px] xl:grid-cols-[minmax(0,1fr)_344px]">
+      <div className="grid grid-cols-1 gap-4 min-[1060px]:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px]">
         <BigCardStack items={items} active={safeActive} onPrev={goPrev} onNext={goNext} />
         <SidePanel
           items={items}
@@ -90,9 +115,9 @@ export function FeaturedBanner({ items }: { items: Meta[] }) {
 
 function BannerSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4 min-[1060px]:grid-cols-[minmax(0,1fr)_316px] xl:grid-cols-[minmax(0,1fr)_344px]">
-      <div className="aspect-[16/9] animate-pulse rounded-2xl border border-edge-soft/60 bg-surface/80" />
-      <div className="hidden animate-pulse rounded-2xl border border-edge-soft/60 bg-surface/70 min-[1060px]:block" />
+    <div className="grid grid-cols-1 gap-4 min-[1060px]:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_356px]">
+      <div className="min-h-[430px] aspect-[16/9] animate-pulse rounded-[22px] border border-ink/[0.08] bg-ink/[0.04]" />
+      <div className="hidden animate-pulse rounded-[22px] border border-ink/[0.08] bg-ink/[0.04] min-[1060px]:block" />
     </div>
   );
 }

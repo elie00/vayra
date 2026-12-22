@@ -134,7 +134,7 @@ export function BigCardStack({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
-      className={`vayra-stage group relative block h-full min-h-[420px] w-full min-w-0 text-start transition-[border-color] duration-200 hover:border-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+      className={`group relative block h-full min-h-[430px] w-full min-w-0 overflow-hidden rounded-[22px] bg-[#0c141b] text-start shadow-[0_28px_60px_-18px_rgba(4,10,18,0.82)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
         dragging ? "cursor-grabbing select-none" : "cursor-pointer"
       }`}
       style={{ isolation: "isolate", touchAction: "pan-y" }}
@@ -151,7 +151,7 @@ export function BigCardStack({
           <div
             key={m.id}
             aria-hidden={i !== active}
-            className="absolute inset-[2px] overflow-hidden rounded-[14px]"
+            className="absolute inset-0 overflow-hidden"
             style={{
               opacity: i === active ? 1 : 0,
               transition: `opacity ${FADE_MS}ms cubic-bezier(0.32, 0.72, 0.24, 1)`,
@@ -162,22 +162,22 @@ export function BigCardStack({
                 src={src}
                 alt=""
                 decoding="async"
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full scale-[1.01] object-cover object-[50%_35%] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035] motion-reduce:transition-none motion-reduce:group-hover:scale-[1.01]"
               />
             )}
           </div>
         );
       })}
       <div
-        aria-hidden
-        className="absolute inset-[2px] rounded-[14px]"
-        style={{
-          background:
-            "linear-gradient(to top, rgb(12 20 27 / 0.92) 0%, rgb(12 20 27 / 0.20) 38%, transparent 60%)",
-        }}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] bg-gradient-to-t from-[#0c141b]/76 via-[#111f2c]/24 to-transparent"
       />
-      <div className="absolute start-7 top-6 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white">
-        {current.providerBadge ? (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-1 ring-inset ring-white/[0.10] transition-[box-shadow] duration-200 group-hover:ring-white/[0.18]"
+      />
+      {current.providerBadge && (
+        <div className="absolute start-7 top-6 z-10 flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white">
           <span
             className="flex items-center gap-2 rounded-full bg-[#0e1a26]/88 py-1 pe-1 ps-2.5 normal-case tracking-normal text-white/90 backdrop-blur-md"
             style={{ boxShadow: `inset 0 0 0 1px ${current.providerBadge.tint}66` }}
@@ -192,18 +192,24 @@ export function BigCardStack({
               />
             </span>
           </span>
-        ) : (
-          <span className="rounded-full border border-white/12 bg-[#0e1a26]/88 px-2.5 py-1 text-white/95 backdrop-blur-md">{t("Featured")}</span>
-        )}
-      </div>
+        </div>
+      )}
       <div
-        className="absolute inset-x-7 bottom-7 flex flex-col gap-3"
+        className="pointer-events-none absolute inset-x-7 bottom-7 z-10 flex flex-col gap-2.5 pe-28"
         style={{ transition: `opacity ${FADE_MS}ms ease-out` }}
       >
         <TitlePlate title={current.name} logo={logo} />
-        <div className="flex items-center gap-2.5 text-[13px] text-white/80">
-          {current.releaseInfo && <span>{current.releaseInfo}</span>}
-        </div>
+        {(current.releaseInfo || (current.genres && current.genres.length > 0)) && (
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-medium text-white/80">
+            {current.releaseInfo && <span>{current.releaseInfo}</span>}
+            {current.releaseInfo && current.genres && current.genres.length > 0 && (
+              <span aria-hidden="true" className="h-1 w-1 rounded-full bg-white/45" />
+            )}
+            {current.genres && current.genres.length > 0 && (
+              <span>{current.genres.slice(0, 2).map((g) => t(g)).join(" · ")}</span>
+            )}
+          </div>
+        )}
       </div>
       <div className="pointer-events-none absolute end-7 top-6 z-10">
         <MetaAwardsCorner meta={current} imdbId={resolvedImdb} />
@@ -219,7 +225,7 @@ export function BigCardStack({
             onPrev();
           }}
           style={{ position: "absolute", insetInlineStart: 12, top: "50%", transform: "translateY(-50%)", zIndex: 10 }}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.12] text-white opacity-0 ring-1 ring-inset ring-white/[0.16] backdrop-blur-md transition-[transform,opacity,background-color,box-shadow] duration-200 hover:scale-105 hover:bg-white/[0.22] hover:ring-white/[0.26] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
         >
           <ChevronLeft size={22} strokeWidth={2.2} className="dir-icon" />
         </button>
@@ -235,7 +241,7 @@ export function BigCardStack({
             onNext();
           }}
           style={{ position: "absolute", insetInlineEnd: 12, top: "50%", transform: "translateY(-50%)", zIndex: 10 }}
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white opacity-0 backdrop-blur-md transition-[transform,opacity,background-color,border-color,color] duration-200 hover:scale-105 hover:bg-[#182b3e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.12] text-white opacity-0 ring-1 ring-inset ring-white/[0.16] backdrop-blur-md transition-[transform,opacity,background-color,box-shadow] duration-200 hover:scale-105 hover:bg-white/[0.22] hover:ring-white/[0.26] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 group-hover:opacity-100"
         >
           <ChevronRight size={22} strokeWidth={2.2} className="dir-icon" />
         </button>
