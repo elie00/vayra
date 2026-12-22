@@ -180,7 +180,7 @@ export type PlayerOverlayLayersProps = {
   roomGuest: boolean;
   onHostAdvance: Panels["onHostAdvance"];
   watchedFor: Panels["watchedFor"];
-  acknowledgeResume: (mode: "resume" | "start-over") => void;
+  acknowledgeResume: (mode: "resume" | "start-over" | number) => void;
   showHeaderWarning: boolean;
   showNoAudioWarning: boolean;
   onUseMpv: () => void;
@@ -480,6 +480,7 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
         durationSec={p.snap.durationSec}
         resumeTitle={p.src.meta.name ?? p.src.title}
         onResume={() => p.acknowledgeResume("resume")}
+        onRecap={(seconds) => p.acknowledgeResume(seconds)}
         onStartOver={() => p.acknowledgeResume("start-over")}
         showHeaderWarning={p.showHeaderWarning}
         showNoAudioWarning={p.showNoAudioWarning}

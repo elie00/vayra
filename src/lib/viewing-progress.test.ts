@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { playedSeconds, viewingProgress } from "./viewing-progress";
+import { recapSeconds, playedSeconds, viewingProgress } from "./viewing-progress";
 import { getEpisodeProgress } from "./episode-progress";
 import { saveResumeMs } from "./resume";
 import { isCwMember } from "./stremio";
@@ -26,4 +26,10 @@ it("does not mistake skipping to 23:14 or backgrounding for engagement", () => {
   expect(playedSeconds(120, 120)).toBe(0);
   expect(playedSeconds(2, 1, 2)).toBe(1);
   expect(playedSeconds(0.5, 1, 0.5)).toBe(1);
+});
+it("offers only earlier footage, after an absence, without changing the saved point", () => {
+  const after = (hours: number, position = 1394) => recapSeconds(position, 1000, 1000 + hours * 3600000);
+  expect([after(1), after(6), after(24), after(168)]).toEqual([0, 20, 45, 90]);
+  expect(after(168, 60)).toBe(30);
+  expect(after(168, 32)).toBe(0);
 });

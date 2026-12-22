@@ -1,3 +1,4 @@
+import { recapSeconds } from "@/lib/viewing-progress";
 import { Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useT } from "@/lib/i18n";
@@ -11,12 +12,16 @@ export function ResumePrompt({
   totalSec,
   title,
   onResume,
+  savedAt,
+  onRecap,
   onStartOver,
 }: {
   resumeSec: number;
   totalSec: number;
   title: string;
   onResume: () => void;
+  savedAt?: number;
+  onRecap?: (seconds: number) => void;
   onStartOver: () => void;
 }) {
   const t = useT();
@@ -26,7 +31,7 @@ export function ResumePrompt({
   useFocusTrap(dialogRef, true);
 
   useEffect(() => {
-    resumeBtnRef.current?.focus();
+    if (!dialogRef.current?.contains(document.activeElement)) resumeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -38,6 +43,7 @@ export function ResumePrompt({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onResume]);
 
+  const rewind = recapSeconds(resumeSec, savedAt ?? 0);
   const pct = totalSec > 0 ? Math.min(100, Math.round((resumeSec / totalSec) * 100)) : 0;
   if (kid) {
     return (
@@ -107,14 +113,14 @@ export function ResumePrompt({
     );
   }
   return (
-    <div className="absolute inset-0 z-[90] flex items-end justify-center bg-gradient-to-t from-[#0c141b]/94 via-[#111f2c]/58 to-transparent px-4 pb-16">
+    <div className="absolute inset-0 z-[90] flex items-end justify-center bg-gradient-to-t from-[#0c141b]/94 via-[#111f2c]/58 to-transparent px-4 pb-6 sm:pb-16">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="resume-prompt-title"
         tabIndex={-1}
-        className="w-full max-w-xl rounded-[26px] border border-white/12 bg-[#0e1a26]/94 p-7 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-xl"
+        className="max-h-full w-full max-w-xl overflow-y-auto rounded-[26px] border border-white/12 bg-[#0e1a26]/94 p-7 shadow-[0_32px_90px_-22px_rgba(0,0,0,0.92)] backdrop-blur-xl"
       >
         <p className="vayra-kicker text-white/55">
           {t("Pick up where you left off")}
@@ -132,6 +138,13 @@ export function ResumePrompt({
         <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-white/12">
           <div className="h-full rounded-full bg-white" style={{ width: `${pct}%` }} />
         </div>
+        {rewind > 0 && onRecap && (
+          <button type="button" onClick={() => onRecap(rewind)}
+            className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-white/10 px-3 text-sm text-white hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white">
+            <RotateCcw aria-hidden size={15} />
+            {t("Replay the previous {n} seconds", { n: rewind })}
+          </button>
+        )}
         <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
           <button
             ref={resumeBtnRef}

@@ -14,3 +14,10 @@ export function playedSeconds(delta: number, elapsed: number, rate = 1): number 
   const seconds = delta / rate;
   return seconds > elapsed + 0.75 ? 0 : Math.min(seconds, elapsed);
 }
+
+/** Offer a bounded replay of already watched footage after a long break. */
+export function recapSeconds(positionSec: number, savedAt: number, now = Date.now()): number {
+  const hours = (now - savedAt) / 3_600_000;
+  if (!savedAt || hours < 6 || positionSec < 60) return 0;
+  return Math.min(Math.floor(positionSec / 2), hours >= 168 ? 90 : hours >= 24 ? 45 : 20);
+}
