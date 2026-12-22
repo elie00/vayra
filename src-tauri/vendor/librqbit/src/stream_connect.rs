@@ -293,6 +293,9 @@ impl StreamConnector {
                 tcp_res = &mut tcp_connect, if tcp_err.is_none() => {
                     match tcp_res {
                         Ok(Some(stream)) => {
+                            // VAYRA: small handshake and request messages should not
+                            // spend a delayed-ACK cycle waiting for more writes.
+                            let _ = stream.set_nodelay(true);
                             let (r, w) = stream.into_split();
                             return Ok((ConnectionKind::Tcp, Box::new(r), Box::new(w)));
                         },
