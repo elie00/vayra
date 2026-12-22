@@ -224,13 +224,16 @@ export async function library(authKey: string, opts?: { force?: boolean }): Prom
   return pending;
 }
 
-export async function libraryGetOne(authKey: string, id: string): Promise<LibraryItem | null> {
+export async function libraryGetOne(authKey: string, id: string, options?: { requireResponse?: boolean }): Promise<LibraryItem | null> {
   const items = await call<LibraryItem[]>("datastoreGet", {
     authKey,
     collection: "libraryItem",
     ids: [id],
     all: false,
-  }).catch(() => [] as LibraryItem[]);
+  }).catch((error) => {
+    if (options?.requireResponse) throw error;
+    return [] as LibraryItem[];
+  });
   return items?.find((it) => it._id === id) ?? null;
 }
 

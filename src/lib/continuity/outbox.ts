@@ -11,6 +11,7 @@ export type StremioOutboxItem = {
   item: LibraryItem;
   updatedAt: number;
   explicitSeekAt?: number;
+  version?: string;
 };
 
 export type SyncOutboxEntry = StremioOutboxItem;
@@ -81,6 +82,7 @@ export function enqueueStremioOutbox(
   const next: StremioOutboxItem = {
     kind: "stremio-library",
     id: item._id,
+    version: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
     item,
     updatedAt: now,
     ...(opts?.explicitSeekAt && opts.explicitSeekAt > 0
@@ -109,60 +111,50 @@ export type OutboxFlushResult = {
   remaining: number;
 };
 
-let inflightFlush: Promise<OutboxFlushResult> | null = null;
+const pendingByProfile = new Map<string, Promise<OutboxFlushResult>>();
 
-/**
- * Reconciles queued offline Stremio updates against current remote state.
- * Drops entries superseded by a fresher remote session (unless overridden by a
- * newer explicit user seek), and retains entries whose network put still fails.
- */
+function sameWrite(a: SyncOutboxEntry, b: SyncOutboxEntry): boolean {
+  return a.id === b.id && a.version === b.version && a.updatedAt === b.updatedAt;
+}
+
+// Reconcile against a fresh snapshot after each await. A concurrent seek or
+// episode change can replace the same title while its previous PUT is in flight.
+async function reconcile(authKey: string, profileId: string): Promise<OutboxFlushResult> {
+  let flushed = 0;
+  let droppedStale = 0;
+  for (const entry of readRaw(profileId)) {
+    try {
+      const remote = await libraryGetOne(authKey, entry.id, { requireResponse: true });
+      if (!readRaw(profileId).some((pending) => sameWrite(pending, entry))) continue;
+      const watchedAt = Date.parse(remote?.state?.lastWatched ?? "");
+      const remoteAt = Number.isFinite(watchedAt) ? watchedAt : Date.parse(remote?._mtime ?? "");
+      const localAt = Math.max(entry.updatedAt, entry.explicitSeekAt ?? 0);
+      if (remote && Number.isFinite(remoteAt) && remoteAt >= localAt) {
+        // A newer position may be smaller (rewind), zero (completion), or on E2.
+        droppedStale++;
+      } else {
+        await libraryPut(authKey, entry.item);
+        flushed++;
+      }
+      writeRaw(readRaw(profileId).filter((pending) => !sameWrite(pending, entry)), profileId);
+    } catch {
+      // Neither a failed read nor a failed write acknowledges a pending action.
+      continue;
+    }
+  }
+  return { flushed, droppedStale, remaining: outboxSize(profileId) };
+}
+
 export async function flushStremioOutbox(
   authKey: string | null,
   profileId = activeProfileId(),
 ): Promise<OutboxFlushResult> {
-  if (!authKey) return { flushed: 0, droppedStale: 0, remaining: outboxSize(profileId) };
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+  if (!authKey || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     return { flushed: 0, droppedStale: 0, remaining: outboxSize(profileId) };
   }
-  if (inflightFlush) return inflightFlush;
-  inflightFlush = (async () => {
-    const entries = readRaw(profileId);
-    if (entries.length === 0) return { flushed: 0, droppedStale: 0, remaining: 0 };
-    const remaining: SyncOutboxEntry[] = [];
-    let flushed = 0;
-    let droppedStale = 0;
-    for (const entry of entries) {
-      try {
-        const remote = await libraryGetOne(authKey, entry.id).catch(() => null);
-        if (remote) {
-          const remoteMtime = Date.parse(remote.state?.lastWatched ?? remote._mtime ?? "");
-          const remoteVid = remote.state?.video_id ?? remote._id;
-          const entryVid = entry.item.state?.video_id ?? entry.item._id;
-          const remoteMs = remote.state?.timeOffset ?? 0;
-          const ourMs = entry.item.state?.timeOffset ?? 0;
-          const explicitAfterRemote =
-            (entry.explicitSeekAt ?? 0) > (Number.isFinite(remoteMtime) ? remoteMtime : 0);
-          if (
-            !explicitAfterRemote &&
-            Number.isFinite(remoteMtime) &&
-            remoteMtime > entry.updatedAt &&
-            remoteVid === entryVid &&
-            remoteMs > ourMs + 60_000
-          ) {
-            droppedStale += 1;
-            continue;
-          }
-        }
-        await libraryPut(authKey, entry.item);
-        flushed += 1;
-      } catch {
-        remaining.push(entry);
-      }
-    }
-    writeRaw(remaining, profileId);
-    return { flushed, droppedStale, remaining: remaining.length };
-  })().finally(() => {
-    inflightFlush = null;
-  });
-  return inflightFlush;
+  const pending = pendingByProfile.get(profileId);
+  if (pending) return pending;
+  const task = reconcile(authKey, profileId).finally(() => pendingByProfile.delete(profileId));
+  pendingByProfile.set(profileId, task);
+  return task;
 }

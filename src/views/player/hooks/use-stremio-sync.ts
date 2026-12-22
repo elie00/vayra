@@ -5,6 +5,7 @@ import {
   isStartedPlayback,
 } from "@/lib/continuity";
 import { useEffect, useRef } from "react";
+import { activeProfileId } from "@/lib/active-profile-id";
 import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { cloudWriteId, libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
@@ -162,10 +163,9 @@ export function useStremioSync(params: {
 
     if (
       !lastWrittenMtimesRef.current.has(remoteMtimeStr) &&
-      remoteVid === vid &&
       Number.isFinite(remoteMtime) &&
       remoteMtime > sessionStartRef.current &&
-      remoteMs > ourMs + 60_000
+      (remoteVid !== vid || Math.abs(remoteMs - ourMs) > 60_000)
     ) {
       if (explicitSeekAt > remoteMtime) {
         remoteSupersededAtRef.current = 0;
@@ -359,6 +359,7 @@ async function writeLibraryItem(
   const name = isAnimeWrite ? baseName || metaName : metaName || baseName;
   if (!name) return null;
 
+  const profileId = activeProfileId();
   const now = new Date().toISOString();
   const baseRecord = base as unknown as Record<string, unknown> | null;
   const baseState = (baseRecord?.state ?? {}) as Record<string, unknown>;
@@ -434,7 +435,7 @@ async function writeLibraryItem(
 
   const payload = item as unknown as LibraryItem;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    enqueueStremioOutbox(payload, { updatedAt: Date.parse(now), explicitSeekAt });
+    enqueueStremioOutbox(payload, { profileId, updatedAt: Date.parse(now), explicitSeekAt });
     return null;
   }
   try {
@@ -442,7 +443,7 @@ async function writeLibraryItem(
     return now;
   } catch (e) {
     console.warn("[stremio-sync] put failed — queued in offline outbox", e);
-    enqueueStremioOutbox(payload, { updatedAt: Date.parse(now), explicitSeekAt });
+    enqueueStremioOutbox(payload, { profileId, updatedAt: Date.parse(now), explicitSeekAt });
     return null;
   }
 }
