@@ -1081,7 +1081,7 @@ export function Home({ active = true }: { active?: boolean }) {
                     entry.ref.kind === "catalog"
                       ? entry.ref.metaId
                       : `local:${entry.ref.entryId}`;
-                  return !isCwDismissed({
+                  return !isHiddenByLifecycle(id) && !isCwDismissed({
                     _id: id,
                     type: entry.ref.mediaType,
                     name: entry.presentation.title,

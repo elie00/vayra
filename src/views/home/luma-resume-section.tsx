@@ -5,6 +5,7 @@ import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useHasNewEpisodeForMeta } from "@/lib/new-episodes";
 import { useContextMenu } from "@/lib/context-menu";
+import { isHiddenByLifecycle, useSeriesLifecycleVersion } from "@/lib/continuity/series-lifecycle";
 import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { useT } from "@/lib/i18n";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
@@ -344,12 +345,13 @@ export function LumaResumeSection({ title }: { title?: string } = {}) {
   const snapshot = useLuma();
   const dismissVer = useCwDismissVersion();
   void dismissVer;
+  useSeriesLifecycleVersion();
   const [announcement, setAnnouncement] = useState("");
   const visibleResumes = snapshot.document.preferences.rememberActivity
     ? snapshot.document.resumes.filter((entry) => {
         const id =
           entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
-        return !isCwDismissedId(id);
+        return !isCwDismissedId(id) && !isHiddenByLifecycle(id);
       })
     : [];
   if (visibleResumes.length === 0) return null;

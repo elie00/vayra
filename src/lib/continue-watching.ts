@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isHiddenByLifecycle, useSeriesLifecycleVersion } from "./continuity/series-lifecycle";
 import { useAuth } from "@/lib/auth";
 import { isCwDismissed, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
@@ -89,6 +90,7 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
     movieWatchedVersion,
   );
   const dismissVer = useCwDismissVersion();
+  const lifecycleVer = useSeriesLifecycleVersion();
 
   useEffect(() => {
     if (!authKey) {
@@ -110,6 +112,7 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
     void localCwVer;
     void movieWatchedVer;
     void dismissVer;
+    void lifecycleVer;
     const merged = [...items, ...listLocalCw().map(localCwToLibraryItem)]
       .filter(
         (i) =>
@@ -140,6 +143,7 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
 
   return useMemo(() => {
     void dismissVer;
+    void lifecycleVer;
     const lumaResumes = luma.document.preferences.rememberActivity
       ? luma.document.resumes.filter((entry) => {
           const id =
@@ -154,10 +158,10 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
     for (const entry of merged) {
       const card =
         entry.kind === "local" ? lumaToCard(entry.entry) : toCard(entry.item);
-      if (card.id === excludeId) continue;
+      if (card.id === excludeId || isHiddenByLifecycle(card.id)) continue;
       out.push(card);
       if (out.length >= limit) break;
     }
     return out;
-  }, [luma.document, advancedConnected, dismissVer, excludeId, limit]);
+  }, [luma.document, advancedConnected, dismissVer, lifecycleVer, excludeId, limit]);
 }

@@ -450,7 +450,7 @@ export function MobileContinueWatching({
               entry.ref.kind === "catalog"
                 ? entry.ref.metaId
                 : `local:${entry.ref.entryId}`;
-            return !isCwDismissedId(id);
+            return !isCwDismissedId(id) && !isHiddenByLifecycle(id);
           })
           .sort((a, b) => b.updatedAt - a.updatedAt)
           .slice(0, 12)
