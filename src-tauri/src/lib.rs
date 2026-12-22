@@ -105,7 +105,6 @@ mod modal_overlay;
 mod modal_overlay;
 #[cfg(desktop)]
 mod mpv;
-#[cfg(desktop)]
 mod playback_metrics;
 #[cfg(mobile)]
 #[path = "mobile_stubs/mpv.rs"]
@@ -1035,6 +1034,7 @@ pub fn run() {
             deeplink_is_stremio_registered,
             now_playing::now_playing_update,
             now_playing::now_playing_clear,
+            playback_metrics::playback_metrics_snapshot,
             connect::connect_start,
             connect::connect_stop,
             connect::connect_rotate,

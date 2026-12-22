@@ -303,6 +303,10 @@ const pt: Record<string, string> = {
   "Other device · {pos}": "Outro dispositivo · {pos}",
   "Put aside": "Deixar de lado",
   "Start over": "Recomeçar",
+  "Buffer ahead": "Buffer à frente",
+  "Startup (1st frame)": "Início (1º quadro)",
+  "Preview payload": "Ver conteúdo",
+  "Hide preview": "Ocultar prévia",
 };
 
 export default pt;

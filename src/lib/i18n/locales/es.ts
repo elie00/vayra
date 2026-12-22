@@ -310,6 +310,10 @@ const es: Record<string, string> = {
   "Other device · {pos}": "Otro dispositivo · {pos}",
   "Put aside": "Dejar en pausa",
   "Start over": "Volver a empezar",
+  "Buffer ahead": "Búfer adelantado",
+  "Startup (1st frame)": "Inicio (1.er fotograma)",
+  "Preview payload": "Ver contenido",
+  "Hide preview": "Ocultar vista previa",
 };
 
 export default es;

@@ -13,6 +13,7 @@ export function DiagnosticsCard({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   if (!diag) {
     return (
@@ -66,12 +67,28 @@ export function DiagnosticsCard({
             </button>
             <button
               type="button"
+              onClick={() => setPreviewOpen((v) => !v)}
+              aria-expanded={previewOpen}
+              className="h-9 rounded-lg border border-edge-soft px-3 text-[11.5px] font-medium text-ink-muted hover:text-ink"
+            >
+              {previewOpen ? t("Hide preview") : t("Preview payload")}
+            </button>
+            <button
+              type="button"
               onClick={onClear}
               className="h-9 rounded-lg border border-edge-soft px-3 text-[11.5px] font-medium text-ink-subtle hover:border-danger/40 hover:text-danger"
             >
               {t("Clear local diagnostic")}
             </button>
           </div>
+          {previewOpen && (
+            <pre
+              data-diagnostic-preview="true"
+              className="mt-2.5 max-h-48 overflow-auto rounded-lg border border-edge-soft/60 bg-canvas/80 p-3 font-mono text-[10.5px] leading-relaxed text-ink-muted"
+            >
+              {JSON.stringify(diag, null, 2)}
+            </pre>
+          )}
           <p className="mt-2 text-[11px] leading-relaxed text-ink-subtle">{t("Never included: content, source, URL, addon, info-hash, progress, library, local path, IP address, device details or Stremio session.")}</p>
         </div>
       )}

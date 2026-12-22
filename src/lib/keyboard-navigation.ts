@@ -182,6 +182,21 @@ function isLocallyManaged(target: HTMLElement | null): boolean {
   return !!target?.closest(LOCAL_KEYBOARD_SELECTOR);
 }
 
+const WASD_KEYS = new Set(['w', 'W', 'a', 'A', 's', 'S', 'd', 'D']);
+const WASD_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+
+function isWasdKey(e: KeyboardEvent): boolean {
+  return WASD_KEYS.has(e.key) || WASD_CODES.has(e.code);
+}
+
+export function restoreLastSpatialFocus(): boolean {
+  if (lastFocusedEl && lastFocusedEl.isConnected && isVisible(lastFocusedEl)) {
+    focusElement(lastFocusedEl);
+    return true;
+  }
+  return false;
+}
+
 function getDirection(e: KeyboardEvent): Dir | null {
   if (KEY_TO_DIR[e.key]) return KEY_TO_DIR[e.key];
   if (CODE_TO_DIR[e.code]) return CODE_TO_DIR[e.code];
@@ -312,6 +327,7 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (document.documentElement.hasAttribute("data-hotkey-capturing")) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
 
@@ -321,6 +337,10 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
       const activeModal = getActiveModal(target);
       const activeIsSearch = isSearchLikeField(active);
       const isEditingSearch = !!activeSearchEditEl && activeSearchEditEl === active;
+
+      // Never hijack letter typing (WASD) while focused inside any editable field,
+      // including search fields clicked directly with a pointer.
+      if ((isEditable(target) || isEditable(active)) && isWasdKey(e)) return;
 
       // Let a local search dismiss its query before global Back leaves the page.
       if (isBackKey(e) && target?.closest("[data-local-back]")) return;

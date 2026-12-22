@@ -1871,6 +1871,10 @@ const coverage: Record<string, string> = {
   "Other device · {pos}": "Autre appareil · {pos}",
   "Put aside": "Mettre de côté",
   "Start over": "Recommencer",
+  "Buffer ahead": "Tampon d’avance",
+  "Startup (1st frame)": "Démarrage (1re image)",
+  "Preview payload": "Aperçu du contenu",
+  "Hide preview": "Masquer l’aperçu",
 };
 
 export default coverage;

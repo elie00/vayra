@@ -41,6 +41,21 @@ async function getProp<T = unknown>(name: string): Promise<T | null> {
   }
 }
 
+export function engineDisplayName(engine: "html5" | "mpv" | "exo"): string {
+  if (engine === "mpv") return "libmpv";
+  if (engine === "exo") return "ExoPlayer";
+  return "HTML5";
+}
+
+type StartupMetric = {
+  engine: string;
+  cacheState: string;
+  openMs: number | null;
+  firstFrameMs: number;
+  peakMemoryMb: number | null;
+  recordedAtMs: number;
+};
+
 export function StatsOverlay({
   snap,
   engine,
@@ -50,6 +65,24 @@ export function StatsOverlay({
 }) {
   const tr = useT();
   const [stats, setStats] = useState<MpvStats>(EMPTY_STATS);
+  const [lastStartup, setLastStartup] = useState<StartupMetric | null>(null);
+
+  useEffect(() => {
+    if (!isTauri) return;
+    let cancelled = false;
+    void invoke<StartupMetric[]>("playback_metrics_snapshot")
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setLastStartup(list[list.length - 1]);
+        }
+      })
+      .catch(() => {
+        /* command unavailable in older native builds */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [engine]);
 
   useEffect(() => {
     if (engine !== "mpv") return;
@@ -94,7 +127,7 @@ export function StatsOverlay({
   const fps = stats.estimatedFps ?? stats.containerFps;
 
   const rows: Array<[string, string]> = [];
-  rows.push([tr("Engine"), engine === "mpv" ? "libmpv" : "HTML5"]);
+  rows.push([tr("Engine"), engineDisplayName(engine)]);
   rows.push([
     tr("Resolution"),
     snap.videoWidth && snap.videoHeight ? `${snap.videoWidth}×${snap.videoHeight}` : "—",
@@ -103,6 +136,7 @@ export function StatsOverlay({
   if (stats.videoCodec) rows.push([tr("Video codec"), stats.videoCodec]);
   if (stats.audioCodec) rows.push([tr("Audio codec"), stats.audioCodec]);
   if (stats.hwdec) rows.push([tr("HW decode"), stats.hwdec]);
+  if (snap.hdrGamma) rows.push(["HDR", snap.hdrGamma]);
   if (stats.videoBitrate != null) rows.push([tr("Video bitrate"), formatBitrate(stats.videoBitrate)]);
   if (stats.audioBitrate != null) rows.push([tr("Audio bitrate"), formatBitrate(stats.audioBitrate)]);
   if (stats.frameDropDecoder != null)
@@ -112,6 +146,13 @@ export function StatsOverlay({
     ]);
   if (stats.cacheBufferingState != null)
     rows.push([tr("Cache buffering"), `${stats.cacheBufferingState.toFixed(0)}%`]);
+  if (Number.isFinite(snap.bufferedSec) && snap.bufferedSec > 0)
+    rows.push([tr("Buffer ahead"), `${snap.bufferedSec.toFixed(1)} s`]);
+  if (lastStartup && engine === "mpv")
+    rows.push([
+      tr("Startup (1st frame)"),
+      `${lastStartup.firstFrameMs} ms (${lastStartup.cacheState})`,
+    ]);
   rows.push([tr("Audio track"), audioTrack ? audioTrack.title || audioTrack.lang || audioTrack.id : "—"]);
   rows.push([tr("Subtitle track"), subTrack ? subTrack.title || subTrack.lang || subTrack.id : tr("Off")]);
   rows.push([tr("Speed"), `${snap.rate.toFixed(2)}×`]);

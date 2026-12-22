@@ -823,6 +823,10 @@ const misc: Record<string, string> = {
   "Other device · {pos}": "جهاز آخر · {pos}",
   "Put aside": "تأجيل جانبًا",
   "Start over": "البدء من جديد",
+  "Buffer ahead": "التخزين المؤقت",
+  "Startup (1st frame)": "البدء (أول إطار)",
+  "Preview payload": "معاينة البيانات",
+  "Hide preview": "إخفاء المعاينة",
 };
 
 export default misc;
