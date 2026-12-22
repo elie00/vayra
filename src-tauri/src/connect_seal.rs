@@ -82,6 +82,11 @@ pub fn clean_history(value: &Value) -> Vec<Value> {
 
 fn clean_resume(resume: &Value) -> Option<Value> {
     let meta_id = text(&resume["metaId"])?;
+    // A deletion needs only its catalogue identity and original time.
+    if resume["deleted"].as_bool() == Some(true) {
+        let at = resume["updatedAt"].as_u64().filter(|v| *v > 0)?;
+        return Some(json!({ "metaId": meta_id, "updatedAt": at, "deleted": true }));
+    }
     let media_type = match resume["mediaType"].as_str()? {
         "movie" => "movie",
         "series" => "series",
@@ -102,6 +107,20 @@ fn clean_resume(resume: &Value) -> Option<Value> {
     if let (Some(season), Some(episode)) = (small("season"), small("episode")) {
         out["season"] = json!(season);
         out["episode"] = json!(episode);
+    }
+    for field in ["deviceId", "sessionId"] {
+        if let Some(id) = resume[field].as_str().filter(|id| {
+            (1..=128).contains(&id.len()) &&
+                id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+        }) {
+            out[field] = json!(id);
+        }
+    }
+    if let Some(revision) = resume["revision"].as_u64().filter(|v| *v <= 9_007_199_254_740_991) {
+        out["revision"] = json!(revision);
+    }
+    if let Some(intent @ ("tick" | "explicit_seek" | "manual" | "finish")) = resume["intent"].as_str() {
+        out["intent"] = json!(intent);
     }
     // Track numbers, paths and delays are meaningful only on the source device.
     if let Some(at) = millis("languageUpdatedAt", true) {
@@ -138,6 +157,25 @@ fn text(value: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_keeps_only_valid_sync_fields_and_minimal_deletions() {
+        let rows = clean_history(&json!([
+            { "metaId": "tt1", "mediaType": "movie", "positionMs": 1394000, "durationMs": 3600000,
+              "updatedAt": 5, "deviceId": "mac-1", "sessionId": "session_2", "revision": 8, "intent": "explicit_seek" },
+            { "metaId": "tt2", "mediaType": "movie", "positionMs": 12000, "durationMs": 3600000,
+              "updatedAt": 6, "deviceId": "url://bad", "intent": "unknown", "revision": -1 },
+            { "metaId": "tt3", "updatedAt": 7, "deleted": true, "title": "local", "path": "local" }
+        ]));
+        assert_eq!(rows[0]["deviceId"], "mac-1");
+        assert_eq!(rows[0]["sessionId"], "session_2");
+        assert_eq!(rows[0]["revision"], 8);
+        assert_eq!(rows[0]["intent"], "explicit_seek");
+        for key in ["deviceId", "intent", "revision"] {
+            assert!(rows[1].get(key).is_none());
+        }
+        assert_eq!(rows[2], json!({"metaId":"tt3", "updatedAt":7, "deleted":true}));
+    }
 
     #[test]
     fn history_only_carries_portable_language_choices() {
