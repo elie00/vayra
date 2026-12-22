@@ -31,7 +31,10 @@ export function ResumePrompt({
   useFocusTrap(dialogRef, true);
 
   useEffect(() => {
-    if (!dialogRef.current?.contains(document.activeElement)) resumeBtnRef.current?.focus();
+    resumeBtnRef.current?.focus();
+  }, [resumeSec]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
