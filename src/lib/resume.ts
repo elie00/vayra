@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 const KEY = "harbor.resume";
 
 type Entry = { ms: number; t: number; durationMs?: number };
@@ -11,7 +12,7 @@ function entryKey(id: string, season?: number, episode?: number): string {
 
 function readAll(): Record<string, Entry> {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(viewingKey(KEY));
     return raw ? (JSON.parse(raw) as Record<string, Entry>) : {};
   } catch {
     return {};
@@ -20,7 +21,7 @@ function readAll(): Record<string, Entry> {
 
 function writeAll(all: Record<string, Entry>): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(all));
+    localStorage.setItem(viewingKey(KEY), JSON.stringify(all));
   } catch {
     /* noop */
   }

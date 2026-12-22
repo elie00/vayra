@@ -24,3 +24,10 @@ export function activeProfileIsPrimary(): boolean {
   const active = s.profiles.find((p) => p.id === s.activeId);
   return active?.isPrimary === true;
 }
+
+/** The primary profile owns the original keys, including on an upgrade. */
+export function viewingKey(base: string): string {
+  const state = readState();
+  if (!state?.profiles?.length || state.profiles.find((p) => p.id === state.activeId)?.isPrimary) return base;
+  return base + ".profile." + encodeURIComponent(state.activeId || "default");
+}

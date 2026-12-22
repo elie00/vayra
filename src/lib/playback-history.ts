@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 export type PlaybackEntry = {
   infoHash?: string | null;
   fileIdx?: number | null;
@@ -36,7 +37,7 @@ function entryKey(metaId: string, season?: number, episode?: number): string {
 
 function readAll(): Record<string, PlaybackEntry> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(viewingKey(STORAGE_KEY));
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, PlaybackEntry>;
     const now = Date.now();
@@ -59,11 +60,11 @@ function writeAll(map: Record<string, PlaybackEntry>): void {
       const sorted = Object.entries(map).sort((a, b) => b[1].savedAt - a[1].savedAt);
       map = Object.fromEntries(sorted.slice(0, MAX_ENTRIES));
     }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(viewingKey(STORAGE_KEY), JSON.stringify(map));
   } catch (e) {
     if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22)) {
       try {
-        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(viewingKey(STORAGE_KEY));
       } catch {}
     }
   }

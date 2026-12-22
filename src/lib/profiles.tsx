@@ -367,6 +367,11 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         .map((p) => (p.shareStremioWith === id ? { ...p, shareStremioWith: null } : p));
       const activeId = s.activeId === id ? profiles[0]?.id ?? null : s.activeId;
       try {
+        for (const base of [
+          "harbor.resume", "harbor.manualwatched.v1", "harbor.manualunwatched.v1",
+          "harbor.manualwatched.meta.v1", "harbor.manualwatched.dismissed.v1", "harbor.moviewatched.v1",
+          "harbor.localcw.v1", "harbor.player.prefs.v1", "harbor.playback-history.v1", "harbor.discover.v1",
+        ]) localStorage.removeItem(base + ".profile." + encodeURIComponent(id));
         localStorage.removeItem(`harbor.auth.${id}`);
         localStorage.removeItem(`harbor.favorites.v1.${id}`);
         localStorage.removeItem(`harbor.localwatchlist.v1.${id}`);

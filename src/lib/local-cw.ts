@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 import { FINISHED_RATIO } from "@/lib/viewing-progress";
 const KEY = "harbor.localcw.v1";
 const MAX = 60;
@@ -19,13 +20,16 @@ export type LocalCwEntry = {
 
 const subs = new Set<() => void>();
 let version = 0;
+let cacheKey = "";
 let cache: Record<string, LocalCwEntry> | null = null;
 
 function readAll(): Record<string, LocalCwEntry> {
-  if (cache) return cache;
+  const key = viewingKey(KEY);
+  if (cache && key === cacheKey) return cache;
+  cacheKey = key;
   let next: Record<string, LocalCwEntry>;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     next = raw ? (JSON.parse(raw) as Record<string, LocalCwEntry>) : {};
   } catch {
     next = {};
@@ -37,7 +41,7 @@ function readAll(): Record<string, LocalCwEntry> {
 function writeAll(all: Record<string, LocalCwEntry>): void {
   cache = all;
   try {
-    localStorage.setItem(KEY, JSON.stringify(all));
+    localStorage.setItem(viewingKey(KEY), JSON.stringify(all));
   } catch {
     /* noop */
   }
