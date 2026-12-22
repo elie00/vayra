@@ -16,7 +16,8 @@ import { listPager } from "@/lib/list-pager";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useSettings } from "@/lib/settings";
 import { cwSortKey, isAnimeCwItem, isCwMember, library, type LibraryItem } from "@/lib/stremio";
-import { clearLocalCw } from "@/lib/local-cw";
+import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { localCwToLibraryItem } from "@/lib/local-cw-item";
 import {
   dismissManualWatched,
   manualWatchedLibraryItems,
@@ -154,30 +155,41 @@ export function Shows({ active = true }: { active?: boolean }) {
     };
   }, [settings.tmdbKey]);
 
+  const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const continueWatching = useMemo(
     () => {
       void cwVersion;
-      return items
-        .filter((i) => i.type === "series" && isCwMember(i) && !isCwDismissed(i))
+      void localCwVer;
+      const seen = new Set<string>();
+      const localCwItems = listLocalCw().map(localCwToLibraryItem);
+      return [...items, ...localCwItems]
+        .filter((i) => i.type === "series" && !isAnimeCwItem(i) && isCwMember(i) && !isCwDismissed(i))
         .map((i) => ({ i, k: cwSortKey(i) }))
         .sort((a, b) => b.k - a.k)
         .map((e) => e.i)
+        .filter((i) => {
+          if (seen.has(i._id)) return false;
+          seen.add(i._id);
+          return true;
+        })
         .slice(0, 16);
     },
-    [items, cwVersion],
+    [items, cwVersion, localCwVer],
   );
 
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const resurfaceLibrary = useMemo(() => {
     void manualWatchedVer;
+    void localCwVer;
     const manual = manualWatchedLibraryItems().filter((i) => !isAnimeCwItem(i));
     if (manual.length === 0) return items;
-    const cwMemberIds = new Set(items.filter(isCwMember).map((i) => i._id));
+    const localCwIds = new Set(listLocalCw().map(localCwToLibraryItem).filter(isCwMember).map((i) => i._id));
+    const cwMemberIds = new Set([...items.filter(isCwMember).map((i) => i._id), ...localCwIds]);
     const usable = manual.filter((i) => !cwMemberIds.has(i._id));
     if (usable.length === 0) return items;
     const overrideIds = new Set(usable.map((i) => i._id));
     return [...items.filter((i) => !overrideIds.has(i._id)), ...usable];
-  }, [items, manualWatchedVer]);
+  }, [items, manualWatchedVer, localCwVer]);
   const cwItems = useCwAdvance(
     continueWatching,
     settings.tmdbKey,
@@ -240,12 +252,14 @@ export function Shows({ active = true }: { active?: boolean }) {
       .filter((r) => r.metas.length >= 4);
   }, [rows, hero, top10.length]);
 
-  const onDismissCw = (item: (typeof cwItems)[number]) =>
-    item.manualWatched
-      ? dismissManualWatched(item._id)
-      : item.local
-        ? clearLocalCw(item._id)
-        : dismissCw(item, authKey);
+  const onDismissCw = (item: (typeof cwItems)[number]) => {
+    if (item.manualWatched || item.local) {
+      clearLocalCw(item._id);
+      dismissManualWatched(item._id);
+      return;
+    }
+    dismissCw(item, authKey);
+  };
 
   if (isMobileTauri()) {
     return (

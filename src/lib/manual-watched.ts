@@ -15,6 +15,7 @@ export type ManualWatchedMeta = {
   name: string;
   poster?: string;
   background?: string;
+  isAnime?: boolean;
   markedAt?: string;
 };
 
@@ -189,7 +190,11 @@ export function recordManualWatchedMeta(metaId: string, meta: ManualWatchedMeta)
   const all = loadMeta();
   const prev = all[metaId];
   undismiss(metaId);
-  const entry: ManualWatchedMeta = { ...meta, markedAt: new Date().toISOString() };
+  const entry: ManualWatchedMeta = {
+    ...meta,
+    isAnime: meta.isAnime || prev?.isAnime || undefined,
+    markedAt: new Date().toISOString(),
+  };
   const next = { ...all, [metaId]: entry };
   metaCache = next;
   try {
@@ -199,9 +204,10 @@ export function recordManualWatchedMeta(metaId: string, meta: ManualWatchedMeta)
   }
   if (
     prev &&
-    prev.name === meta.name &&
-    prev.poster === meta.poster &&
-    prev.background === meta.background
+    prev.name === entry.name &&
+    prev.poster === entry.poster &&
+    prev.background === entry.background &&
+    prev.isAnime === entry.isAnime
   ) {
     return;
   }
@@ -237,12 +243,15 @@ export function manualWatchedLibraryItems(): LibraryItem[] {
       name: m.name,
       poster: m.poster,
       background: m.background,
+      isAnime: m.isAnime,
       state: {
         timeOffset: 0,
         duration: 0,
         season: ep.season,
         episode: ep.episode,
-        video_id: `${metaId}:${ep.season}:${ep.episode}`,
+        video_id: metaId.startsWith("kitsu:")
+          ? `${metaId}:${ep.episode}`
+          : `${metaId}:${ep.season}:${ep.episode}`,
         flaggedWatched: 1,
         lastWatched: stamp,
       },

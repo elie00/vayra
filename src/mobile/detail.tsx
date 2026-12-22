@@ -15,6 +15,7 @@ import { useOptionalMediaFavorites } from "@/lib/media-favorites";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import type { FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
+import { mergeCachedSeasonEpisodes } from "@/lib/offline-episodes";
 import { tmdbSeasonEpisodes, type Episode, type Season, type TmdbDetail } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
@@ -447,13 +448,27 @@ function MobileEpisodes({
     setLoading(true);
     tmdbSeasonEpisodes(settings.tmdbKey, tvId, active).then((eps) => {
       if (cancelled) return;
+      if (eps.length > 0) {
+        const mapped = eps.map((e) => ({
+          season: e.seasonNumber,
+          episode: e.episodeNumber,
+          name: e.name || undefined,
+          overview: e.overview || undefined,
+          rating: e.voteAverage != null && e.voteAverage > 0 ? e.voteAverage : undefined,
+          airDate: e.airDate || undefined,
+          runtime: e.runtime ?? undefined,
+        }));
+        mergeCachedSeasonEpisodes(meta.id, active, mapped);
+        const tmdbIdStr = `tmdb:tv:${tvId}`;
+        if (meta.id !== tmdbIdStr) mergeCachedSeasonEpisodes(tmdbIdStr, active, mapped);
+      }
       setEpisodes(eps);
       setLoading(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [tvId, active, settings.tmdbKey]);
+  }, [tvId, active, settings.tmdbKey, meta.id]);
 
   return (
     <section data-episodes className="flex scroll-mt-24 flex-col gap-4">

@@ -20,6 +20,7 @@ import { readLocalLibrary } from "@/lib/local-library";
 import { useSkipSegments, useAdSegments } from "@/lib/skip-intro";
 import { withinAdWindow } from "@/lib/ad-report/window";
 import { isLocalUrl } from "@/lib/player/local-url";
+import { isAnimeId } from "@/lib/series-episodes";
 import { copyText } from "@/lib/clipboard";
 import { useAuth } from "@/lib/auth";
 import { embedFlags } from "./player/player-utils";
@@ -303,7 +304,10 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     openPicker,
   });
 
-  const canChangeEpisode = src.meta.type === "series" && (!inRoom || isHost);
+  const isEpisodic =
+    !!src.episode &&
+    (src.meta.type === "series" || src.meta.type === "anime" || isAnimeId(src.meta.id));
+  const canChangeEpisode = isEpisodic && (!inRoom || isHost);
   const roomGuest = inRoom && !isHost;
   const broadcastEpisode = useCallback(
     (ep: PlayEpisode) => {
@@ -529,7 +533,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     watched: adjacent.next ? watchedFor(adjacent.next) : true,
     isNextUp: true,
   });
-  const isSeriesPlayback = !!src.episode && src.meta.type === "series";
+  const isSeriesPlayback = isEpisodic;
   useNextEpisodePrewarm({
     meta: src.meta,
     nextEp: adjacent.next,

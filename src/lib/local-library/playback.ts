@@ -1,5 +1,5 @@
 import type { Meta } from "@/lib/cinemeta";
-import { findLocalEpisodeByIds, findLocalMovie, type LocalEntry } from "@/lib/local-library";
+import { findLocalEpisode, findLocalEpisodeByIds, findLocalMovie, readLocalLibrary, type LocalEntry } from "@/lib/local-library";
 import { episodeLabel } from "@/lib/local-library/player-src";
 import { readResumeMs } from "@/lib/resume";
 import { openWatchLocalConfirm } from "@/lib/player/watch-local-confirm";
@@ -21,6 +21,15 @@ export function resolveLocalPlay(
   episode?: { season: number; episode: number } | null,
   extraImdb?: string | null,
 ): LocalEntry | null {
+  if (meta.id.startsWith("local:")) {
+    const entryId = meta.id.slice("local:".length);
+    const entry = readLocalLibrary().find((e) => e.id === entryId);
+    if (!entry) return null;
+    if (episode && episode.season != null && episode.episode != null) {
+      return findLocalEpisode({ imdbId: entry.imdbId, title: entry.title }, episode.season, episode.episode);
+    }
+    return entry;
+  }
   const { tmdbId, imdbId } = idsFromMeta(meta, extraImdb);
   if (tmdbId == null && imdbId == null) return null;
   if (episode && episode.season != null && episode.episode != null) {

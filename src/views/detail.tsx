@@ -20,6 +20,13 @@ import { useMdblistScores } from "@/lib/providers/mdblist";
 import { lastPlayedEpisode, readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { localCwEntry } from "@/lib/local-cw";
+import { getEpisodeProgress } from "@/lib/episode-progress";
+import {
+  offlineCatalogEpisodesFor,
+  saveCachedEpisodes,
+  synthesizeNextEpisode,
+} from "@/lib/offline-episodes";
+import { nextUnwatchedAfter } from "@/lib/series-episodes";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
 import { harborImdbTitle } from "@/lib/providers/harbor-imdb";
 import { awardSummary, useAwards } from "@/lib/providers/wikidata";
@@ -865,13 +872,15 @@ export function DetailView({
 
   const lastPlay = useMemo(() => {
     if (episodeHint) return episodeHint;
-    if (isAnime) return lastPlayedEpisode(meta.id);
-    const candidates: Array<{ season: number; episode: number; t: number }> = [];
+    const candidates: Array<{ season: number; episode: number; t: number; finished?: boolean }> = [];
     const ids = Array.from(
       new Set(
-        [meta.id, detail?.imdbId ?? null, detail?.id != null ? `tmdb:tv:${detail.id}` : null].filter(
-          (x): x is string => !!x,
-        ),
+        [
+          meta.id,
+          animeCanonicalId,
+          detail?.imdbId ?? null,
+          detail?.id != null ? `tmdb:tv:${detail.id}` : null,
+        ].filter((x): x is string => !!x),
       ),
     );
     for (const id of ids) {
@@ -883,27 +892,115 @@ export function DetailView({
         lc.season >= 1 &&
         lc.episode >= 1
       ) {
-        candidates.push({ season: lc.season, episode: lc.episode, t: lc.t });
+        const finished =
+          lc.finished === true || (lc.durationMs > 0 && lc.positionMs / lc.durationMs >= 0.9);
+        candidates.push({ season: lc.season, episode: lc.episode, t: lc.t, finished });
       }
       const lp = lastPlayedEpisode(id);
       if (lp && lp.season >= 1 && lp.episode >= 1) {
         candidates.push({ season: lp.season, episode: lp.episode, t: lp.t });
       }
     }
-    const st = libraryItem?.state;
-    if (libraryItem?.type === "series" && st && (st.timeOffset ?? 0) > 0) {
-      const se = episodeFromVideoId(st.video_id);
-      const season = st.season ?? se?.season;
-      const episode = st.episode ?? se?.episode;
-      if (typeof season === "number" && typeof episode === "number" && season >= 1 && episode >= 1) {
-        const mt = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
-        candidates.push({ season, episode, t: Number.isFinite(mt) ? mt : 0 });
+    if (!isAnime) {
+      const st = libraryItem?.state;
+      if (libraryItem?.type === "series" && st && (st.timeOffset ?? 0) > 0) {
+        const se = episodeFromVideoId(st.video_id);
+        const season = st.season ?? se?.season;
+        const episode = st.episode ?? se?.episode;
+        if (typeof season === "number" && typeof episode === "number" && season >= 1 && episode >= 1) {
+          const mt = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
+          candidates.push({ season, episode, t: Number.isFinite(mt) ? mt : 0 });
+        }
       }
     }
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => b.t - a.t);
-    return { season: candidates[0].season, episode: candidates[0].episode };
-  }, [meta.id, detail?.imdbId, detail?.id, libraryItem, isAnime, episodeHint]);
+    const best = candidates[0];
+    if (best.finished) {
+      const cur = { season: best.season, episode: best.episode };
+      const emptySet = new Set<string>();
+      const imdbKey = detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null);
+      const isWatched = (s: number, e: number) => {
+        if (s === cur.season && e === cur.episode) return true;
+        return getEpisodeProgress(meta.id, s, e, null, imdbKey, emptySet, stremioWatched).watched;
+      };
+      const loadedAnime =
+        isAnime && animeEpisodes.length > 0
+          ? animeEpisodes.map((e) => ({ season: e.seasonNumber || 1, episode: e.number }))
+          : [];
+      const loadedCinemeta =
+        !isAnime && cinemetaFull?.videos?.length
+          ? cinemetaFull.videos
+              .filter((v) => typeof v.season === "number" && v.season >= 1 && typeof v.episode === "number" && v.episode >= 1)
+              .map((v) => ({ season: v.season!, episode: v.episode! }))
+          : [];
+      const { episodes: offlineEps, hasCachedCatalog } = offlineCatalogEpisodesFor({
+        id: animeCanonicalId ?? meta.id,
+        name: title || meta.name,
+      });
+      const list =
+        loadedAnime.length > 0
+          ? loadedAnime
+          : loadedCinemeta.length > 0
+            ? loadedCinemeta
+            : offlineEps;
+      if (list.length > 0) {
+        const nextEp = nextUnwatchedAfter(list, cur, isWatched);
+        if (nextEp) return { season: nextEp.season, episode: nextEp.episode };
+        if (loadedAnime.length > 0 || loadedCinemeta.length > 0 || hasCachedCatalog) {
+          return cur;
+        }
+      }
+      const synth = synthesizeNextEpisode(animeCanonicalId ?? meta.id, cur, isWatched);
+      if (synth) return { season: synth.season, episode: synth.episode };
+    }
+    return { season: best.season, episode: best.episode };
+  }, [
+    meta.id,
+    meta.name,
+    title,
+    animeCanonicalId,
+    detail?.imdbId,
+    detail?.id,
+    libraryItem,
+    isAnime,
+    episodeHint,
+    animeEpisodes,
+    cinemetaFull?.videos,
+    stremioWatched,
+  ]);
+
+  useEffect(() => {
+    const videos = cinemetaFull?.videos;
+    if (!videos || videos.length === 0) return;
+    const mapped = videos
+      .filter((v) => typeof v.season === "number" && v.season >= 1 && typeof v.episode === "number" && v.episode >= 1)
+      .map((v) => ({
+        season: v.season!,
+        episode: v.episode!,
+        name: v.title || v.name || undefined,
+        airDate: v.released || v.firstAired,
+      }));
+    if (mapped.length === 0) return;
+    saveCachedEpisodes(meta.id, mapped);
+    if (detail?.imdbId && detail.imdbId !== meta.id) saveCachedEpisodes(detail.imdbId, mapped);
+  }, [cinemetaFull?.videos, meta.id, detail?.imdbId]);
+
+  useEffect(() => {
+    if (!isAnime || animeEpisodes.length === 0) return;
+    const mapped = animeEpisodes.map((e) => ({
+      season: e.seasonNumber || 1,
+      episode: e.number,
+      name: e.title || undefined,
+      airDate: e.airdate ?? undefined,
+      kitsuStreamId: e.streamId,
+      imdbId: e.imdbId,
+      imdbSeason: e.imdbSeason,
+      imdbEpisode: e.imdbEpisode,
+    }));
+    saveCachedEpisodes(meta.id, mapped);
+    if (animeCanonicalId && animeCanonicalId !== meta.id) saveCachedEpisodes(animeCanonicalId, mapped);
+  }, [isAnime, animeEpisodes, meta.id, animeCanonicalId]);
 
   useEffect(() => {
     if (loading) return;
@@ -1017,7 +1114,7 @@ export function DetailView({
         });
         return;
       }
-      launch(undefined);
+      launch(lastPlay ? { season: lastPlay.season, episode: lastPlay.episode } : { season: 1, episode: 1 });
       return;
     }
     if (lastPlay) {

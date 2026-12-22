@@ -12,6 +12,7 @@ export type LocalCwEntry = {
   season?: number;
   episode?: number;
   videoId?: string;
+  isAnime?: boolean;
   positionMs: number;
   durationMs: number;
   finished?: boolean;

@@ -11,6 +11,8 @@ import { preflightCheck } from "@/lib/streams/preflight";
 import { resolveStream } from "@/lib/streams/resolve";
 import type { ScoredStream } from "@/lib/streams/types";
 import { useView, type PlayEpisode } from "@/lib/view";
+import { downloadSnapshot } from "@/lib/download/downloads-store";
+import { completedDownloadFor, validatedDownloadSource } from "@/lib/download/offline-playback";
 import { playLocalAware } from "@/lib/local-library/playback";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { formatPlayerTitleInfo } from "@/lib/player/episode-display";
@@ -86,18 +88,37 @@ export function EpisodePanel({
         openPicker(meta, ep, { autoPlay: true });
       }
     };
-    playLocalAware({
-      meta,
-      episode: ep,
-      mode: settings.localPlaybackMode,
-      source: "manual",
-      playLocal: (e, o) => {
-        onClose();
-        replacePlayerSrc({ ...localPlayerSrc(e), startFromZero: o?.fromStart });
-      },
-      playStream: streamFlow,
-      setMode: (m) => update({ localPlaybackMode: m }),
-    });
+    const runLocalAware = () => {
+      playLocalAware({
+        meta,
+        episode: ep,
+        mode: settings.localPlaybackMode,
+        source: "manual",
+        playLocal: (e, o) => {
+          onClose();
+          replacePlayerSrc({ ...localPlayerSrc(e), startFromZero: o?.fromStart });
+        },
+        playStream: streamFlow,
+        setMode: (m) => update({ localPlaybackMode: m }),
+      });
+    };
+    const dl = completedDownloadFor(downloadSnapshot(), meta.id, ep);
+    if (dl) {
+      void validatedDownloadSource(dl, meta, ep)
+        .then((nextSrc) => {
+          if (nextSrc) {
+            onClose();
+            replacePlayerSrc(nextSrc);
+          } else {
+            runLocalAware();
+          }
+        })
+        .catch(() => {
+          runLocalAware();
+        });
+      return;
+    }
+    runLocalAware();
   };
   const handlePickStream = async (stream: ScoredStream) => {
     if (!pickingFor || roomGuest) return;

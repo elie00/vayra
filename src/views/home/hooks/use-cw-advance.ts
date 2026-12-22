@@ -1,12 +1,13 @@
 import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useState } from "react";
-import { fetchEpisodeList, nextUnwatchedAfter } from "@/lib/series-episodes";
 import type { Meta } from "@/lib/cinemeta";
+import { useDownloads } from "@/lib/download/downloads-store";
+import { readCachedEpisodes } from "@/lib/offline-episodes";
 import type { PlayEpisode } from "@/lib/view";
 import { getEpisodeProgress } from "@/lib/episode-progress";
 import { simklWatchedForId, statusForId, type WatchlistStatus } from "@/lib/simkl/list-status";
 import { cwSortKey, episodeFromVideoId, isAnimeCwItem, libraryMetaType, type LibraryItem } from "@/lib/stremio";
-import { nextEpAired, resurfaceCandidates, type AnimeMode } from "@/lib/cw-resurface";
+import { clearResurfaceCache, resolveNextEpisodeForCw, resurfaceCandidates, type AnimeMode } from "@/lib/cw-resurface";
 
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
 const EPISODE_LIST_CACHE_MAX = 200;
@@ -138,6 +139,28 @@ export function useCwAdvance(
   const [advanced, setAdvanced] = useState<Map<string, LibraryItem>>(new Map());
   const [extra, setExtra] = useState<LibraryItem[]>([]);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [onlineTick, setOnlineTick] = useState(0);
+  const downloads = useDownloads();
+  const completedDownloadsSig = downloads
+    .filter((d) => d.status === "done" && d.receivedBytes > 0 && d.season != null && d.episode != null)
+    .map((d) => `${d.metaId}:${d.season}:${d.episode}`)
+    .sort()
+    .join("|");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => {
+      clearResurfaceCache();
+      setOnlineTick((n) => n + 1);
+    };
+    const onOffline = () => setOnlineTick((n) => n + 1);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
@@ -162,45 +185,43 @@ export function useCwAdvance(
       const remove = new Set<string>();
       for (const i of targets) {
         const cur = currentEpisode(i)!;
-        let list = moduleListCache.get(i._id);
-        let fetchOk = list !== undefined;
-        if (list === undefined) {
-          const meta: Meta = {
-            id: i._id,
-            type: libraryMetaType(i.type),
-            name: i.name,
-            poster: i.poster,
-            background: i.background,
-          };
-          const res = await fetchEpisodeList(meta, { tmdbKey })
-            .then((eps) => ({ ok: true, eps }))
-            .catch(() => ({ ok: false, eps: [] as PlayEpisode[] }));
-          if (cancelled) return;
-          fetchOk = res.ok;
-          if (res.ok) {
-            list = res.eps;
-            setModuleListCache(i._id, list);
-          }
-        }
-        if (!list) continue;
-        const nextEp = nextUnwatchedAfter(
-          list,
+        const cachedList = moduleListCache.get(i._id);
+        const meta: Meta = {
+          id: i._id,
+          type: libraryMetaType(i.type),
+          name: i.name,
+          poster: i.poster,
+          background: i.background,
+        };
+        const pred = watchedPredicate(i, cur, traktWatched, simklWatched, anilistWatched, simklStatus);
+        const res = await resolveNextEpisodeForCw(
+          meta,
           cur,
-          watchedPredicate(i, cur, traktWatched, simklWatched, anilistWatched, simklStatus),
+          isAnimeCwItem(i) || ANIME_ID.test(i._id),
+          { tmdbKey },
+          pred,
+          cachedList,
         );
-        if (nextEp && nextEpAired(list, nextEp, isAnimeCwItem(i) || ANIME_ID.test(i._id))) {
-          next.set(i._id, buildUpNextItem(i, nextEp));
-        } else if (fetchOk && list.length > 0) {
-          const finaleEp = list[list.length - 1];
-          const dur = i.state?.duration ?? 0;
-          const off = i.state?.timeOffset ?? 0;
-          const midEpisode = off > 0 && dur > 0 && off / dur < FINISHED_RATIO;
-          const freshMidResume =
-            animeMode === "only" &&
-            midEpisode &&
-            finaleEp != null &&
-            cur.episode < finaleEp.episode;
-          if (!freshMidResume) remove.add(i._id);
+        if (cancelled) return;
+        if (res.authoritativeList && res.authoritativeList.length > 0 && !cachedList) {
+          setModuleListCache(i._id, res.authoritativeList);
+        }
+        if (res.nextEp) {
+          next.set(i._id, buildUpNextItem(i, res.nextEp));
+        } else if (res.caughtUp) {
+          const list = res.authoritativeList ?? readCachedEpisodes(i._id) ?? [];
+          if (list.length > 0) {
+            const finaleEp = list[list.length - 1];
+            const dur = i.state?.duration ?? 0;
+            const off = i.state?.timeOffset ?? 0;
+            const midEpisode = off > 0 && dur > 0 && off / dur < FINISHED_RATIO;
+            const freshMidResume =
+              animeMode === "only" &&
+              midEpisode &&
+              finaleEp != null &&
+              cur.episode < finaleEp.episode;
+            if (!freshMidResume) remove.add(i._id);
+          }
         }
       }
       const lib = library ?? items;
@@ -227,7 +248,7 @@ export function useCwAdvance(
     return () => {
       cancelled = true;
     };
-  }, [items, tmdbKey, enabled, library, animeMode, watchedVersion, traktWatched, simklWatched, anilistWatched, simklStatus, animeVersion]);
+  }, [items, tmdbKey, enabled, library, animeMode, watchedVersion, traktWatched, simklWatched, anilistWatched, simklStatus, animeVersion, onlineTick, completedDownloadsSig]);
 
   if (!enabled) return items;
   const base =

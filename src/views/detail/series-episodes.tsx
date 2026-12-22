@@ -10,6 +10,7 @@ import { manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watch
 import type { Meta } from "@/lib/cinemeta";
 import { getEpisodeProgress, resumeDefaultSeason } from "@/lib/episode-progress";
 import { scrollToDataEp } from "@/lib/episode-scroll";
+import { mergeCachedSeasonEpisodes } from "@/lib/offline-episodes";
 import { tmdbSeasonEpisodes, type Episode, type Season } from "@/lib/providers/tmdb";
 import { useSettings } from "@/lib/settings";
 import { recallSeriesSeason, rememberSeriesSeason } from "@/lib/season-memory";
@@ -165,6 +166,18 @@ export function SeriesEpisodes({
       .then((eps) => {
         if (cancelled) return;
         if (eps.length > 0) {
+          const mapped = eps.map((e) => ({
+            season: e.seasonNumber,
+            episode: e.episodeNumber,
+            name: e.name || undefined,
+            overview: e.overview || undefined,
+            rating: e.voteAverage != null && e.voteAverage > 0 ? e.voteAverage : undefined,
+            airDate: e.airDate || undefined,
+            runtime: e.runtime ?? undefined,
+          }));
+          mergeCachedSeasonEpisodes(meta.id, active, mapped);
+          const tmdbIdStr = `tmdb:tv:${tvId}`;
+          if (meta.id !== tmdbIdStr) mergeCachedSeasonEpisodes(tmdbIdStr, active, mapped);
           const m = cache.current;
           m.delete(active);
           m.set(active, eps);
@@ -186,7 +199,7 @@ export function SeriesEpisodes({
     return () => {
       cancelled = true;
     };
-  }, [tvId, active, settings.tmdbKey, episodeRetry]);
+  }, [tvId, active, settings.tmdbKey, episodeRetry, meta.id]);
 
   const enrichedBase = useEpisodeEnrich({
     episodes,

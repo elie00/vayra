@@ -6,13 +6,15 @@ import { markMalWatching, syncMalProgress } from "@/lib/mal/sync";
 import { profileFromMeta } from "@/lib/discover/profile";
 import { trackEvent } from "@/lib/discover/store";
 import { isExternalPlaylistId } from "@/lib/iptv/vod";
-import { clearLocalCw, saveLocalCw } from "@/lib/local-cw";
+import { isDetectedAnime } from "@/lib/anime-detect";
+import { clearLocalCw, localCwEntry, saveLocalCw } from "@/lib/local-cw";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { lumaStore } from "@/lib/luma";
 import { recordManualWatchedMeta, setManualWatched } from "@/lib/manual-watched";
 import { isMovieWatchedLocal, setMovieWatchedLocal } from "@/lib/movie-watched";
 import { savePlayback } from "@/lib/playback-history";
 import { clearResume, saveResumeMs } from "@/lib/resume";
+import { isAnimeId } from "@/lib/series-episodes";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
@@ -23,9 +25,6 @@ const TICK_MS = 4000;
 const MIN_POSITION_SEC = 5;
 const TASTE_MIN_SEC = 90;
 const STUB_MAX_SEC = 150;
-
-const isAnimeId = (id: string) =>
-  id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:");
 
 const animeTrackId = (s: PlayerSrc): string | null => {
   if (isAnimeId(s.meta.id)) return s.meta.id;
@@ -40,9 +39,10 @@ export function useResumeAutosave(params: {
   season: number | undefined;
   episode: number | undefined;
   engine?: "html5" | "mpv" | "exo";
+  authKey?: string | null;
   castActiveRef?: { current: boolean };
 }) {
-  const { src, snap, season, episode, engine, castActiveRef } = params;
+  const { src, snap, season, episode, engine, authKey = null, castActiveRef } = params;
   const { settings } = useSettings();
   const lastSavedRef = useRef(0);
   const engagement = useRef(0);
@@ -51,12 +51,12 @@ export function useResumeAutosave(params: {
   anilistAutoSyncRef.current = settings.anilistAutoSync;
   const malAutoSyncRef = useRef(settings.malAutoSync);
   malAutoSyncRef.current = settings.malAutoSync;
-  const latestRef = useRef({ src, snap, season, episode });
+  const latestRef = useRef({ src, snap, season, episode, authKey });
   // Passive cleanup for the old episode runs before the next snapshot is
   // committed. Updating this ref during render mixes two playback sessions.
   useEffect(() => {
-    latestRef.current = { src, snap, season, episode };
-  }, [src, snap, season, episode]);
+    latestRef.current = { src, snap, season, episode, authKey };
+  }, [src, snap, season, episode, authKey]);
   const lastGoodPosRef = useRef(0);
 
   useEffect(() => {
@@ -89,7 +89,14 @@ export function useResumeAutosave(params: {
     });
   }, [src.url, src.meta.id, season, episode, engine, castActiveRef]);
 
-  const record = (s: PlayerSrc, sn: PlayerSnapshot, pos: number, se?: number, ep?: number): void => {
+  const record = (
+    s: PlayerSrc,
+    sn: PlayerSnapshot,
+    pos: number,
+    se?: number,
+    ep?: number,
+    ak: string | null = null,
+  ): void => {
     const id = s.meta.id;
     if (!id || id.startsWith("iptv:")) return;
     if (sn.durationSec > 0 && sn.durationSec < STUB_MAX_SEC) return;
@@ -126,6 +133,8 @@ export function useResumeAutosave(params: {
       savePlayback(id, { title: s.meta.name, parsedTitle: s.meta.name }, se, ep);
     }
     const isSeriesLike = s.meta.type === "series" || s.meta.type === "anime" || isAnimeId(id);
+    const isAnimeItem =
+      s.meta.type === "anime" || isAnimeId(id) || !!s.episode?.kitsuStreamId || isDetectedAnime(id);
     if (
       isSeriesLike &&
       typeof se === "number" &&
@@ -140,13 +149,15 @@ export function useResumeAutosave(params: {
           name: s.meta.name,
           poster: s.meta.poster,
           background: s.meta.background,
+          isAnime: isAnimeItem || undefined,
         });
         setManualWatched(id, se, ep, true);
       }
     }
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     if (
       (s.meta.type === "series" || s.meta.type === "anime" || s.meta.type === "movie") &&
-      (!CLOUD_OK.test(id) || isLocalUrl(s.url))
+      (!ak || !CLOUD_OK.test(id) || isLocalUrl(s.url) || offline || localCwEntry(id) !== null)
     ) {
       saveLocalCw({
         id,
@@ -156,7 +167,8 @@ export function useResumeAutosave(params: {
         background: s.meta.background,
         season: se,
         episode: ep,
-        videoId: s.episode?.videoId,
+        videoId: s.episode?.kitsuStreamId ?? s.episode?.videoId,
+        isAnime: isAnimeItem || undefined,
         positionMs,
         durationMs,
         finished,
@@ -186,13 +198,13 @@ export function useResumeAutosave(params: {
   };
 
   const persistNow = useCallback((force: boolean): void => {
-    const { src: s, snap: sn, season: se, episode: ep } = latestRef.current;
+    const { src: s, snap: sn, season: se, episode: ep, authKey: ak } = latestRef.current;
     if (s.meta.id?.startsWith("iptv:")) return;
     const pos = lastGoodPosRef.current;
     if (pos < MIN_POSITION_SEC) return;
     const ms = pos * 1000;
     if (!force && Math.abs(ms - lastSavedRef.current) < 1500) return;
-    record(s, sn, pos, se, ep);
+    record(s, sn, pos, se, ep, ak);
     if (force) lumaStore().flushProgress();
   }, []);
 
@@ -219,7 +231,14 @@ export function useResumeAutosave(params: {
   useEffect(() => {
     return () => {
       const previous = latestRef.current;
-      record(previous.src, previous.snap, lastGoodPosRef.current, previous.season, previous.episode);
+      record(
+        previous.src,
+        previous.snap,
+        lastGoodPosRef.current,
+        previous.season,
+        previous.episode,
+        previous.authKey,
+      );
       lumaStore().flushProgress();
     };
   }, [src.url, src.meta.id, season, episode]);

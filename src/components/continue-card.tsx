@@ -244,7 +244,17 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
 
   const onPlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    let episode: PlayEpisode | undefined = item.type === "series" && ep ? ep : undefined;
+    let episode: PlayEpisode | undefined =
+      (item.type === "series" || item.type === "anime" || isAnimeCwItem(item)) && ep
+        ? {
+            ...ep,
+            ...(kitsuVideo?.id
+              ? { kitsuStreamId: kitsuVideo.id }
+              : kitsuThreeSeg && item.state?.video_id
+                ? { kitsuStreamId: item.state.video_id }
+                : {}),
+          }
+        : undefined;
     if (!episode && kitsuThreeSeg) {
       if (kitsuVideo) {
         episode = {
@@ -269,7 +279,11 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
       mode: settings.localPlaybackMode,
       source: "manual",
       resumeId: meta.id,
-      playStream: () => openPicker(meta, episode, { autoPlay: settings.instantPlay, resume: true }),
+      playStream: () =>
+        openPicker(meta, episode, {
+          autoPlay: settings.instantPlay || (typeof navigator !== "undefined" && navigator.onLine === false),
+          resume: true,
+        }),
       playLocal: (entry, o) => {
         const s = localPlayerSrc(entry);
         openPlayer({

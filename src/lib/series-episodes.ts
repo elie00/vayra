@@ -12,6 +12,20 @@ import { parseKitsuId } from "./providers/kitsu";
 import { aniZipByAnilist, aniZipByKitsu, pickEpisodeTitle } from "./providers/anizip";
 import { fetchTvdbProxyImages, pickTvdbImage } from "./providers/tvdb-proxy";
 import { franchiseRoot } from "./providers/anime-franchise-root";
+import {
+  mergeCachedSeasonEpisodes,
+  offlineCatalogEpisodesFor,
+  offlinePlayableEpisodesFor,
+  saveCachedEpisodes,
+} from "./offline-episodes";
+
+function isEpisodicMeta(meta: Meta): boolean {
+  return meta.type === "series" || meta.type === "anime" || isAnimeId(meta.id);
+}
+
+function isOffline(): boolean {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
 
 export function isAnimeId(id: string): boolean {
   return (
@@ -125,6 +139,9 @@ async function getAnimeEpisodes(id: string): Promise<PlayEpisode[] | null> {
   }
   eps.sort((a, b) => a.season - b.season || a.episode - b.episode);
   lruSet(addonEpsCache, cacheKey, eps, SEASON_CACHE_MAX);
+  saveCachedEpisodes(id, eps);
+  const canon = `kitsu:${kitsuId}`;
+  if (id !== canon) saveCachedEpisodes(canon, eps);
   return eps;
 }
 
@@ -178,6 +195,7 @@ async function getAddonEpisodes(id: string): Promise<PlayEpisode[] | null> {
   if (eps.length === 0) return null;
   eps.sort((a, b) => a.season - b.season || a.episode - b.episode);
   lruSet(addonEpsCache, id, eps, SEASON_CACHE_MAX);
+  saveCachedEpisodes(id, eps);
   return eps;
 }
 
@@ -186,52 +204,79 @@ export async function fetchAdjacentEpisodes(
   current: { season: number; episode: number },
   opts: { tmdbKey: string; kitsuStreamId?: string },
 ): Promise<Adjacent> {
-  const animeSeries = animeSeriesFromStreamId(opts.kitsuStreamId);
-  if (animeSeries) {
-    const eps = await getAnimeEpisodes(animeSeries);
-    if (eps) return computeAdjacent(eps, current);
+  if (!isEpisodicMeta(meta) && !animeSeriesFromStreamId(opts.kitsuStreamId)) {
+    return { prev: null, next: null };
+  }
+  const offlineFallback = (): Adjacent => {
+    const playable = offlinePlayableEpisodesFor(meta);
+    return playable.length > 0 ? computeAdjacentWithFallback(playable, current) : { prev: null, next: null };
+  };
+  if (isOffline()) {
+    return offlineFallback();
   }
 
-  if (meta.type !== "series" && !isAnimeId(meta.id)) return { prev: null, next: null };
-
-  if (meta.id.startsWith("tt")) {
-    const key = `${meta.id}:${current.season}:${current.episode}`;
-    if (ttCache.has(key)) return ttCache.get(key)!;
-    const eps = await loadCinemetaEpisodes(meta.id);
-    if (!eps) return { prev: null, next: null };
-    const result = computeAdjacent(eps, current);
-    lruSet(ttCache, key, result, TT_CACHE_MAX);
-    return result;
+  let result: Adjacent = { prev: null, next: null };
+  try {
+    const animeSeries = animeSeriesFromStreamId(opts.kitsuStreamId);
+    if (animeSeries) {
+      const eps = await getAnimeEpisodes(animeSeries);
+      if (eps) result = computeAdjacent(eps, current);
+    } else if (meta.id.startsWith("tt")) {
+      const key = `${meta.id}:${current.season}:${current.episode}`;
+      if (ttCache.has(key)) {
+        result = ttCache.get(key)!;
+      } else {
+        const eps = await loadCinemetaEpisodes(meta.id);
+        if (eps) {
+          result = computeAdjacent(eps, current);
+          lruSet(ttCache, key, result, TT_CACHE_MAX);
+        }
+      }
+    } else if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
+      const tvId = parseInt(meta.id.split(":")[2] ?? "", 10);
+      if (Number.isFinite(tvId)) {
+        result = await tmdbAdjacent(opts.tmdbKey, tvId, current);
+      }
+    } else {
+      const eps = await getNonStandardEpisodes(meta);
+      if (eps) result = computeAdjacent(eps, current);
+    }
+  } catch {
+    result = { prev: null, next: null };
   }
 
-  if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
-    const tvId = parseInt(meta.id.split(":")[2] ?? "", 10);
-    if (!Number.isFinite(tvId)) return { prev: null, next: null };
-    return tmdbAdjacent(opts.tmdbKey, tvId, current);
+  if (result.prev === null && result.next === null) {
+    return offlineFallback();
   }
-
-  const eps = await getNonStandardEpisodes(meta);
-  if (!eps) return { prev: null, next: null };
-  return computeAdjacent(eps, current);
+  return result;
 }
 
 async function loadCinemetaEpisodes(id: string): Promise<PlayEpisode[] | null> {
   if (cinemetaListCache.has(id)) return cinemetaListCache.get(id)!;
-  const res = await fetch(`https://v3-cinemeta.strem.io/meta/series/${id}.json`);
-  if (!res.ok) return null;
-  const json = await res.json();
-  const raw = (json?.meta?.videos ?? []) as Array<{
-    season?: number;
-    episode?: number;
-    number?: number;
-    title?: string;
-    name?: string;
-    thumbnail?: string;
-    overview?: string;
-    description?: string;
-    released?: string;
-    firstAired?: string;
-  }>;
+  let json: {
+    meta?: {
+      videos?: Array<{
+        season?: number;
+        episode?: number;
+        number?: number;
+        title?: string;
+        name?: string;
+        thumbnail?: string;
+        overview?: string;
+        description?: string;
+        released?: string;
+        firstAired?: string;
+      }>;
+    };
+  } | null = null;
+  try {
+    const res = await fetch(`https://v3-cinemeta.strem.io/meta/series/${id}.json`);
+    if (!res.ok) return null;
+    json = await res.json();
+  } catch {
+    return null;
+  }
+  const raw = json?.meta?.videos ?? [];
   const eps: PlayEpisode[] = [];
   for (const v of raw) {
     const season = typeof v.season === "number" ? v.season : null;
@@ -257,6 +302,7 @@ async function loadCinemetaEpisodes(id: string): Promise<PlayEpisode[] | null> {
   // travel with every episode the app hands to the file matcher.
   const numbered = withAbsoluteEpisodes(eps);
   lruSet(cinemetaListCache, id, numbered, SEASON_CACHE_MAX);
+  saveCachedEpisodes(id, numbered);
   return numbered;
 }
 
@@ -297,9 +343,16 @@ function tmdbAbsoluteOffset(tvId: number, season: number): number {
 }
 
 export async function fetchSeasonList(meta: Meta, opts: { tmdbKey: string }): Promise<number[]> {
-  if (meta.type !== "series" && !isAnimeId(meta.id)) return [];
+  if (!isEpisodicMeta(meta)) return [];
+  const offlineSeasons = () => {
+    const cached = offlineCatalogEpisodesFor(meta).episodes;
+    return isAnimeId(meta.id) ? uniqueAnimeSeasons(cached) : uniqueSeasons(cached);
+  };
+  if (isOffline()) return offlineSeasons();
   if (meta.id.startsWith("tt")) {
-    return uniqueSeasons(await loadCinemetaEpisodes(meta.id));
+    const eps = await loadCinemetaEpisodes(meta.id);
+    const seasons = uniqueSeasons(eps);
+    return seasons.length > 0 ? seasons : offlineSeasons();
   }
   if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
     const detail = await tmdbDetails(opts.tmdbKey, meta).catch(() => null);
@@ -311,9 +364,12 @@ export async function fetchSeasonList(meta: Meta, opts: { tmdbKey: string }): Pr
         new Map(seasons.map((s) => [s.seasonNumber, s.episodeCount || 0])),
       );
     }
-    return [...new Set(seasons.map((s) => s.seasonNumber))].sort((a, b) => a - b);
+    const list = [...new Set(seasons.map((s) => s.seasonNumber))].sort((a, b) => a - b);
+    return list.length > 0 ? list : offlineSeasons();
   }
-  return uniqueAnimeSeasons(await getNonStandardEpisodes(meta));
+  const eps = await getNonStandardEpisodes(meta);
+  const seasons = uniqueAnimeSeasons(eps);
+  return seasons.length > 0 ? seasons : offlineSeasons();
 }
 
 export async function fetchSeasonEpisodes(
@@ -321,33 +377,52 @@ export async function fetchSeasonEpisodes(
   season: number,
   opts: { tmdbKey: string },
 ): Promise<PlayEpisode[]> {
-  if ((meta.type !== "series" && !isAnimeId(meta.id)) || season < 1) return [];
+  if (!isEpisodicMeta(meta) || season < 1) return [];
+  const offlineSeason = () => {
+    const cached = offlineCatalogEpisodesFor(meta).episodes;
+    return cached.filter((e) => (isAnimeId(meta.id) ? animeSeasonKey(e) === season : e.season === season));
+  };
+  if (isOffline()) return offlineSeason();
   if (meta.id.startsWith("tt")) {
     const eps = await loadCinemetaEpisodes(meta.id);
-    return (eps ?? []).filter((e) => e.season === season);
+    const filtered = (eps ?? []).filter((e) => e.season === season);
+    return filtered.length > 0 ? filtered : offlineSeason();
   }
   if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
     const tvId = parseInt(meta.id.split(":")[2] ?? "", 10);
     if (!Number.isFinite(tvId)) return [];
     const eps = await tmdbSeason(opts.tmdbKey, tvId, season);
+    if (eps.length === 0) return offlineSeason();
     const offset = tmdbAbsoluteOffset(tvId, season);
     if (offset === 0) return eps;
     return eps.map((e) => ({ ...e, absoluteEpisode: e.absoluteEpisode ?? offset + e.episode }));
   }
   const eps = await getNonStandardEpisodes(meta);
-  return (eps ?? []).filter((e) => animeSeasonKey(e) === season);
+  const filtered = (eps ?? []).filter((e) => animeSeasonKey(e) === season);
+  return filtered.length > 0 ? filtered : offlineSeason();
 }
 
 export async function fetchEpisodeList(meta: Meta, opts: { tmdbKey: string }): Promise<PlayEpisode[]> {
-  if (meta.type !== "series" && !isAnimeId(meta.id)) return [];
-  if (meta.id.startsWith("tt")) return (await loadCinemetaEpisodes(meta.id)) ?? [];
+  if (!isEpisodicMeta(meta)) return [];
+  const offlineList = () => offlineCatalogEpisodesFor(meta).episodes;
+  if (isOffline()) return offlineList();
+  if (meta.id.startsWith("tt")) {
+    const eps = (await loadCinemetaEpisodes(meta.id)) ?? [];
+    return eps.length > 0 ? eps : offlineList();
+  }
   if (meta.id.startsWith("tmdb:tv:") && opts.tmdbKey) {
     const seasons = await fetchSeasonList(meta, opts);
     const all: PlayEpisode[] = [];
     for (const s of seasons) all.push(...(await fetchSeasonEpisodes(meta, s, opts)));
-    return withAbsoluteEpisodes(all);
+    if (all.length > 0) {
+      const numbered = withAbsoluteEpisodes(all);
+      saveCachedEpisodes(meta.id, numbered);
+      return numbered;
+    }
+    return offlineList();
   }
-  return (await getNonStandardEpisodes(meta)) ?? [];
+  const eps = (await getNonStandardEpisodes(meta)) ?? [];
+  return eps.length > 0 ? eps : offlineList();
 }
 
 export function nextUnwatchedAfter(
@@ -377,11 +452,33 @@ function computeAdjacent(eps: PlayEpisode[], current: { season: number; episode:
   };
 }
 
+function computeAdjacentWithFallback(eps: PlayEpisode[], current: { season: number; episode: number }): Adjacent {
+  const exact = computeAdjacent(eps, current);
+  if (exact.current) return exact;
+  let prev: PlayEpisode | null = null;
+  let next: PlayEpisode | null = null;
+  for (const ep of eps) {
+    if (ep.season < current.season || (ep.season === current.season && ep.episode < current.episode)) {
+      prev = ep;
+    } else if (ep.season > current.season || (ep.season === current.season && ep.episode > current.episode)) {
+      next = ep;
+      break;
+    }
+  }
+  return { prev, next, current: null };
+}
+
 async function tmdbSeason(key: string, tvId: number, season: number): Promise<PlayEpisode[]> {
   const cacheKey = `${key}:${tvId}:${season}`;
   if (tmdbSeasonCache.has(cacheKey)) return tmdbSeasonCache.get(cacheKey)!;
   if (season < 1) return [];
-  const raw = await tmdbSeasonEpisodes(key, tvId, season);
+  let raw: Awaited<ReturnType<typeof tmdbSeasonEpisodes>> | null = null;
+  try {
+    raw = await tmdbSeasonEpisodes(key, tvId, season);
+  } catch {
+    return [];
+  }
+  if (!raw || raw.length === 0) return [];
   const eps: PlayEpisode[] = raw
     .map((e) => ({
       season: e.seasonNumber,
@@ -395,6 +492,7 @@ async function tmdbSeason(key: string, tvId: number, season: number): Promise<Pl
     }))
     .sort((a, b) => a.episode - b.episode);
   lruSet(tmdbSeasonCache, cacheKey, eps, SEASON_CACHE_MAX);
+  mergeCachedSeasonEpisodes(`tmdb:tv:${tvId}`, season, eps);
   return eps;
 }
 

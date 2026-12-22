@@ -32,6 +32,7 @@ import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { dismissCw, isCwDismissed, restoreDismissedCw, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { localCwToLibraryItem } from "@/lib/local-cw-item";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { movieWatchedVersion, subscribeMovieWatched } from "@/lib/movie-watched";
 import { repairLibraryNames } from "@/lib/stremio-repair";
@@ -545,30 +546,7 @@ export function Home({ active = true }: { active?: boolean }) {
     void cwVersion;
     void movieWatchedVer;
     void animeDetectVer;
-    const localCwItems: LibraryItem[] = listLocalCw().map((e) => ({
-      _id: e.id,
-      type: e.type,
-      name: e.name,
-      poster: e.poster,
-      background: e.background,
-      state: {
-        timeOffset: e.positionMs,
-        duration: e.durationMs,
-        season: e.season,
-        episode: e.episode,
-        video_id:
-          e.videoId ??
-          (e.season != null && e.episode != null ? `${e.id}:${e.season}:${e.episode}` : undefined),
-        flaggedWatched:
-          e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9) ? 1 : 0,
-        lastWatched: new Date(e.t).toISOString(),
-      },
-      removed: false,
-      temp: false,
-      _ctime: new Date(e.t).toISOString(),
-      _mtime: new Date(e.t).toISOString(),
-      local: true,
-    }));
+    const localCwItems: LibraryItem[] = listLocalCw().map(localCwToLibraryItem);
     const eligible = [...items, ...simklCw, ...localCwItems]
       .filter(
         (i) =>
@@ -639,8 +617,8 @@ export function Home({ active = true }: { active?: boolean }) {
   );
 
   useEffect(() => {
-    void detectAnimeForCw(items);
-  }, [items]);
+    void detectAnimeForCw([...items, ...continueWatching, ...resurfaceLibrary]);
+  }, [items, continueWatching, resurfaceLibrary]);
 
   useEffect(() => {
     publishResumeStates(cwItems);
@@ -648,12 +626,9 @@ export function Home({ active = true }: { active?: boolean }) {
 
   const onDismissCw = useCallback(
     (item: LibraryItem) => {
-      if (item.manualWatched) {
-        dismissManualWatched(item._id);
-        return;
-      }
-      if (item.local) {
+      if (item.manualWatched || item.local) {
         clearLocalCw(item._id);
+        dismissManualWatched(item._id);
         return;
       }
       dismissCw(item, authKey);

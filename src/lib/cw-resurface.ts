@@ -1,6 +1,11 @@
 import { fetchEpisodeList, nextUnwatchedAfter } from "@/lib/series-episodes";
 import type { Meta } from "@/lib/cinemeta";
 import {
+  isEpisodeLocallyAvailable,
+  offlineCatalogEpisodesFor,
+  synthesizeNextEpisode,
+} from "@/lib/offline-episodes";
+import {
   episodeFromVideoId,
   isAnimeCwItem,
   isCwMember,
@@ -67,6 +72,74 @@ type WatchedFor = (
   cur: { season: number; episode: number },
 ) => (season: number, episode: number) => boolean;
 
+export type CwNextEpisodeResolution = {
+  nextEp: PlayEpisode | null;
+  authoritativeList: PlayEpisode[] | null;
+  caughtUp: boolean;
+  fromFallback: boolean;
+};
+
+export async function resolveNextEpisodeForCw(
+  meta: Meta,
+  cur: { season: number; episode: number },
+  isAnime: boolean,
+  opts: { tmdbKey: string },
+  isWatched: (season: number, episode: number) => boolean,
+  cachedOnlineList?: PlayEpisode[],
+): Promise<CwNextEpisodeResolution> {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  if (!offline) {
+    let eps: PlayEpisode[] | null = cachedOnlineList && cachedOnlineList.length > 0 ? cachedOnlineList : null;
+    if (!eps) {
+      eps = await fetchEpisodeList(meta, { tmdbKey: opts.tmdbKey }).catch(() => null);
+    }
+    if (eps && eps.length > 0) {
+      const candidate = nextUnwatchedAfter(eps, cur, isWatched);
+      const accepted =
+        candidate && (nextEpAired(eps, candidate, isAnime) || isEpisodeLocallyAvailable(meta, candidate))
+          ? candidate
+          : null;
+      return {
+        nextEp: accepted,
+        authoritativeList: eps,
+        caughtUp: !accepted,
+        fromFallback: false,
+      };
+    }
+  }
+
+  const { episodes: offlineEps, hasCachedCatalog } = offlineCatalogEpisodesFor(meta);
+  if (offlineEps.length > 0) {
+    const candidate = nextUnwatchedAfter(offlineEps, cur, isWatched);
+    if (
+      candidate &&
+      (isEpisodeLocallyAvailable(meta, candidate) || nextEpAired(offlineEps, candidate, isAnime))
+    ) {
+      return {
+        nextEp: candidate,
+        authoritativeList: null,
+        caughtUp: false,
+        fromFallback: true,
+      };
+    }
+    if (hasCachedCatalog) {
+      return {
+        nextEp: null,
+        authoritativeList: null,
+        caughtUp: true,
+        fromFallback: true,
+      };
+    }
+  }
+
+  return {
+    nextEp: synthesizeNextEpisode(meta.id, cur, isWatched),
+    authoritativeList: null,
+    caughtUp: false,
+    fromFallback: true,
+  };
+}
+
 export async function resurfaceCandidates(
   library: LibraryItem[],
   inCw: Set<string>,
@@ -108,13 +181,11 @@ export async function resurfaceCandidates(
       const isWatched = watchedFor
         ? watchedFor(i, cur)
         : (s: number, e: number) => s === cur.season && e === cur.episode;
-      nx = await fetchEpisodeList(meta, { tmdbKey: opts.tmdbKey })
-        .then((list) => {
-          const candidate = nextUnwatchedAfter(list, cur, isWatched);
-          return candidate && nextEpAired(list, candidate, isAnime) ? candidate : null;
-        })
-        .catch(() => null);
-      cache.set(key, { next: nx, t: now });
+      const res = await resolveNextEpisodeForCw(meta, cur, isAnime, { tmdbKey: opts.tmdbKey }, isWatched);
+      nx = res.nextEp;
+      if (!res.fromFallback) {
+        cache.set(key, { next: nx, t: now });
+      }
     }
     if (nx && watchedFor && watchedFor(i, cur)(nx.season, nx.episode)) nx = null;
     if (nx) out.set(i._id, nx);
