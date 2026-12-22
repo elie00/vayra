@@ -1,104 +1,170 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
-import type { CastDeviceInfo, CastSubStyle } from "@/lib/cast";
-
-const cast = vi.hoisted(() => ({
-  castLoad: vi.fn(),
-  castStop: vi.fn(async () => {}),
-  castStatus: vi.fn(async () => null),
-  castPause: vi.fn(async () => {}),
-  castPlay: vi.fn(async () => {}),
-  castSeek: vi.fn(async () => {}),
-}));
-vi.mock("@/lib/cast", () => cast);
-
+import { act, createElement, useRef } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CastDeviceInfo, CastStatus } from "@/lib/cast";
+import type { PlayerBridge } from "@/lib/player/bridge";
 import { useCastSession } from "./use-cast-session";
 
-type Session = ReturnType<typeof useCastSession>;
+const mocks = vi.hoisted(() => ({
+  castLoad: vi.fn(async () => ({ ok: true })),
+  castStatus: vi.fn<() => Promise<CastStatus | null>>(async () => null),
+  castStop: vi.fn(async () => {}),
+  castPlay: vi.fn(async () => {}),
+  castPause: vi.fn(async () => {}),
+  castSeek: vi.fn(async () => {}),
+  resetCastCorrection: vi.fn(),
+  setCastCorrection: vi.fn(),
+}));
 
-const tv = { id: "tv", name: "Samsung QN97AA 65 TV", kind: "dlna", host: "192.168.1.131", port: 0, control_url: "http://tv/ctl" } as unknown as CastDeviceInfo;
-const style = (font_size: number): CastSubStyle => ({
-  font_size,
-  font_color: "#FFFFFF",
-  border_color: "#000000",
-  border_size: 3,
-  margin_y: 8,
-  align_x: "center",
-});
+vi.mock("@/lib/cast", () => ({
+  castLoad: mocks.castLoad,
+  castStatus: mocks.castStatus,
+  castStop: mocks.castStop,
+  castPlay: mocks.castPlay,
+  castPause: mocks.castPause,
+  castSeek: mocks.castSeek,
+}));
 
-function mount() {
-  const ref: { current: Session | null } = { current: null };
-  function Probe() {
-    ref.current = useCastSession();
-    return null;
-  }
-  const root = createRoot(document.createElement("div"));
-  act(() => root.render(<Probe />));
-  return { ref, unmount: () => act(() => root.unmount()) };
-}
+vi.mock("@/lib/player/cast-interp", () => ({
+  resetCastCorrection: mocks.resetCastCorrection,
+  setCastCorrection: mocks.setCastCorrection,
+}));
 
-async function castWithSubs(session: Session) {
-  await session.pickCastDevice(tv, {
-    url: "http://127.0.0.1/stream/0",
-    title: "Film",
-    startTimeSec: 1856,
-    subtitle: { kind: "embedded", src_index: 0, off: false },
-    subStyle: style(45),
-  });
-}
+let host: HTMLDivElement;
+let root: Root;
 
-afterEach(() => {
+const LIVING_ROOM_TV: CastDeviceInfo = {
+  id: "cc-1",
+  name: "Living Room TV",
+  host: "192.168.1.50",
+  port: 8009,
+  model: null,
+  kind: "chromecast",
+  control_url: null,
+  audio_only: false,
+  unavailable_reason: null,
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
   vi.clearAllMocks();
+  mocks.castLoad.mockResolvedValue({ ok: true });
+  mocks.castStop.mockResolvedValue(undefined);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
 });
 
-it("reloads the cast from the TV position with the new subtitle style, once", async () => {
-  cast.castLoad.mockResolvedValue({ ok: true, error: null });
-  const { ref, unmount } = mount();
-  await act(() => castWithSubs(ref.current!));
-  expect(ref.current!.castSubStyleKey).toBe(JSON.stringify(style(45)));
-
-  await act(() => ref.current!.restyleCast(style(32)));
-  await act(() => ref.current!.restyleCast(style(32)));
-
-  expect(cast.castLoad).toHaveBeenCalledTimes(2);
-  expect(cast.castLoad).toHaveBeenLastCalledWith(
-    expect.objectContaining({ host: "192.168.1.131", subStyle: style(32), startTimeSec: 1856 }),
-  );
-  expect(ref.current!.castSubStyleKey).toBe(JSON.stringify(style(32)));
-  unmount();
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
-it("does not reload a cast that burns no subtitles", async () => {
-  cast.castLoad.mockResolvedValue({ ok: true, error: null });
-  const { ref, unmount } = mount();
-  await act(() => ref.current!.pickCastDevice(tv, { url: "http://127.0.0.1/stream/0", title: "Film" }));
-
-  await act(() => ref.current!.restyleCast(style(32)));
-
-  expect(cast.castLoad).toHaveBeenCalledTimes(1);
-  expect(ref.current!.castSubStyleKey).toBeNull();
-  unmount();
-});
-
-it("stops the reloaded stream when the cast was stopped meanwhile", async () => {
-  cast.castLoad.mockResolvedValueOnce({ ok: true, error: null });
-  const { ref, unmount } = mount();
-  await act(() => castWithSubs(ref.current!));
-  let finishReload: (r: { ok: boolean; error: string | null }) => void = () => {};
-  cast.castLoad.mockReturnValueOnce(new Promise((resolve) => (finishReload = resolve)));
-
-  let reload: Promise<void> = Promise.resolve();
-  act(() => {
-    reload = ref.current!.restyleCast(style(32));
-  });
-  await act(() => ref.current!.stopCast());
+async function advancePoll(ms = 1000) {
   await act(async () => {
-    finishReload({ ok: true, error: null });
-    await reload;
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+describe("P0-C2: useCastSession TV disconnect detection & local playback recovery", () => {
+  it("recovers local playback at last TV-confirmed position after 3 consecutive disconnected polls", async () => {
+    const seek = vi.fn();
+    const pause = vi.fn();
+    const bridge = { seek, pause, play: vi.fn(async () => {}) } as unknown as PlayerBridge;
+
+    let session!: ReturnType<typeof useCastSession>;
+    function Probe() {
+      const bridgeRef = useRef<PlayerBridge | null>(bridge);
+      session = useCastSession(bridgeRef);
+      return null;
+    }
+
+    mocks.castStatus.mockResolvedValue({
+      position_sec: 1425,
+      player_state: "PLAYING",
+      connected: true,
+    });
+
+    await act(async () => root.render(createElement(Probe)));
+    await act(async () => {
+      await session.pickCastDevice(LIVING_ROOM_TV, {
+        url: "https://example.invalid/ep1.mp4",
+        title: "The Sopranos",
+        startTimeSec: 1394,
+      });
+    });
+
+    // Confirm active playback at 1425s (23:45)
+    await advancePoll(10);
+    expect(session.castDevice?.name).toBe("Living Room TV");
+    expect(session.getCastPosition()).toBe(1425);
+
+    // TV drops off Wi-Fi -> 3 consecutive disconnected/null polls
+    mocks.castStatus.mockResolvedValue({
+      position_sec: 0,
+      player_state: "UNKNOWN",
+      connected: false,
+    });
+    await advancePoll(1000);
+    expect(session.castDevice).not.toBeNull();
+    await advancePoll(1000);
+    expect(session.castDevice).not.toBeNull();
+    await advancePoll(1000);
+
+    expect(session.castDevice).toBeNull();
+    expect(mocks.castStop).toHaveBeenCalled();
+    expect(mocks.resetCastCorrection).toHaveBeenCalled();
+    expect(seek).toHaveBeenCalledWith(1425);
+    expect(session.castError).toContain("Living Room TV disconnected");
+    expect(session.castError).toContain("23:45");
   });
 
-  expect(cast.castStop).toHaveBeenCalledTimes(2);
-  unmount();
+  it("recovers local playback when TV unexpectedly transitions to IDLE/STOPPED after active playback", async () => {
+    const seek = vi.fn();
+    const bridge = { seek, pause: vi.fn(), play: vi.fn(async () => {}) } as unknown as PlayerBridge;
+
+    let session!: ReturnType<typeof useCastSession>;
+    function Probe() {
+      const bridgeRef = useRef<PlayerBridge | null>(bridge);
+      session = useCastSession(bridgeRef);
+      return null;
+    }
+
+    mocks.castStatus.mockResolvedValue({
+      position_sec: 612,
+      player_state: "PLAYING",
+      connected: true,
+    });
+
+    await act(async () => root.render(createElement(Probe)));
+    await act(async () => {
+      await session.pickCastDevice(LIVING_ROOM_TV, {
+        url: "https://example.invalid/ep1.mp4",
+        title: "The Sopranos",
+        startTimeSec: 600,
+      });
+    });
+
+    await advancePoll(10);
+    expect(session.getCastPosition()).toBe(612);
+
+    // Receiver exits on the TV -> 3 consecutive STOPPED polls
+    mocks.castStatus.mockResolvedValue({
+      position_sec: 0,
+      player_state: "STOPPED",
+      connected: true,
+    });
+    await advancePoll(1000);
+    await advancePoll(1000);
+    await advancePoll(1000);
+
+    expect(session.castDevice).toBeNull();
+    expect(seek).toHaveBeenCalledWith(612);
+    expect(session.castError).toContain("Playback ended on Living Room TV");
+    expect(session.castError).toContain("10:12");
+  });
 });

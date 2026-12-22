@@ -188,18 +188,86 @@ export function useCastSession(bridgeRef?: RefObject<PlayerBridge | null>) {
       return;
     }
     let cancelled = false;
+    let recovered = false;
+    let consecutiveFailures = 0;
+    let consecutiveIdle = 0;
+    let hadActivePlayback = false;
+    const DISCONNECT_FAIL_THRESHOLD = 3;
+    const IDLE_END_THRESHOLD = 3;
+
+    const formatClock = (sec: number): string => {
+      const total = Math.max(0, Math.floor(sec));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+    };
+
+    const recoverFromDisconnect = (reason: "lost" | "stopped") => {
+      if (recovered || cancelled) return;
+      recovered = true;
+      cancelled = true;
+      const recoveredPos = lastCastPositionRef.current;
+      const deviceName = castDevice.name;
+      resetCastCorrection();
+      castPlayingRef.current = false;
+      setCastPlaying(false);
+      lastLoadRef.current = null;
+      setCastSubStyleKey(null);
+      setCastDevice(null);
+      void castStop().catch(() => {});
+      const bridge = bridgeRef?.current;
+      if (bridge && recoveredPos > 1) {
+        bridge.seek(recoveredPos);
+      }
+      const at = recoveredPos > 1 ? ` at ${formatClock(recoveredPos)}` : "";
+      const notice =
+        reason === "lost"
+          ? `${deviceName} disconnected. Ready to resume here${at}.`
+          : `Playback ended on ${deviceName}. Ready to resume here${at}.`;
+      setCastError(notice);
+      window.setTimeout(() => {
+        setCastError((prev) => (prev === notice ? null : prev));
+      }, 8000);
+    };
+
     const tick = async () => {
       const s = await castStatus().catch(() => null);
-      if (cancelled || !s) return;
+      if (cancelled || recovered) return;
+      if (!s || !s.connected) {
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= DISCONNECT_FAIL_THRESHOLD) {
+          recoverFromDisconnect("lost");
+        }
+        return;
+      }
+      consecutiveFailures = 0;
+
       if (s.player_state === "PLAYING") {
+        hadActivePlayback = true;
+        consecutiveIdle = 0;
         castPlayingRef.current = true;
         setCastPlaying(true);
       } else if (s.player_state === "PAUSED") {
+        hadActivePlayback = true;
+        consecutiveIdle = 0;
         castPlayingRef.current = false;
         setCastPlaying(false);
       } else if (s.player_state === "BUFFERING") {
+        hadActivePlayback = true;
+        consecutiveIdle = 0;
         castPlayingRef.current = true;
         setCastPlaying(true);
+      } else if (
+        hadActivePlayback &&
+        (s.player_state === "IDLE" || s.player_state === "STOPPED")
+      ) {
+        consecutiveIdle += 1;
+        if (consecutiveIdle >= IDLE_END_THRESHOLD) {
+          recoverFromDisconnect("stopped");
+        }
+        return;
       }
       if (!castSeekConfirmedRef.current) {
         if (s.position_sec >= castStartTargetRef.current - 5) {
@@ -224,7 +292,7 @@ export function useCastSession(bridgeRef?: RefObject<PlayerBridge | null>) {
       cancelled = true;
       stop();
     };
-  }, [castDevice]);
+  }, [castDevice, bridgeRef]);
 
   useEffect(() => {
     if (!castDevice) return;

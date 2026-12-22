@@ -705,8 +705,32 @@ pub async fn cast_load(
         title,
         poster,
         start_time_sec,
+        starts_at_sec,
     )
     .await
+}
+
+/// Computes `(load_current_time, seek_start_sec)` for a Chromecast session.
+///
+/// When the proxy/transcoder already trimmed the stream starting at `proxy_starts_at_sec`,
+/// Chromecast starts at `0.0` of the trimmed stream and VAYRA translates status/seek
+/// positions by `proxy_starts_at_sec`. When the stream is uncut (`proxy_starts_at_sec == 0.0`),
+/// Chromecast seeks itself via `current_time` and `seek_start_sec` stays `0.0` so status and
+/// seek never double-count the initial start offset.
+fn chromecast_load_timing(
+    is_hls: bool,
+    requested_start_sec: f64,
+    proxy_starts_at_sec: f64,
+) -> (f64, f64) {
+    if proxy_starts_at_sec > 0.0 {
+        return (0.0, proxy_starts_at_sec);
+    }
+    let current_time = if !is_hls && requested_start_sec > 0.5 {
+        requested_start_sec
+    } else {
+        0.0
+    };
+    (current_time, 0.0)
 }
 
 async fn cast_load_chromecast(
@@ -716,6 +740,7 @@ async fn cast_load_chromecast(
     title: Option<String>,
     poster: Option<String>,
     start_time_sec: Option<f64>,
+    proxy_starts_at_sec: f64,
 ) -> Result<(), String> {
     // A new load means a new receiver session (possibly a different device), so
     // any cached status connection is stale — drop it and let the next
@@ -747,6 +772,10 @@ async fn cast_load_chromecast(
     let title_clone = title.clone();
     let poster_clone = poster.clone();
     let start = start_time_sec.unwrap_or(0.0);
+    let is_hls_outer = stream_url.to_lowercase().contains("/cast/hls/")
+        || stream_url.to_lowercase().contains(".m3u8");
+    let (load_current_time, effective_seek_start) =
+        chromecast_load_timing(is_hls_outer, start, proxy_starts_at_sec);
     let (result_tx, result_rx) =
         tokio::sync::oneshot::channel::<Result<(String, String, Option<i32>), String>>();
 
@@ -799,16 +828,8 @@ async fn cast_load_chromecast(
             duration: None,
             metadata: Some(Metadata::Movie(metadata)),
         };
-        let is_hls = stream_url_clone.to_lowercase().contains("/cast/hls/")
-            || stream_url_clone.to_lowercase().contains(".m3u8");
         let load_opts = rust_cast::channels::media::LoadOptions {
-            current_time: if is_hls {
-                0.0
-            } else if start > 0.5 {
-                start
-            } else {
-                0.0
-            },
+            current_time: load_current_time,
             autoplay: true,
         };
         let status = match device
@@ -858,7 +879,7 @@ async fn cast_load_chromecast(
         transport_id,
         session_id,
         media_session_id: msid,
-        seek_start_sec: start,
+        seek_start_sec: effective_seek_start,
     });
     Ok(())
 }
@@ -1397,5 +1418,31 @@ mod tests {
         let devices = dedupe_by_host(vec![first, second]);
         assert_eq!(devices.len(), 1);
         assert_eq!(devices[0].kind, "chromecast");
+    }
+
+    #[test]
+    fn chromecast_non_hls_avoids_double_start_offset() {
+        let (load_current_time, seek_start) = chromecast_load_timing(false, 600.0, 0.0);
+        assert!((load_current_time - 600.0).abs() < 1e-6);
+        assert!((seek_start - 0.0).abs() < 1e-6);
+        // Chromecast reports 605.0 (600 + 5s elapsed) -> status position stays 605.0, not 1205.0
+        let reported = 605.0 + seek_start;
+        assert!((reported - 605.0).abs() < 1e-6);
+        // Seeking to 900.0 sends 900.0 directly, not 300.0
+        let cast_relative = (900.0 - seek_start).max(0.0);
+        assert!((cast_relative - 900.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn chromecast_transcoded_hls_applies_proxy_cut_offset() {
+        let (load_current_time, seek_start) = chromecast_load_timing(true, 600.0, 600.0);
+        assert!((load_current_time - 0.0).abs() < 1e-6);
+        assert!((seek_start - 600.0).abs() < 1e-6);
+        // Chromecast plays from 0.0 of cut stream; at 5s elapsed, reported position is 605.0
+        let reported = 5.0 + seek_start;
+        assert!((reported - 605.0).abs() < 1e-6);
+        // Seeking to 900.0 translates to 300.0 in the cut stream
+        let cast_relative = (900.0 - seek_start).max(0.0);
+        assert!((cast_relative - 300.0).abs() < 1e-6);
     }
 }
