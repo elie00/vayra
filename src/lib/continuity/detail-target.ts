@@ -44,7 +44,7 @@ export function resolveDetailSeriesTarget(
       lc?.type === "series" &&
       typeof lc.season === "number" &&
       typeof lc.episode === "number" &&
-      lc.season >= 1 &&
+      lc.season >= 0 &&
       lc.episode >= 1
     ) {
       const finished =
@@ -52,7 +52,7 @@ export function resolveDetailSeriesTarget(
       candidates.push({ season: lc.season, episode: lc.episode, t: lc.t, finished });
     }
     const lp = lastPlayedEpisode(id);
-    if (lp && lp.season >= 1 && lp.episode >= 1) {
+    if (lp && lp.season >= 0 && lp.episode >= 1) {
       const lpEntry = readResumeEntry(id, lp.season, lp.episode);
       const finished = isCompletedPlayback(lp.ms, lpEntry?.durationMs ?? 0);
       candidates.push({ season: lp.season, episode: lp.episode, t: lp.t, finished });
@@ -62,7 +62,7 @@ export function resolveDetailSeriesTarget(
     for (const entry of input.lumaDocument.resumes) {
       if (entry.ref.kind !== "catalog" || !ids.includes(entry.ref.metaId) || !entry.ref.episode) continue;
       const { season, episode } = entry.ref.episode;
-      if (season < 1 || episode < 1) continue;
+      if (season < 0 || episode < 1) continue;
       const atLocal = resumeChangedAt(input.metaId, season, episode);
       if (entry.updatedAt <= atLocal) continue;
       candidates.push({
@@ -75,7 +75,7 @@ export function resolveDetailSeriesTarget(
     for (const entry of input.lumaDocument.completed ?? []) {
       if (entry.ref.kind !== "catalog" || !ids.includes(entry.ref.metaId) || !entry.ref.episode) continue;
       const { season, episode } = entry.ref.episode;
-      if (season < 1 || episode < 1) continue;
+      if (season < 0 || episode < 1) continue;
       const atLocal = resumeChangedAt(input.metaId, season, episode);
       if (entry.updatedAt <= atLocal) continue;
       candidates.push({ season, episode, t: entry.updatedAt, finished: true });
@@ -87,7 +87,7 @@ export function resolveDetailSeriesTarget(
       const se = episodeFromVideoId(st.video_id);
       const season = st.season ?? se?.season;
       const episode = st.episode ?? se?.episode;
-      if (typeof season === "number" && typeof episode === "number" && season >= 1 && episode >= 1) {
+      if (typeof season === "number" && typeof episode === "number" && season >= 0 && episode >= 1) {
         const mt = Date.parse(st.lastWatched ?? input.libraryItem._mtime ?? "");
         candidates.push({
           season,
@@ -119,7 +119,7 @@ export function resolveDetailSeriesTarget(
             .filter(
               (v): v is { season: number; episode: number } =>
                 typeof v.season === "number" &&
-                v.season >= 1 &&
+                v.season >= 0 &&
                 typeof v.episode === "number" &&
                 v.episode >= 1,
             )

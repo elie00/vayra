@@ -1,4 +1,5 @@
-import { viewingProgress } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity/state";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { captureFrame, captureMpvFrame, saveSnapshot } from "@/lib/snapshots";
 import { useSettings } from "@/lib/settings";
@@ -22,12 +23,12 @@ function snapshotId(src: PlayerSrc, resolved: string | null, verified: boolean):
 }
 
 function persist(cached: Cached | null): void {
-  if (!cached) return;
+  if (!cached || !isActivityRecordingEnabled()) return;
   saveSnapshot(cached.id, cached.img);
 }
 
 function nearEnd(cur: number, dur: number, ended: boolean): boolean {
-  return viewingProgress(cur, dur, ended).finished;
+  return isCompletedPlayback(cur * 1000, dur * 1000, ended);
 }
 
 export function useExitSnapshot(params: {

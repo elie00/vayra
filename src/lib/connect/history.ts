@@ -6,7 +6,7 @@ import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { lumaStore } from "@/lib/luma/store";
 import { LUMA_RESUME_RETENTION_MS, lumaTitleKey } from "@/lib/luma/types";
 import { resumeChangedAt, saveResumeBatch } from "@/lib/resume";
-import { viewingProgress } from "@/lib/viewing-progress";
+import { isCompletedPlayback, isStartedPlayback } from "@/lib/continuity/state";
 import { invoke } from "@tauri-apps/api/core";
 import type { LumaResumeEntry } from "@/lib/luma/types";
 import { episodeFromVideoId, type LibraryItem } from "@/lib/stremio";
@@ -146,8 +146,7 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
     if (!portableId(r.metaId) || (r.videoId && !portableId(r.videoId)) ||
         !r.title?.trim() || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
         now - r.updatedAt > LUMA_RESUME_RETENTION_MS ||
-        !Number.isFinite(r.durationMs) || r.durationMs < 150_000 ||
-        !Number.isFinite(r.positionMs) || r.positionMs < 5_000 || r.positionMs > r.durationMs) continue;
+        !isStartedPlayback(r.positionMs, r.durationMs) || r.positionMs > r.durationMs) continue;
     if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
     importLanguages(r.metaId, r);
     const key = "catalog:" + r.metaId;
@@ -166,10 +165,10 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
   saveResumeBatch(accepted.map((r) => ({
     id: r.metaId, season: r.season, episode: r.episode,
     ms: r.positionMs, durationMs: r.durationMs, t: r.updatedAt,
-    cleared: viewingProgress(r.positionMs, r.durationMs).finished,
+    cleared: isCompletedPlayback(r.positionMs, r.durationMs),
   })));
   for (const r of accepted) {
-    const finished = viewingProgress(r.positionMs, r.durationMs).finished;
+    const finished = isCompletedPlayback(r.positionMs, r.durationMs);
     if (r.mediaType === "movie") setMovieWatchedLocal(r.metaId, finished);
     else if (finished && r.season != null && r.episode != null) {
       setManualWatched(r.metaId, r.season, r.episode, true, r.updatedAt);

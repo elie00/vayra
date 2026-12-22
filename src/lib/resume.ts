@@ -1,3 +1,4 @@
+import { CONTINUITY_THRESHOLDS } from "./continuity/thresholds";
 import { viewingKey } from "@/lib/active-profile-id";
 const KEY = "harbor.resume";
 
@@ -120,7 +121,7 @@ export function lastPlayedEpisode(
     if (!m) continue;
     const season = parseInt(m[1], 10);
     const episode = parseInt(m[2], 10);
-    if (season < 1 || episode < 1) continue;
+    if (season < 0 || episode < 1 || value.ms < CONTINUITY_THRESHOLDS.STARTED_POSITION_MS) continue;
     if (!best || value.t > best.t) {
       best = { season, episode, ms: value.ms, t: value.t };
     }
