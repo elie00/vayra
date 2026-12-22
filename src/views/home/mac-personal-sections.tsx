@@ -19,7 +19,7 @@ import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import type { TraktItem } from "@/lib/trakt/types";
 import { LumaResumeCard } from "./luma-resume-section";
 import { unifiedResumes } from "@/lib/unified-resumes";
-import { connectResumes, publishHistory } from "@/lib/connect/history";
+import { connectHistory, publishHistory } from "@/lib/connect/history";
 import { OfflineMark } from "@/mobile/offline-mark";
 
 const HOME_RESUME_LIMIT = 15;
@@ -75,7 +75,7 @@ export function MacPersonalSections({
   const visibleItems = items.filter((item) => !isHiddenByLifecycle(item._id));
   const resumes = unifiedResumes(visibleLumaResumes, visibleItems).slice(0, HOME_RESUME_LIMIT);
   // VAYRA Connect: paired phones pick up where this Mac left off.
-  const history = JSON.stringify(luma.document.preferences.rememberActivity ? connectResumes(resumes, luma.document.completed) : []);
+  const history = JSON.stringify(luma.document.preferences.rememberActivity ? connectHistory(resumes, luma.document.completed, luma.document.tombstones) : []);
   useEffect(() => {
     if (!settings.connectEnabled) return;
     void publishHistory(JSON.parse(history)).catch(() => { /* Connect stopped: nobody to tell. */ });

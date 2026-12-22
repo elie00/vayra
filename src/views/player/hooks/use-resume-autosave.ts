@@ -57,6 +57,7 @@ export function useResumeAutosave(params: {
   const { settings } = useSettings();
   const lastSavedRef = useRef(0);
   const engagement = useRef(0);
+  const sessionId = useRef<string | undefined>(undefined);
   const taughtRef = useRef<Set<string>>(new Set());
   const anilistAutoSyncRef = useRef(settings.anilistAutoSync);
   anilistAutoSyncRef.current = settings.anilistAutoSync;
@@ -72,6 +73,7 @@ export function useResumeAutosave(params: {
 
   useEffect(() => {
     engagement.current = 0;
+    sessionId.current = globalThis.crypto?.randomUUID?.();
   }, [src.meta.id, season, episode]);
 
   useEffect(() => {
@@ -134,6 +136,7 @@ export function useResumeAutosave(params: {
       positionMs,
       durationMs,
       finished,
+      sessionId: sessionId.current,
       intent: finished ? "finish" : recentlySought ? "explicit_seek" : "tick",
     });
     if (!s.episode && s.meta.type === "movie") {

@@ -404,12 +404,12 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   useEffect(() => {
     if (!settings.connectEnabled || !hasNativeDesktopUx()) return;
     let active = true;
-    void import("@/lib/connect/history").then(({ connectResumes, publishHistory }) => {
+    void import("@/lib/connect/history").then(({ connectHistory, publishHistory }) => {
       if (!active) return;
       const rows = luma.document.preferences.rememberActivity ? luma.document.resumes : [];
-      return publishHistory(connectResumes(rows.map((entry) => ({
+      return publishHistory(connectHistory(rows.map((entry) => ({
         kind: "local", entry, at: entry.updatedAt,
-      })), luma.document.preferences.rememberActivity ? luma.document.completed : [])).catch(() => { /* Host stopped. The next local snapshot retries. */ });
+      })), luma.document.preferences.rememberActivity ? luma.document.completed : [], luma.document.preferences.rememberActivity ? luma.document.tombstones : [])).catch(() => { /* Host stopped. The next local snapshot retries. */ });
     });
     return () => { active = false; };
   }, [settings.connectEnabled, luma.document]);

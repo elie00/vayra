@@ -92,6 +92,17 @@ export function resumeChangedAt(id: string, season?: number, episode?: number): 
   return readAll()[entryKey(id, season, episode)]?.t ?? 0;
 }
 
+/** Clear only positions older than a title-level deletion from another device. */
+export function clearTitleThrough(id: string, deletedAt: number): void {
+  const all = readAll();
+  for (const [key, entry] of Object.entries(all)) {
+    if ((key === id || key.startsWith(id + "|s")) && entry.t <= deletedAt) {
+      all[key] = { ms: 0, t: deletedAt, cleared: true };
+    }
+  }
+  writeAll(all);
+}
+
 export function clearResume(id: string, season?: number, episode?: number): void {
   clearEpisodeResumes(id, [{ season, episode }]);
 }

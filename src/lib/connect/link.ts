@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ConnectAddon, ConnectCommand, ConnectState } from "./host";
-import type { ConnectResume } from "./history";
+import type { ConnectChange } from "./history";
 
 // VAYRA Connect, phone side: the Rust link (src-tauri/src/connect_link.rs)
 // holds the socket to the paired Mac and reports its status here.
@@ -16,7 +16,7 @@ export type LinkStatus = {
   /** The Mac's addons, once it has sent them (VAYRA Connect seals them in transit). */
   addons?: ConnectAddon[] | null;
   /** Where the Mac left off, once it has sent it (sealed in transit too). */
-  history?: ConnectResume[] | null;
+  history?: ConnectChange[] | null;
 };
 
 export const NO_LINK: LinkStatus = { mac: null, connected: false, state: null, addons: null, history: null };

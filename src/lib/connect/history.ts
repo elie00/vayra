@@ -1,14 +1,14 @@
 import { setMovieWatchedLocal } from "@/lib/movie-watched";
-import { saveLocalCw } from "@/lib/local-cw";
+import { clearLocalCw, localCwEntry, saveLocalCw } from "@/lib/local-cw";
 import { setManualWatched } from "@/lib/manual-watched";
 import { importLanguages, portableLanguages, type LanguageChoice } from "@/lib/player-prefs";
 import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { lumaStore } from "@/lib/luma/store";
 import { LUMA_RESUME_RETENTION_MS, lumaTitleKey } from "@/lib/luma/types";
-import { resumeChangedAt, saveResumeBatch } from "@/lib/resume";
+import { clearTitleThrough, resumeChangedAt, saveResumeBatch } from "@/lib/resume";
 import { isCompletedPlayback, isStartedPlayback } from "@/lib/continuity/state";
 import { invoke } from "@tauri-apps/api/core";
-import type { LumaResumeEntry } from "@/lib/luma/types";
+import type { LumaResumeEntry, LumaTombstone } from "@/lib/luma/types";
 import { episodeFromVideoId, type LibraryItem } from "@/lib/stremio";
 import type { UnifiedResume } from "@/lib/unified-resumes";
 
@@ -16,7 +16,9 @@ import type { UnifiedResume } from "@/lib/unified-resumes";
 // phones, and each phone's own back to the Mac, sealed in transit by Rust.
 
 /** One place the Mac left off, as VAYRA Connect carries it. */
-export type ConnectResume = LanguageChoice & {
+type SyncFields = Pick<LumaResumeEntry, "deviceId" | "sessionId" | "revision" | "intent">;
+export type ConnectChange = ConnectResume | { deleted: true; metaId: string; updatedAt: number };
+export type ConnectResume = LanguageChoice & SyncFields & {
   metaId: string;
   mediaType: "movie" | "series";
   season?: number;
@@ -49,11 +51,36 @@ export function connectResumes(resumes: UnifiedResume[], completed: LumaResumeEn
   });
 }
 
+export function connectHistory(
+  resumes: UnifiedResume[], completed: LumaResumeEntry[] = [], tombstones: LumaTombstone[] = [],
+): ConnectChange[] {
+  if (!activeProfileIsPrimary()) return [];
+  const rows: ConnectChange[] = connectResumes(resumes, completed);
+  for (const t of tombstones) {
+    if (!t.titleKey.startsWith("catalog:")) continue;
+    const metaId = t.titleKey.slice("catalog:".length);
+    if (portableId(metaId)) rows.push({ metaId, updatedAt: t.deletedAt, deleted: true });
+  }
+  return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function syncFields(entry: SyncFields): SyncFields {
+  const valid = (id?: string) => !!id && /^[a-z0-9_-]{1,128}$/i.test(id);
+  return {
+    ...(valid(entry.deviceId) ? { deviceId: entry.deviceId } : {}),
+    ...(valid(entry.sessionId) ? { sessionId: entry.sessionId } : {}),
+    ...(Number.isSafeInteger(entry.revision) && entry.revision! >= 0 ? { revision: entry.revision } : {}),
+    ...(entry.intent && ["tick", "explicit_seek", "manual", "finish"].includes(entry.intent)
+      ? { intent: entry.intent } : {}),
+  };
+}
+
 function fromLuma(entry: LumaResumeEntry): ConnectResume | null {
   if (entry.ref.kind !== "catalog") return null;
   const episode = entry.ref.episode;
   const { title, episodeTitle, artwork } = entry.presentation;
   return {
+    ...syncFields(entry),
     metaId: entry.ref.metaId,
     mediaType: entry.ref.mediaType,
     ...(episode
@@ -111,6 +138,7 @@ export function lumaResumesFromConnect(resumes: ConnectResume[]): Omit<LumaResum
       ...(resume.episodeTitle ? { episodeTitle: resume.episodeTitle } : {}),
       ...(resume.artwork ? { artwork: resume.artwork } : {}),
     },
+    ...syncFields(resume),
     positionMs: resume.positionMs,
     durationMs: resume.durationMs,
     updatedAt: resume.updatedAt,
@@ -118,38 +146,49 @@ export function lumaResumesFromConnect(resumes: ConnectResume[]): Omit<LumaResum
 }
 
 /** Hands the Mac's resume points to paired phones. */
-export const publishHistory = (history: ConnectResume[]) => invoke("connect_publish_history", { history });
+export const publishHistory = (history: ConnectChange[]) => invoke("connect_publish_history", { history });
 
 /** The phone's resume points minus those it just took from the Mac, so a spot
  *  never travels back to where it came from. */
-export function ownResumes(mine: ConnectResume[], fromMac: ConnectResume[] | null | undefined): ConnectResume[] {
-  const spot = (r: ConnectResume) => `${r.metaId}:${r.season ?? ""}:${r.episode ?? ""}:${r.updatedAt}:${r.languageUpdatedAt ?? 0}`;
+export function ownResumes(mine: ConnectChange[], fromMac: ConnectChange[] | null | undefined): ConnectChange[] {
+  const spot = (r: ConnectChange) => "deleted" in r ? `del:${r.metaId}:${r.updatedAt}` : `${r.metaId}:${r.season ?? ""}:${r.episode ?? ""}:${r.updatedAt}:${r.languageUpdatedAt ?? 0}`;
   const received = new Set((fromMac ?? []).map(spot));
   return mine.filter((resume) => !received.has(spot(resume)));
 }
 
 /** Hands this phone's own resume points to the paired Mac; rejects while it is away. */
-export const sendHistoryToMac = (history: ConnectResume[]) => invoke("connect_link_send_history", { history });
+export const sendHistoryToMac = (history: ConnectChange[]) => invoke("connect_link_send_history", { history });
 
 /** Connect currently pairs devices, without a remote profile selector. Only
  *  exchange the primary history and always project it into the player's store. */
-export function importConnectHistory(incoming: ConnectResume[]): number {
+export function importConnectHistory(incoming: ConnectChange[]): number {
   if (!activeProfileIsPrimary()) return 0;
   const store = lumaStore();
   const { document, persistence } = store.getSnapshot();
   if (!document.preferences.rememberActivity || persistence === "future-schema") return 0;
   const now = Date.now();
   const latest = new Map([...document.resumes, ...(document.completed ?? [])].map((r) => [lumaTitleKey(r.ref), r.updatedAt]));
+  let removed = 0;
   const accepted: ConnectResume[] = [];
   const seen = new Set<string>();
   for (const r of [...incoming].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    if (!portableId(r.metaId) || (r.videoId && !portableId(r.videoId)) ||
-        !r.title?.trim() || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
-        now - r.updatedAt > LUMA_RESUME_RETENTION_MS ||
+    if (!portableId(r.metaId) || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
+        now - r.updatedAt > LUMA_RESUME_RETENTION_MS) continue;
+    const key = "catalog:" + r.metaId;
+    if ("deleted" in r) {
+      if (!r.deleted || seen.has(key) || store.isTombstoned(key, r.updatedAt) ||
+          (latest.get(key) ?? 0) > r.updatedAt || (localCwEntry(r.metaId)?.t ?? 0) > r.updatedAt) continue;
+      if (!store.clearResumeForMeta(r.metaId, r.updatedAt).ok) continue;
+      clearTitleThrough(r.metaId, r.updatedAt);
+      clearLocalCw(r.metaId);
+      seen.add(key);
+      removed++;
+      continue;
+    }
+    if ((r.videoId && !portableId(r.videoId)) || !r.title?.trim() ||
         !isStartedPlayback(r.positionMs, r.durationMs) || r.positionMs > r.durationMs) continue;
     if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
     importLanguages(r.metaId, r);
-    const key = "catalog:" + r.metaId;
     if (
       seen.has(key) ||
       store.isTombstoned(key, r.updatedAt) ||
@@ -159,15 +198,17 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
     seen.add(key);
     accepted.push(r);
   }
-  if (!accepted.length) return 0;
+  if (!accepted.length) return removed;
   const result = store.importResumes(lumaResumesFromConnect(accepted));
-  if (!result.ok) return 0;
-  saveResumeBatch(accepted.map((r) => ({
+  if (!result.ok) return removed;
+  const conflicts = new Set(store.getSnapshot().conflicts?.map((c) => c.titleKey));
+  const applied = accepted.filter((r) => !conflicts.has("catalog:" + r.metaId));
+  saveResumeBatch(applied.map((r) => ({
     id: r.metaId, season: r.season, episode: r.episode,
     ms: r.positionMs, durationMs: r.durationMs, t: r.updatedAt,
     cleared: isCompletedPlayback(r.positionMs, r.durationMs),
   })));
-  for (const r of accepted) {
+  for (const r of applied) {
     const finished = isCompletedPlayback(r.positionMs, r.durationMs);
     if (r.mediaType === "movie") setMovieWatchedLocal(r.metaId, finished);
     else if (finished && r.season != null && r.episode != null) {
@@ -177,5 +218,5 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
       season: r.season, episode: r.episode, videoId: r.videoId, positionMs: r.positionMs,
       durationMs: r.durationMs, finished, t: r.updatedAt });
   }
-  return accepted.length;
+  return removed + accepted.length;
 }

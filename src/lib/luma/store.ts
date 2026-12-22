@@ -216,6 +216,7 @@ export class LumaStore {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
+    if (!enabled) this.snapshot = { ...this.snapshot, conflicts: [] };
     this.commit({
       ...document,
       resumes: enabled ? document.resumes : [],
@@ -377,10 +378,18 @@ export class LumaStore {
             remote: remoteEntry,
             detectedAt: now,
           };
-          conflictsByKey.set(key, conflict);
-          conflictsChanged = true;
+          const pending = conflictsByKey.get(key);
+          if (!pending || remoteEntry.updatedAt > pending.remote.updatedAt) {
+            conflictsByKey.set(key, conflict);
+            conflictsChanged = true;
+          }
+          // Until the viewer chooses, all surfaces keep the local position.
+          continue;
         }
         if (mine.updatedAt >= remoteEntry.updatedAt) continue;
+        const pending = conflictsByKey.get(key);
+        if (pending && remoteEntry.updatedAt <= pending.remote.updatedAt) continue;
+        if (conflictsByKey.delete(key)) conflictsChanged = true;
       }
       tombstoneByKey.delete(key);
       byKey.set(key, remoteEntry);
@@ -415,7 +424,8 @@ export class LumaStore {
     const now = Date.now();
     const document = this.snapshot.document;
     const resumes = [
-      { ...chosen, updatedAt: Math.max(now, chosen.updatedAt + 1), intent: "manual" as const },
+      { ...chosen, updatedAt: Math.max(now, target.local.updatedAt + 1, target.remote.updatedAt + 1),
+        deviceId: getOrCreateDeviceId(), revision: document.revision + 1, intent: "manual" as const },
       ...document.resumes.filter((entry) => lumaTitleKey(entry.ref) !== titleKey),
     ]
       .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -475,7 +485,7 @@ export class LumaStore {
     return { ok: true, value: undefined };
   }
 
-  clearResumeForMeta(metaId: string): LumaResult<undefined> {
+  clearResumeForMeta(metaId: string, deletedAt = Date.now()): LumaResult<undefined> {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
@@ -486,7 +496,8 @@ export class LumaStore {
     const resumes = document.resumes.filter((entry) => !matchesMeta(entry));
     const completed = document.completed?.filter((entry) => !matchesMeta(entry));
     const key = metaId.startsWith("local:") ? metaId : `catalog:${metaId}`;
-    const tombstones = this.addTombstones(document.tombstones, [key]);
+    const tombstones = this.addTombstones(document.tombstones, [key], deletedAt);
+    this.snapshot = { ...this.snapshot, conflicts: this.snapshot.conflicts?.filter((c) => c.titleKey !== key) };
     this.commit({ ...document, resumes, completed, tombstones });
     return { ok: true, value: undefined };
   }

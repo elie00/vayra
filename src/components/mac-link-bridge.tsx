@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { emitAppFeedback } from "@/lib/app-feedback";
-import { connectResumes, importConnectHistory, ownResumes, sendHistoryToMac } from "@/lib/connect/history";
+import { connectHistory, importConnectHistory, ownResumes, sendHistoryToMac } from "@/lib/connect/history";
 import { onLinkStatus, pairWithMac, readPairing, setLinkStatus, startLink, useLinkStatus, type PairedMac } from "@/lib/connect/link";
 import { useLuma } from "@/lib/luma";
 import { onConnectPair } from "@/lib/deep-link";
@@ -35,11 +35,12 @@ export function MacLinkBridge() {
   const luma = useLuma();
   const mine = JSON.stringify(
     ownResumes(
-      connectResumes(
+      connectHistory(
         luma.document.preferences.rememberActivity
           ? luma.document.resumes.map((entry) => ({ kind: "local" as const, entry, at: entry.updatedAt }))
           : [],
         luma.document.preferences.rememberActivity ? luma.document.completed : [],
+        luma.document.preferences.rememberActivity ? luma.document.tombstones : [],
       ),
       history,
     ),
