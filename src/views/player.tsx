@@ -1,3 +1,4 @@
+import { hasNativeDesktopUx } from "@/lib/platform";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getThemeById, resolveChromeTheme } from "@/lib/theme";
 import { useActiveKid } from "@/lib/profiles";
@@ -328,6 +329,19 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   });
   const queue = useQueue();
   const luma = useLuma();
+  // The home rail may be unmounted while the native player owns the screen.
+  useEffect(() => {
+    if (!settings.connectEnabled || !hasNativeDesktopUx()) return;
+    let active = true;
+    void import("@/lib/connect/history").then(({ connectResumes, publishHistory }) => {
+      if (!active) return;
+      const rows = luma.document.preferences.rememberActivity ? luma.document.resumes : [];
+      return publishHistory(connectResumes(rows.map((entry) => ({
+        kind: "local", entry, at: entry.updatedAt,
+      })))).catch(() => { /* Host stopped. The next local snapshot retries. */ });
+    });
+    return () => { active = false; };
+  }, [settings.connectEnabled, luma.document]);
   const sleepArmed = sleep.mode.kind !== "off";
   const queueOrSleepArmed = (queue.length > 0 && lumaAuthority === "solo" && luma.document.preferences.autoAdvance) || sleepArmed;
 
