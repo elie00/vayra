@@ -92,12 +92,19 @@ export function resumeChangedAt(id: string, season?: number, episode?: number): 
 }
 
 export function clearResume(id: string, season?: number, episode?: number): void {
+  clearEpisodeResumes(id, [{ season, episode }]);
+}
+
+export function clearEpisodeResumes(id: string, episodes: { season?: number; episode?: number }[]): void {
+  if (!episodes.length) return;
   const all = readAll();
   const now = Date.now();
   for (const [key, entry] of Object.entries(all)) {
     if (entry?.cleared && now - entry.t > 90 * 86_400_000) delete all[key];
   }
-  all[entryKey(id, season, episode)] = { ms: 0, t: now, cleared: true };
+  for (const { season, episode } of episodes) {
+    all[entryKey(id, season, episode)] = { ms: 0, t: now, cleared: true };
+  }
   writeAll(all);
 }
 

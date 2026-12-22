@@ -1,3 +1,6 @@
+import { clearEpisodeResumes } from "@/lib/resume";
+import { clearLocalCw, localCwEntry } from "@/lib/local-cw";
+import { lumaStore } from "@/lib/luma/store";
 import { viewingKey } from "@/lib/active-profile-id";
 import type { LibraryItem } from "@/lib/stremio";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
@@ -135,17 +138,7 @@ export function setManualWatched(
   episode: number,
   watched: boolean,
 ): void {
-  const on = new Set(watchedSet());
-  const off = new Set(unwatchedSet());
-  const k = key(metaId, season, episode);
-  if (watched) {
-    on.add(k);
-    off.delete(k);
-  } else {
-    on.delete(k);
-    off.add(k);
-  }
-  persist(on, off);
+  setManualWatchedMany(metaId, [{ season, episode }], watched);
 }
 
 export function setManualWatchedUpTo(
@@ -154,19 +147,7 @@ export function setManualWatchedUpTo(
   episode: number,
   watched: boolean,
 ): void {
-  const on = new Set(watchedSet());
-  const off = new Set(unwatchedSet());
-  for (let e = 1; e <= episode; e++) {
-    const k = key(metaId, season, e);
-    if (watched) {
-      on.add(k);
-      off.delete(k);
-    } else {
-      on.delete(k);
-      off.add(k);
-    }
-  }
-  persist(on, off);
+  setManualWatchedMany(metaId, Array.from({ length: episode }, (_, i) => ({ season, episode: i + 1 })), watched);
 }
 
 export function setManualWatchedMany(
@@ -184,6 +165,18 @@ export function setManualWatchedMany(
     } else {
       on.delete(k);
       off.add(k);
+    }
+  }
+  clearEpisodeResumes(metaId, episodes);
+  const local = localCwEntry(metaId);
+  if (local && episodes.some((ep) => ep.season === local.season && ep.episode === local.episode)) {
+    clearLocalCw(metaId);
+  }
+  const store = lumaStore();
+  for (const { id, ref } of store.getSnapshot().document.resumes) {
+    if (ref.kind !== "catalog" || ref.metaId !== metaId) continue;
+    if (episodes.some((ep) => ep.season === ref.episode?.season && ep.episode === ref.episode.episode)) {
+      store.clearResume(id);
     }
   }
   persist(on, off);
