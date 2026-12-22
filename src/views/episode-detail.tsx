@@ -492,7 +492,8 @@ export function EpisodeDetailView({
                     aria-label={
                       blurred
                         ? t("Reveal images")
-                        : t("Still {n}", { n: idx + 1 })
+                        : hideTitle ? t("Still {n}", { n: idx + 1 })
+                        : `${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`
                     }
                     className={`block h-full w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                       blurred ? "cursor-pointer" : "cursor-zoom-in"
