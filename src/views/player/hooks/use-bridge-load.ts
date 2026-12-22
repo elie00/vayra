@@ -1,7 +1,7 @@
 import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
-import { readResumeMs, saveResumeMs } from "@/lib/resume";
+import { readResumeEntry, resumeChangedAt, saveResumeBatch } from "@/lib/resume";
 import { cloudWriteId, episodeFromVideoId, libraryGetOne } from "@/lib/stremio";
 import type { PlayerSrc } from "@/lib/view";
 import { videoIdFor } from "./use-stremio-sync";
@@ -84,7 +84,8 @@ export function useBridgeLoad(params: {
       // Kick off tail-index prefetch immediately before any cloud resume lookup
       // so MKV cues / MP4 moov arrive in parallel with startup.
       const shouldResume = !isLive && !src.startFromZero && !guestInRoom && resumePlaybackRef.current;
-      const localMs = shouldResume ? readResumeMs(src.meta.id, season, episode) : 0;
+      const saved = shouldResume ? readResumeEntry(src.meta.id, season, episode) : null;
+      const localMs = saved?.ms ?? 0;
       const localStartSec = localMs / 1000;
       if (engineFile?.infoHash && engineFile.fileIdx != null && !guestInRoom) {
         void torrentEnginePrefetch(
@@ -99,8 +100,8 @@ export function useBridgeLoad(params: {
         src,
         cloudWriteId(src.meta.id, src.imdbId ?? null, src.imdbIdVerified === true),
       );
-      const resolved = !shouldResume
-        ? { ms: 0, fromRemote: false, finished: false }
+      const resolved = !shouldResume || (isAutoRetry && localMs > 0)
+        ? { ms: localMs, fromRemote: false, finished: false }
         : await resolveStartMs(
             src.meta.id,
             season,
@@ -113,16 +114,18 @@ export function useBridgeLoad(params: {
           );
       // A newer episode or a replacement bridge may already be playing.
       if (cancelled || bridgeRef.current !== bridge) return;
-      if (resolved.fromRemote && resolved.ms > localMs) {
-        saveResumeMs(src.meta.id, resolved.ms, season, episode);
+      if (resolved.fromRemote) {
+        saveResumeBatch([{ id: src.meta.id, ms: resolved.ms, season, episode,
+          t: resolved.at, durationMs: resolved.duration, cleared: resolved.finished }]);
       }
       firstLoadRef.current = false;
       const startMs = resolved.ms;
-      const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0;
+      const durationMs = (resolved.fromRemote ? resolved.duration : saved?.durationMs)
+        || (runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0);
       const finishedNearEnd =
         resolved.finished || (durationMs > 0 && startMs / durationMs >= FINISHED_RATIO);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
-      const autoResumeSec = startSec > 15 ? Math.max(0, startSec - 4) : startSec;
+      const autoResumeSec = !isAutoRetry && startSec > 15 ? Math.max(0, startSec - 4) : startSec;
       const eligibleForPrompt =
         isFirstLoad &&
         !isAutoRetry &&
@@ -226,8 +229,7 @@ async function resolveStartMs(
   imdbVerified: boolean,
   openingVid: string | null,
   local: number,
-): Promise<{ ms: number; fromRemote: boolean; finished: boolean }> {
-  const isEpisode = typeof season === "number" && typeof episode === "number";
+): Promise<{ ms: number; fromRemote: boolean; finished: boolean; at?: number; duration?: number }> {
   if (!authKey) return { ms: local, fromRemote: false, finished: false };
   const matchesEpisode = (
     item: { state?: { season?: number; episode?: number; video_id?: string } } | null,
@@ -235,6 +237,8 @@ async function resolveStartMs(
     if (!item) return false;
     if (typeof season !== "number" || typeof episode !== "number") return true;
     const vid = item.state?.video_id;
+    if (item.state?.season != null && item.state.episode != null)
+      return item.state.season === season && item.state.episode === episode;
     if (openingVid && vid && vid === openingVid) return true;
     const fromVid = episodeFromVideoId(vid);
     const se = item.state?.season ?? fromVid?.season;
@@ -263,19 +267,21 @@ async function resolveStartMs(
       });
     });
   });
+  // Re-read after the await. A paired device may have advanced (or rewound)
+  // this very episode while the library lookup was running.
+  const atLocal = resumeChangedAt(metaId, season, episode);
+  const localNow = readResumeEntry(metaId, season, episode)?.ms ?? 0;
   for (const remote of remotes) {
     if (!remote || !matchesEpisode(remote)) continue;
-    const remoteMs = remote.state?.timeOffset ?? 0;
-    if (remoteMs <= 0) continue;
-    const remoteDuration = remote.state?.duration ?? 0;
-    const flaggedWatched = (remote.state as { flaggedWatched?: number })?.flaggedWatched === 1;
-    const finished =
-      isEpisode &&
-      (flaggedWatched || (remoteDuration > 0 && remoteMs / remoteDuration >= FINISHED_RATIO));
-    if (remoteMs >= local) {
-      return { ms: remoteMs, fromRemote: true, finished };
-    }
-    return { ms: local, fromRemote: false, finished };
+    const at = Date.parse(remote.state?.lastWatched ?? remote._mtime ?? "");
+    const dated = Number.isFinite(at);
+    if ((atLocal && (!dated || at <= atLocal)) || at > Date.now() + 300_000) continue;
+    const ms = remote.state?.timeOffset ?? 0;
+    const duration = remote.state?.duration ?? 0;
+    const finished = (ms === 0 && remote.state?.flaggedWatched === 1) ||
+      (duration > 0 && ms / duration >= FINISHED_RATIO);
+    if (!Number.isFinite(ms) || (ms <= 0 && !finished)) continue;
+    return { ms, fromRemote: true, finished, at: dated ? at : undefined, duration };
   }
-  return { ms: local, fromRemote: false, finished: false };
+  return { ms: localNow, fromRemote: false, finished: false };
 }

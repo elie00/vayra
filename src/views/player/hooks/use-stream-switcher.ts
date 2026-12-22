@@ -111,11 +111,13 @@ export function useStreamSwitcher(params: {
           const proxied = await registerStreamProxy(r.data.url, r.data.headers);
           playUrl = proxied.url;
         } catch {
+          if (ac.signal.aborted) return;
           setSwapError(t("Could not switch to this source. Try another one."));
           setSwapResolvingKey(null);
           return;
         }
       }
+      if (ac.signal.aborted) return;
       const b = bridgeRef.current;
       if (!b) {
         setSwapResolvingKey(null);
@@ -135,8 +137,11 @@ export function useStreamSwitcher(params: {
           headers: r.data.headers,
           startAtSec: resumeAt > 5 ? resumeAt : undefined,
         });
+        if (ac.signal.aborted || b !== bridgeRef.current) return;
         await b.play().catch(() => {});
+        if (ac.signal.aborted || b !== bridgeRef.current) return;
       } catch (e) {
+        if (ac.signal.aborted) return;
         console.warn("[player] stream swap failed", e);
         setSwapError(t("Could not load this source. Try another one."));
         setSwapResolvingKey(null);
@@ -192,7 +197,10 @@ export function useStreamSwitcher(params: {
     [src.episode, src.meta.id, src.meta.name, debrids, bridgeRef, onSwitched],
   );
 
-  useEffect(() => () => swapAcRef.current?.abort(), []);
+  useEffect(() => {
+    setSwapResolvingKey(null);
+    return () => swapAcRef.current?.abort();
+  }, [src.url, src.meta.id, src.episode?.season, src.episode?.episode]);
 
   return {
     streamCheckOpen,
