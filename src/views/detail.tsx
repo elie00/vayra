@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
 import { animeDetails, type FranchiseEntry } from "@/lib/providers/anime-detail";
@@ -16,7 +17,7 @@ import { fetchAddonMeta } from "@/lib/addons";
 import { hasProgrammeGuide, programmesOf } from "@/lib/addon-epg";
 import { resolveMeta } from "@/lib/meta-resource";
 import { useMdblistScores } from "@/lib/providers/mdblist";
-import { lastPlayedEpisode, readResumeEntry, saveResumeMs } from "@/lib/resume";
+import { lastPlayedEpisode, readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { localCwEntry } from "@/lib/local-cw";
 import { omdbPrefetch, omdbScores, type OmdbScores } from "@/lib/providers/omdb";
@@ -535,28 +536,15 @@ export function DetailView({
     if (!libraryItem?.state) return;
     const st = libraryItem.state;
     if (!st.timeOffset || st.timeOffset <= 0) return;
-    const stremioT = Date.parse(libraryItem._mtime ?? "");
-    if (!Number.isFinite(stremioT)) return;
-    if (libraryItem.type === "movie") {
-      const local = readResumeEntry(meta.id);
-      if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset);
-        if (import.meta.env.DEV)
-          console.info(`[stremio-resume] movie ${meta.id}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`);
-      }
-      return;
-    }
+    const t = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
+    if (!Number.isFinite(t)) return;
+    const series = libraryItem.type === "series";
     const se = episodeFromVideoId(st.video_id);
-    const season = st.season ?? se?.season;
-    const episode = st.episode ?? se?.episode;
-    if (!isAnime && libraryItem.type === "series" && season && episode) {
-      const local = readResumeEntry(meta.id, season, episode);
-      if (!local || stremioT > local.t) {
-        saveResumeMs(meta.id, st.timeOffset, season, episode);
-        if (import.meta.env.DEV)
-          console.info(`[stremio-resume] series ${meta.id} S${season}E${episode}: synced ${st.timeOffset}ms from Stremio (mtime=${libraryItem._mtime})`);
-      }
-    }
+    const season = series ? st.season ?? se?.season : undefined;
+    const episode = series ? st.episode ?? se?.episode : undefined;
+    if (series && (isAnime || season == null || !episode)) return;
+    saveResumeBatch([{ id: meta.id, season, episode, t, ms: st.timeOffset, durationMs: st.duration,
+      cleared: st.duration > 0 && st.timeOffset / st.duration >= FINISHED_RATIO }]);
   }, [libraryItem, meta.id, isAnime]);
 
   useEffect(() => {
@@ -908,7 +896,7 @@ export function DetailView({
       const season = st.season ?? se?.season;
       const episode = st.episode ?? se?.episode;
       if (typeof season === "number" && typeof episode === "number" && season >= 1 && episode >= 1) {
-        const mt = Date.parse(libraryItem._mtime ?? st.lastWatched ?? "");
+        const mt = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
         candidates.push({ season, episode, t: Number.isFinite(mt) ? mt : 0 });
       }
     }

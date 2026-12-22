@@ -1,7 +1,7 @@
 import { viewingKey } from "@/lib/active-profile-id";
 const KEY = "harbor.resume";
 
-type Entry = { ms: number; t: number; durationMs?: number };
+type Entry = { ms: number; t: number; durationMs?: number; cleared?: boolean };
 
 function entryKey(id: string, season?: number, episode?: number): string {
   if (typeof season === "number" && typeof episode === "number") {
@@ -13,7 +13,8 @@ function entryKey(id: string, season?: number, episode?: number): string {
 function readAll(): Record<string, Entry> {
   try {
     const raw = localStorage.getItem(viewingKey(KEY));
-    return raw ? (JSON.parse(raw) as Record<string, Entry>) : {};
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -44,7 +45,7 @@ export function saveResumeMs(
 }
 
 export function saveResumeBatch(
-  entries: { id: string; ms: number; season?: number; episode?: number; t?: number }[],
+  entries: { id: string; ms: number; season?: number; episode?: number; t?: number; durationMs?: number; cleared?: boolean }[],
 ): void {
   if (entries.length === 0) return;
   const all = readAll();
@@ -54,7 +55,14 @@ export function saveResumeBatch(
     if (typeof e.season === "number" && typeof e.episode === "number") {
       if (e.season < 0 || e.episode < 1) continue;
     }
-    all[entryKey(e.id, e.season, e.episode)] = { ms: e.ms, t: e.t ?? now };
+    const key = entryKey(e.id, e.season, e.episode);
+    const previous = all[key];
+    if (!e.id || key === "__proto__" || (e.season == null) !== (e.episode == null)) continue;
+    if (e.t != null && (!Number.isFinite(e.t) || e.t > now + 300_000)) continue;
+    if (previous && (e.t == null || previous.t >= e.t)) continue;
+    all[key] = { ms: e.cleared ? 0 : e.ms, t: e.t ?? now,
+      ...(e.durationMs && e.durationMs > 0 ? { durationMs: e.durationMs } : {}),
+      ...(e.cleared ? { cleared: true } : {}) };
   }
   writeAll(all);
 }
@@ -75,12 +83,21 @@ export function readResumeEntry(
 ): { ms: number; t: number; durationMs?: number } | null {
   const all = readAll();
   const e = all[entryKey(id, season, episode)];
-  return e ? { ...e } : null;
+  return e && !e.cleared ? { ...e } : null;
+}
+
+/** Includes explicit removals, so delayed imports cannot resurrect them. */
+export function resumeChangedAt(id: string, season?: number, episode?: number): number {
+  return readAll()[entryKey(id, season, episode)]?.t ?? 0;
 }
 
 export function clearResume(id: string, season?: number, episode?: number): void {
   const all = readAll();
-  delete all[entryKey(id, season, episode)];
+  const now = Date.now();
+  for (const [key, entry] of Object.entries(all)) {
+    if (entry?.cleared && now - entry.t > 90 * 86_400_000) delete all[key];
+  }
+  all[entryKey(id, season, episode)] = { ms: 0, t: now, cleared: true };
   writeAll(all);
 }
 
@@ -91,7 +108,7 @@ export function lastPlayedEpisode(
   const prefix = `${seriesId}|s`;
   let best: { season: number; episode: number; ms: number; t: number } | null = null;
   for (const [key, value] of Object.entries(all)) {
-    if (!key.startsWith(prefix)) continue;
+    if (!key.startsWith(prefix) || !value || value.cleared) continue;
     const m = key.match(/\|s(\d+)e(\d+)$/);
     if (!m) continue;
     const season = parseInt(m[1], 10);

@@ -469,9 +469,9 @@ export function Home({ active = true }: { active?: boolean }) {
           try {
             importedSince = Number(localStorage.getItem(importKey) ?? 0) || 0;
           } catch {}
-          const resumeEntries: { id: string; ms: number; season?: number; episode?: number; t?: number }[] = [];
+          const resumeEntries: { id: string; ms: number; season?: number; episode?: number; t?: number; durationMs?: number; cleared?: boolean }[] = [];
           for (const i of libItems) {
-            const mt = Date.parse(i._mtime ?? "");
+            const mt = Date.parse(i.state?.lastWatched ?? i._mtime ?? "");
             if (i.state?.timeOffset && i.state.timeOffset > 0) {
               const vid = i.state.video_id ?? "";
               const kitsuThreeSeg =
@@ -484,6 +484,8 @@ export function Home({ active = true }: { active?: boolean }) {
                 resumeEntries.push({
                   id: i._id,
                   ms: i.state.timeOffset,
+                  durationMs: i.state.duration,
+                  cleared: i.state.duration > 0 && i.state.timeOffset / i.state.duration >= FINISHED_RATIO,
                   season: s,
                   episode: e,
                   t: Number.isFinite(mt) ? mt : undefined,
