@@ -29,12 +29,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android NDK
-        uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: r27c
-          local-cache: true
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -62,10 +63,7 @@ jobs:
           pnpm setup:ui-fonts
 
       - name: Build Android (debug)
-        env:
-          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: pnpm tauri android build --target aarch64 --debug
+        run: pnpm tauri android build --target aarch64 --debug --apk --ci
 
       - name: Upload debug APK
         if: success()
