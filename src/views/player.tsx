@@ -83,6 +83,7 @@ import { useAnime4k } from "./player/hooks/use-anime4k";
 import { useHdrStage } from "./player/hooks/use-hdr-stage";
 import { useSdrBoostGate } from "./player/hooks/use-sdr-boost-gate";
 import { PlayerOverlayLayers, type PlayerOverlayLayersProps } from "./player/player-overlay-layers";
+import { evaluateContextualResume } from "@/lib/continuity";
 import { detectSoloEditionMismatch } from "./player/solo-mismatch";
 import { readPlayback } from "@/lib/playback-history";
 import { SourceErrorCard } from "./player/source-error-card";
@@ -990,6 +991,15 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     });
   }, [inRoom, isLiveLike, pendingResumeSec, snap.durationSec, snap.positionSec, resumeBaseline, playStreamRef?.edition, src.meta.id, season, episode, liveUrl]);
 
+  const contextualResume = useMemo(() => {
+    if (inRoom || isLiveLike || pendingResumeSec != null || !resumeBaseline || soloMismatch) return null;
+    const advice = evaluateContextualResume({
+      resumedAtSec: resumeBaseline.resumedAtSec,
+      lastPlayedAt: resumeBaseline.lastPlayedAt,
+    });
+    return advice.kind === "direct" ? null : advice;
+  }, [inRoom, isLiveLike, pendingResumeSec, resumeBaseline, soloMismatch]);
+
   const overlayProps: PlayerOverlayLayersProps = {
     snap,
     engine,
@@ -1115,6 +1125,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     onPlayWithoutSync: lobby.playWithoutSync,
     guestHostSource,
     soloMismatch,
+    contextualResume,
     liveUrl,
     currentInfoHash: playStreamRef?.infoHash ?? null,
     currentFileIdx: playStreamRef?.fileIdx ?? null,

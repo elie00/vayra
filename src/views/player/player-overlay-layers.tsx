@@ -22,6 +22,7 @@ import { Toaster } from "@/views/addons/toaster";
 import type { ToastInfo } from "@/views/addons/addons-types";
 import type { usePlayerCast } from "./hooks/use-player-cast";
 import type { useTextSync } from "./hooks/use-text-sync";
+import type { ContextualResumeAdvice } from "@/lib/continuity";
 import type { SoloMismatchInfo } from "./solo-mismatch";
 
 const StreamSwitcher = lazy(() =>
@@ -29,6 +30,9 @@ const StreamSwitcher = lazy(() =>
 );
 const SoloDurationMismatchChip = lazy(() =>
   import("./duration-mismatch-chip").then((m) => ({ default: m.SoloDurationMismatchChip })),
+);
+const ContextualResumeChip = lazy(() =>
+  import("./contextual-resume-chip").then((m) => ({ default: m.ContextualResumeChip })),
 );
 
 type Room = ComponentProps<typeof RoomLayer>;
@@ -162,6 +166,7 @@ export type PlayerOverlayLayersProps = {
   onPlayWithoutSync: () => void;
   guestHostSource: Room["guestHostSource"];
   soloMismatch: SoloMismatchInfo | null;
+  contextualResume: Extract<ContextualResumeAdvice, { kind: "rewind_offer" | "long_break" }> | null;
   liveUrl: string;
   currentInfoHash?: string | null;
   currentFileIdx?: number | null;
@@ -436,6 +441,19 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
             switcherOpen={p.switcherOpen}
             onStartOver={() => p.seekTo(0)}
             onFindCloser={p.pickAnotherOrGuide}
+          />
+        </Suspense>
+      )}
+
+      {!p.inRoom && !p.pipMode && !p.drawMode && !p.soloMismatch && p.contextualResume && (
+        <Suspense fallback={null}>
+          <ContextualResumeChip
+            advice={p.contextualResume}
+            currentUrl={p.liveUrl}
+            casting={!!p.cast.castDevice}
+            switcherOpen={p.switcherOpen}
+            onRewind={(targetSec) => p.seekTo(targetSec)}
+            onRestart={() => p.seekTo(0)}
           />
         </Suspense>
       )}

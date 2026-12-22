@@ -302,6 +302,14 @@ const de: Record<string, string> = {
   "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "Begrenzt die Upload-Geschwindigkeit der integrierten Torrent-Engine beim Streamen oder Herunterladen.",
   "Smart download next episode": "Nächste Folge automatisch laden",
   "When you finish a downloaded episode, automatically download the next one if storage allows.": "Lädt nach Abschluss einer heruntergeladenen Folge automatisch die nächste herunter, sofern genügend Speicherplatz frei ist.",
+  "Paused {days} days ago": "Vor {days} Tagen pausiert",
+  "Rewind {n}s": "{n} s zurückspulen",
+  "Two playback positions detected": "Zwei Wiedergabepositionen erkannt",
+  "Where would you like to resume?": "Wo möchtest du fortsetzen?",
+  "This device · {pos}": "Dieses Gerät · {pos}",
+  "Other device · {pos}": "Anderes Gerät · {pos}",
+  "Put aside": "Zurückstellen",
+  "Start over": "Von vorn beginnen",
 };
 
 export default de;

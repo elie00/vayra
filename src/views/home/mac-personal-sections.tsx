@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Film } from "lucide-react";
 import { Row } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import { ContinueCard } from "@/components/continue-card";
+import { isHiddenByLifecycle, useSeriesLifecycleVersion } from "@/lib/continuity";
 import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { useT } from "@/lib/i18n";
 import { useLuma } from "@/lib/luma";
@@ -22,6 +23,9 @@ import { connectResumes, publishHistory } from "@/lib/connect/history";
 import { OfflineMark } from "@/mobile/offline-mark";
 
 const HOME_RESUME_LIMIT = 15;
+const SyncConflictBanner = lazy(() =>
+  import("@/components/sync-conflict-banner").then((m) => ({ default: m.SyncConflictBanner })),
+);
 
 export function MacPersonalSections({
   items,
@@ -58,15 +62,18 @@ export function MacPersonalSections({
   const { openPlayer } = useView();
   const luma = useLuma();
   const dismissVer = useCwDismissVersion();
+  const lifecycleVer = useSeriesLifecycleVersion();
   void dismissVer;
+  void lifecycleVer;
   const visibleLumaResumes = luma.document.preferences.rememberActivity
     ? luma.document.resumes.filter((entry) => {
         const id =
           entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
-        return !isCwDismissedId(id);
+        return !isCwDismissedId(id) && !isHiddenByLifecycle(id);
       })
     : [];
-  const resumes = unifiedResumes(visibleLumaResumes, items).slice(0, HOME_RESUME_LIMIT);
+  const visibleItems = items.filter((item) => !isHiddenByLifecycle(item._id));
+  const resumes = unifiedResumes(visibleLumaResumes, visibleItems).slice(0, HOME_RESUME_LIMIT);
   // VAYRA Connect: paired phones pick up where this Mac left off.
   const history = JSON.stringify(luma.document.preferences.rememberActivity ? connectResumes(resumes, luma.document.completed) : []);
   useEffect(() => {
@@ -80,6 +87,11 @@ export function MacPersonalSections({
   return (
     <section aria-label={t("Your viewing")} className="flex flex-col gap-8">
       {stage}
+      {(luma.conflicts?.length ?? 0) > 0 && (
+        <Suspense fallback={null}>
+          <SyncConflictBanner />
+        </Suspense>
+      )}
 
       {resumes.length > 0 && (
         <Row

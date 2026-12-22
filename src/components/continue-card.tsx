@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Play, X } from "lucide-react";
+import { Check, PauseCircle, Play, X } from "lucide-react";
+import { isStaleSeries, setSeriesLifecycle } from "@/lib/continuity";
 import simklLogo from "@/assets/simkl.png";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { animeKitsuMeta, type AnimeKitsuVideo } from "@/lib/providers/anime-kitsu-addon";
@@ -45,6 +46,8 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
   const off = item.state?.timeOffset ?? 0;
   const progress = dur > 0 ? Math.min(1, off / dur) : 0;
   const remaining = dur > 0 && !isExternal ? formatRemaining(t, dur - off) : "";
+  const lastActivityMs = Date.parse(item.state?.lastWatched ?? item._mtime ?? "");
+  const stale = isStaleSeries(Number.isFinite(lastActivityMs) ? lastActivityMs : null);
   const upNext = item.upNext === true;
   const kitsuThreeSeg =
     /^(kitsu|mal|anilist|anidb):/.test(item._id) &&
@@ -428,6 +431,21 @@ export const ContinueCard = memo(function ContinueCard({ item, watched = false, 
           <Play size={22} fill="currentColor" className="ml-0.5 text-[#0c141b]" />
         </button>
       </div>
+      {stale && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSeriesLifecycle(item._id, "paused");
+          }}
+          aria-label={t("Put aside")}
+          title={t("Put aside")}
+          className="absolute start-1.5 top-1.5 z-10 inline-flex items-center gap-1 rounded-full bg-[#0e1a26]/88 px-2 py-1 text-[10.5px] font-medium text-white/90 opacity-0 ring-1 ring-white/15 backdrop-blur-sm transition-opacity duration-200 hover:bg-[#182b3e] group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <PauseCircle size={12} strokeWidth={2.2} />
+          {t("Put aside")}
+        </button>
+      )}
       {onDismiss && (
         <button
           type="button"

@@ -1863,6 +1863,14 @@ const coverage: Record<string, string> = {
   "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "Limite le débit d’envoi du moteur torrent intégré vers les autres pairs pendant la lecture ou le téléchargement.",
   "Smart download next episode": "Téléchargement intelligent de l’épisode suivant",
   "When you finish a downloaded episode, automatically download the next one if storage allows.": "Lorsque vous terminez un épisode téléchargé, télécharge automatiquement le suivant si l’espace de stockage le permet.",
+  "Paused {days} days ago": "En pause depuis {days} jours",
+  "Rewind {n}s": "Reculer de {n} s",
+  "Two playback positions detected": "Deux progressions détectées",
+  "Where would you like to resume?": "Où souhaitez-vous reprendre ?",
+  "This device · {pos}": "Cet appareil · {pos}",
+  "Other device · {pos}": "Autre appareil · {pos}",
+  "Put aside": "Mettre de côté",
+  "Start over": "Recommencer",
 };
 
 export default coverage;

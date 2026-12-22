@@ -1,5 +1,6 @@
 import {
   CONTINUITY_THRESHOLDS,
+  clearSeriesLifecycle,
   isCompletedPlayback,
   isStartedPlayback,
 } from "@/lib/continuity";
@@ -119,6 +120,7 @@ export function useResumeAutosave(params: {
     if (finished) clearResume(id, se, ep);
     else saveResumeMs(id, positionMs, se, ep, durationMs);
     undismissCw(id);
+    clearSeriesLifecycle(id);
     if (s.localLibraryEntryId) undismissCw(`local:${s.localLibraryEntryId}`);
 
     const lumaMeta = s.localLibraryEntryId

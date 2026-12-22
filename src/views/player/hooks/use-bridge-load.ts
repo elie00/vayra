@@ -23,6 +23,7 @@ export type ResumeBaseline = {
   savedDurationSec: number | null;
   savedEdition: string | null;
   sameSource: boolean;
+  lastPlayedAt: number | null;
 };
 
 export function useBridgeLoad(params: {
@@ -184,12 +185,18 @@ export function useBridgeLoad(params: {
                 ? Math.round(resolved.duration / 1000)
                 : null
               : null;
+      const lastPlayedAt =
+        Math.max(
+          typeof saved?.t === "number" && Number.isFinite(saved.t) ? saved.t : 0,
+          typeof resolved.at === "number" && Number.isFinite(resolved.at) ? resolved.at : 0,
+        ) || null;
       if (startSec > 5 && !guestInRoom && !isLive) {
         setResumeBaseline({
           resumedAtSec: startSec,
           savedDurationSec,
           savedEdition: remembered?.previousEdition ?? null,
           sameSource,
+          lastPlayedAt,
         });
       }
       const autoResumeSec = !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC

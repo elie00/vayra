@@ -815,6 +815,14 @@ const misc: Record<string, string> = {
   "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "يحدد سرعة رفع محرك التورنت المدمج إلى الأقران أثناء البث أو التنزيل.",
   "Smart download next episode": "تنزيل ذكي للحلقة التالية",
   "When you finish a downloaded episode, automatically download the next one if storage allows.": "عند إنهاء حلقة مُنزّلة، يتم تنزيل الحلقة التالية تلقائيًا إذا توفرت مساحة تخزين.",
+  "Paused {days} days ago": "متوقف منذ {days} يومًا",
+  "Rewind {n}s": "ترجيع {n} ثانية",
+  "Two playback positions detected": "تم اكتشاف موضعي تشغيل مختلفين",
+  "Where would you like to resume?": "من أين تريد الاستئناف؟",
+  "This device · {pos}": "هذا الجهاز · {pos}",
+  "Other device · {pos}": "جهاز آخر · {pos}",
+  "Put aside": "تأجيل جانبًا",
+  "Start over": "البدء من جديد",
 };
 
 export default misc;

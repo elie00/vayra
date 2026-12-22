@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { Check, Download, Play, Plus, X } from "lucide-react";
 import type { Slide } from "@/components/hero-carousel";
 import { HarborMark } from "@/components/icons/harbor-mark";
@@ -7,6 +7,7 @@ import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { TopRankCard } from "@/components/top-rank-card";
 import { MOBILE_POSTER_MIN, Row } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
+import { isHiddenByLifecycle, useSeriesLifecycleVersion } from "@/lib/continuity";
 import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import type { Meta } from "@/lib/cinemeta";
@@ -31,6 +32,10 @@ import { useDownloads, type DownloadItem } from "@/lib/download/downloads-store"
 import { haptic } from "@/mobile/haptics";
 import { lumaResumeEpisode, resolveLumaResumeTarget } from "@/lib/luma/resume-target";
 import { unifiedResumes } from "@/lib/unified-resumes";
+
+const SyncConflictBanner = lazy(() =>
+  import("@/components/sync-conflict-banner").then((m) => ({ default: m.SyncConflictBanner })),
+);
 
 // Mobile-first Home (streaming-app model: hero, Continue Watching, poster rails). Rendered from `Home` in
 // src/views/home.tsx when isMobileTauri(); every data hook still runs in the
@@ -73,6 +78,10 @@ export function MobileHome({
   loadMore: (rowKey: string) => void;
 }) {
   const t = useT();
+  const luma = useLuma();
+  const lifecycleVer = useSeriesLifecycleVersion();
+  void lifecycleVer;
+  const visibleCwItems = cwItems.filter((item) => !isHiddenByLifecycle(item._id));
   const top10RailTitle = top10Title
     ? top10Title.toLowerCase().includes("top")
       ? t(top10Title)
@@ -84,7 +93,13 @@ export function MobileHome({
       <div className="flex flex-col gap-8 pt-2">
         {heroSlides.length > 0 && <MobileHeroRow slides={heroSlides} />}
 
-        <MobileContinueWatching items={cwItems} signedIn={signedIn} onDismiss={onDismissCw} withLuma />
+        {(luma.conflicts?.length ?? 0) > 0 && (
+          <Suspense fallback={null}>
+            <SyncConflictBanner />
+          </Suspense>
+        )}
+
+        <MobileContinueWatching items={visibleCwItems} signedIn={signedIn} onDismiss={onDismissCw} withLuma />
 
         {top10.length >= 10 && (
           <Row title={top10RailTitle} min={132} shape="rank" scrollKey="home:mobile:top10">

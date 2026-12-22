@@ -1,4 +1,4 @@
-import { isCompletedPlayback } from "@/lib/continuity";
+import { isCompletedPlayback, isHiddenByLifecycle, useSeriesLifecycleVersion } from "@/lib/continuity";
 import { LogIn } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
@@ -101,6 +101,9 @@ const HeroCarousel = lazy(() => import("@/components/hero-carousel").then((m) =>
 const CollectionsRow = lazy(() => import("@/components/collections-row").then((m) => ({ default: m.CollectionsRow })));
 const AddSourceModal = lazy(() => import("@/components/add-source-modal").then((m) => ({ default: m.AddSourceModal })));
 const MobileHome = lazy(() => import("@/mobile/home").then((m) => ({ default: m.MobileHome })));
+const SyncConflictBanner = lazy(() =>
+  import("@/components/sync-conflict-banner").then((m) => ({ default: m.SyncConflictBanner })),
+);
 
 export function Home({ active = true }: { active?: boolean }) {
   const { authKey, user } = useAuth();
@@ -140,6 +143,7 @@ export function Home({ active = true }: { active?: boolean }) {
     authKey ? (readLibrarySnapshot(user?._id) ?? []) : [],
   );
   const cwVersion = useCwDismissVersion();
+  const lifecycleVer = useSeriesLifecycleVersion();
   const [tmdbProvidedByAddon, setTmdbProvidedByAddon] = useState(false);
   const [addonsTick, setAddonsTick] = useState(0);
   const { isConnected: traktConnected } = useTrakt();
@@ -563,6 +567,7 @@ export function Home({ active = true }: { active?: boolean }) {
   const continueWatching = useMemo(() => {
     void localCwVer;
     void cwVersion;
+    void lifecycleVer;
     void movieWatchedVer;
     void animeDetectVer;
     const localCwItems: LibraryItem[] = listLocalCw().map(localCwToLibraryItem);
@@ -572,6 +577,7 @@ export function Home({ active = true }: { active?: boolean }) {
           (i.type as string) !== "other" &&
           !i._id.startsWith("iptv:") &&
           !isCwDismissed(i) &&
+          !isHiddenByLifecycle(i._id) &&
           isCwMember(i) &&
           !(settings.animeOnlyInAnimeRoom && isAnimeCwItem(i)),
       )
@@ -593,7 +599,7 @@ export function Home({ active = true }: { active?: boolean }) {
       if (out.length >= 15) break;
     }
     return out;
-  }, [items, simklCw, localCwVer, cwVersion, movieWatchedVer, settings.animeOnlyInAnimeRoom, animeDetectVer]);
+  }, [items, simklCw, localCwVer, cwVersion, lifecycleVer, movieWatchedVer, settings.animeOnlyInAnimeRoom, animeDetectVer]);
   const resurfaceLibrary = useMemo(() => {
     void manualWatchedVer;
     const manual = manualWatchedLibraryItems();
@@ -1100,6 +1106,11 @@ export function Home({ active = true }: { active?: boolean }) {
             return (
               <>
                 <ActiveRoomBanner />
+                {(luma.conflicts?.length ?? 0) > 0 && (
+                  <Suspense fallback={null}>
+                    <SyncConflictBanner />
+                  </Suspense>
+                )}
                 <div data-scroll-anchor="cw">
                   {unified.length > 0 ? (
                     <>

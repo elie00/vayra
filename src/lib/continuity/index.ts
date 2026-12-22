@@ -22,3 +22,22 @@ export {
   type StremioOutboxItem,
   type SyncOutboxEntry,
 } from "./outbox";
+export {
+  CONTEXTUAL_LONG_BREAK_DAYS,
+  CONTEXTUAL_REWIND_MIN_DAYS,
+  evaluateContextualResume,
+  type ContextualResumeAdvice,
+} from "./contextual-resume";
+export {
+  STALE_SERIES_THRESHOLD_DAYS,
+  clearSeriesLifecycle,
+  getSeriesLifecycle,
+  isHiddenByLifecycle,
+  isStaleSeries,
+  setSeriesLifecycle,
+  staleAgeDays,
+  subscribeSeriesLifecycle,
+  useSeriesLifecycleVersion,
+  type SeriesLifecycleEntry,
+  type SeriesLifecycleStatus,
+} from "./series-lifecycle";

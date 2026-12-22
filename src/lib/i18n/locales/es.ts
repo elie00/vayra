@@ -302,6 +302,14 @@ const es: Record<string, string> = {
   "Limit how fast the built-in torrent engine uploads to other peers while streaming or downloading.": "Limita la velocidad de subida del motor torrent integrado al reproducir o descargar.",
   "Smart download next episode": "Descarga inteligente del siguiente episodio",
   "When you finish a downloaded episode, automatically download the next one if storage allows.": "Al terminar un episodio descargado, descarga automáticamente el siguiente si hay espacio disponible.",
+  "Paused {days} days ago": "En pausa hace {days} días",
+  "Rewind {n}s": "Retroceder {n} s",
+  "Two playback positions detected": "Se detectaron dos posiciones de reproducción",
+  "Where would you like to resume?": "¿Dónde te gustaría continuar?",
+  "This device · {pos}": "Este dispositivo · {pos}",
+  "Other device · {pos}": "Otro dispositivo · {pos}",
+  "Put aside": "Dejar en pausa",
+  "Start over": "Volver a empezar",
 };
 
 export default es;
