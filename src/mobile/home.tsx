@@ -1,3 +1,4 @@
+import { unifiedResumes } from "@/lib/unified-resumes";
 import { useRef, useState } from "react";
 import { Check, Download, Play, Plus, X } from "lucide-react";
 import type { Slide } from "@/components/hero-carousel";
@@ -316,11 +317,7 @@ function HeroSlide({ meta, label }: { meta: Meta; label?: string }) {
   );
 }
 
-/**
- * One Continue Watching rail. With `withLuma` (Home), titles LUMA resumes on this
- * device come first, at their exact position, then library items it does not
- * already hold; the separate "Resume with LUMA" rail made them look doubled.
- */
+/** Match the desktop rail, including newer remote positions and up-next ties. */
 export function MobileContinueWatching({
   items,
   signedIn,
@@ -338,13 +335,9 @@ export function MobileContinueWatching({
   const { settings } = useSettings();
   const { openPicker, openPlayer } = useView();
   void signedIn;
-  const resumes =
-    withLuma && luma.document.preferences.rememberActivity
-      ? [...luma.document.resumes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12)
-      : [];
-  const lumaIds = new Set(resumes.map((r) => (r.ref.kind === "catalog" ? r.ref.metaId : null)).filter(Boolean));
-  const rest = items.filter((i) => !lumaIds.has(i._id)).slice(0, Math.max(0, 12 - resumes.length));
-  if (resumes.length === 0 && rest.length === 0) return null;
+  const rail = unifiedResumes(withLuma && luma.document.preferences.rememberActivity
+    ? luma.document.resumes : [], items).slice(0, 12);
+  if (!rail.length) return null;
 
   const resumeLuma = (entry: LumaResumeEntry) => {
     const target = resolveLumaResumeTarget(entry);
@@ -355,19 +348,23 @@ export function MobileContinueWatching({
 
   return (
     <Row title={t("Continue Watching")} min={150} shape="landscape" scrollKey="mobile:cw">
-      {resumes.map((entry) => (
-        <MobileLumaResumeCard
-          key={`luma-${entry.id}`}
-          entry={entry}
-          tmdbKey={settings.tmdbKey}
-          offline={entry.ref.kind === "local-library" || offline.has(entry.ref.metaId)}
-          onOpen={() => resumeLuma(entry)}
-          onDismiss={() => lumaStore().clearResume(entry.id)}
-        />
-      ))}
-      {rest.map((item) => (
-        <MobileCwCard key={item._id} item={item} onDismiss={onDismiss} offline={offline.has(item._id)} />
-      ))}
+      {rail.map((resume) => {
+        if (resume.kind === "connected") {
+          const { item } = resume;
+          return <MobileCwCard key={item._id} item={item} onDismiss={onDismiss} offline={offline.has(item._id)} />;
+        }
+        const { entry } = resume;
+        return (
+          <MobileLumaResumeCard
+            key={`luma-${entry.id}`}
+            entry={entry}
+            tmdbKey={settings.tmdbKey}
+            offline={entry.ref.kind === "local-library" || offline.has(entry.ref.metaId)}
+            onOpen={() => resumeLuma(entry)}
+            onDismiss={() => lumaStore().clearResume(entry.id)}
+          />
+        );
+      })}
     </Row>
   );
 }
