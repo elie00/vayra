@@ -321,6 +321,7 @@ export function Transport({
     );
   }
   if (pipMode) {
+    if (engine === "exo" || isMobileTauri()) return null;
     return (
       <PipChrome
         snap={snap}

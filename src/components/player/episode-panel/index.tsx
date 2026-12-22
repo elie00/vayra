@@ -75,8 +75,17 @@ export function EpisodePanel({
       setExpandedEp(null);
       setPickingFor(null);
       setResolvingFor(null);
+      return;
     }
-  }, [open]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open, onClose]);
   const manualMode = !settings.instantPlay;
   const handlePlay = (ep: PlayEpisode) => {
     if (roomGuest) return;

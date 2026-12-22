@@ -5,11 +5,19 @@ import { hasDesktopFeatures } from "@/lib/platform";
 export function usePipMode(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
   setChromeHidden: (hidden: boolean) => void;
+  snapPip?: boolean;
 }) {
-  const { bridgeRef, setChromeHidden } = params;
+  const { bridgeRef, setChromeHidden, snapPip } = params;
   const [pipMode, setPipMode] = useState(false);
   const setChromeHiddenRef = useRef(setChromeHidden);
   setChromeHiddenRef.current = setChromeHidden;
+  const desktop = hasDesktopFeatures();
+  const effectivePipMode = desktop ? pipMode : Boolean(snapPip);
+
+  useEffect(() => {
+    if (hasDesktopFeatures()) return;
+    setChromeHiddenRef.current(Boolean(snapPip));
+  }, [snapPip]);
 
   useEffect(() => {
     // Native window-PiP (window_pip_enter/exit + pip:// events) is desktop-only.
@@ -94,14 +102,15 @@ export function usePipMode(params: {
   }, [bridgeRef, pipMode, setChromeHidden]);
 
   const exitPip = useCallback(async () => {
-    if (!pipMode) return;
+    if (!effectivePipMode) return;
     setPipMode(false);
     setChromeHidden(false);
+    if (!hasDesktopFeatures()) return;
     try {
       const { invoke } = await import("@tauri-apps/api/core");
       await invoke("window_pip_exit");
     } catch {}
-  }, [pipMode, setChromeHidden]);
+  }, [effectivePipMode, setChromeHidden]);
 
-  return { pipMode, togglePipMode, exitPip };
+  return { pipMode: effectivePipMode, togglePipMode, exitPip };
 }

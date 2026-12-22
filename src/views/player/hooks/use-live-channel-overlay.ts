@@ -67,15 +67,6 @@ export function useLiveChannelOverlay(params: {
     setQuery("");
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
   const currentChannelId = useMemo(() => {
     if (!isLive) return null;
     return src.meta.id.replace(/^iptv:/, "");

@@ -115,7 +115,7 @@ export function useKeyboardShortcuts(params: {
       holdSeek.press(e.key, deltaSec, Math.max(0, getPlaybackPosition() + deltaSec), performance.now());
     };
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e)) return;
+      if (e.defaultPrevented || e.isComposing || isTypingTarget(e)) return;
 
       const binding = eventToBinding(e);
       const match = (id: HotkeyId): boolean => effectiveBinding(id, overrides) === binding;
