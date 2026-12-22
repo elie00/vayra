@@ -53,7 +53,7 @@ import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { isMacDesktop, isMobileTauri, isWeb } from "@/lib/platform";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useDownloads } from "@/lib/download/downloads-store";
-import { completedDownloadFor, validatedDownloadSource } from "@/lib/download/offline-playback";
+import { completedDownloadFor, playableDownload } from "@/lib/download/offline-playback";
 import { LocalStreamCard } from "./play-picker/local-stream-card";
 import type { SeasonDownloadProgress } from "@/lib/download/season-download";
 import { shouldRevealLiteSourceFallback } from "@/lib/lite/runtime-settings";
@@ -458,14 +458,14 @@ export function PlayPicker({
     if (!completedDownload) { setOfflineState("stream"); return; }
     let alive = true;
     const timeout = window.setTimeout(() => { if (alive) { alive = false; setOfflineState("stream"); } }, 5000);
-    void validatedDownloadSource(completedDownload, meta, episode).then((src) => {
+    void playableDownload(downloads, meta, episode).then((src) => {
       if (!alive) return;
       window.clearTimeout(timeout);
       setOfflineState(src ? "opened" : "stream");
       if (src) openPlayerGated(src);
     });
     return () => { alive = false; window.clearTimeout(timeout); };
-  }, [offlineState, completedDownload, meta, episode, openPlayerGated]);
+  }, [offlineState, completedDownload, downloads, meta, episode, openPlayerGated]);
 
   const { onPlay, onCache, queuedHash, debridDown, resetDebridDown, abortResolve, p2pConfirm, confirmP2p, cancelP2p } = usePickHandler({
     meta: metaForDisplay,
@@ -1022,7 +1022,7 @@ export function PlayPicker({
             {!isDownload && localMatch && (
               <LocalStreamCard entry={localMatch} onPlay={() => openPlayerGated(localPlayerSrc(localMatch))} />
             )}
-            {!isDownload && completedDownload && <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-4 text-ink"><div><h2 className="text-[15px] font-semibold">{t("Available offline")}</h2><p className="mt-1 text-[12.5px] text-ink-muted">{t("Your downloaded copy is checked before playback.")}</p></div><button type="button" className="mac-primary-button" onClick={() => { void validatedDownloadSource(completedDownload, meta, episode).then((src) => { if (src) { setAutoCancelled(true); openPlayerGated(src); } else setResolveError(t("This file is missing or incomplete. Download it again from the title page.")); }); }}>{t("Watch offline")}</button></section>}
+            {!isDownload && completedDownload && <section className="vayra-surface flex flex-wrap items-center justify-between gap-4 p-4 text-ink"><div><h2 className="text-[15px] font-semibold">{t("Available offline")}</h2><p className="mt-1 text-[12.5px] text-ink-muted">{t("Your downloaded copy is checked before playback.")}</p></div><button type="button" className="mac-primary-button" onClick={() => { void playableDownload(downloads, meta, episode).then((src) => { if (src) { setAutoCancelled(true); openPlayerGated(src); } else setResolveError(t("This file is missing or incomplete. Download it again from the title page.")); }); }}>{t("Watch offline")}</button></section>}
 
             {hostSourceForMedia && <HostSourceBanner source={hostSourceForMedia} compact />}
 

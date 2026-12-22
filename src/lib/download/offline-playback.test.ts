@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { DownloadItem } from "./downloads-store";
-import { completedDownloadFor, validatedDownloadSource } from "./offline-playback";
+import { completedDownloadFor, playableDownload, validatedDownloadSource } from "./offline-playback";
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => mocks);
 beforeEach(() => mocks.invoke.mockReset().mockResolvedValue(true));
@@ -48,4 +48,15 @@ it("falls back safely when a file has disappeared or native validation fails", a
   mocks.invoke.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error("unavailable"));
   expect(await validatedDownloadSource(item)).toBeNull();
   expect(await validatedDownloadSource(item)).toBeNull();
+});
+it("continues after a missing file without ever opening the wrong episode", async () => {
+  const meta = { id: "tt123", type: "series" as const, name: "Test" };
+  const ep = { season: 0, episode: 3 };
+  const copy = { ...item, ...ep };
+  const other = { ...copy, episode: 2 };
+  mocks.invoke.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  expect(await validatedDownloadSource(other, meta, ep)).toBeNull();
+  const result = await playableDownload([other, copy, { ...copy, id: "2", path: "ok.mkv" }], meta, ep);
+  expect(result?.url).toBe("ok.mkv");
+  expect(mocks.invoke).toHaveBeenCalledTimes(2);
 });
