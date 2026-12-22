@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 import type { LibraryItem } from "@/lib/stremio";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 
@@ -21,10 +22,19 @@ let unwatchedCache: Set<string> | null = null;
 let metaCache: Record<string, ManualWatchedMeta> | null = null;
 let dismissedCache: Set<string> | null = null;
 
+let profileKey = "";
+function checkProfile() {
+  const current = viewingKey(KEY);
+  if (current === profileKey) return;
+  profileKey = current;
+  watchedCache = unwatchedCache = dismissedCache = metaCache = null;
+}
+
 function loadMeta(): Record<string, ManualWatchedMeta> {
+  checkProfile();
   if (metaCache) return metaCache;
   try {
-    const raw = localStorage.getItem(METAKEY);
+    const raw = localStorage.getItem(viewingKey(METAKEY));
     const parsed = raw ? JSON.parse(raw) : {};
     metaCache =
       parsed && typeof parsed === "object" ? (parsed as Record<string, ManualWatchedMeta>) : {};
@@ -35,6 +45,7 @@ function loadMeta(): Record<string, ManualWatchedMeta> {
 }
 
 function dismissedSet(): Set<string> {
+  checkProfile();
   if (!dismissedCache) dismissedCache = loadSet(DISMISSKEY);
   return dismissedCache;
 }
@@ -46,7 +57,7 @@ function undismiss(metaId: string): void {
   next.delete(metaId);
   dismissedCache = next;
   try {
-    localStorage.setItem(DISMISSKEY, JSON.stringify([...next]));
+    localStorage.setItem(viewingKey(DISMISSKEY), JSON.stringify([...next]));
   } catch {
     return;
   }
@@ -61,7 +72,7 @@ export function dismissManualWatched(metaId: string): void {
   next.add(metaId);
   dismissedCache = next;
   try {
-    localStorage.setItem(DISMISSKEY, JSON.stringify([...next]));
+    localStorage.setItem(viewingKey(DISMISSKEY), JSON.stringify([...next]));
   } catch {
     return;
   }
@@ -71,7 +82,7 @@ export function dismissManualWatched(metaId: string): void {
 
 function loadSet(storageKey: string): Set<string> {
   try {
-    const arr = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    const arr = JSON.parse(localStorage.getItem(viewingKey(storageKey)) ?? "[]");
     return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
   } catch {
     return new Set();
@@ -79,11 +90,13 @@ function loadSet(storageKey: string): Set<string> {
 }
 
 function watchedSet(): Set<string> {
+  checkProfile();
   if (!watchedCache) watchedCache = loadSet(KEY);
   return watchedCache;
 }
 
 function unwatchedSet(): Set<string> {
+  checkProfile();
   if (!unwatchedCache) unwatchedCache = loadSet(UNKEY);
   return unwatchedCache;
 }
@@ -91,8 +104,8 @@ function unwatchedSet(): Set<string> {
 function persist(on: Set<string>, off: Set<string>): void {
   watchedCache = on;
   unwatchedCache = off;
-  setItemWithRecovery(KEY, JSON.stringify([...on]));
-  setItemWithRecovery(UNKEY, JSON.stringify([...off]));
+  setItemWithRecovery(viewingKey(KEY), JSON.stringify([...on]));
+  setItemWithRecovery(viewingKey(UNKEY), JSON.stringify([...off]));
   version += 1;
   for (const fn of subs) fn();
 }
@@ -184,7 +197,7 @@ export function recordManualWatchedMeta(metaId: string, meta: ManualWatchedMeta)
   const next = { ...all, [metaId]: entry };
   metaCache = next;
   try {
-    localStorage.setItem(METAKEY, JSON.stringify(next));
+    localStorage.setItem(viewingKey(METAKEY), JSON.stringify(next));
   } catch {
     return;
   }

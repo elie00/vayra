@@ -1,3 +1,4 @@
+import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import type { Meta } from "@/lib/cinemeta";
 import { setItemWithRecovery } from "@/lib/storage-recovery";
 import type { PlayEpisode } from "@/lib/view";
@@ -298,6 +299,7 @@ function migrateLegacyResume(now: number): LumaResumeEntry[] {
 }
 
 function claimLegacyMigration(profileId: string): boolean {
+  if (!activeProfileIsPrimary()) return false;
   try {
     const hasLegacy = localStorage.getItem(LEGACY_QUEUE_KEY) != null || localStorage.getItem(LEGACY_RESUME_KEY) != null;
     if (!hasLegacy) return false;

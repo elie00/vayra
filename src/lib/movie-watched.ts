@@ -1,13 +1,17 @@
+import { viewingKey } from "@/lib/active-profile-id";
 const KEY = "harbor.moviewatched.v1";
 
 const subs = new Set<() => void>();
 let version = 0;
+let cacheKey = "";
 let cache: Set<string> | null = null;
 
 function load(): Set<string> {
-  if (cache) return cache;
+  const key = viewingKey(KEY);
+  if (cache && key === cacheKey) return cache;
+  cacheKey = key;
   try {
-    const arr = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const arr = JSON.parse(localStorage.getItem(key) ?? "[]");
     cache = new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
   } catch {
     cache = new Set();
@@ -19,7 +23,7 @@ function persist(next: Set<string>): void {
   cache = next;
   version += 1;
   try {
-    localStorage.setItem(KEY, JSON.stringify([...next]));
+    localStorage.setItem(viewingKey(KEY), JSON.stringify([...next]));
   } catch {
     /* quota */
   }

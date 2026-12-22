@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 const STORAGE_KEY = "harbor.player.prefs.v1";
 const MAX_ENTRIES = 200;
 
@@ -13,12 +14,15 @@ export type PerShowPrefs = {
 
 type Store = Record<string, PerShowPrefs>;
 
+let cacheKey = "";
 let cache: Store | null = null;
 
 function loadStore(): Store {
-  if (cache) return cache;
+  const key = viewingKey(STORAGE_KEY);
+  if (cache && key === cacheKey) return cache;
+  cacheKey = key;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     cache = raw ? (JSON.parse(raw) as Store) : {};
   } catch {
     cache = {};
@@ -34,7 +38,7 @@ function persistStore(): void {
     cache = Object.fromEntries(entries.slice(0, MAX_ENTRIES));
   }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+    localStorage.setItem(viewingKey(STORAGE_KEY), JSON.stringify(cache));
   } catch {
     /* ignore */
   }
