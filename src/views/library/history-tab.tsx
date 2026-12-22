@@ -1,14 +1,22 @@
-import { useLuma, type LumaResumeEntry } from "@/lib/luma";
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity";
+import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw, type LocalCwEntry } from "@/lib/local-cw";
+import { lumaStore, useLuma, type LumaResumeEntry } from "@/lib/luma";
+import {
+  dismissManualWatched,
+  manualWatchedLibraryItems,
+  manualWatchedVersion,
+  subscribeManualWatched,
+} from "@/lib/manual-watched";
+import { clearResume } from "@/lib/resume";
 import { Clock } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { readLibrarySnapshot, writeLibrarySnapshot } from "@/views/home/home-snapshot";
 import {
   episodeFromVideoId,
   library,
   libraryMetaType,
-  removeStremioLibraryItem,
+  removeStremioHistoryItem,
   type LibraryItem,
 } from "@/lib/stremio";
 import { fetchWatchedHistory, type HistoryItem } from "@/lib/trakt/history";
@@ -90,21 +98,50 @@ export function HistoryTab() {
     };
   }, [authKey, user?._id]);
 
+  const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion, localCwVersion);
+  const manualWatchedVer = useSyncExternalStore(
+    subscribeManualWatched,
+    manualWatchedVersion,
+    manualWatchedVersion,
+  );
+  const { document } = useLuma();
+  const merged = useMemo(() => {
+    void localCwVer;
+    void manualWatchedVer;
+    const remember = document.preferences.rememberActivity;
+    return mergeHistory(
+      stremio,
+      trakt,
+      remember ? document.resumes : [],
+      remember ? document.completed ?? [] : [],
+      listLocalCw(),
+      manualWatchedLibraryItems(),
+    );
+  }, [stremio, trakt, document, localCwVer, manualWatchedVer]);
+
   const handleRemove = useCallback(
-    async (stremioId: string) => {
-      if (!authKey) return;
-      setStremio((prev) => prev.filter((i) => i._id !== stremioId));
+    async (id: string) => {
+      const target = merged.find((entry) => entry.key === id || entry.stremioId === id);
+      lumaStore().clearResumeForMeta(id);
+      clearLocalCw(id);
+      clearResume(id);
+      if (target?.season != null && target?.episode != null) {
+        clearResume(id, target.season, target.episode);
+      }
+      dismissManualWatched(id);
+      const hasStremio = stremio.some((i) => i._id === id);
+      if (!authKey || !hasStremio) return;
+      setStremio((prev) => prev.filter((i) => i._id !== id));
       try {
-        await removeStremioLibraryItem(authKey, stremioId);
+        await removeStremioHistoryItem(authKey, id);
       } catch {
         library(authKey)
           .then((items) => setStremio(filterHistory(items)))
           .catch(() => {});
       }
     },
-    [authKey],
+    [authKey, merged, stremio],
   );
-
   useEffect(() => {
     if (!traktConnected) {
       setTrakt([]);
@@ -128,9 +165,6 @@ export function HistoryTab() {
     };
   }, [traktConnected]);
 
-  const { document } = useLuma();
-  const merged = useMemo(() => mergeHistory(stremio, trakt,
-    document.preferences.rememberActivity ? document.resumes : []), [stremio, trakt, document]);
   const [type, setType] = useState<TypeKey>("all");
   const [query, setQuery] = useState("");
   const [flat, setFlat] = useState(() => localStorage.getItem("harbor.history.flat") === "1");
@@ -389,7 +423,14 @@ function episodeOf(i: LibraryItem): { season: number; episode: number } | null {
   return parsed && parsed.episode > 0 ? parsed : null;
 }
 
-function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[], resumes: LumaResumeEntry[]): HistoryEntry[] {
+function mergeHistory(
+  stremio: LibraryItem[],
+  trakt: HistoryItem[],
+  resumes: LumaResumeEntry[],
+  completed: LumaResumeEntry[] = [],
+  localCw: LocalCwEntry[] = [],
+  manualWatched: LibraryItem[] = [],
+): HistoryEntry[] {
   const out = new Map<string, HistoryEntry>();
   for (const item of stremio) {
     const dur = item.state?.duration ?? 0;
@@ -410,23 +451,119 @@ function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[], resumes: Lum
       season: ep?.season,
       episode: ep?.episode,
       progress,
-      watched: item.state?.flaggedWatched === 1 || progress >= FINISHED_RATIO,
+      watched: item.state?.flaggedWatched === 1 || isCompletedPlayback(off, dur),
       durationMs: dur,
       timeOffsetMs: off,
       watchedAt: parseTs(item.state?.lastWatched ?? item._mtime),
       item,
     });
   }
-  for (const entry of resumes) {
-    if (entry.ref.kind !== "catalog") continue;
-    const { metaId: id, mediaType, episode } = entry.ref;
+  for (const entry of completed) {
+    const id =
+      entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
     const previous = out.get(id);
     if ((previous?.watchedAt ?? previous?.date ?? 0) >= entry.updatedAt) continue;
     out.set(id, {
-      key: id, meta: { id, type: mediaType, name: entry.presentation.title, poster: entry.presentation.artwork },
-      date: entry.updatedAt, watchedAt: entry.updatedAt, season: episode?.season, episode: episode?.episode,
-      timeOffsetMs: entry.positionMs, durationMs: entry.durationMs, watched: false,
+      key: id,
+      meta: {
+        id,
+        type: entry.ref.mediaType,
+        name: entry.presentation.title,
+        poster: entry.presentation.artwork,
+      },
+      date: entry.updatedAt,
+      stremioId: id,
+      watchedAt: entry.updatedAt,
+      season: entry.ref.episode?.season,
+      episode: entry.ref.episode?.episode,
+      timeOffsetMs: entry.durationMs,
+      durationMs: entry.durationMs,
+      watched: true,
+      progress: 1,
+    });
+  }
+  for (const entry of resumes) {
+    const id =
+      entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
+    const { mediaType, episode } = entry.ref;
+    const previous = out.get(id);
+    if ((previous?.watchedAt ?? previous?.date ?? 0) >= entry.updatedAt) continue;
+    const watched = isCompletedPlayback(entry.positionMs, entry.durationMs);
+    out.set(id, {
+      key: id,
+      meta: {
+        id,
+        type: mediaType,
+        name: entry.presentation.title,
+        poster: entry.presentation.artwork,
+      },
+      date: entry.updatedAt,
+      stremioId: id,
+      watchedAt: entry.updatedAt,
+      season: episode?.season,
+      episode: episode?.episode,
+      timeOffsetMs: entry.positionMs,
+      durationMs: entry.durationMs,
+      watched,
       progress: entry.durationMs > 0 ? Math.min(1, entry.positionMs / entry.durationMs) : 0,
+    });
+  }
+  for (const entry of localCw) {
+    const previous = out.get(entry.id);
+    if ((previous?.watchedAt ?? previous?.date ?? 0) >= entry.t) continue;
+    const watched =
+      entry.finished === true || isCompletedPlayback(entry.positionMs, entry.durationMs);
+    out.set(entry.id, {
+      key: entry.id,
+      meta: {
+        id: entry.id,
+        type: entry.type,
+        name: entry.name,
+        poster: entry.poster,
+        background: entry.background,
+      },
+      date: entry.t,
+      stremioId: entry.id,
+      watchedAt: entry.t,
+      season: entry.season,
+      episode: entry.episode,
+      timeOffsetMs: entry.positionMs,
+      durationMs: entry.durationMs,
+      watched,
+      progress:
+        entry.durationMs > 0
+          ? Math.min(1, entry.positionMs / entry.durationMs)
+          : watched
+            ? 1
+            : 0,
+    });
+  }
+  for (const item of manualWatched) {
+    const ts = parseTs(item.state?.lastWatched ?? item._mtime);
+    const previous = out.get(item._id);
+    if (previous && ((previous.watchedAt ?? previous.date ?? 0) >= (ts ?? 0) || previous.watched)) {
+      continue;
+    }
+    const ep = episodeOf(item);
+    out.set(item._id, {
+      key: item._id,
+      meta: {
+        id: item._id,
+        type: libraryMetaType(item.type),
+        name: item.name,
+        poster: item.poster,
+        background: item.background,
+      },
+      date: ts,
+      stremioId: item._id,
+      season: ep?.season,
+      episode: ep?.episode,
+      progress: 1,
+      watched: true,
+      durationMs: 0,
+      timeOffsetMs: 0,
+      watchedAt: ts,
+      item,
     });
   }
   for (const h of trakt) {

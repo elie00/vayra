@@ -5,6 +5,7 @@ import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useHasNewEpisodeForMeta } from "@/lib/new-episodes";
 import { useContextMenu } from "@/lib/context-menu";
+import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { useT } from "@/lib/i18n";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { useLuma, lumaStore, type LumaResumeEntry } from "@/lib/luma";
@@ -33,9 +34,11 @@ function formatRemaining(
 export function LumaResumeCard({
   entry,
   announce,
+  onDismiss,
 }: {
   entry: LumaResumeEntry;
   announce: (message: string) => void;
+  onDismiss?: (entry: LumaResumeEntry) => void;
 }) {
   const t = useT();
   const { settings } = useSettings();
@@ -322,7 +325,8 @@ export function LumaResumeCard({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          lumaStore().clearResume(entry.id);
+          if (onDismiss) onDismiss(entry);
+          else lumaStore().clearResume(entry.id);
         }}
         aria-label={t("Remove {title} from LUMA history", { title: displayTitle })}
         className="group/x absolute end-0.5 top-0.5 z-10 flex h-11 w-11 items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none"
@@ -338,8 +342,17 @@ export function LumaResumeCard({
 export function LumaResumeSection({ title }: { title?: string } = {}) {
   const t = useT();
   const snapshot = useLuma();
+  const dismissVer = useCwDismissVersion();
+  void dismissVer;
   const [announcement, setAnnouncement] = useState("");
-  if (!snapshot.document.preferences.rememberActivity || snapshot.document.resumes.length === 0) return null;
+  const visibleResumes = snapshot.document.preferences.rememberActivity
+    ? snapshot.document.resumes.filter((entry) => {
+        const id =
+          entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
+        return !isCwDismissedId(id);
+      })
+    : [];
+  if (visibleResumes.length === 0) return null;
 
   return (
     <section aria-label={t("Resume with LUMA")}>
@@ -349,7 +362,18 @@ export function LumaResumeSection({ title }: { title?: string } = {}) {
         shape="landscape"
         scrollKey="home:luma:resume"
       >
-        {snapshot.document.resumes.slice(0, 15).map((entry) => <LumaResumeCard key={entry.id} entry={entry} announce={setAnnouncement} />)}
+        {visibleResumes.slice(0, 15).map((entry) => (
+          <LumaResumeCard
+            key={entry.id}
+            entry={entry}
+            announce={setAnnouncement}
+            onDismiss={(e) =>
+              dismissCwById(
+                e.ref.kind === "catalog" ? e.ref.metaId : `local:${e.ref.entryId}`,
+              )
+            }
+          />
+        ))}
       </Row>
       <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
     </section>

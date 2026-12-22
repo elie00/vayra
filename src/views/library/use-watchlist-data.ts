@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
-import { library, removeStremioLibraryItem, type LibraryItem } from "@/lib/stremio";
+import { library, removeStremioBookmark, type LibraryItem } from "@/lib/stremio";
 import { filterLibrary, mergeWatchlist } from "@/lib/watchlist-merge";
 import { fetchWatchlist } from "@/lib/trakt/watchlist";
 import { useTrakt } from "@/lib/trakt/provider";
@@ -87,7 +87,7 @@ export function useWatchlistData() {
       setStremio((prev) => prev.filter((i) => i._id !== stremioId));
       setRawCount((c) => Math.max(0, c - 1));
       try {
-        await removeStremioLibraryItem(authKey, stremioId);
+        await removeStremioBookmark(authKey, stremioId);
         if (wasLocal) removeFromWatchlist(stremioId);
         removeFromWatchlistSource("stremio", stremioId);
       } catch {

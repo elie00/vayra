@@ -1,6 +1,8 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
+import { isCompletedPlayback } from "@/lib/continuity";
+import { LogIn } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
+import { ContinueCard } from "@/components/continue-card";
 import type { Slide } from "@/components/hero-carousel";
 import { TmdbNudge } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
@@ -31,8 +33,11 @@ import { publishResumeStates } from "@/lib/hover-preview/store";
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { dismissCw, isCwDismissed, restoreDismissedCw, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { emitAppFeedback } from "@/lib/app-feedback";
-import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { localCwToLibraryItem } from "@/lib/local-cw-item";
+import { useLuma, type LumaResumeEntry } from "@/lib/luma";
+import { unifiedResumes } from "@/lib/unified-resumes";
+import { isLibraryItemWatched } from "@/lib/trakt/library-key";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { movieWatchedVersion, subscribeMovieWatched } from "@/lib/movie-watched";
 import { repairLibraryNames } from "@/lib/stremio-repair";
@@ -82,7 +87,7 @@ import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { MacPersonalSections } from "./home/mac-personal-sections";
 import { MacDiscoveryBanner } from "./home/mac-discovery-banner";
 import { ActiveRoomBanner } from "./home/active-room-banner";
-import { LumaResumeSection } from "./home/luma-resume-section";
+import { LumaResumeCard } from "./home/luma-resume-section";
 import {
   clearLibrarySnapshot,
   readHomeSnapshot,
@@ -99,6 +104,8 @@ const MobileHome = lazy(() => import("@/mobile/home").then((m) => ({ default: m.
 
 export function Home({ active = true }: { active?: boolean }) {
   const { authKey, user } = useAuth();
+  const luma = useLuma();
+  const { openSettings } = useView();
   const { settings, update } = useSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -486,7 +493,7 @@ export function Home({ active = true }: { active?: boolean }) {
                   id: i._id,
                   ms: i.state.timeOffset,
                   durationMs: i.state.duration,
-                  cleared: i.state.duration > 0 && i.state.timeOffset / i.state.duration >= FINISHED_RATIO,
+                  cleared: isCompletedPlayback(i.state.timeOffset, i.state.duration),
                   season: s,
                   episode: e,
                   t: Number.isFinite(mt) ? mt : undefined,
@@ -624,10 +631,10 @@ export function Home({ active = true }: { active?: boolean }) {
     publishResumeStates(cwItems);
   }, [cwItems]);
 
+  const [lumaAnnouncement, setLumaAnnouncement] = useState("");
   const onDismissCw = useCallback(
     (item: LibraryItem) => {
-      if (item.manualWatched || item.local) {
-        clearLocalCw(item._id);
+      if (item.manualWatched) {
         dismissManualWatched(item._id);
         return;
       }
@@ -643,6 +650,32 @@ export function Home({ active = true }: { active?: boolean }) {
       });
     },
     [authKey, t],
+  );
+  const onDismissLumaEntry = useCallback(
+    (entry: LumaResumeEntry) => {
+      const id =
+        entry.ref.kind === "catalog"
+          ? entry.ref.metaId
+          : `local:${entry.ref.entryId}`;
+      const synthetic: LibraryItem = {
+        _id: id,
+        type: entry.ref.mediaType,
+        name: entry.presentation.title,
+        poster: entry.presentation.artwork,
+        removed: false,
+        temp: false,
+        _ctime: new Date(entry.updatedAt).toISOString(),
+        _mtime: new Date(entry.updatedAt).toISOString(),
+        state: {
+          timeOffset: entry.positionMs,
+          duration: entry.durationMs,
+          season: entry.ref.episode?.season,
+          episode: entry.ref.episode?.episode,
+        },
+      };
+      onDismissCw(synthetic);
+    },
+    [onDismissCw],
   );
 
   const { items: localItems } = useLocalWatchlist();
@@ -1023,18 +1056,82 @@ export function Home({ active = true }: { active?: boolean }) {
               />
             </div>
           )}
-          {!hasNativeDesktopUx() && <><ActiveRoomBanner /><div data-scroll-anchor="cw">
-            <LumaResumeSection />
-          </div>
-          <div data-scroll-anchor="cw-cloud">
-            <CWSection
-              signedIn={!!authKey}
-              items={cwItems}
-              watchedSet={traktWatched}
-              onDismiss={onDismissCw}
-            />
-          </div>
-          </>}
+          {!hasNativeDesktopUx() && (() => {
+            const visibleLuma = luma.document.preferences.rememberActivity
+              ? luma.document.resumes.filter((entry) => {
+                  const id =
+                    entry.ref.kind === "catalog"
+                      ? entry.ref.metaId
+                      : `local:${entry.ref.entryId}`;
+                  return !isCwDismissed({
+                    _id: id,
+                    type: entry.ref.mediaType,
+                    name: entry.presentation.title,
+                    removed: false,
+                    temp: false,
+                    _ctime: "",
+                    _mtime: "",
+                  });
+                })
+              : [];
+            const unified = unifiedResumes(visibleLuma, cwItems).slice(0, 15);
+            const signInButton = authKey ? null : (
+              <button
+                type="button"
+                onClick={() => openSettings("account")}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-3 py-1 text-[12.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+              >
+                <LogIn size={13} strokeWidth={2.2} className="text-accent" />
+                {t("Connect Stremio in Settings")}
+              </button>
+            );
+            return (
+              <>
+                <ActiveRoomBanner />
+                <div data-scroll-anchor="cw">
+                  {unified.length > 0 ? (
+                    <>
+                      <Row
+                        title={t("Continue Watching")}
+                        min={260}
+                        shape="landscape"
+                        scrollKey="home:cw"
+                        headerRight={signInButton}
+                      >
+                        {unified.map((entry) =>
+                          entry.kind === "local" ? (
+                            <LumaResumeCard
+                              key={`local:${entry.entry.id}`}
+                              entry={entry.entry}
+                              announce={setLumaAnnouncement}
+                              onDismiss={onDismissLumaEntry}
+                            />
+                          ) : (
+                            <ContinueCard
+                              key={`connected:${entry.item._id}`}
+                              item={entry.item}
+                              watched={isLibraryItemWatched(entry.item, traktWatched)}
+                              onDismiss={onDismissCw}
+                            />
+                          ),
+                        )}
+                      </Row>
+                      <p role="status" aria-live="polite" className="sr-only">
+                        {lumaAnnouncement}
+                      </p>
+                    </>
+                  ) : (
+                    <CWSection
+                      signedIn={!!authKey}
+                      items={[]}
+                      watchedSet={traktWatched}
+                      onDismiss={onDismissCw}
+                    />
+                  )}
+                </div>
+              </>
+            );
+          })()}
           {settings.homeMode !== "classic" && (
             <div data-scroll-anchor="streaming">
               <StreamingRail services={enabledServices} />

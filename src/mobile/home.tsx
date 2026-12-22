@@ -7,6 +7,7 @@ import { NewEpisodeBadge } from "@/components/new-episode-badge";
 import { TopRankCard } from "@/components/top-rank-card";
 import { MOBILE_POSTER_MIN, Row } from "@/components/row";
 import { TmdbNudge } from "@/components/nudge";
+import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import type { Meta } from "@/lib/cinemeta";
 import { validatedDownloadSource } from "@/lib/download/offline-playback";
@@ -413,13 +414,24 @@ export function MobileContinueWatching({
 }) {
   const t = useT();
   const luma = useLuma();
+  const dismissVer = useCwDismissVersion();
+  void dismissVer;
   const offline = useOfflineIds();
   const { settings } = useSettings();
   const { openPicker, openPlayer } = useView();
   void signedIn;
   const resumes =
     withLuma && luma.document.preferences.rememberActivity
-      ? [...luma.document.resumes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 12)
+      ? [...luma.document.resumes]
+          .filter((entry) => {
+            const id =
+              entry.ref.kind === "catalog"
+                ? entry.ref.metaId
+                : `local:${entry.ref.entryId}`;
+            return !isCwDismissedId(id);
+          })
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .slice(0, 12)
       : [];
   const merged = unifiedResumes(resumes, items).slice(0, 12);
   if (merged.length === 0) return null;
@@ -441,7 +453,13 @@ export function MobileContinueWatching({
             tmdbKey={settings.tmdbKey}
             offline={entry.entry.ref.kind === "local-library" || offline.has(entry.entry.ref.metaId)}
             onOpen={() => resumeLuma(entry.entry)}
-            onDismiss={() => lumaStore().clearResume(entry.entry.id)}
+            onDismiss={() =>
+              dismissCwById(
+                entry.entry.ref.kind === "catalog"
+                  ? entry.entry.ref.metaId
+                  : `local:${entry.entry.ref.entryId}`,
+              )
+            }
           />
         ) : (
           <MobileCwCard

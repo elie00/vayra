@@ -3,6 +3,7 @@ import { Film } from "lucide-react";
 import { Row } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
 import { ContinueCard } from "@/components/continue-card";
+import { dismissCwById, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
 import { useT } from "@/lib/i18n";
 import { useLuma } from "@/lib/luma";
 import { useDownloads } from "@/lib/download/downloads-store";
@@ -56,7 +57,16 @@ export function MacPersonalSections({
     .sort((a, b) => (b.date ?? 0) - (a.date ?? 0)).map((entry) => entry.meta), [localEntries, libraryItems, settings.libraryBookmarkedOnly, trakt]);
   const { openPlayer } = useView();
   const luma = useLuma();
-  const resumes = unifiedResumes(luma.document.preferences.rememberActivity ? luma.document.resumes : [], items).slice(0, HOME_RESUME_LIMIT);
+  const dismissVer = useCwDismissVersion();
+  void dismissVer;
+  const visibleLumaResumes = luma.document.preferences.rememberActivity
+    ? luma.document.resumes.filter((entry) => {
+        const id =
+          entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
+        return !isCwDismissedId(id);
+      })
+    : [];
+  const resumes = unifiedResumes(visibleLumaResumes, items).slice(0, HOME_RESUME_LIMIT);
   // VAYRA Connect: paired phones pick up where this Mac left off.
   const history = JSON.stringify(luma.document.preferences.rememberActivity ? connectResumes(resumes, luma.document.completed) : []);
   useEffect(() => {
@@ -80,7 +90,18 @@ export function MacPersonalSections({
         >
           {resumes.map((resume) =>
             resume.kind === "local" ? (
-              <LumaResumeCard key={`local:${resume.entry.id}`} entry={resume.entry} announce={setError} />
+              <LumaResumeCard
+                key={`local:${resume.entry.id}`}
+                entry={resume.entry}
+                announce={setError}
+                onDismiss={(entry) =>
+                  dismissCwById(
+                    entry.ref.kind === "catalog"
+                      ? entry.ref.metaId
+                      : `local:${entry.ref.entryId}`,
+                  )
+                }
+              />
             ) : (
               <ContinueCard key={`connected:${resume.item._id}`} item={resume.item} onDismiss={onDismiss} />
             ),

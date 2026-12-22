@@ -16,7 +16,7 @@ import { listPager } from "@/lib/list-pager";
 import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useSettings } from "@/lib/settings";
 import { cwSortKey, isAnimeCwItem, isCwMember, library, type LibraryItem } from "@/lib/stremio";
-import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { localCwToLibraryItem } from "@/lib/local-cw-item";
 import {
   dismissManualWatched,
@@ -253,8 +253,7 @@ export function Shows({ active = true }: { active?: boolean }) {
   }, [rows, hero, top10.length]);
 
   const onDismissCw = (item: (typeof cwItems)[number]) => {
-    if (item.manualWatched || item.local) {
-      clearLocalCw(item._id);
+    if (item.manualWatched) {
       dismissManualWatched(item._id);
       return;
     }

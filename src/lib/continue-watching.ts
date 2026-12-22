@@ -1,8 +1,11 @@
-import { FINISHED_RATIO } from "@/lib/viewing-progress";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
-import { listLocalCw, subscribeLocalCw } from "@/lib/local-cw";
-import { subscribeMovieWatched } from "@/lib/movie-watched";
+import { isCwDismissed, isCwDismissedId, useCwDismissVersion } from "@/lib/cw-dismiss";
+import { listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { localCwToLibraryItem } from "@/lib/local-cw-item";
+import { useLuma, type LumaResumeEntry } from "@/lib/luma";
+import { movieWatchedVersion, subscribeMovieWatched } from "@/lib/movie-watched";
+import { useSettings } from "@/lib/settings";
 import {
   cwSortKey,
   episodeFromVideoId,
@@ -10,6 +13,8 @@ import {
   library,
   type LibraryItem,
 } from "@/lib/stremio";
+import { unifiedResumes } from "@/lib/unified-resumes";
+import { useCwAdvance } from "@/views/home/hooks/use-cw-advance";
 
 export type CwCard = {
   id: string;
@@ -21,32 +26,8 @@ export type CwCard = {
   episode?: number;
   videoId?: string;
   progress: number;
+  lumaEntry?: LumaResumeEntry;
 };
-
-function localToLibraryItem(e: ReturnType<typeof listLocalCw>[number]): LibraryItem {
-  return {
-    _id: e.id,
-    type: e.type,
-    name: e.name,
-    poster: e.poster,
-    background: e.background,
-    state: {
-      timeOffset: e.positionMs,
-      duration: e.durationMs,
-      season: e.season,
-      episode: e.episode,
-      video_id: e.videoId,
-      flaggedWatched:
-        e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= FINISHED_RATIO) ? 1 : 0,
-      lastWatched: new Date(e.t).toISOString(),
-    },
-    removed: false,
-    temp: false,
-    _ctime: new Date(e.t).toISOString(),
-    _mtime: new Date(e.t).toISOString(),
-    local: true,
-  };
-}
 
 function episodeOf(i: LibraryItem): { season: number; episode: number } | null {
   const season = i.state?.season;
@@ -78,10 +59,36 @@ function toCard(i: LibraryItem): CwCard {
   };
 }
 
+function lumaToCard(entry: LumaResumeEntry): CwCard {
+  const id =
+    entry.ref.kind === "catalog" ? entry.ref.metaId : `local:${entry.ref.entryId}`;
+  const ep = entry.ref.episode;
+  return {
+    id,
+    type: entry.ref.mediaType,
+    name: entry.presentation.title,
+    poster: entry.presentation.artwork,
+    background: entry.presentation.artwork,
+    season: ep?.season,
+    episode: ep?.episode,
+    videoId: ep?.canonicalVideoId,
+    progress: entry.durationMs > 0 ? Math.min(1, entry.positionMs / entry.durationMs) : 0,
+    lumaEntry: entry,
+  };
+}
+
 export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
   const { authKey } = useAuth();
+  const { settings } = useSettings();
+  const luma = useLuma();
   const [items, setItems] = useState<LibraryItem[]>([]);
-  const [localVersion, setLocalVersion] = useState(0);
+  const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion, localCwVersion);
+  const movieWatchedVer = useSyncExternalStore(
+    subscribeMovieWatched,
+    movieWatchedVersion,
+    movieWatchedVersion,
+  );
+  const dismissVer = useCwDismissVersion();
 
   useEffect(() => {
     if (!authKey) {
@@ -99,24 +106,58 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
     };
   }, [authKey]);
 
-  useEffect(() => subscribeLocalCw(() => setLocalVersion((v) => v + 1)), []);
-  useEffect(() => subscribeMovieWatched(() => setLocalVersion((v) => v + 1)), []);
-
-  return useMemo(() => {
-    void localVersion;
-    const merged = [...items, ...listLocalCw().map(localToLibraryItem)]
-      .filter((i) => (i.type as string) !== "other" && !i._id.startsWith("iptv:") && isCwMember(i))
+  const baseConnected = useMemo(() => {
+    void localCwVer;
+    void movieWatchedVer;
+    void dismissVer;
+    const merged = [...items, ...listLocalCw().map(localCwToLibraryItem)]
+      .filter(
+        (i) =>
+          (i.type as string) !== "other" &&
+          !i._id.startsWith("iptv:") &&
+          !isCwDismissed(i) &&
+          isCwMember(i),
+      )
       .map((i) => ({ i, k: cwSortKey(i) }))
       .sort((a, b) => b.k - a.k)
       .map((e) => e.i);
     const seen = new Set<string>();
-    const out: CwCard[] = [];
+    const out: LibraryItem[] = [];
     for (const i of merged) {
-      if (i._id === excludeId || seen.has(i._id)) continue;
+      if (seen.has(i._id)) continue;
       seen.add(i._id);
-      out.push(toCard(i));
+      out.push(i);
+    }
+    return out;
+  }, [items, localCwVer, movieWatchedVer, dismissVer]);
+
+  const advancedConnected = useCwAdvance(
+    baseConnected,
+    settings.tmdbKey,
+    settings.cwAdvanceNext,
+    items,
+  );
+
+  return useMemo(() => {
+    void dismissVer;
+    const lumaResumes = luma.document.preferences.rememberActivity
+      ? luma.document.resumes.filter((entry) => {
+          const id =
+            entry.ref.kind === "catalog"
+              ? entry.ref.metaId
+              : `local:${entry.ref.entryId}`;
+          return !isCwDismissedId(id);
+        })
+      : [];
+    const merged = unifiedResumes(lumaResumes, advancedConnected);
+    const out: CwCard[] = [];
+    for (const entry of merged) {
+      const card =
+        entry.kind === "local" ? lumaToCard(entry.entry) : toCard(entry.item);
+      if (card.id === excludeId) continue;
+      out.push(card);
       if (out.length >= limit) break;
     }
     return out;
-  }, [items, localVersion, excludeId, limit]);
+  }, [luma.document, advancedConnected, dismissVer, excludeId, limit]);
 }

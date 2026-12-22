@@ -4,7 +4,9 @@ import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import { useAnilist } from "@/lib/anilist/provider";
 import type { Meta } from "@/lib/cinemeta";
 import { useCira } from "@/lib/cira/provider";
-import { useContinueWatching } from "@/lib/continue-watching";
+import { useContinueWatching, type CwCard } from "@/lib/continue-watching";
+import { dismissCwById } from "@/lib/cw-dismiss";
+import { resolveLumaResumeTarget } from "@/lib/luma/resume-target";
 import { useDownloads } from "@/lib/download/downloads-store";
 import { useT } from "@/lib/i18n";
 import { useMal } from "@/lib/mal/provider";
@@ -267,8 +269,9 @@ function WatchlistRows() {
 
 function ResumeRows() {
   const t = useT();
-  const { openMeta } = useView();
+  const { openMeta, openPlayer } = useView();
   const cards = useContinueWatching(undefined, 40);
+  const [menuFor, setMenuFor] = useState<CwCard | null>(null);
   if (cards.length === 0) {
     return (
       <Empty icon={<Play size={22} />} title={t("Nothing to resume")}>
@@ -276,23 +279,65 @@ function ResumeRows() {
       </Empty>
     );
   }
+  const openCard = (c: CwCard) => {
+    if (c.lumaEntry) {
+      const target = resolveLumaResumeTarget(c.lumaEntry);
+      if (target.kind === "local") {
+        openPlayer(target.player);
+        return;
+      }
+      if (target.kind === "missing-local") return;
+      openMeta(
+        target.meta,
+        target.episode
+          ? { episodeHint: { season: target.episode.season, episode: target.episode.episode } }
+          : undefined,
+      );
+      return;
+    }
+    const meta: Meta = {
+      id: c.id,
+      type: c.type,
+      name: c.name,
+      poster: c.poster,
+      background: c.background,
+    };
+    const ep = c.season != null && c.episode != null ? { season: c.season, episode: c.episode } : undefined;
+    openMeta(meta, ep ? { episodeHint: ep } : undefined);
+  };
   return (
-    <ul className="flex flex-col gap-3">
-      {cards.map((c) => {
-        const meta: Meta = { id: c.id, type: c.type, name: c.name, poster: c.poster, background: c.background };
-        const ep = c.season != null && c.episode != null ? { season: c.season, episode: c.episode } : undefined;
-        return (
-          <Row
-            key={c.id}
-            still={c.background || c.poster}
-            title={c.name}
-            sub={ep ? t("S{season} E{episode}", { season: ep.season, episode: ep.episode }) : undefined}
-            progress={c.progress}
-            onOpen={() => openMeta(meta, ep ? { episodeHint: ep } : undefined)}
-          />
-        );
-      })}
-    </ul>
+    <>
+      <ul className="flex flex-col gap-3">
+        {cards.map((c) => {
+          const ep = c.season != null && c.episode != null ? { season: c.season, episode: c.episode } : undefined;
+          return (
+            <Row
+              key={c.id}
+              still={c.background || c.poster}
+              title={c.name}
+              sub={ep ? t("S{season} E{episode}", { season: ep.season, episode: ep.episode }) : undefined}
+              progress={c.progress}
+              onOpen={() => openCard(c)}
+              onMenu={() => setMenuFor(c)}
+              menuLabel={t("Options for {name}", { name: c.name })}
+            />
+          );
+        })}
+      </ul>
+      {menuFor && (
+        <ActionSheet title={menuFor.name} onClose={() => setMenuFor(null)}>
+          <SheetAction
+            onClick={() => {
+              dismissCwById(menuFor.id);
+              setMenuFor(null);
+            }}
+            danger
+          >
+            {t("Remove from Continue Watching")}
+          </SheetAction>
+        </ActionSheet>
+      )}
+    </>
   );
 }
 

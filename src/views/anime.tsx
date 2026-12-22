@@ -56,7 +56,7 @@ import { fetchHostedHero, peekHostedHero, type HostedHeroItem } from "@/lib/anim
 import { useAnilistTrending } from "@/lib/use-anilist-top";
 import { useSettings } from "@/lib/settings";
 import { isAnimeCwItem, isCwMember, library, type LibraryItem } from "@/lib/stremio";
-import { clearLocalCw, listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
+import { listLocalCw, localCwVersion, subscribeLocalCw } from "@/lib/local-cw";
 import { localCwToLibraryItem } from "@/lib/local-cw-item";
 import { dismissManualWatched, manualWatchedLibraryItems, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { fetchSimklPlaybackItems } from "@/lib/simkl/playback";
@@ -379,10 +379,6 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     };
   }, [libItems, simklCw, localCwVer]);
 
-  useEffect(() => {
-    publishResumeStates(continueWatching);
-  }, [continueWatching]);
-
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const resurfaceLibrary = useMemo(() => {
     void manualWatchedVer;
@@ -443,6 +439,10 @@ export function AnimeView({ active = true }: { active?: boolean }) {
     simklStatusMap,
     animeDetectVer,
   );
+
+  useEffect(() => {
+    publishResumeStates(cwItems);
+  }, [cwItems]);
 
   useEffect(() => {
     void detectAnimeForCw([...libItems, ...listLocalCw().map(localCwToLibraryItem), ...resurfaceLibrary]);
@@ -634,8 +634,7 @@ export function AnimeView({ active = true }: { active?: boolean }) {
 
   const mobile = isMobileTauri();
   const onDismissCw = (it: (typeof cwItems)[number]) => {
-    if (it.manualWatched || it.local) {
-      clearLocalCw(it._id);
+    if (it.manualWatched) {
       dismissManualWatched(it._id);
       return;
     }
