@@ -423,6 +423,7 @@ fn upload_bps_from_kbps(kbps: Option<u64>) -> Option<std::num::NonZeroU32> {
     std::num::NonZeroU32::new(bps)
 }
 
+#[cfg(test)]
 async fn new_session(
     dir: &std::path::Path,
     full: bool,

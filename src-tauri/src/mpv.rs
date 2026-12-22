@@ -1343,7 +1343,7 @@ pub async fn display_hdr_active(_app: AppHandle) -> Result<bool, String> {
         {
             return Ok(false);
         }
-        return Ok(rx.await.unwrap_or(false));
+        Ok(rx.await.unwrap_or(false))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
