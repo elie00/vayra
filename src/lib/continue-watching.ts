@@ -112,7 +112,6 @@ export function useContinueWatching(excludeId?: string, limit = 12): CwCard[] {
     void localCwVer;
     void movieWatchedVer;
     void dismissVer;
-    void lifecycleVer;
     const merged = [...items, ...listLocalCw().map(localCwToLibraryItem)]
       .filter(
         (i) =>
