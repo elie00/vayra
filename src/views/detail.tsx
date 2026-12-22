@@ -47,6 +47,7 @@ import { isMovieWatchedLocal, movieWatchedVersion, subscribeMovieWatched } from 
 import { manualWatchedState, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { useTogether } from "@/lib/together/provider";
 import { useTrakt } from "@/lib/trakt/provider";
+import { useSimkl } from "@/lib/simkl/provider";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
 import { emitAppFeedback } from "@/lib/app-feedback";
 import { findLocalSeriesEpisodes, useInLocalLibrary } from "@/lib/local-library";
@@ -244,6 +245,7 @@ export function DetailView({
   const { setNavStack, openPicker, openPlayer, openFilter, promoteMetaToRoot, goBack, canGoBack } = useView();
   const { snapshot: roomSnapshot, claimHost } = useTogether();
   const { isConnected: traktConnected } = useTrakt();
+  const { isConnected: simklConnected } = useSimkl();
   const inWatchlist = useInWatchlist(meta.id, [detail?.imdbId]);
   const inLocalLibrary = useInLocalLibrary(meta.id, [detail?.imdbId]);
   const { toggle: toggleFavorite } = useMediaFavorites();
@@ -1253,6 +1255,11 @@ export function DetailView({
           similar={similar}
           cinemetaVideos={cinemetaFull?.videos}
           stremioWatched={stremioWatched}
+          imdbId={detail?.imdbId ?? (meta.id.startsWith("tt") ? meta.id : null)}
+          traktConnected={traktConnected}
+          simklConnected={simklConnected}
+          resumeSeason={lastPlay?.season ?? episodeHint?.season}
+          resumeEpisode={lastPlay?.episode ?? episodeHint?.episode}
           animeEpisodes={animeEpisodes}
           franchise={franchise}
           animeCanonicalId={animeCanonicalId}

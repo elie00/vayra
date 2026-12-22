@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Clock, Loader2, Search, X } from "lucide-react";
+import { CalendarRange, Clock, Loader2, Search, Tag, X } from "lucide-react";
 import { topMovies, topSeries, type Meta } from "@/lib/cinemeta";
+import { MOVIE_GENRES, TV_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
 import { emptySearchOutcome, useSearch } from "@/lib/search-context";
 import { searchInputKind } from "@/lib/search-input";
+import { useView } from "@/lib/view";
+import { AddonHits } from "@/components/search/addon-hits";
+import { AddonResults } from "@/components/search/addon-results";
 import { animeHitMeta } from "@/components/search/anime-row";
+import { LiveTvRow } from "@/components/search/live-tv-row";
 import { MagnetCard } from "@/components/search/magnet-card";
 import { PeopleRow } from "@/components/search/people-row";
 import { UrlCard } from "@/components/search/url-card";
@@ -23,6 +28,7 @@ import "@/components/search/search-field.css";
  */
 export function MobileSearch() {
   const { open, setOpen, query, setQuery, results, status, sources, clear, retry, recent, recordRecent, removeRecent, clearRecent } = useSearch();
+  const { openFilter } = useView();
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const trending = useTrending(open);
@@ -48,9 +54,38 @@ export function MobileSearch() {
   const inputKind = searchInputKind(trimmed);
   const titles = results && trimmed ? resultTitles(results) : [];
   const people = results && trimmed ? results.people : [];
+  const liveTv = results && trimmed ? results.liveTv : [];
+  const addons = results && trimmed ? results.addons : [];
+  const addonGroups = results && trimmed ? results.addonGroups : [];
+  const intent = results && trimmed ? results.intent : null;
   const searching = !!trimmed && inputKind === "text" && (status === "typing" || status === "loading");
   const outcome = emptySearchOutcome(status, sources);
-  const nothing = outcome === "no-match" && titles.length === 0 && people.length === 0;
+  const hasAnyHit =
+    titles.length > 0 ||
+    people.length > 0 ||
+    liveTv.length > 0 ||
+    addons.length > 0 ||
+    addonGroups.length > 0 ||
+    intent != null;
+  const nothing = outcome === "no-match" && !hasAnyHit;
+
+  const onIntent = () => {
+    if (!intent) return;
+    if (intent.kind === "genre") {
+      const id = (intent.mediaType === "movie" ? MOVIE_GENRES : TV_GENRES)[intent.genre];
+      if (typeof id === "number") {
+        recordRecent(query);
+        openFilter({ kind: "genre", mediaType: intent.mediaType, name: intent.genre, id });
+        setOpen(false);
+      }
+      return;
+    }
+    if (intent.kind === "year") {
+      recordRecent(query);
+      openFilter({ kind: "year", mediaType: "movie", value: intent.year });
+      setOpen(false);
+    }
+  };
 
   return createPortal(
     <div role="region" aria-label={t("Search")} className="vayra-search fixed inset-0 z-[200] flex flex-col [background:var(--vayra-canvas-bg,var(--color-canvas))]">
@@ -167,7 +202,7 @@ export function MobileSearch() {
 
         {trimmed && inputKind === "text" && (
           <div className="flex flex-col gap-7 pt-2">
-            {status === "error" && titles.length === 0 && (
+            {status === "error" && !hasAnyHit && (
               <div role="alert" className="flex flex-col items-start gap-3">
                 <p className="type-callout text-ink-muted">
                   {t(outcome === "unavailable" ? "Search could not be completed. Check your connection and try again." : "Some sources did not respond, so a match may be missing.")}
@@ -184,6 +219,21 @@ export function MobileSearch() {
                 </button>
               </div>
             )}
+            {intent && (
+              <button
+                type="button"
+                onClick={onIntent}
+                className="flex min-h-12 items-center gap-3 rounded-2xl border border-edge-soft bg-elevated/80 px-4 py-3 text-start type-callout font-medium text-ink active:bg-elevated"
+              >
+                {intent.kind === "year" ? (
+                  <CalendarRange size={17} className="shrink-0 text-accent" />
+                ) : (
+                  <Tag size={17} className="shrink-0 text-accent" />
+                )}
+                <span className="truncate">{intent.label}</span>
+              </button>
+            )}
+            {liveTv.length > 0 && <LiveTvRow items={liveTv} onClose={close} />}
             {people.length > 0 && <PeopleRow people={people} onClose={close} />}
             {titles.length > 0 && (
               <section className="flex flex-col gap-3">
@@ -195,7 +245,9 @@ export function MobileSearch() {
                 </div>
               </section>
             )}
-            {searching && titles.length === 0 && (
+            {addons.length > 0 && <AddonHits hits={addons} onClose={close} />}
+            {addonGroups.length > 0 && <AddonResults groups={addonGroups} onClose={close} />}
+            {searching && !hasAnyHit && (
               <div aria-hidden className="grid grid-cols-3 gap-x-3 gap-y-4">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <span key={i} className="aspect-[2/3] animate-pulse rounded-lg bg-elevated" />

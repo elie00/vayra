@@ -1039,6 +1039,7 @@ pub fn run() {
             connect::connect_stop,
             connect::connect_rotate,
             connect::connect_status,
+            connect::connect_revoke_phone,
             connect::connect_firewall,
             connect::connect_publish,
             connect::connect_publish_addons,

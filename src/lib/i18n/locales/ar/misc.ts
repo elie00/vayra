@@ -667,6 +667,7 @@ const misc: Record<string, string> = {
   "Paused: not enough free storage.": "متوقّف مؤقتًا: لا توجد مساحة تخزين كافية.",
   "Download paused: not enough free storage.": "تم إيقاف التنزيل مؤقتًا: لا توجد مساحة تخزين كافية.",
   "Not enough free storage for this season.": "لا توجد مساحة تخزين كافية لهذا الموسم.",
+  "Disconnect {name}": "فصل {name}",
   "Back to top": "العودة إلى الأعلى",
   "Best known for": "اشتهر بـ",
   "No credits available": "لا توجد أعمال متاحة",

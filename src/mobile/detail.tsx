@@ -1,6 +1,6 @@
 import { spoilerMaskFor } from "@/lib/spoilers";
-import { useEffect, useRef, useState } from "react";
-import { Check, Download, Heart, Pause, Play, Plus, RotateCw } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Check, Download, Eye, EyeOff, Heart, Pause, Play, Plus, RotateCw } from "lucide-react";
 import { PickCard } from "@/components/pick-card";
 import type { Meta } from "@/lib/cinemeta";
 import {
@@ -11,20 +11,29 @@ import {
 } from "@/lib/download/downloads-store";
 import { getEpisodeProgress, resumeDefaultSeason } from "@/lib/episode-progress";
 import { useT } from "@/lib/i18n";
+import {
+  manualWatchedVersion,
+  recordManualWatchedMeta,
+  setManualWatched,
+  subscribeManualWatched,
+} from "@/lib/manual-watched";
 import { useOptionalMediaFavorites } from "@/lib/media-favorites";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import type { FranchiseEntry } from "@/lib/providers/anime-detail";
 import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { mergeCachedSeasonEpisodes } from "@/lib/offline-episodes";
 import { tmdbSeasonEpisodes, type Episode, type Season, type TmdbDetail } from "@/lib/providers/tmdb";
+import { recallSeriesSeason, rememberSeriesSeason } from "@/lib/season-memory";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { openUrl } from "@/lib/window";
 import { AnimeEpisodes } from "@/views/detail/anime-episodes";
 import { CastCard } from "@/views/detail/cast-card";
+import { PlayOnMacButton } from "@/views/detail/play-on-mac-button";
 import { PreviewIcon } from "@/views/detail/preview-icon";
 import { Synopsis } from "@/views/detail/synopsis";
 import { EpisodeDownloadButton } from "@/views/detail/episode-download-button";
+import { useWatchedSets } from "@/views/detail/series-episodes/use-watched-sets";
 import { MobileCinemetaEpisodes } from "./cinemeta-episodes";
 import { MobileEpisodeItem } from "./episode-item";
 import { haptic } from "./haptics";
@@ -83,6 +92,11 @@ export function MobileDetail({
   similar,
   cinemetaVideos,
   stremioWatched,
+  imdbId = null,
+  traktConnected = false,
+  simklConnected = false,
+  resumeSeason,
+  resumeEpisode,
   animeEpisodes,
   franchise,
   animeCanonicalId,
@@ -108,6 +122,11 @@ export function MobileDetail({
   similar: Meta[];
   cinemetaVideos?: NonNullable<Meta["videos"]>;
   stremioWatched: Set<string>;
+  imdbId?: string | null;
+  traktConnected?: boolean;
+  simklConnected?: boolean;
+  resumeSeason?: number;
+  resumeEpisode?: number;
   animeEpisodes: KitsuEpisode[];
   franchise: FranchiseEntry[];
   animeCanonicalId: string | null;
@@ -195,14 +214,26 @@ export function MobileDetail({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onPlay}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98]"
-          >
-            <Play size={18} fill="currentColor" />
-            {playLabel}
-          </button>
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={onPlay}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink type-callout font-semibold text-canvas transition-transform active:scale-[0.98]"
+            >
+              <Play size={18} fill="currentColor" />
+              {playLabel}
+            </button>
+            <div className="flex justify-center empty:hidden">
+              <PlayOnMacButton
+                meta={playMeta}
+                episode={
+                  resumeSeason != null && resumeEpisode != null
+                    ? { season: resumeSeason, episode: resumeEpisode }
+                    : undefined
+                }
+              />
+            </div>
+          </div>
 
           {overview && <Synopsis text={overview} />}
 
@@ -327,8 +358,12 @@ export function MobileDetail({
                     <MobileEpisodes
                       meta={playMeta}
                       tvId={detail.id}
+                      imdbId={imdbId ?? detail.imdbId ?? (playMeta.id.startsWith("tt") ? playMeta.id : null)}
                       seasons={detail.seasons}
                       stremioWatched={stremioWatched}
+                      traktConnected={traktConnected}
+                      simklConnected={simklConnected}
+                      resumeSeason={resumeSeason}
                       cinemetaVideos={cinemetaVideos}
                     />
                   )}
@@ -415,8 +450,6 @@ function RoundAction({
   );
 }
 
-const EMPTY_WATCHED = new Set<string>();
-
 // Mobile series episodes: season chips + full-width touch rows. Reuses the same
 // per-season fetch (tmdbSeasonEpisodes), default-season logic (resumeDefaultSeason),
 // watched/progress data (getEpisodeProgress) and play handler (openPicker) the
@@ -424,24 +457,77 @@ const EMPTY_WATCHED = new Set<string>();
 function MobileEpisodes({
   meta,
   tvId,
+  imdbId = null,
   seasons,
   stremioWatched,
+  traktConnected = false,
+  simklConnected = false,
+  resumeSeason,
   cinemetaVideos,
 }: {
   meta: Meta;
   tvId: number;
+  imdbId?: string | null;
   seasons: Season[];
   stremioWatched: Set<string>;
+  traktConnected?: boolean;
+  simklConnected?: boolean;
+  resumeSeason?: number;
   cinemetaVideos?: NonNullable<Meta["videos"]>;
 }) {
   const t = useT();
   const { settings } = useSettings();
+  const mwVersion = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const realSeasons = seasons.filter((s) => s.seasonNumber >= 1 && s.episodeCount > 0);
+  const remembered = recallSeriesSeason(meta.id);
+  const initialRemembered =
+    resumeSeason == null && remembered != null && seasons.some((s) => s.seasonNumber === remembered)
+      ? remembered
+      : null;
+  const userPickedRef = useRef(initialRemembered != null);
+  const { traktWatched, simklWatched } = useWatchedSets({
+    traktConnected,
+    simklConnected,
+    imdbId,
+    metaId: meta.id,
+  });
+  const combinedWatched = useMemo(() => {
+    const s = new Set<string>(stremioWatched);
+    for (const k of simklWatched) s.add(k);
+    for (const k of traktWatched) {
+      const e = k.lastIndexOf(":");
+      const se = e > 0 ? k.lastIndexOf(":", e - 1) : -1;
+      if (se >= 0) s.add(k.slice(se + 1));
+    }
+    return s;
+  }, [stremioWatched, simklWatched, traktWatched]);
+  const traktKey = imdbId ?? meta.id;
   const [active, setActive] = useState(() =>
-    resumeDefaultSeason(meta.id, seasons, stremioWatched),
+    initialRemembered ?? resumeDefaultSeason(meta.id, seasons, combinedWatched, resumeSeason),
   );
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const rec = recallSeriesSeason(meta.id);
+    const hasRec = resumeSeason == null && rec != null && seasons.some((s) => s.seasonNumber === rec);
+    userPickedRef.current = hasRec;
+    if (hasRec && rec != null) {
+      setActive(rec);
+    }
+  }, [meta.id, resumeSeason, seasons]);
+
+  useEffect(() => {
+    if (userPickedRef.current) return;
+    const def = resumeDefaultSeason(meta.id, seasons, combinedWatched, resumeSeason);
+    setActive(def);
+  }, [meta.id, seasons, combinedWatched, resumeSeason, mwVersion]);
+
+  useEffect(() => {
+    if (userPickedRef.current && seasons.some((s) => s.seasonNumber === active)) {
+      rememberSeriesSeason(meta.id, active);
+    }
+  }, [meta.id, active, seasons]);
 
   useEffect(() => {
     let cancelled = false;
@@ -483,7 +569,9 @@ function MobileEpisodes({
                 type="button"
                 onClick={() => {
                   haptic("tick");
+                  userPickedRef.current = true;
                   setActive(s.seasonNumber);
+                  rememberSeriesSeason(meta.id, s.seasonNumber);
                 }}
                 aria-pressed={on}
                 className={`flex h-11 shrink-0 items-center rounded-full px-4 type-footnote font-medium transition-colors active:scale-95 ${
@@ -517,6 +605,7 @@ function MobileEpisodes({
       ) : (
         <ul className="flex flex-col divide-y divide-white/6">
           {(() => {
+            void mwVersion;
             const firstUnwatched = episodes.find(
               (ep) =>
                 !getEpisodeProgress(
@@ -524,11 +613,11 @@ function MobileEpisodes({
                   ep.seasonNumber,
                   ep.episodeNumber,
                   ep.runtime,
-                  null,
-                  EMPTY_WATCHED,
+                  traktKey,
+                  traktWatched,
                   stremioWatched,
                   undefined,
-                  EMPTY_WATCHED,
+                  simklWatched,
                 ).watched,
             )?.episodeNumber;
             return episodes.map((ep) => (
@@ -537,7 +626,10 @@ function MobileEpisodes({
                 meta={meta}
                 ep={ep}
                 isNextUp={ep.episodeNumber === firstUnwatched}
+                traktKey={traktKey}
+                traktWatched={traktWatched}
                 stremioWatched={stremioWatched}
+                simklWatched={simklWatched}
                 cinemetaVideos={cinemetaVideos}
               />
             ));
@@ -552,13 +644,19 @@ function MobileEpisodeRow({
   meta,
   ep,
   isNextUp = false,
+  traktKey,
+  traktWatched,
   stremioWatched,
+  simklWatched,
   cinemetaVideos,
 }: {
   meta: Meta;
   ep: Episode;
   isNextUp?: boolean;
+  traktKey: string | null;
+  traktWatched: Set<string>;
   stremioWatched: Set<string>;
+  simklWatched: Set<string>;
   cinemetaVideos?: NonNullable<Meta["videos"]>;
 }) {
   const t = useT();
@@ -576,11 +674,11 @@ function MobileEpisodeRow({
     ep.seasonNumber,
     ep.episodeNumber,
     ep.runtime,
-    null,
-    EMPTY_WATCHED,
+    traktKey,
+    traktWatched,
     stremioWatched,
     undefined,
-    EMPTY_WATCHED,
+    simklWatched,
   );
   const mask = spoilerMaskFor(settings, { watched: progress.watched, isNextUp });
   const play = () =>
@@ -596,6 +694,20 @@ function MobileEpisodeRow({
       { autoPlay: settings.instantPlay },
     );
 
+  const toggleWatched = () => {
+    haptic("tick");
+    const next = !progress.watched;
+    if (next) {
+      recordManualWatchedMeta(meta.id, {
+        type: "series",
+        name: meta.name,
+        poster: meta.poster,
+        background: meta.background,
+      });
+    }
+    setManualWatched(meta.id, ep.seasonNumber, ep.episodeNumber, next);
+  };
+
   return (
     <MobileEpisodeItem
       number={ep.episodeNumber}
@@ -609,7 +721,26 @@ function MobileEpisodeRow({
       spoiler={mask}
       onPlay={play}
       onStillError={() => setImgIdx((i) => i + 1)}
-      trailing={<EpisodeDownloadButton meta={meta} episode={{ season: ep.seasonNumber, episode: ep.episodeNumber, name: ep.name || undefined, still }} size={36} />}
+      trailing={
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleWatched}
+            aria-label={progress.watched ? t("Mark as unwatched") : t("Mark as watched")}
+            aria-pressed={progress.watched}
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors active:scale-95 ${
+              progress.watched ? "bg-accent/18 text-accent" : "text-ink-subtle hover:bg-elevated hover:text-ink"
+            }`}
+          >
+            {progress.watched ? <EyeOff size={15} strokeWidth={2.1} /> : <Eye size={15} strokeWidth={2.1} />}
+          </button>
+          <EpisodeDownloadButton
+            meta={meta}
+            episode={{ season: ep.seasonNumber, episode: ep.episodeNumber, name: ep.name || undefined, still }}
+            size={36}
+          />
+        </div>
+      }
     />
   );
 }

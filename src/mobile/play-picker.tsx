@@ -202,6 +202,7 @@ export function MobilePlayPicker({
                       onPlay={() => onPlay(s)}
                       onCache={onCache && !isDownload ? () => onCache(s) : undefined}
                       locale={locale}
+                      preferredLangs={settings.preferredLanguages}
                     />
                   ))}
                 </div>
@@ -249,6 +250,7 @@ function SourceRow({
   onPlay,
   onCache,
   locale,
+  preferredLangs,
 }: {
   stream: ScoredStream;
   failure: string | null;
@@ -256,6 +258,7 @@ function SourceRow({
   onPlay: () => void;
   onCache?: () => void;
   locale: string;
+  preferredLangs?: string[];
 }) {
   const t = useT();
   return (
@@ -270,7 +273,7 @@ function SourceRow({
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate type-callout font-semibold text-ink">{headline(stream, t, locale).join(" · ")}</span>
           <span className="truncate type-footnote text-ink-subtle">{sourceFacts(stream, t, locale).join(" · ")}</span>
-          <MobileTrackRow stream={stream} />
+          <MobileTrackRow stream={stream} preferredLangs={preferredLangs} />
           {failure && <span className="type-caption text-danger">{t("Didn't play: {reason}", { reason: failure })}</span>}
         </span>
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/20 text-ink">
@@ -294,10 +297,14 @@ function SourceRow({
 function MobileTrackRow({ stream, preferredLangs }: { stream: ScoredStream; preferredLangs?: string[] }) {
   const tracks = extractTrackSummary(stream, preferredLangs);
   if (!tracks.audioDisplay && !tracks.subtitleDisplay) return null;
+  const preferred = tracks.matchesPreferred && (preferredLangs?.length ?? 0) > 0;
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-2 type-caption text-ink-muted">
       {tracks.audioDisplay && (
-        <span className="inline-flex items-center gap-1">
+        <span
+          data-preferred-lang={preferred ? "true" : undefined}
+          className={`inline-flex items-center gap-1 ${preferred ? "rounded-full bg-accent/15 px-1.5 py-0.5 font-semibold text-accent" : ""}`}
+        >
           <Headphones size={11} strokeWidth={2.2} aria-hidden />
           {tracks.audioDisplay}
         </span>

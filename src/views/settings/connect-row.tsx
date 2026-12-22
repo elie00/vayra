@@ -1,9 +1,10 @@
-import { MonitorSmartphone, RotateCw, Smartphone } from "lucide-react";
+import { MonitorSmartphone, RotateCw, Smartphone, X } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import {
   connectFirewall,
   connectStatus,
+  revokeConnectPhone,
   rotateConnect,
   startConnect,
   type ConnectFirewall,
@@ -74,6 +75,14 @@ export function ConnectRow() {
       .then((next) => {
         setInfo(next);
         setPhones([]);
+      })
+      .catch(() => setError(true));
+  };
+
+  const revokeOne = (deviceId: string) => {
+    revokeConnectPhone(deviceId)
+      .then(() => {
+        setPhones((prev) => prev.filter((p) => p.deviceId !== deviceId));
       })
       .catch(() => setError(true));
   };
@@ -150,10 +159,21 @@ export function ConnectRow() {
                 <span className="text-[12px] text-ink-muted">{t("No phone connected")}</span>
               ) : (
                 phones.map((phone) => (
-                  <span key={phone.deviceId} className="flex items-center gap-1.5 text-[12.5px] text-ink">
-                    <Smartphone size={13} strokeWidth={2.2} className="text-accent" />
-                    {phone.name}
-                  </span>
+                  <div key={phone.deviceId} className="flex items-center justify-between gap-2 text-[12.5px] text-ink">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Smartphone size={13} strokeWidth={2.2} className="shrink-0 text-accent" />
+                      <span className="truncate">{phone.name}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => revokeOne(phone.deviceId)}
+                      aria-label={t("Disconnect {name}", { name: phone.name })}
+                      title={t("Disconnect {name}", { name: phone.name })}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
+                    >
+                      <X size={12} strokeWidth={2.4} />
+                    </button>
+                  </div>
                 ))
               )}
             </div>

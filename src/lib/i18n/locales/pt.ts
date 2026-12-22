@@ -278,6 +278,7 @@ const pt: Record<string, string> = {
   "Paused: not enough free storage.": "Pausado: espaço livre insuficiente.",
   "Download paused: not enough free storage.": "Download pausado: espaço livre insuficiente.",
   "Not enough free storage for this season.": "Espaço livre insuficiente para esta temporada.",
+  "Disconnect {name}": "Desconectar {name}",
 };
 
 export default pt;

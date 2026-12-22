@@ -277,6 +277,7 @@ const en: Record<string, string> = {
   "Paused: not enough free storage.": "Paused: not enough free storage.",
   "Download paused: not enough free storage.": "Download paused: not enough free storage.",
   "Not enough free storage for this season.": "Not enough free storage for this season.",
+  "Disconnect {name}": "Disconnect {name}",
 };
 
 export default en;

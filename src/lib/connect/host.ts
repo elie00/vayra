@@ -54,6 +54,8 @@ export function publishInstalledAddons(): Promise<unknown> {
 export const startConnect = () => invoke<ConnectInfo>("connect_start");
 export const rotateConnect = () => invoke<ConnectInfo>("connect_rotate");
 export const connectStatus = () => invoke<ConnectStatus>("connect_status");
+export const revokeConnectPhone = (deviceId: string) =>
+  invoke<boolean>("connect_revoke_phone", { deviceId });
 export const connectFirewall = () => invoke<ConnectFirewall>("connect_firewall");
 
 export async function onConnectCommand(handler: (command: ConnectCommand) => void): Promise<() => void> {

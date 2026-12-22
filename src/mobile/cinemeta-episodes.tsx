@@ -1,10 +1,16 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
 import { getEpisodeProgress } from "@/lib/episode-progress";
 import { useT } from "@/lib/i18n";
 import { getLastSeason, setLastSeason } from "@/lib/last-season";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
-import { manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
+import {
+  manualWatchedVersion,
+  recordManualWatchedMeta,
+  setManualWatched,
+  subscribeManualWatched,
+} from "@/lib/manual-watched";
 import { useSettings } from "@/lib/settings";
 import { spoilerMaskFor } from "@/lib/spoilers";
 import { EpisodeDownloadButton } from "@/views/detail/episode-download-button";
@@ -107,7 +113,33 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
               watched={watched}
               spoiler={mask}
               onPlay={() => playLocalAware({ meta, episode, opts: { autoPlay: settings.instantPlay || settings.seasonSourceLock } })}
-              trailing={<EpisodeDownloadButton meta={meta} episode={episode} size={36} />}
+              trailing={
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !watched;
+                      if (next) {
+                        recordManualWatchedMeta(meta.id, {
+                          type: "series",
+                          name: meta.name,
+                          poster: meta.poster,
+                          background: meta.background,
+                        });
+                      }
+                      setManualWatched(meta.id, current.season, n, next);
+                    }}
+                    aria-label={watched ? t("Mark as unwatched") : t("Mark as watched")}
+                    aria-pressed={watched}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors active:scale-95 ${
+                      watched ? "bg-accent/18 text-accent" : "text-ink-subtle hover:bg-elevated hover:text-ink"
+                    }`}
+                  >
+                    {watched ? <EyeOff size={15} strokeWidth={2.1} /> : <Eye size={15} strokeWidth={2.1} />}
+                  </button>
+                  <EpisodeDownloadButton meta={meta} episode={episode} size={36} />
+                </div>
+              }
             />
           );
         })}

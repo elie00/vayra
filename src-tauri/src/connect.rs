@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -44,6 +44,8 @@ struct Shared {
     // Bumped to drop every phone, e.g. when the secret changes.
     epoch: watch::Sender<u64>,
     phones: Mutex<HashMap<u64, Phone>>,
+    cancels: Mutex<HashMap<u64, oneshot::Sender<()>>>,
+    revoked: Mutex<HashSet<String>>,
     next_conn: AtomicU64,
     on_command: OnCommand,
     // The addons phones may import, once the front has published them.
@@ -76,6 +78,8 @@ impl Server {
             states: broadcast::channel(32).0,
             epoch: watch::channel(0).0,
             phones: Mutex::new(HashMap::new()),
+            cancels: Mutex::new(HashMap::new()),
+            revoked: Mutex::new(HashSet::new()),
             next_conn: AtomicU64::new(0),
             on_command,
             addons: Mutex::new(None),
@@ -126,7 +130,31 @@ impl Server {
     /// New secret: every paired phone is dropped and has to pair again.
     pub fn rotate(&self, secret: String) {
         *lock(&self.shared.secret) = secret;
+        lock(&self.shared.revoked).clear();
         self.shared.epoch.send_modify(|e| *e += 1);
+    }
+
+    /// Revoke a single paired phone by deviceId: drops its active session(s) and
+    /// blocks reconnection until the pairing secret is rotated.
+    pub fn revoke_phone(&self, device_id: &str) -> bool {
+        let trimmed = device_id.trim();
+        if trimmed.is_empty() {
+            return false;
+        }
+        lock(&self.shared.revoked).insert(trimmed.to_string());
+        let target_ids: Vec<u64> = lock(&self.shared.phones)
+            .iter()
+            .filter_map(|(conn_id, phone)| (phone.device_id == trimmed).then_some(*conn_id))
+            .collect();
+        let mut dropped = false;
+        for conn_id in target_ids {
+            lock(&self.shared.phones).remove(&conn_id);
+            if let Some(cancel) = lock(&self.shared.cancels).remove(&conn_id) {
+                let _ = cancel.send(());
+                dropped = true;
+            }
+        }
+        dropped
     }
 
     pub fn phones(&self) -> Vec<Phone> {
@@ -195,8 +223,14 @@ async fn session(shared: Arc<Shared>, mut socket: WebSocket) {
         },
         _ => return,
     };
+    if lock(&shared.revoked).contains(&phone.device_id) {
+        let _ = socket.send(Message::Close(None)).await;
+        return;
+    }
     let id = shared.next_conn.fetch_add(1, Ordering::Relaxed);
+    let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
     lock(&shared.phones).insert(id, phone);
+    lock(&shared.cancels).insert(id, cancel_tx);
     let mut states = shared.states.subscribe();
     let mut epoch = shared.epoch.subscribe();
     let hello = json!({
@@ -252,10 +286,12 @@ async fn session(shared: Arc<Shared>, mut socket: WebSocket) {
                     Err(broadcast::error::RecvError::Closed) => break,
                 },
                 _ = epoch.changed() => break,
+                _ = &mut cancel_rx => break,
             }
         }
     }
     lock(&shared.phones).remove(&id);
+    lock(&shared.cancels).remove(&id);
     let _ = socket.send(Message::Close(None)).await;
 }
 
@@ -539,6 +575,15 @@ pub async fn connect_status() -> ConnectStatus {
     }
 }
 
+/// Disconnects and blocks a single paired phone by deviceId without rotating other phones.
+#[tauri::command]
+pub async fn connect_revoke_phone(device_id: String) -> bool {
+    match server_slot().lock().await.as_ref() {
+        Some((server, _)) => server.revoke_phone(&device_id),
+        None => false,
+    }
+}
+
 /// The player's state for paired phones, or `null` once nothing plays.
 #[tauri::command]
 pub async fn connect_publish(state: Option<Value>) {
@@ -779,6 +824,66 @@ mod tests {
         next_text(&mut phone).await.unwrap();
         phone.send(WsMessage::Text("{\"type\":\"command\",\"action\":\"format\"}".into())).await.unwrap();
         assert!(next_text(&mut phone).await.is_none());
+        server.stop();
+    }
+
+    #[tokio::test]
+    async fn revoking_one_phone_drops_only_that_device_and_blocks_reconnect() {
+        let server = Server::start(
+            "127.0.0.1:0".parse().unwrap(),
+            "k".into(),
+            "mac".into(),
+            "Mac".into(),
+            Arc::new(|_| {}),
+        )
+        .await
+        .unwrap();
+        let url = format!("ws://{}/connect/v1?k=k", server.addr);
+
+        let (mut phone_a, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+        phone_a
+            .send(WsMessage::Text(
+                json!({ "type": "hello", "deviceId": "pixel-a", "name": "Pixel A", "platform": "android", "protocol": 1 })
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
+        next_text(&mut phone_a).await.unwrap();
+        next_text(&mut phone_a).await.unwrap();
+
+        let (mut phone_b, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+        phone_b
+            .send(WsMessage::Text(
+                json!({ "type": "hello", "deviceId": "pixel-b", "name": "Pixel B", "platform": "android", "protocol": 1 })
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
+        next_text(&mut phone_b).await.unwrap();
+        next_text(&mut phone_b).await.unwrap();
+        assert_eq!(server.phones().len(), 2);
+
+        // Revoke only pixel-a: pixel-a closes, pixel-b stays connected and receives updates.
+        assert!(server.revoke_phone("pixel-a"));
+        assert!(next_text(&mut phone_a).await.is_none());
+        server.publish(Some(json!({ "status": "playing", "positionSec": 42.0 })));
+        assert_eq!(next_text(&mut phone_b).await.unwrap()["state"]["positionSec"], 42.0);
+        assert_eq!(server.phones().len(), 1);
+        assert_eq!(server.phones()[0].device_id, "pixel-b");
+
+        // Reconnect attempt from revoked pixel-a is rejected immediately.
+        let (mut retry_a, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+        retry_a
+            .send(WsMessage::Text(
+                json!({ "type": "hello", "deviceId": "pixel-a", "name": "Pixel A", "platform": "android", "protocol": 1 })
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
+        assert!(next_text(&mut retry_a).await.is_none());
         server.stop();
     }
 }

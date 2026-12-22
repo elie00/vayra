@@ -15,6 +15,10 @@ pub fn connect_rotate() -> Result<(), String> {
 #[tauri::command]
 pub fn connect_status() {}
 #[tauri::command]
+pub fn connect_revoke_phone() -> bool {
+    false
+}
+#[tauri::command]
 pub fn connect_publish() {}
 #[tauri::command]
 pub fn connect_publish_addons() {}

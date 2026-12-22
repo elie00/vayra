@@ -1009,15 +1009,30 @@ function Shell() {
           if (command.type !== "load") return;
           const g = accessGuardRef.current;
           if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
-          const { meta, episode } = command;
+          const { meta, episode, startSec } = command;
           if (g.parentalLocked) {
             if (meta.type === "movie" && g.parentalHiddenTabs.movies) return;
             if (meta.type === "series" && g.parentalHiddenTabs.shows) return;
           }
-          openPicker({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }, episode, {
-            autoPlay: true,
-            resume: true,
-          });
+          const launch = () =>
+            openPicker({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }, episode, {
+              autoPlay: true,
+              resume: true,
+            });
+          if (typeof startSec === "number" && Number.isFinite(startSec) && startSec > 5) {
+            void import("@/lib/resume")
+              .then(({ saveResumeMs }) => {
+                if (!cancelled) {
+                  saveResumeMs(meta.id, Math.floor(startSec * 1000), episode?.season, episode?.episode);
+                }
+              })
+              .catch(() => {})
+              .finally(() => {
+                if (!cancelled) launch();
+              });
+          } else {
+            launch();
+          }
         }),
       )
       .then((unlisten) => {
