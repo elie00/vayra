@@ -6,11 +6,24 @@ use librqbit_core::lengths::{ChunkInfo, ValidPieceIndex};
 use std::time::{Duration, Instant};
 
 const MIB: u64 = 1024 * 1024;
-const MAX_PENDING: usize = 16; // 256 KiB per peer, also subject to the peer's reqq
-// Cover a few RTTs before trying a second peer, then back off to bound
-// retransmissions on a slow swarm.
-const RETRY: Duration = Duration::from_millis(350);
-const BACKOFF: Duration = Duration::from_secs(2);
+// A new peer can hold just four blocks. Increase its window only when it
+// returns data. The peer's negotiated reqq and rate limits still apply.
+fn opening_window(delivered: u32) -> usize {
+    match delivered {
+        0 => 4,
+        1..=3 => 12,
+        4..=15 => 24,
+        16..=39 => 48,
+        _ => 80,
+    }
+}
+
+// Only hedge once all the blocks of this piece have a first request. Give
+// productive peers the first chance to rescue stragglers and exponentially
+// back off if the swarm itself is slow.
+const RETRY: Duration = Duration::from_millis(100);
+const MAX_BACKOFF: Duration = Duration::from_secs(2);
+const UNPROVEN_RETRY: Duration = Duration::from_millis(500);
 
 pub(crate) enum Work {
     Piece(ValidPieceIndex),
@@ -93,6 +106,7 @@ impl PieceTracker {
         &mut self,
         peer: PeerHandle,
         outstanding: usize,
+        delivered: u32,
         has: impl Fn(ValidPieceIndex) -> bool,
         already_requested: impl Fn(&ChunkInfo) -> bool,
         now: Instant,
@@ -103,7 +117,7 @@ impl PieceTracker {
                 continue;
             }
             waiting = true;
-            if outstanding >= MAX_PENDING {
+            if outstanding >= opening_window(delivered) {
                 return Some(Work::Wait);
             }
             let mut retry = None;
@@ -116,18 +130,23 @@ impl PieceTracker {
                     Slot::Requested(other, sent, delay)
                         if other != peer
                             && retry.is_none()
-                            && now.saturating_duration_since(sent) >= delay
+                            && now.saturating_duration_since(sent)
+                                >= if delivered >= 4 {
+                                    delay
+                                } else {
+                                    delay.max(UNPROVEN_RETRY)
+                                }
                             && !already_requested(chunk) =>
                     {
-                        retry = Some((*chunk, slot));
+                        retry = Some((*chunk, slot, delay));
                     }
                     _ => {}
                 }
             }
             // Recover a stalled opening block before starting the next piece.
             // Keep the original request live. Either response may win, once.
-            if let Some((chunk, slot)) = retry {
-                *slot = Slot::Requested(peer, now, BACKOFF);
+            if let Some((chunk, slot, delay)) = retry {
+                *slot = Slot::Requested(peer, now, (delay * 2).min(MAX_BACKOFF));
                 return Some(Work::Block(chunk));
             }
         }
@@ -189,7 +208,8 @@ mod tests {
     }
 
     fn get_block(t: &mut PieceTracker, port: u16, now: Instant) -> ChunkInfo {
-        let Some(Work::Block(c)) = t.opening_work(peer(port), 0, |_| true, |_| false, now) else {
+        let Some(Work::Block(c)) = t.opening_work(peer(port), 0, 8, |_| true, |_| false, now)
+        else {
             panic!("no block")
         };
         c
@@ -211,14 +231,15 @@ mod tests {
         assert_eq!(one.piece_index, two.piece_index);
         assert_ne!(one.chunk_index, two.chunk_index);
         assert!(matches!(
-            t.opening_work(peer(2), MAX_PENDING, |_| true, |_| false, now),
+            t.opening_work(peer(2), opening_window(8), 8, |_| true, |_| false, now),
             Some(Work::Wait)
         ));
         assert!(
-            t.opening_work(peer(2), 0, |_| false, |_| false, now)
+            t.opening_work(peer(2), 0, 8, |_| false, |_| false, now)
                 .is_none()
         );
-        let Some(Work::Block(tail)) = t.opening_work(peer(3), 0, |p| p.get() == 5, |_| false, now)
+        let Some(Work::Block(tail)) =
+            t.opening_work(peer(3), 0, 8, |p| p.get() == 5, |_| false, now)
         else {
             panic!()
         };
@@ -238,16 +259,16 @@ mod tests {
             assert!(t.claim_opening_block(&other));
         }
         assert!(matches!(
-            t.opening_work(peer(2), 0, |_| true, |_| false, now),
+            t.opening_work(peer(2), 0, 8, |_| true, |_| false, now),
             Some(Work::Wait)
         ));
         assert!(matches!(
-            t.opening_work(peer(1), 0, |_| true, |_| false, now + RETRY),
+            t.opening_work(peer(1), 0, 8, |_| true, |_| false, now + RETRY),
             Some(Work::Wait)
         ));
         assert_eq!(get_block(&mut t, 2, now + RETRY), slow);
         assert!(matches!(
-            t.opening_work(peer(3), 0, |_| true, |_| false, now + RETRY + RETRY),
+            t.opening_work(peer(3), 0, 8, |_| true, |_| false, now + RETRY + RETRY),
             Some(Work::Wait)
         ));
         assert!(t.claim_opening_block(&slow));
@@ -258,6 +279,53 @@ mod tests {
         t.mark_piece_hash_ok(slow.piece_index);
         assert!(t.chunks.is_piece_have(slow.piece_index));
         assert!(!t.prioritize_opening(0, SIZE, 0));
+    }
+
+    #[test]
+    fn peers_earn_more_opening_blocks_as_data_arrives() {
+        let mut t = tracker();
+        let now = Instant::now();
+        t.prioritize_opening(0, SIZE, 0);
+        for (delivered, limit) in [(0, 4), (1, 12), (4, 24), (16, 48), (40, 80), (u32::MAX, 80)] {
+            assert!(matches!(
+                t.opening_work(peer(1), limit, delivered, |_| true, |_| false, now),
+                Some(Work::Wait)
+            ));
+            assert!(matches!(
+                t.opening_work(peer(1), limit - 1, delivered, |_| true, |_| false, now),
+                Some(Work::Block(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn retries_favor_responsive_peers_but_still_work_on_a_slow_swarm() {
+        let mut t = tracker();
+        let now = Instant::now();
+        t.prioritize_opening(0, SIZE, 0);
+        let missing = get_block(&mut t, 1, now);
+        let has = |p| p == missing.piece_index;
+        let mut attempt = |port, delivered, elapsed| {
+            t.opening_work(
+                peer(port),
+                0,
+                delivered,
+                has,
+                |c| *c != missing,
+                now + elapsed,
+            )
+        };
+        assert!(matches!(attempt(2, 0, RETRY), Some(Work::Wait)));
+        assert!(matches!(attempt(2,0,UNPROVEN_RETRY), Some(Work::Block(c)) if c == missing));
+        assert!(matches!(
+            attempt(3, 10, UNPROVEN_RETRY + RETRY),
+            Some(Work::Wait)
+        ));
+        assert!(
+            matches!(attempt(3,10,UNPROVEN_RETRY + 2 * RETRY), Some(Work::Block(c)) if c == missing)
+        );
+        assert!(t.claim_opening_block(&missing));
+        assert!(!t.claim_opening_block(&missing));
     }
 
     #[test]

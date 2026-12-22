@@ -1447,6 +1447,7 @@ impl PeerHandler {
                 if let Some(work) = pieces.opening_work(
                     self.addr,
                     live.requested_inflight_count(),
+                    self.counters.fetched_chunks.load(Ordering::Relaxed),
                     |p| bf.get(p.get_usize()).is_some_and(|v| *v),
                     |c| live.inflight_requests_debug().contains(c),
                     Instant::now(),
@@ -1695,7 +1696,7 @@ impl PeerHandler {
                     tokio::select! {
                         _ = slots.notified() => {},
                         _ = new_piece_notify => {},
-                        _ = tokio::time::sleep(Duration::from_millis(80)) => {},
+                        _ = tokio::time::sleep(Duration::from_millis(20)) => {},
                     }
                     continue;
                 }
