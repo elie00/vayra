@@ -28,3 +28,21 @@ it("never puts a direct stream URL into paired device history", async () => {
     presentation: { title: "Test" }, positionMs: 12000, durationMs: 600000, updatedAt: Date.now() };
   expect(connectResumes([{ kind: "local", entry, at: entry.updatedAt }])).toEqual([]);
 });
+
+it("removes finished episodes on reconnection without reviving an older progress packet", async () => {
+  const { connectResumes } = await import("./history");
+  const { manualWatchedState } = await import("@/lib/manual-watched");
+  const store = lumaStore();
+  store.setRememberActivity(true);
+  const r: ConnectResume = { metaId: "tt23456", title: "Test", season: 1, episode: 1,
+    mediaType: "series", positionMs: 1_394_000, durationMs: 3_600_000, updatedAt: Date.now() - 6000 };
+  expect(importConnectHistory([r])).toBe(1);
+  expect(importConnectHistory([{ ...r, positionMs: r.durationMs, updatedAt: r.updatedAt + 1000 }])).toBe(1);
+  expect(store.getSnapshot().document.resumes).toHaveLength(0);
+  expect(readResumeEntry(r.metaId, 1, 1)).toBeNull();
+  expect(manualWatchedState(r.metaId, 1, 1)).toBe(true);
+  expect(connectResumes([], store.getSnapshot().document.completed)[0].positionMs).toBe(r.durationMs);
+  expect(importConnectHistory([r])).toBe(0);
+  store.setRememberActivity(false);
+  expect(store.getSnapshot().document.completed).toEqual([]);
+});

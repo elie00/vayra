@@ -338,7 +338,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
       const rows = luma.document.preferences.rememberActivity ? luma.document.resumes : [];
       return publishHistory(connectResumes(rows.map((entry) => ({
         kind: "local", entry, at: entry.updatedAt,
-      })))).catch(() => { /* Host stopped. The next local snapshot retries. */ });
+      })), luma.document.preferences.rememberActivity ? luma.document.completed : [])).catch(() => { /* Host stopped. The next local snapshot retries. */ });
     });
     return () => { active = false; };
   }, [settings.connectEnabled, luma.document]);

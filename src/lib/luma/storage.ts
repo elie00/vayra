@@ -117,7 +117,7 @@ function sanitizeQueueItem(value: unknown): LumaQueueItem | null {
   return { id, ref, presentation, addedAt };
 }
 
-function sanitizeResume(value: unknown, now: number): LumaResumeEntry | null {
+function sanitizeResume(value: unknown, now: number, completed = false): LumaResumeEntry | null {
   if (!isRecord(value)) return null;
   const id = cleanText(value.id, 128);
   const ref = sanitizeRef(value.ref);
@@ -126,7 +126,7 @@ function sanitizeResume(value: unknown, now: number): LumaResumeEntry | null {
   const durationMs = finite(value.durationMs);
   const updatedAt = finite(value.updatedAt);
   if (!id || !ref || !presentation || positionMs == null || durationMs == null || updatedAt == null) return null;
-  if (positionMs < 0 || durationMs < 150_000 || positionMs / durationMs >= LUMA_FINISHED_RATIO) return null;
+  if (positionMs < 0 || durationMs < 150_000 || (positionMs / durationMs >= LUMA_FINISHED_RATIO) !== completed) return null;
   if (now - updatedAt > LUMA_RESUME_RETENTION_MS) return null;
   return { id, ref, presentation, positionMs, durationMs, updatedAt };
 }
@@ -178,6 +178,11 @@ function parseDocument(raw: string, profileId: string, now: number): ParsedDocum
       profileId,
       queue,
       resumes,
+      completed: preferences.rememberActivity !== false && Array.isArray(value.completed)
+        ? value.completed.map((entry) => sanitizeResume(entry, now, true))
+          .filter((entry): entry is LumaResumeEntry => !!entry && entry.ref.kind === "catalog")
+          .slice(0, LUMA_RESUME_LIMIT)
+        : [],
       preferences: {
         autoAdvance: preferences.autoAdvance !== false,
         rememberActivity: preferences.rememberActivity !== false,

@@ -39,6 +39,7 @@ export function MacLinkBridge() {
         luma.document.preferences.rememberActivity
           ? luma.document.resumes.map((entry) => ({ kind: "local" as const, entry, at: entry.updatedAt }))
           : [],
+        luma.document.preferences.rememberActivity ? luma.document.completed : [],
       ),
       history,
     ),

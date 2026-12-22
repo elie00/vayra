@@ -1,3 +1,6 @@
+import { setMovieWatchedLocal } from "@/lib/movie-watched";
+import { saveLocalCw } from "@/lib/local-cw";
+import { setManualWatched } from "@/lib/manual-watched";
 import { importLanguages, portableLanguages, type LanguageChoice } from "@/lib/player-prefs";
 import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { lumaStore } from "@/lib/luma/store";
@@ -34,9 +37,12 @@ function portableId(id: string): boolean {
 }
 
 /** The Mac's resume points, LUMA and Stremio together; files only this Mac has stay behind. */
-export function connectResumes(resumes: UnifiedResume[]): ConnectResume[] {
+export function connectResumes(resumes: UnifiedResume[], completed: LumaResumeEntry[] = []): ConnectResume[] {
   if (!activeProfileIsPrimary()) return [];
-  return resumes.flatMap((resume) => {
+  const history: UnifiedResume[] = [...resumes, ...completed.map((entry) => ({
+    kind: "local" as const, entry, at: entry.updatedAt,
+  }))];
+  return history.sort((a, b) => b.at - a.at).flatMap((resume) => {
     const carried = resume.kind === "local" ? fromLuma(resume.entry) : fromLibrary(resume.item);
     if (!carried || !portableId(carried.metaId) || (carried.videoId && !portableId(carried.videoId))) return [];
     return [{ ...carried, ...portableLanguages(carried.metaId) }];
@@ -133,20 +139,21 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
   const { document, persistence } = store.getSnapshot();
   if (!document.preferences.rememberActivity || persistence === "future-schema") return 0;
   const now = Date.now();
-  const latest = new Map(document.resumes.map((r) => [lumaTitleKey(r.ref), r.updatedAt]));
+  const latest = new Map([...document.resumes, ...(document.completed ?? [])].map((r) => [lumaTitleKey(r.ref), r.updatedAt]));
   const accepted: ConnectResume[] = [];
+  const seen = new Set<string>();
   for (const r of [...incoming].sort((a, b) => b.updatedAt - a.updatedAt)) {
     if (!portableId(r.metaId) || (r.videoId && !portableId(r.videoId)) ||
         !r.title?.trim() || !Number.isFinite(r.updatedAt) || r.updatedAt > now + 300_000 ||
         now - r.updatedAt > LUMA_RESUME_RETENTION_MS ||
         !Number.isFinite(r.durationMs) || r.durationMs < 150_000 ||
-        viewingProgress(r.positionMs, r.durationMs).resume < 5_000) continue;
+        !Number.isFinite(r.positionMs) || r.positionMs < 5_000 || r.positionMs > r.durationMs) continue;
     if (r.mediaType === "series" ? (r.season == null || !r.episode) : (r.season != null || r.episode != null)) continue;
     importLanguages(r.metaId, r);
     const key = "catalog:" + r.metaId;
-    if ((latest.get(key) ?? 0) > r.updatedAt ||
+    if (seen.has(key) || (latest.get(key) ?? 0) > r.updatedAt ||
         resumeChangedAt(r.metaId, r.season, r.episode) >= r.updatedAt) continue;
-    latest.set(key, r.updatedAt);
+    seen.add(key);
     accepted.push(r);
   }
   if (!accepted.length) return 0;
@@ -155,6 +162,17 @@ export function importConnectHistory(incoming: ConnectResume[]): number {
   saveResumeBatch(accepted.map((r) => ({
     id: r.metaId, season: r.season, episode: r.episode,
     ms: r.positionMs, durationMs: r.durationMs, t: r.updatedAt,
+    cleared: viewingProgress(r.positionMs, r.durationMs).finished,
   })));
+  for (const r of accepted) {
+    const finished = viewingProgress(r.positionMs, r.durationMs).finished;
+    if (r.mediaType === "movie") setMovieWatchedLocal(r.metaId, finished);
+    else if (finished && r.season != null && r.episode != null) {
+      setManualWatched(r.metaId, r.season, r.episode, true, r.updatedAt);
+    }
+    saveLocalCw({ id: r.metaId, type: r.mediaType, name: r.title, poster: r.artwork,
+      season: r.season, episode: r.episode, videoId: r.videoId, positionMs: r.positionMs,
+      durationMs: r.durationMs, finished, t: r.updatedAt });
+  }
   return accepted.length;
 }

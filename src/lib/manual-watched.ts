@@ -137,8 +137,9 @@ export function setManualWatched(
   season: number,
   episode: number,
   watched: boolean,
+  importedAt?: number,
 ): void {
-  setManualWatchedMany(metaId, [{ season, episode }], watched);
+  setManualWatchedMany(metaId, [{ season, episode }], watched, importedAt);
 }
 
 export function setManualWatchedUpTo(
@@ -154,6 +155,7 @@ export function setManualWatchedMany(
   metaId: string,
   episodes: Array<{ season: number; episode: number }>,
   watched: boolean,
+  importedAt?: number,
 ): void {
   const on = new Set(watchedSet());
   const off = new Set(unwatchedSet());
@@ -167,13 +169,14 @@ export function setManualWatchedMany(
       off.add(k);
     }
   }
-  clearEpisodeResumes(metaId, episodes);
+  if (importedAt == null) clearEpisodeResumes(metaId, episodes);
   const local = localCwEntry(metaId);
   if (local && episodes.some((ep) => ep.season === local.season && ep.episode === local.episode)) {
     clearLocalCw(metaId);
   }
   const store = lumaStore();
-  for (const { id, ref } of store.getSnapshot().document.resumes) {
+  const { resumes, completed = [] } = store.getSnapshot().document;
+  for (const { id, ref } of watched ? resumes : [...resumes, ...completed]) {
     if (ref.kind !== "catalog" || ref.metaId !== metaId) continue;
     if (episodes.some((ep) => ep.season === ref.episode?.season && ep.episode === ref.episode.episode)) {
       store.clearResume(id);
