@@ -30,6 +30,9 @@ const UrlCard = lazy(() =>
 const AiSearchSection = lazy(() =>
   import("./ai-search-section").then((m) => ({ default: m.AiSearchSection })),
 );
+const PersonalIntentPanel = lazy(() =>
+  import("./personal-intent-panel").then((m) => ({ default: m.PersonalIntentPanel })),
+);
 
 export function SearchOverlay() {
   const { open, setOpen, query, setQuery, results, status, sources, clear, retry, recordRecent } = useSearch();
@@ -75,6 +78,12 @@ export function SearchOverlay() {
       recordRecent(query);
       openFilter({ kind: "year", mediaType: "movie", value: intent.year });
       setOpen(false);
+      return;
+    }
+    if (intent.kind === "time_budget") {
+      recordRecent(query);
+      openFilter({ kind: "runtime", mediaType: "movie", value: intent.maxMinutes });
+      setOpen(false);
     }
   };
 
@@ -92,10 +101,14 @@ export function SearchOverlay() {
       results.anime.length ||
       results.addons.length ||
       results.addonGroups.length));
+  const hasPersonalIntent = Boolean(
+    results?.intent && (results.intent.kind === "time_budget" || results.intent.kind === "personal"),
+  );
   const noResults =
     results &&
     trimmed &&
     status !== "error" &&
+    !hasPersonalIntent &&
     emptySearchOutcome(status, sources) === "no-match" &&
     !results.topMatch &&
     results.people.length === 0 &&
@@ -260,7 +273,7 @@ export function SearchOverlay() {
             </p>
           )}
 
-          {trimmed && !directInput && results?.intent && (
+          {trimmed && !directInput && results?.intent && (results.intent.kind === "year" || results.intent.kind === "genre") && (
             <button
               type="button"
               onClick={onIntent}
@@ -285,6 +298,12 @@ export function SearchOverlay() {
               </span>
               <CornerDownLeft size={15} className="ms-auto shrink-0 text-ink-subtle" />
             </button>
+          )}
+
+          {trimmed && !directInput && results?.intent && (results.intent.kind === "time_budget" || results.intent.kind === "personal") && (
+            <Suspense fallback={null}>
+              <PersonalIntentPanel intent={results.intent} onClose={close} />
+            </Suspense>
           )}
 
           {trimmed && !directInput && (

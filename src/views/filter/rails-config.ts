@@ -31,6 +31,7 @@ export type TopicRail = {
 export type AnyRail = StandardRail | SpotlightRail | TopicRail;
 
 export function runtimeRange(value: number): { lo: number; hi: number } {
+  if (value < 60) return { lo: 10, hi: Math.max(20, Math.round(value)) };
   if (value <= 80) return { lo: 60, hi: 90 };
   if (value <= 110) return { lo: 80, hi: 120 };
   if (value <= 140) return { lo: 110, hi: 150 };

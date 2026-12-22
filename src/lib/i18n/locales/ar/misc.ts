@@ -799,6 +799,18 @@ const misc: Record<string, string> = {
   "Most Popular": "الأكثر شعبية",
   "Top Airing": "الأعلى عرضًا حاليًا",
   "Trending Movies": "أفلام رائجة",
+  "Fits in {minutes} min": "يناسب {minutes} دقيقة",
+  "Downloaded & offline": "التنزيلات ودون اتصال",
+  "Paused & abandoned": "متوقف ومهجور",
+  "Time budget": "الوقت المتاح",
+  "Your library": "مكتبتك",
+  "Browse catalog": "تصفح الفهرس",
+  "No personal titles fit this window yet. Browse the catalog for short picks.": "لا توجد عناوين شخصية تناسب هذا الوقت بعد. تصفح الفهرس لاختيارات قصيرة.",
+  "{n} min left": "متبقي {n} دقيقة",
+  "Quick time & library": "الوقت السريع والمكتبة",
+  "Under 30 min": "أقل من 30 دقيقة",
+  "Under 45 min": "أقل من 45 دقيقة",
+  "Under 90 min": "أقل من 90 دقيقة",
 };
 
 export default misc;

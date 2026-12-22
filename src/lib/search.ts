@@ -68,9 +68,13 @@ export type SearchResults = {
   intent: SearchIntent;
 };
 
+export type PersonalSearchScope = "downloads" | "in_progress" | "abandoned" | "favorites" | "watchlist";
+
 export type SearchIntent =
   | { kind: "year"; year: number; label: string }
   | { kind: "genre"; genre: string; mediaType: "movie" | "tv"; label: string }
+  | { kind: "time_budget"; maxMinutes: number; preferOffline?: boolean; genre?: string; label: string }
+  | { kind: "personal"; scope: PersonalSearchScope; label: string }
   | null;
 
 export function searchLiveTvChannels(
@@ -368,6 +372,55 @@ function normalizeGenre(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+const TIME_OFFLINE_RE = /\b(hors\s+ligne|offline|telecharge\w*|download\w*)\b/;
+
+function parseTimeBudgetMinutes(normalized: string): number | null {
+  // Match explicit hour+minute combinations ("1h30", "1 h 30", "2h", "2 heures", "2 hours")
+  const hm = normalized.match(/\b(\d{1,2})\s*(?:h|heures?|hours?)(?:\s*(\d{1,2}))?(?:\s*(?:m|min|minutes?))?\b/);
+  if (hm) {
+    const hours = parseInt(hm[1], 10);
+    const mins = hm[2] ? parseInt(hm[2], 10) : 0;
+    const total = hours * 60 + mins;
+    if (total >= 5 && total <= 300) return total;
+  }
+  // Match explicit minute budgets ("37 min", "j'ai 37 minutes", "moins de 45 min", "< 30m", "under 90 minutes")
+  const mm = normalized.match(/\b(\d{1,3})\s*(?:min|mins|minutes?)\b/);
+  if (mm) {
+    const mins = parseInt(mm[1], 10);
+    if (mins >= 5 && mins <= 300) return mins;
+  }
+  return null;
+}
+
+function detectGenreHint(normalized: string): string | undefined {
+  for (const [frName, canonical] of Object.entries(FRENCH_GENRES)) {
+    if (normalized.includes(frName)) return canonical;
+  }
+  for (const name of Object.keys(MOVIE_GENRES)) {
+    if (normalized.includes(normalizeGenre(name))) return name;
+  }
+  return undefined;
+}
+
+function detectPersonalScope(normalized: string): PersonalSearchScope | null {
+  if (/^(?:mes\s+|my\s+)?(?:films?\s+|series?\s+)?(?:telecharge\w*|hors\s+ligne|downloaded|offline)(?:\s+(?:movies?|shows?|films?|series?))?$/.test(normalized)) {
+    return "downloads";
+  }
+  if (/^(?:(?:les?\s+|mes\s+|my\s+)?(?:films?\s+|series?\s+)?)?(?:en\s+cours|commence\w*(?:\s+mais\s+(?:jamais\s+|pas\s+)?termine\w*)?|pas\s+termine\w*|in\s+progress|continue\s+watching|unfinished)$/.test(normalized)) {
+    return "in_progress";
+  }
+  if (/^(?:(?:les?\s+|mes\s+|my\s+)?(?:films?\s+|series?\s+)?)?(?:abandonne\w*|en\s+pause|arrete\w*|abandoned|paused|stalled)$/.test(normalized)) {
+    return "abandoned";
+  }
+  if (/^(?:mes\s+|my\s+)?(?:favoris|favorites|favourites)$/.test(normalized)) {
+    return "favorites";
+  }
+  if (/^(?:ma\s+liste|a\s+voir|watchlist|to\s+watch)$/.test(normalized)) {
+    return "watchlist";
+  }
+  return null;
+}
+
 export function detectIntent(query: string): SearchIntent {
   const q = query.trim();
 
@@ -378,6 +431,31 @@ export function detectIntent(query: string): SearchIntent {
   }
 
   const lower = normalizeGenre(q);
+  const timeBudget = parseTimeBudgetMinutes(lower);
+  if (timeBudget != null) {
+    const preferOffline = TIME_OFFLINE_RE.test(lower) || undefined;
+    const genre = detectGenreHint(lower);
+    return {
+      kind: "time_budget",
+      maxMinutes: timeBudget,
+      preferOffline,
+      genre,
+      label: `Fits in ${timeBudget} min`,
+    };
+  }
+
+  const personal = detectPersonalScope(lower);
+  if (personal) {
+    const labels: Record<PersonalSearchScope, string> = {
+      downloads: "Downloaded & offline",
+      in_progress: "In progress",
+      abandoned: "Paused & abandoned",
+      favorites: "Favorites",
+      watchlist: "Watchlist",
+    };
+    return { kind: "personal", scope: personal, label: labels[personal] };
+  }
+
   const frenchType = /^(series?)(?:\s|$)/.test(lower) ? "tv" : "movie";
   const frenchName = lower.replace(/^(?:films?|series?)\s+(?:de\s+|d['’])?/, "");
   const canonical = FRENCH_GENRES[frenchName];

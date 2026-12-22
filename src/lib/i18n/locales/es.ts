@@ -286,6 +286,18 @@ const es: Record<string, string> = {
   "Download paused: not enough free storage.": "Descarga en pausa: no hay suficiente espacio libre.",
   "Not enough free storage for this season.": "No hay suficiente espacio libre para esta temporada.",
   "Disconnect {name}": "Desconectar {name}",
+  "Fits in {minutes} min": "Cabe en {minutes} min",
+  "Downloaded & offline": "Descargados y sin conexión",
+  "Paused & abandoned": "En pausa y abandonados",
+  "Time budget": "Tiempo disponible",
+  "Your library": "Tu biblioteca",
+  "Browse catalog": "Explorar catálogo",
+  "No personal titles fit this window yet. Browse the catalog for short picks.": "Ningún título personal encaja en este tiempo todavía. Explora el catálogo para opciones cortas.",
+  "{n} min left": "{n} min restantes",
+  "Quick time & library": "Tiempo rápido y biblioteca",
+  "Under 30 min": "Menos de 30 min",
+  "Under 45 min": "Menos de 45 min",
+  "Under 90 min": "Menos de 90 min",
 };
 
 export default es;

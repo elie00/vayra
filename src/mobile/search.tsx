@@ -13,6 +13,7 @@ import { animeHitMeta } from "@/components/search/anime-row";
 import { LiveTvRow } from "@/components/search/live-tv-row";
 import { MagnetCard } from "@/components/search/magnet-card";
 import { PeopleRow } from "@/components/search/people-row";
+import { PersonalIntentPanel } from "@/components/search/personal-intent-panel";
 import { readPersonalTitleStatus } from "@/components/search/personal-state";
 import { UrlCard } from "@/components/search/url-card";
 import { haptic } from "./haptics";
@@ -220,7 +221,7 @@ export function MobileSearch() {
                 </button>
               </div>
             )}
-            {intent && (
+            {intent && (intent.kind === "year" || intent.kind === "genre") && (
               <button
                 type="button"
                 onClick={onIntent}
@@ -233,6 +234,9 @@ export function MobileSearch() {
                 )}
                 <span className="truncate">{intent.label}</span>
               </button>
+            )}
+            {intent && (intent.kind === "time_budget" || intent.kind === "personal") && (
+              <PersonalIntentPanel intent={intent} onClose={close} />
             )}
             {liveTv.length > 0 && <LiveTvRow items={liveTv} onClose={close} />}
             {people.length > 0 && <PeopleRow people={people} onClose={close} />}

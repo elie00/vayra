@@ -435,6 +435,28 @@ export function EmptyState({ onClose, onOpenGuide }: { onClose: () => void; onOp
       </section>
 
       <section>
+        <Title icon={<Clock size={12} strokeWidth={2.2} />}>{t("Quick time & library")}</Title>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { q: "30 min", label: t("Under 30 min") },
+            { q: "45 min", label: t("Under 45 min") },
+            { q: "90 min", label: t("Under 90 min") },
+            { q: "offline", label: t("Offline") },
+            { q: "in progress", label: t("In progress") },
+          ].map((preset) => (
+            <button
+              key={preset.q}
+              type="button"
+              onClick={() => setQuery(preset.q)}
+              className="h-9 rounded-xl border border-edge/70 bg-surface/80 px-3.5 text-[13px] font-medium text-ink-muted transition-[color,background-color,border-color] duration-150 hover:border-accent/50 hover:bg-elevated hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
         <Title icon={<Sparkles size={12} strokeWidth={2.2} />}>{t("Try a genre")}</Title>
         <div className="flex flex-wrap gap-2">
           {visibleGenres.map((name) => (

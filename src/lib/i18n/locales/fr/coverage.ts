@@ -1847,6 +1847,18 @@ const coverage: Record<string, string> = {
   "Source installed": "Installé",
   "Live matches and sports replays.": "Matchs en direct et replays sportifs.",
   "Use one private VAYRA identity for your profile, settings, and Up Next. Stremio stays an optional integration you can connect later in Settings.": "Utilisez une identité VAYRA privée unique pour votre profil, vos paramètres et À suivre. Stremio reste une intégration facultative à connecter plus tard dans les Paramètres.",
+  "Fits in {minutes} min": "Compatible en {minutes} min",
+  "Downloaded & offline": "Téléchargés et hors ligne",
+  "Paused & abandoned": "En pause et abandonnés",
+  "Time budget": "Temps disponible",
+  "Your library": "Votre bibliothèque",
+  "Browse catalog": "Parcourir le catalogue",
+  "No personal titles fit this window yet. Browse the catalog for short picks.": "Aucun titre personnel ne correspond encore à ce créneau. Parcourez le catalogue pour des formats courts.",
+  "{n} min left": "{n} min restantes",
+  "Quick time & library": "Durée rapide et bibliothèque",
+  "Under 30 min": "Moins de 30 min",
+  "Under 45 min": "Moins de 45 min",
+  "Under 90 min": "Moins de 90 min",
 };
 
 export default coverage;
