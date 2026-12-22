@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition, usePlaybackFlag } from "@/lib/player/playback-clock";
 import { pinPickerCache, unpinPickerCache } from "@/lib/picker-cache";
@@ -8,9 +8,19 @@ import { savePlayback } from "@/lib/playback-history";
 import { resolveStream } from "@/lib/streams/resolve";
 import type { ScoredStream } from "@/lib/streams/types";
 import { hasNativeStreamProxy, registerStreamProxy } from "@/lib/stream-proxy";
+import { isLocalEngineUrl } from "@/lib/stremio-server";
+import { engineFileFromUrl, torrentEngineRemove } from "@/lib/torrent/local-engine";
 import { t } from "@/lib/i18n";
 import type { PlayerSrc } from "@/lib/view";
 import type { DebridStore } from "@/lib/debrid/types";
+
+export type ActivePlaybackSource = {
+  url: string;
+  streamRef: PlayerSrc["streamRef"];
+  headers: PlayerSrc["headers"];
+  notWebReady: PlayerSrc["notWebReady"];
+  subtitles: PlayerSrc["subtitles"];
+};
 
 let checkShownThisSession = false;
 
@@ -19,11 +29,36 @@ export function useStreamSwitcher(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
   debrids: DebridStore[];
+  streamCacheRetentionHours?: number;
   onSwitched?: (title: string) => void;
 }) {
-  const { bridgeRef, src, snap, debrids, onSwitched } = params;
+  const { bridgeRef, src, snap, debrids, streamCacheRetentionHours = 24, onSwitched } = params;
   const snapRef = useRef(snap);
   snapRef.current = snap;
+
+  const [activeSource, setActiveSource] = useState<ActivePlaybackSource | null>(null);
+  useEffect(() => {
+    setActiveSource(null);
+    setSwapError(null);
+  }, [src.url, src.meta.id, src.episode?.season, src.episode?.episode]);
+
+  const activeSrc = useMemo<PlayerSrc>(() => {
+    if (!activeSource) return src;
+    return {
+      ...src,
+      url: activeSource.url,
+      streamRef: activeSource.streamRef,
+      headers: activeSource.headers,
+      notWebReady: activeSource.notWebReady,
+      subtitles: activeSource.subtitles,
+      subtitlePreselect: undefined,
+    };
+  }, [src, activeSource]);
+
+  const liveUrl = activeSrc.url;
+  const liveStreamRef = activeSrc.streamRef;
+  const activeHashRef = useRef<string | null>(null);
+  activeHashRef.current = liveStreamRef?.infoHash ?? null;
 
   const checkShownRef = useRef(false);
   const [streamCheckOpen, setStreamCheckOpen] = useState(false);
@@ -32,7 +67,7 @@ export function useStreamSwitcher(params: {
   useEffect(() => {
     checkShownRef.current = false;
     setStreamCheckOpen(false);
-  }, [src.url]);
+  }, [activeSrc.url]);
   useEffect(() => {
     if (checkShownRef.current) return;
     if (checkShownThisSession) return;
@@ -41,7 +76,7 @@ export function useStreamSwitcher(params: {
     checkShownRef.current = true;
     checkShownThisSession = true;
     setStreamCheckOpen(true);
-  }, [snap.status, startedEnough, src.url, isLive]);
+  }, [snap.status, startedEnough, activeSrc.url, isLive]);
   useEffect(() => {
     if (!streamCheckOpen) return;
     const t = window.setTimeout(() => setStreamCheckOpen(false), 5500);
@@ -51,13 +86,6 @@ export function useStreamSwitcher(params: {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [swapResolvingKey, setSwapResolvingKey] = useState<string | null>(null);
   const [swapError, setSwapError] = useState<string | null>(null);
-  const [liveUrl, setLiveUrl] = useState(src.url);
-  const [liveStreamRef, setLiveStreamRef] = useState(src.streamRef);
-  useEffect(() => {
-    setLiveUrl(src.url);
-    setLiveStreamRef(src.streamRef);
-    setSwapError(null);
-  }, [src.url, src.streamRef]);
 
   const swapAcRef = useRef<AbortController | null>(null);
 
@@ -94,7 +122,21 @@ export function useStreamSwitcher(params: {
           }
         : undefined;
       const r = await resolveStream(stream, debrids, ac.signal, true, false, hint);
-      if (ac.signal.aborted) return;
+      const dataInfoHash = r.ok ? (r.data as { infoHash?: string }).infoHash : undefined;
+      const resolvedP2pHash =
+        r.ok && (r.via === "p2p" || isLocalEngineUrl(r.data.url))
+          ? (dataInfoHash ?? engineFileFromUrl(r.data.url)?.infoHash ?? stream.infoHash ?? null)
+          : null;
+      const cleanupAbortedP2p = () => {
+        if (!resolvedP2pHash) return;
+        const currentHash = activeHashRef.current?.toLowerCase();
+        if (currentHash && currentHash === resolvedP2pHash.toLowerCase()) return;
+        void torrentEngineRemove(resolvedP2pHash, streamCacheRetentionHours === 0);
+      };
+      if (ac.signal.aborted) {
+        cleanupAbortedP2p();
+        return;
+      }
       if (!r.ok) {
         console.warn(`[player] stream swap failed: ${r.code}`);
         setSwapError(t("Could not switch to this source. Try another one."));
@@ -111,15 +153,20 @@ export function useStreamSwitcher(params: {
           const proxied = await registerStreamProxy(r.data.url, r.data.headers);
           playUrl = proxied.url;
         } catch {
+          cleanupAbortedP2p();
           if (ac.signal.aborted) return;
           setSwapError(t("Could not switch to this source. Try another one."));
           setSwapResolvingKey(null);
           return;
         }
       }
-      if (ac.signal.aborted) return;
+      if (ac.signal.aborted) {
+        cleanupAbortedP2p();
+        return;
+      }
       const b = bridgeRef.current;
       if (!b) {
+        cleanupAbortedP2p();
         setSwapResolvingKey(null);
         return;
       }
@@ -137,18 +184,24 @@ export function useStreamSwitcher(params: {
           headers: r.data.headers,
           startAtSec: resumeAt > 5 ? resumeAt : undefined,
         });
-        if (ac.signal.aborted || b !== bridgeRef.current) return;
+        if (ac.signal.aborted || b !== bridgeRef.current) {
+          cleanupAbortedP2p();
+          return;
+        }
         await b.play().catch(() => {});
-        if (ac.signal.aborted || b !== bridgeRef.current) return;
+        if (ac.signal.aborted || b !== bridgeRef.current) {
+          cleanupAbortedP2p();
+          return;
+        }
       } catch (e) {
+        cleanupAbortedP2p();
         if (ac.signal.aborted) return;
         console.warn("[player] stream swap failed", e);
         setSwapError(t("Could not load this source. Try another one."));
         setSwapResolvingKey(null);
         return;
       }
-      setLiveUrl(playUrl);
-      setLiveStreamRef({
+      const nextStreamRef: PlayerSrc["streamRef"] = {
         infoHash: stream.infoHash ?? null,
         fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
         addonId: stream.addonId ?? null,
@@ -161,24 +214,21 @@ export function useStreamSwitcher(params: {
         cachedSlugs: Object.entries(stream.cached ?? {})
           .filter(([, v]) => v === true)
           .map(([k]) => k),
+      };
+      setActiveSource({
+        url: playUrl,
+        streamRef: nextStreamRef,
+        headers: r.data.headers,
+        notWebReady: r.data.notWebReady,
+        subtitles: r.data.subtitles,
       });
       if (src.meta.id && !src.meta.id.startsWith("iptv:")) {
         savePlayback(
           src.meta.id,
           {
-            infoHash: stream.infoHash ?? null,
-            fileIdx: r.data.fileIdx ?? stream.fileIdx ?? null,
-            addonId: stream.addonId ?? null,
+            ...nextStreamRef,
             url: playUrl,
             title: src.meta.name,
-            parsedTitle: stream.parsedTitle ?? null,
-            resolution: stream.resolution ?? null,
-            source: stream.source ?? null,
-            size: r.data.filesize ?? stream.size ?? null,
-            bingeGroup: stream.behaviorHints?.bingeGroup ?? null,
-            cachedSlugs: Object.entries(stream.cached ?? {})
-              .filter(([, v]) => v === true)
-              .map(([k]) => k),
           },
           src.episode?.season,
           src.episode?.episode,
@@ -194,7 +244,7 @@ export function useStreamSwitcher(params: {
     // src.episode/src.meta changent en place lors d'un changement d'épisode (même
     // série, pas de remount) : sans ces deps, le switch de flux reprend à la position
     // de l'ancien épisode et enregistre l'historique sous le mauvais.
-    [src.episode, src.meta.id, src.meta.name, debrids, bridgeRef, onSwitched],
+    [src.episode, src.meta.id, src.meta.name, debrids, bridgeRef, streamCacheRetentionHours, onSwitched],
   );
 
   useEffect(() => {
@@ -209,6 +259,7 @@ export function useStreamSwitcher(params: {
     setSwitcherOpen,
     swapResolvingKey,
     swapError,
+    activeSrc,
     liveUrl,
     liveStreamRef,
     pickAnother,

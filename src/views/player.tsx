@@ -36,7 +36,7 @@ import { useAutoRetry } from "./player/hooks/use-auto-retry";
 import { useWakeReconnect } from "./player/hooks/use-wake-reconnect";
 import { useEngineStats } from "./player/hooks/use-engine-stats";
 import { useContentAdvisory } from "./player/hooks/use-content-advisory";
-import { setPlaybackDownloaded } from "@/lib/player/playback-clock";
+import { getPlaybackPosition, setPlaybackDownloaded, usePlaybackFlag } from "@/lib/player/playback-clock";
 import { isBundledEngineUrl, isLocalEngineUrl } from "@/lib/stremio-server";
 import { usePauseOnInactive } from "./player/hooks/use-pause-on-inactive";
 import { spoilerMaskFor } from "@/lib/spoilers";
@@ -87,7 +87,6 @@ import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
 import { PlayerShortcutsSheet } from "@/components/player/shortcuts-sheet";
 import { HdrStageBridge } from "./player/hdr-stage-bridge";
 import { setSkipSegmentsView } from "@/lib/skip-intro/segment-store";
-import { markStreamDead, STUB_TTL_MS } from "@/lib/dead-streams";
 import type { VolumeIndicatorState } from "@/components/player/volume-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
 import { SyncDrawer } from "@/components/player/sync-drawer";
@@ -171,19 +170,78 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     src,
     settings,
   });
+  const season = src.episode?.season;
+  const episode = src.episode?.episode;
+  const inRoom = roomSnapshot.state === "joined" && roomSnapshot.participants.length >= 2;
+  const isHost = inRoom && roomSnapshot.hostClientId === clientId;
+  const [hasStarted, setHasStarted] = useState(false);
+  const prevMediaIdentityRef = useRef("");
+  const mediaIdentityKey = `${src.meta.id}|${season ?? ""}|${episode ?? ""}|${src.url}`;
+  useEffect(() => {
+    if (prevMediaIdentityRef.current === mediaIdentityKey) return;
+    prevMediaIdentityRef.current = mediaIdentityKey;
+    setHasStarted(false);
+  }, [mediaIdentityKey]);
+  const prevInRoomRef = useRef(inRoom);
+  useEffect(() => {
+    if (!prevInRoomRef.current && inRoom) {
+      setHasStarted(false);
+    }
+    prevInRoomRef.current = inRoom;
+  }, [inRoom]);
+  const soloClockStarted = usePlaybackFlag(() => getPlaybackPosition() > 0.5);
+  useEffect(() => {
+    if (inRoom || hasStarted) return;
+    if (soloClockStarted || (snap.status === "playing" && (snap.rendered || snap.videoWidth > 0))) {
+      setHasStarted(true);
+    }
+  }, [inRoom, hasStarted, soloClockStarted, snap.status, snap.rendered, snap.videoWidth]);
+
+  const [syncToast, setSyncToast] = useState<ToastInfo | null>(null);
+  const syncToastTimerRef = useRef<number | null>(null);
+  const showSyncToast = useCallback((kind: "ok" | "error", text: string) => {
+    if (syncToastTimerRef.current != null) window.clearTimeout(syncToastTimerRef.current);
+    setSyncToast({ kind, text });
+    syncToastTimerRef.current = window.setTimeout(() => setSyncToast(null), kind === "error" ? 5000 : 3000);
+  }, []);
+  const onSwitchedSource = useCallback(
+    (msg: string) => showSyncToast("ok", msg),
+    [showSyncToast],
+  );
+  const {
+    streamCheckOpen,
+    setStreamCheckOpen,
+    switcherOpen,
+    setSwitcherOpen,
+    swapResolvingKey,
+    swapError,
+    activeSrc,
+    liveUrl,
+    liveStreamRef,
+    pickAnother,
+    onSwitchStream,
+  } = useStreamSwitcher({
+    bridgeRef,
+    src,
+    snap,
+    debrids,
+    streamCacheRetentionHours: settings.streamCacheRetentionHours,
+    onSwitched: onSwitchedSource,
+  });
+
   const isP2pEngine =
-    (isBundledEngineUrl(src.url) || isLocalEngineUrl(src.url)) &&
-    !src.url.includes("/hlsv2/") &&
-    !!src.streamRef?.infoHash;
+    (isBundledEngineUrl(activeSrc.url) || isLocalEngineUrl(activeSrc.url)) &&
+    !activeSrc.url.includes("/hlsv2/") &&
+    !!activeSrc.streamRef?.infoHash;
   const { stats: engineStats, genuineFailure } = useEngineStats({
-    url: src.url,
-    infoHash: src.streamRef?.infoHash ?? null,
-    fileIdx: src.streamRef?.fileIdx ?? null,
+    url: activeSrc.url,
+    infoHash: activeSrc.streamRef?.infoHash ?? null,
+    fileIdx: activeSrc.streamRef?.fileIdx ?? null,
     active: snap.status !== "ended" && (snap.videoWidth <= 0 || isP2pEngine),
   });
   useEffect(() => {
-    const isLive = src.isLive || !!src.meta.id?.startsWith("iptv:");
-    const isHls = src.url.includes("/hlsv2/");
+    const isLive = activeSrc.isLive || !!activeSrc.meta.id?.startsWith("iptv:");
+    const isHls = activeSrc.url.includes("/hlsv2/");
     if (isP2pEngine) {
       const len = engineStats?.streamLen ?? 0;
       const prog = engineStats?.streamProgress ?? 0;
@@ -193,42 +251,42 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     } else {
       setPlaybackDownloaded(0);
     }
-  }, [engineStats?.streamProgress, engineStats?.streamLen, src.url, isP2pEngine, src.isLive, src.meta.id]);
+  }, [engineStats?.streamProgress, engineStats?.streamLen, activeSrc.url, isP2pEngine, activeSrc.isLive, activeSrc.meta.id]);
   const shellSnapRef = useRef(snap);
   const snapRef = useRef(snap);
   snapRef.current = snap;
   const [foreignNotice, setForeignNotice] = useState<{ title: string | null; from: string } | null>(null);
-  const [hasStarted, setHasStarted] = useState(false);
-  const cast = usePlayerCast({ src, snapRef, bridgeRef, settings });
+  const cast = usePlayerCast({ src: activeSrc, snapRef, bridgeRef, settings });
   const [now, setNow] = useState(() => Date.now());
-  const { pipMode, togglePipMode, exitPip } = usePipMode({ bridgeRef, setChromeHidden });
-  const { slowLoad, transcodedUrl, sourceError, clearSourceError, nextSource } = useAutoRetry({
+  const { pipMode, togglePipMode, exitPip } = usePipMode({
     bridgeRef,
-    src,
+    setChromeHidden,
+    snapPip: snap.pip,
+  });
+  const { slowLoad, transcodedUrl, sourceError, clearSourceError, nextSource, lastGoodPosRef } = useAutoRetry({
+    bridgeRef,
+    src: activeSrc,
     snap,
     stremioServerTranscode: settings.stremioServerTranscode,
     instantPlay: settings.instantPlay,
-    inRoom: roomSnapshot.state === "joined",
+    inRoom,
+    hasStarted,
     debrids,
     selfFrameReadyRef,
     openPicker,
+    onPickAnother: pickAnother,
     engineFailure: genuineFailure,
     isP2pEngine,
     engineStats,
   });
 
-  useWakeReconnect({ bridgeRef, src, snap, debrids });
+  useWakeReconnect({ bridgeRef, src: activeSrc, snap, debrids });
 
   useEffect(() => {
     if (roomSnapshot.state !== "joined") return;
     const id = window.setInterval(() => setNow(Date.now()), 6000);
     return () => window.clearInterval(id);
   }, [roomSnapshot.state]);
-
-  const season = src.episode?.season;
-  const episode = src.episode?.episode;
-  const inRoom = roomSnapshot.state === "joined" && roomSnapshot.participants.length >= 2;
-  const isHost = inRoom && roomSnapshot.hostClientId === clientId;
   const remoteVeyaActive =
     !!remoteVaraRoom &&
     !!remoteVeyaTransport &&
@@ -374,44 +432,9 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   const clip = useClipRecorder({ src });
   const svpToast = useSvpGuard(settings.playerSvp && !!settings.svpVpyPath);
 
-  const [syncToast, setSyncToast] = useState<ToastInfo | null>(null);
-  const syncToastTimerRef = useRef<number | null>(null);
-  const showSyncToast = useCallback((kind: "ok" | "error", text: string) => {
-    if (syncToastTimerRef.current != null) window.clearTimeout(syncToastTimerRef.current);
-    setSyncToast({ kind, text });
-    syncToastTimerRef.current = window.setTimeout(() => setSyncToast(null), kind === "error" ? 5000 : 3000);
-  }, []);
-
-  const onSwitchedSource = useCallback(
-    (msg: string) => showSyncToast("ok", msg),
-    [showSyncToast],
-  );
-
-  const {
-    streamCheckOpen,
-    setStreamCheckOpen,
-    switcherOpen,
-    setSwitcherOpen,
-    swapResolvingKey,
-    swapError,
-    liveUrl,
-    liveStreamRef,
-    pickAnother,
-    onSwitchStream,
-  } = useStreamSwitcher({
-    bridgeRef,
-    src,
-    snap,
-    debrids,
-    onSwitched: onSwitchedSource,
-  });
-  const selectedSrc = useMemo(() => liveUrl && liveUrl !== src.url
-    ? { ...src, url: liveUrl, streamRef: liveStreamRef, subtitlePreselect: undefined, headers: undefined }
-    : src, [src, liveUrl, liveStreamRef]);
-
   const { resolvedImdbId, subAssNative, captureExitSnapshot, download, subDropToast } = usePlayerMedia({
-    src,
-    selectedSrc,
+    src: activeSrc,
+    selectedSrc: activeSrc,
     snap,
     engine,
     settings,
@@ -430,7 +453,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   const contentAdvisory = useContentAdvisory(
     settings.contentAdvisoryToast,
     resolvedImdbId,
-    src.url,
+    activeSrc.url,
     playing,
   );
 
@@ -438,7 +461,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     inRoom,
     isHost,
     hasStarted,
-    src,
+    src: activeSrc,
     liveUrl,
     liveStreamRef,
     snap,
@@ -467,7 +490,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   });
 
   const { closePlayer, onStubEject } = usePlayerExit({
-    src,
+    src: activeSrc,
     season,
     episode,
     snapRef,
@@ -496,23 +519,6 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     return () => window.removeEventListener("vayra:local-back", onLocalBack);
   }, [closePlayer]);
 
-  const autoAdvancedRef = useRef(false);
-  useEffect(() => {
-    autoAdvancedRef.current = false;
-  }, [src.url]);
-  useEffect(() => {
-    if (snap.status !== "error" || autoAdvancedRef.current) return;
-    if (!src.autoFired || hasStarted || src.isLive || inRoom) return;
-    autoAdvancedRef.current = true;
-    if (src.streamRef) markStreamDead(src.streamRef, "load-failed", STUB_TTL_MS);
-    exitPlayback();
-    openPicker(src.meta, src.episode, {
-      autoPlay: true,
-      attempt: (src.attempt ?? 0) + 1,
-      resume: src.resume,
-    });
-  }, [snap.status, src, hasStarted, inRoom, exitPlayback, openPicker]);
-
   const [dvrOpen, setDvrOpen] = useState(false);
   const pickAnotherOrGuide = useCallback(() => {
     if (liveOverlay.isLive) {
@@ -537,18 +543,18 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   useNextEpisodePrewarm({
     meta: src.meta,
     nextEp: adjacent.next,
-    playing: src.streamRef,
+    playing: activeSrc.streamRef,
     imdbId: resolvedImdbId ?? null,
     durationSec: snap.durationSec,
     enabled: canChangeEpisode && !!src.episode && !src.isLive,
   });
 
   const showHeaderWarning =
-    src.notWebReady === true && engine === "html5" && (snap.status === "error" || snap.status === "loading");
+    activeSrc.notWebReady === true && engine === "html5" && (snap.status === "error" || snap.status === "loading");
   const [noAudioDismissed, setNoAudioDismissed] = useState(false);
   useEffect(() => {
     setNoAudioDismissed(false);
-  }, [src.url]);
+  }, [activeSrc.url]);
   const showNoAudioWarning =
     engine === "html5" &&
     snap.noAudio === true &&
@@ -651,8 +657,8 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
 
   const textSync = useTextSync(bridgeRef.current, src.meta.id);
   const handleEnterSync = useCallback(() => {
-    void textSync.enter(src.url, src.headers);
-  }, [textSync, src.url, src.headers]);
+    void textSync.enter(activeSrc.url, activeSrc.headers);
+  }, [textSync, activeSrc.url, activeSrc.headers]);
 
   const volumeIndicatorTimerRef = useRef<number | null>(null);
   const [volumeIndicator, setVolumeIndicator] = useState<VolumeIndicatorState>({
@@ -683,9 +689,9 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     };
   }, []);
 
-  const videoFill = useVideoFill(bridgeRef, src.url, playing);
-  useLivePictureEq(bridgeRef, src.url);
-  const anime4k = useAnime4k(bridgeRef, src.url, src, snap.videoWidth);
+  const videoFill = useVideoFill(bridgeRef, activeSrc.url, playing);
+  useLivePictureEq(bridgeRef, activeSrc.url);
+  const anime4k = useAnime4k(bridgeRef, activeSrc.url, activeSrc, snap.videoWidth);
   const { holdSpeedActive, showStats } = usePlayerHotkeys({
     bridgeRef,
     snap,
@@ -765,21 +771,21 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     inRoomRef,
   });
 
-  useStubDetection({ src, snap, onStub: onStubEject, instantPlay: settings.instantPlay });
+  useStubDetection({ src: activeSrc, snap, onStub: onStubEject, instantPlay: settings.instantPlay });
 
   const isLiveLike =
     liveOverlay.isLive ||
-    !!src.meta.id?.startsWith("iptv:") ||
-    (!!src.meta.type && !["movie", "series", "anime"].includes(String(src.meta.type).toLowerCase()));
+    !!activeSrc.meta.id?.startsWith("iptv:") ||
+    (!!activeSrc.meta.type && !["movie", "series", "anime"].includes(String(activeSrc.meta.type).toLowerCase()));
   const reloadLive = useCallback(() => {
     bridgeRef.current?.load({
-      url: src.url,
-      subtitles: src.subtitles,
-      notWebReady: src.notWebReady,
+      url: activeSrc.url,
+      subtitles: activeSrc.subtitles,
+      notWebReady: activeSrc.notWebReady,
       isLive: true,
-      headers: src.headers,
+      headers: activeSrc.headers,
     });
-  }, [src.url, src.subtitles, src.notWebReady, src.headers]);
+  }, [activeSrc.url, activeSrc.subtitles, activeSrc.notWebReady, activeSrc.headers]);
 
   useAutoEndExit({
     src,
@@ -826,7 +832,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     if (pendingKey === currentKey) queueAcknowledgeStarted(pendingId);
   }, [snap.rendered, src.meta, src.episode, src.url]);
 
-  const isLocalSrc = isLocalUrl(src.url);
+  const isLocalSrc = isLocalUrl(activeSrc.url);
   const cancelToPicker = useCallback(() => {
     if (isLocalSrc || src.meta.id?.startsWith("iptv:")) {
       void closePlayer();
@@ -837,7 +843,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     openPicker(src.meta, src.episode, { autoPlay: false });
   }, [bridgeRef, closePlayer, isLocalSrc, openPicker, src.episode, src.meta]);
   const streamPillVariant = useStreamPill({
-    srcUrl: src.url,
+    srcUrl: activeSrc.url,
     snap,
     pipMode,
     showWaiting,
@@ -905,7 +911,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     snap.videoHeight,
   );
   const { loaderActive } = useEverPlayed({
-    url: src.url,
+    url: activeSrc.url,
     status: snap.status,
     durationSec: snap.durationSec,
     swappingEp,
@@ -937,7 +943,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   const overlayProps: PlayerOverlayLayersProps = {
     snap,
     engine,
-    src,
+    src: activeSrc,
     adStreamRef: playStreamRef,
     adUrl: playUrl,
     subShowInPip: settings.subShowInPip,
@@ -974,7 +980,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     onLoaderRetry: () => {
       const b = bridgeRef.current;
       if (b) {
-        void b.load({ url: src.url, subtitles: src.subtitles, notWebReady: src.notWebReady, isLive: src.meta.id?.startsWith("iptv:"), headers: src.headers });
+        void b.load({ url: activeSrc.url, subtitles: activeSrc.subtitles, notWebReady: activeSrc.notWebReady, isLive: activeSrc.meta.id?.startsWith("iptv:"), headers: activeSrc.headers });
       }
     },
     bridgeRef,
@@ -1174,15 +1180,33 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
           error={sourceError}
           onChoose={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: false });
+            if (hasStarted) {
+              pickAnotherOrGuide();
+            } else {
+              openPicker(src.meta, src.episode, { autoPlay: false });
+            }
           }}
           onRetry={() => {
             clearSourceError();
-            openPicker(src.meta, src.episode, { autoPlay: true });
+            const b = bridgeRef.current;
+            if (b) {
+              const resumeAt = lastGoodPosRef.current;
+              void b.load({
+                url: activeSrc.url,
+                subtitles: activeSrc.subtitles,
+                notWebReady: activeSrc.notWebReady,
+                isLive: isLiveLike,
+                headers: activeSrc.headers,
+                startAtSec: resumeAt > 5 ? resumeAt : undefined,
+              });
+              void b.play().catch(() => {});
+            } else {
+              openPicker(src.meta, src.episode, { autoPlay: true, resume: src.resume });
+            }
           }}
           onBack={() => {
             clearSourceError();
-            closePlayer();
+            void closePlayer();
           }}
         />
       )}
@@ -1192,7 +1216,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
         active={hdrStageRequested}
         payload={{
           snap,
-          src,
+          src: activeSrc,
           shellId: settings.playerShellId,
           engine,
           visible: showChrome,

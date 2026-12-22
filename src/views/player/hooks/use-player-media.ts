@@ -52,7 +52,8 @@ export function usePlayerMedia(params: {
   episode: number | undefined;
 }) {
   const {
-    src,
+    src: rawSrc,
+    selectedSrc,
     snap,
     engine,
     settings,
@@ -67,6 +68,7 @@ export function usePlayerMedia(params: {
     season,
     episode,
   } = params;
+  const activeSrc = selectedSrc ?? rawSrc;
 
   useWebviewMemory(engine === "mpv");
   const progressRef = useRef(0);
@@ -76,8 +78,8 @@ export function usePlayerMedia(params: {
 
   const prevEngineHashRef = useRef<string | null>(null);
   useEffect(() => {
-    const hash = isLocalEngineUrl(src.url) ? src.streamRef?.infoHash ?? null : null;
-    const fileIdx = src.streamRef?.fileIdx ?? null;
+    const hash = isLocalEngineUrl(activeSrc.url) ? activeSrc.streamRef?.infoHash ?? null : null;
+    const fileIdx = activeSrc.streamRef?.fileIdx ?? null;
     const prev = prevEngineHashRef.current;
     const purge = () =>
       settings.streamCacheRetentionHours === 0 ||
@@ -94,7 +96,7 @@ export function usePlayerMedia(params: {
       if (fileIdx != null && progressRef.current >= FINISHED_RATIO) markCachedFileWatched(hash, fileIdx);
       scheduleTorrentRemoval(hash, purge());
     };
-  }, [src.url, src.streamRef?.infoHash, src.streamRef?.fileIdx, settings.streamCacheRetentionHours, settings.deleteWatchedDownloads]);
+  }, [activeSrc.url, activeSrc.streamRef?.infoHash, activeSrc.streamRef?.fileIdx, settings.streamCacheRetentionHours, settings.deleteWatchedDownloads]);
 
   const volumeRestoredRef = useRef(false);
   useEffect(() => {
@@ -114,14 +116,14 @@ export function usePlayerMedia(params: {
 
   const { resolvedImdbId, resolvedImdbVerified, resolutionSettled } = useTrackAutoload({
     bridgeRef,
-    src: params.selectedSrc ?? src,
+    src: activeSrc,
     snap,
     engine,
     settings,
     authKey,
   });
 
-  useAutoSync({ bridgeRef, src, snap, engine, settings });
+  useAutoSync({ bridgeRef, src: activeSrc, snap, engine, settings });
 
   const subEmbed = engine === "mpv" && settings.playerMpvEmbed;
   const hdrNativeSurface =
@@ -165,10 +167,10 @@ export function usePlayerMedia(params: {
   }, [subEmbed, hdrNativeSurface, subNativeRender, selectedSubTrack?.id, bridgeReady, bridgeKey, bridgeRef]);
   useEffect(() => {
     clearImportedSubs();
-  }, [src.meta.id]);
+  }, [activeSrc.meta.id]);
 
   const { captureExitSnapshot } = useExitSnapshot({
-    src,
+    src: activeSrc,
     engine,
     status: snap.status,
     rendered: snap.rendered,
@@ -179,62 +181,62 @@ export function usePlayerMedia(params: {
     seekPreviewEnabled: settings.seekPreviewEnabled,
   });
 
-  useTraktScrobble({ src, snap });
-  useSimklScrobble({ src, snap });
-  const download = useVideoDownload({ url: src.url, headers: src.headers, meta: src.meta, episode: src.episode });
+  useTraktScrobble({ src: activeSrc, snap });
+  useSimklScrobble({ src: activeSrc, snap });
+  const download = useVideoDownload({ url: activeSrc.url, headers: activeSrc.headers, meta: activeSrc.meta, episode: activeSrc.episode });
 
   const doDownloadSubtitle = useCallback(async () => {
     const b = bridgeRef.current;
     if (!b) return;
-    const base = src.episode
-      ? `${src.meta.name ?? "Subtitle"} S${src.episode.season}E${src.episode.episode}`
-      : src.meta.name ?? "Subtitle";
+    const base = activeSrc.episode
+      ? `${activeSrc.meta.name ?? "Subtitle"} S${activeSrc.episode.season}E${activeSrc.episode.episode}`
+      : activeSrc.meta.name ?? "Subtitle";
     const fileName = `${base.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Subtitle"}.srt`;
-    const res = await getCuesAnySource(b, src.url, src.headers);
+    const res = await getCuesAnySource(b, activeSrc.url, activeSrc.headers);
     if (res.ok && res.source.cues.length > 0) {
       await downloadText(fileName, toSrt(res.source.cues), ["srt"], "Subtitle");
     }
-  }, [bridgeRef, src.meta.name, src.episode, src.url, src.headers]);
+  }, [bridgeRef, activeSrc.meta.name, activeSrc.episode, activeSrc.url, activeSrc.headers]);
   const canDownloadSub = snap.subtitleTracks.some((trk) => trk.selected);
 
   useEffect(() => {
     setPlayerActions({
       download: download.start,
       toggleFullscreen,
-      canDownload: PLATFORM_CAPABILITIES.nativeDownloads && !!src.url,
+      canDownload: PLATFORM_CAPABILITIES.nativeDownloads && !!activeSrc.url,
       downloadSubtitle: doDownloadSubtitle,
       canDownloadSubtitle: canDownloadSub,
     });
     return () => setPlayerActions(null);
-  }, [download.start, toggleFullscreen, src.url, doDownloadSubtitle, canDownloadSub]);
+  }, [download.start, toggleFullscreen, activeSrc.url, doDownloadSubtitle, canDownloadSub]);
 
-  useResumeAutosave({ src, snap, season, episode, engine, authKey, castActiveRef });
-  useStremioSync({ src, snap, authKey, resolvedImdbId, resolvedImdbVerified, resolutionSettled, castActiveRef });
-  useAddonPlayerEvents({ src, snap, resolvedImdbId, resolvedImdbVerified, castActiveRef });
+  useResumeAutosave({ src: activeSrc, snap, season, episode, engine, authKey, castActiveRef });
+  useStremioSync({ src: activeSrc, snap, authKey, resolvedImdbId, resolvedImdbVerified, resolutionSettled, castActiveRef });
+  useAddonPlayerEvents({ src: activeSrc, snap, resolvedImdbId, resolvedImdbVerified, castActiveRef });
   usePowerInhibit(snap);
-  const subDropToast = useSubDrop(bridgeRef, src.meta.id);
+  const subDropToast = useSubDrop(bridgeRef, activeSrc.meta.id);
 
   useEffect(() => {
-    const name = src.meta.name ?? "";
-    const mediaTitle = src.episode
-      ? `${name} · S${src.episode.imdbSeason ?? src.episode.season}E${src.episode.imdbEpisode ?? src.episode.episode}${src.episode.name ? ` · ${src.episode.name}` : ""}`
+    const name = activeSrc.meta.name ?? "";
+    const mediaTitle = activeSrc.episode
+      ? `${name} · S${activeSrc.episode.imdbSeason ?? activeSrc.episode.season}E${activeSrc.episode.imdbEpisode ?? activeSrc.episode.episode}${activeSrc.episode.name ? ` · ${activeSrc.episode.name}` : ""}`
       : name;
     if (!mediaTitle) return;
     bridgeRef.current?.setMediaInfo?.({
       title: mediaTitle,
-      artwork: src.meta.poster ?? undefined,
+      artwork: activeSrc.meta.poster ?? undefined,
     });
     if (engine === "exo") {
-      const subtitle = src.episode
-        ? `S${src.episode.imdbSeason ?? src.episode.season}E${src.episode.imdbEpisode ?? src.episode.episode}${src.episode.name ? ` · ${src.episode.name}` : ""}`
-        : src.meta.releaseInfo ?? undefined;
+      const subtitle = activeSrc.episode
+        ? `S${activeSrc.episode.imdbSeason ?? activeSrc.episode.season}E${activeSrc.episode.imdbEpisode ?? activeSrc.episode.episode}${activeSrc.episode.name ? ` · ${activeSrc.episode.name}` : ""}`
+        : activeSrc.meta.releaseInfo ?? undefined;
       setExoMetadata({
         title: name || mediaTitle,
         subtitle,
-        artworkUrl: src.meta.poster ?? src.meta.background ?? undefined,
+        artworkUrl: activeSrc.meta.poster ?? activeSrc.meta.background ?? undefined,
       });
     }
-  }, [engine, src.url, src.meta.name, src.meta.poster, src.meta.background, src.meta.releaseInfo, src.episode, snap.durationSec, bridgeRef]);
+  }, [engine, activeSrc.url, activeSrc.meta.name, activeSrc.meta.poster, activeSrc.meta.background, activeSrc.meta.releaseInfo, activeSrc.episode, snap.durationSec, bridgeRef]);
 
   return {
     resolvedImdbId,
