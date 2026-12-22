@@ -229,11 +229,11 @@ describe("P3-B: Spoiler-free Scene Memory indexing and search", () => {
       jumpBtn.click();
     });
 
-    expect(readResumeMs("tt0141842", 1, 1)).toBe(620_000);
+    expect(readResumeMs("tt0141842", 1, 1)).toBe(0);
     expect(mockOpenPicker).toHaveBeenCalledWith(
       expect.objectContaining({ id: "tt0141842" }),
       { season: 1, episode: 1 },
-      { autoPlay: true, resume: true },
+      { autoPlay: true, resume: true, handoffSec: 620 },
     );
     expect(onClose).toHaveBeenCalled();
   });

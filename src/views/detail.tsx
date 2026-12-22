@@ -4,7 +4,7 @@ import {
   resolveDetailSeriesTarget,
 } from "@/lib/continuity";
 import { useLuma } from "@/lib/luma";
-import { readResumeEntry, saveResumeBatch, saveResumeMs } from "@/lib/resume";
+import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BookOpen, Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
 import { animeDetails, type FranchiseEntry } from "@/lib/providers/anime-detail";
@@ -552,7 +552,7 @@ export function DetailView({
   }, [libraryItem?.state?.watched, cinemetaFull?.videos]);
 
   useEffect(() => {
-    if (!libraryItem?.state) return;
+    if (!luma.document.preferences.rememberActivity || !libraryItem?.state) return;
     const st = libraryItem.state;
     if (!st.timeOffset || st.timeOffset <= 0) return;
     const t = Date.parse(st.lastWatched ?? libraryItem._mtime ?? "");
@@ -564,7 +564,7 @@ export function DetailView({
     if (series && (isAnime || season == null || !episode)) return;
     saveResumeBatch([{ id: meta.id, season, episode, t, ms: st.timeOffset, durationMs: st.duration,
       cleared: isCompletedPlayback(st.timeOffset, st.duration) }]);
-  }, [libraryItem, meta.id, isAnime]);
+  }, [libraryItem, meta.id, isAnime, luma.document.preferences.rememberActivity]);
 
   useEffect(() => {
     let cancelled = false;
@@ -997,9 +997,9 @@ export function DetailView({
     });
   }, [detail?.imdbId, detail?.poster, inWatchlist, meta.id, meta.name, meta.poster, meta.type, t, title]);
 
-  const smartPlay = useCallback(async (forcePicker = false) => {
+  const smartPlay = useCallback(async (forcePicker = false, handoffSec?: number) => {
     if (inSession) claimHost(true);
-    const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: true };
+    const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: true, ...(handoffSec != null ? { handoffSec } : {}) };
     const launch = (episode: PlayEpisode | undefined) => {
       const stream = () => openPicker(playMeta, episode, opts);
       if (forcePicker) {
@@ -1019,7 +1019,11 @@ export function DetailView({
             videos: cinemetaFull?.videos,
             initialSeason: episode?.season,
             highlightEpisode: episode?.episode,
-            onPlayLocal: (e) => openPlayer(localPlayerSrc(e)),
+            onPlayLocal: (e) => {
+              const local = localPlayerSrc(e);
+              const same = local.episode?.season === episode?.season && local.episode?.episode === episode?.episode;
+              openPlayer(same && handoffSec != null ? { ...local, handoffSec } : local);
+            },
             onStream: stream,
           });
           return;
@@ -1031,7 +1035,7 @@ export function DetailView({
         extraImdb: detail?.imdbId,
         mode: settings.localPlaybackMode,
         source: "manual",
-        playLocal: (e, o) => openPlayer({ ...localPlayerSrc(e), startFromZero: o?.fromStart }),
+        playLocal: (e, o) => openPlayer({ ...localPlayerSrc(e), handoffSec, startFromZero: o?.fromStart }),
         playStream: stream,
         setMode: (m) => update({ localPlaybackMode: m }),
       });
@@ -1187,18 +1191,19 @@ export function DetailView({
           positionSec,
         },
         isEpisodeWatched: (s, e) => {
-          const manual = manualWatchedState(meta.id, s, e);
-          if (manual === false) return false;
-          if (manual === true) return true;
+          const ids = detail?.imdbId ? [meta.id, detail.imdbId] : [meta.id];
+          const manual = ids.map((id) => manualWatchedState(id, s, e)).find((v) => v !== undefined);
+          if (manual !== undefined) return manual;
           if (stremioWatched.has(`${s}:${e}`)) return true;
-          return s < lastPlay.season || (s === lastPlay.season && e < lastPlay.episode);
+          return luma.document.completed?.some(({ ref }) => ref.kind === "catalog" &&
+            ids.includes(ref.metaId) && ref.episode?.season === s && ref.episode.episode === e) ?? false;
         },
       });
       setRecapData(recap);
     } finally {
       setRecapLoading(false);
     }
-  }, [animeEpisodes, cinemetaFull?.videos, detail?.cast, detail?.id, detail?.imdbId, isAnime, lastPlay, meta.id, meta.name, stremioWatched, title]);
+  }, [animeEpisodes, cinemetaFull?.videos, detail?.cast, detail?.id, detail?.imdbId, isAnime, lastPlay, luma.document.completed, meta.id, meta.name, stremioWatched, title]);
 
   const handleRecapResume = useCallback(
     (rewindSec?: number) => {
@@ -1207,11 +1212,8 @@ export function DetailView({
           readResumeEntry(meta.id, lastPlay.season, lastPlay.episode) ??
           (detail?.imdbId ? readResumeEntry(detail.imdbId, lastPlay.season, lastPlay.episode) : null);
         if (entry && entry.ms > 0) {
-          const nextMs = Math.max(0, entry.ms - rewindSec * 1000);
-          saveResumeMs(meta.id, nextMs, lastPlay.season, lastPlay.episode, entry.durationMs);
-          if (detail?.imdbId && detail.imdbId !== meta.id) {
-            saveResumeMs(detail.imdbId, nextMs, lastPlay.season, lastPlay.episode, entry.durationMs);
-          }
+          void smartPlay(false, Math.max(0, entry.ms / 1000 - rewindSec));
+          return;
         }
       }
       void smartPlay(false);

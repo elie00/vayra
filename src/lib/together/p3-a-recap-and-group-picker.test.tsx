@@ -104,6 +104,7 @@ describe("P3-A: Spoiler-free narrative recap", () => {
         { name: "James Gandolfini", character: "Tony Soprano" },
         { name: "Edie Falco", character: "Carmela Soprano" },
       ],
+      isEpisodeWatched: (s, e) => s === 1 && e <= 2,
       currentEpisode: { season: 1, episode: 3, positionSec: 1394 },
     });
 
@@ -124,6 +125,15 @@ describe("P3-A: Spoiler-free narrative recap", () => {
     });
   });
 
+  it("does not infer earlier episodes or characters from the cursor alone", () => {
+    const recap = buildSpoilerFreeRecap({
+      seriesName: "Test", episodes, currentEpisode: { season: 1, episode: 3 },
+      cast: [{ name: "Unseen guest" }],
+    });
+    expect(recap.episodes).toEqual([]);
+    expect(recap.characters).toEqual([]);
+  });
+
   it("honors explicit isEpisodeWatched predicate (skipping unwatched earlier episodes)", () => {
     const recap = buildSpoilerFreeRecap({
       seriesName: "The Sopranos",
@@ -139,6 +149,7 @@ describe("P3-A: Spoiler-free narrative recap", () => {
       seriesName: "The Sopranos",
       episodes,
       cast: [{ name: "James Gandolfini", character: "Tony Soprano" }],
+      isEpisodeWatched: (s, e) => s === 1 && e <= 2,
       currentEpisode: { season: 1, episode: 3, positionSec: 900 },
     });
     const onClose = vi.fn();

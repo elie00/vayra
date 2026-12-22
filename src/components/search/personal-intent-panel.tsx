@@ -4,7 +4,6 @@ import { searchWatchedScenes, type SceneMemoryHit } from "@/lib/continuity/scene
 import { validatedDownloadSource } from "@/lib/download/offline-playback";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
-import { saveResumeMs } from "@/lib/resume";
 import type { PersonalSearchScope, SearchIntent } from "@/lib/search";
 import {
   resolvePersonalCollection,
@@ -91,10 +90,9 @@ export function PersonalIntentPanel({
       typeof hit.season === "number" && typeof hit.episode === "number"
         ? { season: hit.season, episode: hit.episode }
         : undefined;
-    saveResumeMs(hit.metaId, hit.timestampSec * 1000, ep?.season, ep?.episode);
     const meta = { id: hit.metaId, type: hit.type, name: hit.title, poster: hit.poster };
     if (openPicker) {
-      openPicker(meta, ep, { autoPlay: true, resume: true });
+      openPicker(meta, ep, { autoPlay: true, resume: true, handoffSec: hit.timestampSec });
     } else {
       openMeta(meta, ep ? { episodeHint: ep } : undefined);
     }

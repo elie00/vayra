@@ -165,6 +165,7 @@ describe("P3-D: AI-enhanced strictly spoiler-free narrative recap", () => {
         { season: 1, episode: 3, name: "Future", overview: "UNSEEN SPOILER TWIST." },
       ],
       cast: [{ name: "James Gandolfini", character: "Tony Soprano" }],
+      isEpisodeWatched: (s, e) => s === 1 && e <= 2,
       currentEpisode: { season: 1, episode: 3 },
     });
 

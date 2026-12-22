@@ -71,11 +71,8 @@ export function buildSpoilerFreeRecap(input: {
   const safeWatched = sorted.filter((ep) => {
     // Hard anti-spoiler boundary: never include current in-progress or later episodes.
     if (cur && compareEp(ep, cur) >= 0) return false;
-    if (input.isEpisodeWatched) {
-      return input.isEpisodeWatched(ep.season, ep.episode);
-    }
-    // When no explicit watched set is provided, only episodes strictly before `cur` qualify.
-    return cur != null;
+    // Episode order alone is not evidence that the viewer saw it.
+    return input.isEpisodeWatched?.(ep.season, ep.episode) === true;
   });
 
   const recent = safeWatched.slice(-maxEpisodes);
@@ -89,7 +86,7 @@ export function buildSpoilerFreeRecap(input: {
 
   const seenChar = new Set<string>();
   const characters: RecapCharacter[] = [];
-  for (const member of input.cast ?? []) {
+  for (const member of recent.length ? input.cast ?? [] : []) {
     const clean = member.name?.trim();
     if (!clean || seenChar.has(clean.toLowerCase())) continue;
     seenChar.add(clean.toLowerCase());
