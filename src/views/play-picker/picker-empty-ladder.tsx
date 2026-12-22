@@ -89,7 +89,7 @@ export function PickerEmptyLadder({
         <NoSourcesState
           addonCount={addonCount}
           streamIds={streamIds}
-          isAnime={meta.id.startsWith("kitsu:") || meta.id.startsWith("mal:")}
+          isAnime={/^(kitsu|mal|anilist|anidb):/.test(meta.id)}
         />
       )}
       {addonsSettled && streamIds && streamIds.length > 0 && allCount === 0 && debridCount > 0 && rawCount > 0 && isStillInTheatres && (

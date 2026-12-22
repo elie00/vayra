@@ -1,5 +1,6 @@
-import { aniZipByAnidb, aniZipByAnilist, aniZipByImdb, aniZipByKitsu, aniZipByTmdbTv } from "@/lib/providers/anizip";
+import { aniZipByAnidb, aniZipByAnilist, aniZipByImdb, aniZipByKitsu, aniZipByMal, aniZipByTmdbTv } from "@/lib/providers/anizip";
 import { kitsuMainTvSeries } from "@/lib/providers/kitsu";
+import { safeFetch } from "@/lib/safe-fetch";
 
 const SIDE_ENTRY_TYPES = new Set(["ova", "ona", "special", "music"]);
 
@@ -54,7 +55,7 @@ async function armFromKitsu(kitsuId: number): Promise<ArmKitsuEntry | null> {
   if (existing) return existing;
   const p = (async () => {
     try {
-      const r = await fetch(`${ARM}?source=kitsu&id=${kitsuId}`);
+      const r = await safeFetch(`${ARM}?source=kitsu&id=${kitsuId}`);
       if (!r.ok) return null;
       const j = (await r.json()) as { mal?: number; anidb?: number; anilist?: number };
       const entry: ArmKitsuEntry = {
@@ -81,23 +82,41 @@ type ExtKitsuCache = Record<string, { kitsu: number | null; t: number }>;
 const inflightExt = new Map<string, Promise<number | null>>();
 
 export async function externalToKitsu(source: string, id: number): Promise<number | null> {
-  const key = `${source}:${id}`;
+  const armSource = source === "mal" ? "myanimelist" : source;
+  const key = `${armSource}:${id}`;
   const cache = readJson<ExtKitsuCache>(EXT_KITSU_KEY, {});
   const hit = cache[key];
-  if (hit && Date.now() - hit.t < ARM_TTL_MS) return hit.kitsu;
+  if (hit && hit.kitsu != null && Date.now() - hit.t < ARM_TTL_MS) return hit.kitsu;
   const existing = inflightExt.get(key);
   if (existing) return existing;
   const p = (async () => {
     try {
-      const r = await fetch(`${ARM}?source=${source}&id=${id}`);
-      if (!r.ok) return null;
-      const j = (await r.json()) as { kitsu?: number };
-      const kitsu = typeof j?.kitsu === "number" ? j.kitsu : null;
-      cache[key] = { kitsu, t: Date.now() };
-      writeJson(EXT_KITSU_KEY, cache);
+      let kitsu: number | null = null;
+      try {
+        const r = await safeFetch(`${ARM}?source=${armSource}&id=${id}`);
+        if (r.ok) {
+          const j = (await r.json()) as { kitsu?: number };
+          if (typeof j?.kitsu === "number") kitsu = j.kitsu;
+        }
+      } catch {
+        // ARM lookup failed; fall through to AniZip fallback.
+      }
+      if (kitsu == null) {
+        const az =
+          armSource === "myanimelist"
+            ? await aniZipByMal(id).catch(() => null)
+            : armSource === "anilist"
+              ? await aniZipByAnilist(id).catch(() => null)
+              : armSource === "anidb"
+                ? await aniZipByAnidb(id).catch(() => null)
+                : null;
+        if (typeof az?.mappings?.kitsu_id === "number") kitsu = az.mappings.kitsu_id;
+      }
+      if (kitsu != null) {
+        cache[key] = { kitsu, t: Date.now() };
+        writeJson(EXT_KITSU_KEY, cache);
+      }
       return kitsu;
-    } catch {
-      return null;
     } finally {
       inflightExt.delete(key);
     }
@@ -114,7 +133,7 @@ async function loadAnidbMaps(): Promise<AnidbMapCache> {
   if (xmlInflight) return xmlInflight;
   xmlInflight = (async () => {
     try {
-      const r = await fetch(ANIME_LIST_URL);
+      const r = await safeFetch(ANIME_LIST_URL);
       if (!r.ok) return cached ?? { tvdb: {}, imdb: {}, t: 0 };
       const text = await r.text();
       const tvdb: Record<string, number> = {};
@@ -199,7 +218,7 @@ async function armSourceToMal(source: "anilist" | "anidb", id: number): Promise<
   if (existing) return existing;
   const p = (async () => {
     try {
-      const r = await fetch(`${ARM}?source=${source}&id=${id}`);
+      const r = await safeFetch(`${ARM}?source=${source}&id=${id}`);
       if (!r.ok) return null;
       const j = (await r.json()) as { mal?: number };
       const mal = j?.mal ?? null;

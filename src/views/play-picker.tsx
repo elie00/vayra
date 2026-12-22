@@ -122,7 +122,12 @@ export function PlayPicker({
   const downloads = useDownloads();
   const completedDownload = completedDownloadFor(downloads, meta.id, episode);
   const [offlineState, setOfflineState] = useState<"checking" | "stream" | "opened">(() =>
-    currentPlatformCapabilities().nativeDownloads && autoPlay && !isDownload && !inSession && !attempt && completedDownload
+    currentPlatformCapabilities().nativeDownloads &&
+    (autoPlay || (typeof navigator !== "undefined" && navigator.onLine === false)) &&
+    !isDownload &&
+    !inSession &&
+    !attempt &&
+    completedDownload
       ? "checking"
       : "stream",
   );
@@ -212,9 +217,10 @@ export function PlayPicker({
     refreshPipeline();
   }, [streamIds, refreshPipeline]);
   const baseLangs = useMemo(() => settings.preferredLanguages ?? [], [settings.preferredLanguages]);
+  const isAnimeMetaId = /^(kitsu|mal|anilist|anidb):/.test(meta.id);
   const isAnimeRequest = useMemo(
-    () => (streamIds ?? []).some((id) => id.startsWith("kitsu:") || id.startsWith("mal:")),
-    [streamIds],
+    () => isAnimeMetaId || (streamIds ?? []).some((id) => /^(kitsu|mal|anilist|anidb):/.test(id)),
+    [isAnimeMetaId, streamIds],
   );
   const preferredLangs = useMemo(() => {
     const codes = settings.preferredAudioLangs ?? [];
@@ -345,7 +351,6 @@ export function PlayPicker({
     setSelectedTier((s) => s ?? filteredPicker.primary!.tier);
   }, [filteredPicker]);
 
-  const isAnimeMetaId = /^(kitsu|mal|anilist|anidb):/.test(meta.id);
   const previousPlayback = useMemo(
   () =>
     settings.rememberLastStream
@@ -840,7 +845,7 @@ export function PlayPicker({
         <AutoExhaustedModal
           meta={meta}
           episode={episode}
-          triedCount={autoCandidates.length}
+          triedCount={Math.max(autoCandidates.length, failedStreams.size)}
           otherLanguageCount={hostSourceForMedia ? 0 : langHiddenCount}
           onBrowseManually={() => {
             setAutoCancelled(true);
@@ -910,7 +915,7 @@ export function PlayPicker({
                     type="button"
                     className="flex h-11 shrink-0 items-center justify-center rounded-full bg-ink px-4 type-footnote font-semibold text-canvas transition-transform active:scale-95"
                     onClick={() => {
-                      void validatedDownloadSource(completedDownload, meta, episode).then((src) => {
+                      void playableDownload(downloads, meta, episode).then((src) => {
                         if (src) {
                           setAutoCancelled(true);
                           openPlayerGated(src);

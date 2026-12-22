@@ -1,5 +1,6 @@
 import { lruSet } from "@/lib/cache";
 import { registerCache } from "@/lib/memory-profiler";
+import { safeFetch } from "@/lib/safe-fetch";
 
 const HOST = "https://anime-kitsu.strem.fun";
 const TTL = 6 * 60 * 60 * 1000;
@@ -66,11 +67,11 @@ export async function animeKitsuMeta(metaId: string): Promise<AnimeKitsuMeta | n
     try {
       const seriesUrl = `${HOST}/meta/series/${encodeURIComponent(metaId)}.json`;
       const movieUrl = `${HOST}/meta/movie/${encodeURIComponent(metaId)}.json`;
-      const r = await fetch(seriesUrl);
+      const r = await safeFetch(seriesUrl);
       let raw: AddonMetaResponse | null = null;
       if (r.ok) raw = (await r.json()) as AddonMetaResponse;
       if (!raw?.meta || !raw.meta.id) {
-        const r2 = await fetch(movieUrl);
+        const r2 = await safeFetch(movieUrl);
         if (r2.ok) raw = (await r2.json()) as AddonMetaResponse;
       }
       const m = raw?.meta;
