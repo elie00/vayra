@@ -7,7 +7,7 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { ToggleRow } from "@/views/settings/shared";
 import { invoke } from "@tauri-apps/api/core";
-import { hasNativeDesktopUx } from "@/lib/platform";
+import { hasNativeDesktopUx, isMobileTauri } from "@/lib/platform";
 import { getUiLanguage } from "@/lib/i18n";
 import { DownloadPolicyControls } from "./policy-controls";
 
@@ -37,8 +37,9 @@ export function DownloadDirBar() {
   const isCustom = !!settings.downloadDir;
   const [freeBytes, setFreeBytes] = useState<number | null>(null);
   const [spaceLoading, setSpaceLoading] = useState(false);
+  const hasNativeStorageSpace = hasNativeDesktopUx() || isMobileTauri();
   useEffect(() => {
-    if (!hasNativeDesktopUx() || !current) { setFreeBytes(null); setSpaceLoading(false); return; }
+    if (!hasNativeStorageSpace || !current) { setFreeBytes(null); setSpaceLoading(false); return; }
     let alive = true;
     setFreeBytes(null);
     setSpaceLoading(true);
@@ -51,7 +52,7 @@ export function DownloadDirBar() {
     refresh();
     const timer = window.setInterval(refresh, 30_000);
     return () => { alive = false; window.clearInterval(timer); };
-  }, [current]);
+  }, [current, hasNativeStorageSpace]);
 
   const pick = async () => {
     if (choosingRef.current) return;
@@ -87,7 +88,7 @@ export function DownloadDirBar() {
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.15em] text-ink-subtle">
               {isCustom ? t("Saving to") : t("Saving to system default")}
             </span>
-            {hasNativeDesktopUx() && current && (
+            {hasNativeStorageSpace && current && (
               <span className="inline-flex items-center gap-1.5 text-[11.5px] tabular-nums text-ink-subtle">
                 <HardDrive size={12} strokeWidth={2} aria-hidden="true" />
                 <span role="status">

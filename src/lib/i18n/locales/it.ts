@@ -282,6 +282,9 @@ const it: Record<string, string> = {
   "Top Series": "Migliori serie",
   "Different edition detected ({saved} vs {current}).": "Edizione diversa rilevata ({saved} vs {current}).",
   "Different duration ({current} vs {saved}). Position may be off.": "Durata diversa ({current} vs {saved}). La posizione potrebbe non coincidere.",
+  "Paused: not enough free storage.": "In pausa: spazio libero insufficiente.",
+  "Download paused: not enough free storage.": "Download in pausa: spazio libero insufficiente.",
+  "Not enough free storage for this season.": "Spazio libero insufficiente per questa stagione.",
 };
 
 export default it;

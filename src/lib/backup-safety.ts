@@ -1,4 +1,6 @@
 /** Portable data is selected by schema. Unknown stores/fields never cross the boundary. */
+import { isDeviceSettingKey } from "./settings/scopes";
+
 type Rule = (value: unknown) => unknown | undefined;
 type Schema = Record<string, Rule>;
 
@@ -43,15 +45,15 @@ const booleanPreferences = [
   "keepFullscreenOnExit", "fullscreenRestorePosition", "contentAdvisoryToast", "playerVolumeHud", "playerTitleSeriesFirst",
   "showWatchedButton", "showEpisodeRating", "showEpisodeDescription", "hdEpisodeImages", "episodeArcGroups", "showAdultAddons",
   "playerMenuBlack", "seekPreviewEnabled", "instantPlay", "seasonSourceLock", "rememberLastStream", "keepSourceNextEpisode",
-  "playerHdrToSdr", "playerMacEdr", "playerMotionInterp", "playerAnime4k", "playerAnime4kAnimeOnly", "playerAnime4kIndicator",
-  "playerMpvEmbed", "playerP2pChip", "playerShowClock", "showQualityInfo", "castAlwaysTranscode", "subBold", "subShowInPip", "subtitleAutoSync",
+  "playerAnime4kAnimeOnly", "playerAnime4kIndicator",
+  "playerP2pChip", "playerShowClock", "showQualityInfo", "castAlwaysTranscode", "subBold", "subShowInPip", "subtitleAutoSync",
   "filterSubtitlesToPreferredLangs", "subtitlesOffByDefault", "preferEmbeddedSubs", "subtitleAutoUpgrade", "subtitlePreselect", "autoSkipIntro", "autoSkipRecap",
   "autoSkipOutro", "autoSkipAd", "showSkipButton", "forcedSubsWhenNativeAudio", "showLocalLibraryBadge", "hidePosterTitles",
   "hoverPreviewEnabled", "playerConfirmLeave", "playerEscExitsFullscreen", "audioNormalize", "autoPlayNextEpisode",
   "keyboardPauseShowsControls", "hideWatchedInCatalogs", "hideUnreleased", "localEpisodeSortDesc", "showPlaylistsTab",
   "hideSpoilers", "hideSportsScores", "spoilerHideThumbnails", "spoilerHideTitles", "spoilerHideDescriptions", "spoilerSkipNext", "streamBackdropBlur",
-  "homeShowAllAddonRows", "libraryBookmarkedOnly", "animeOnlyInAnimeRoom", "cwAdvanceNext", "useNativeTitleBar", "closeToTray",
-  "trayAlwaysOnTop", "pauseMinimized", "pauseUnfocused", "cwSnapshotFullQuality", "blockTrackers", "animeHideWatchedPicks",
+  "homeShowAllAddonRows", "libraryBookmarkedOnly", "animeOnlyInAnimeRoom", "cwAdvanceNext",
+  "cwSnapshotFullQuality", "blockTrackers", "animeHideWatchedPicks",
   "fullStreamDescription", "pickerShowFilename", "pickerRefreshNextToBack", "seekBarFill", "weekStartsMonday", "downloadCreateFolders",
   "sidebarCollapsed", "translateTitles", "translateDescriptions", "feedLocaleBias", "adSkipEnabled", "adReportAlwaysShow", "adReportFirstSeen",
   "connectEnabled",
@@ -59,16 +61,16 @@ const booleanPreferences = [
 const numberPreferences = [
   "cardBadgeLimit", "posterScale", "posterRadius", "rowTitleScale", "playerTitleScale", "uiScale", "heroShadow", "subFontSize",
   "subBorderSize", "subMarginY", "subBoxOpacity", "subOpacity", "subLineSpacing", "skipButtonHideSec", "seekBackStepSec",
-  "seekForwardStepSec", "bandwidthMbps", "nextEpisodeLeadSec", "cwSnapshotRetentionDays", "seekBarHeight", "seekBarFillOpacity", "seekDotSize",
+  "seekForwardStepSec", "nextEpisodeLeadSec", "cwSnapshotRetentionDays", "seekBarHeight", "seekBarFillOpacity", "seekDotSize",
   "castSubFontSize", "castSubBorderSize", "castSubMarginY",
 ] as const;
 const textPreferences = [
   "soundTheme", "region", "animeCardRating", "posterEffect", "trailerQuality", "playerVolumeHudPosition", "badgePlacement",
-  "watchlistBadge", "episodeLayout", "episodeSort", "episodeOrderProvider", "tvdbSeasonType", "playerEngine", "playerShellId",
-  "playerChromeTheme", "playerDisplayPanel", "playerAnime4kMode", "playerAnime4kTier", "playerAnime4kOverride", "subFontColor",
+  "watchlistBadge", "episodeLayout", "episodeSort", "episodeOrderProvider", "tvdbSeasonType", "playerShellId",
+  "playerChromeTheme", "subFontColor",
   "subBorderColor", "subAlignX", "subAssOverride", "subStyle", "subFontFamily", "subBoxColor", "tmdbLanguage", "nfoPosterSize",
-  "nfoBackdropSize", "nfoLogoSize", "localPlaybackMode", "hoverPreviewPlacement", "cardHoverStyle", "mpvQuality", "mpvHwdec",
-  "playerHdrStage", "audioProfile", "songCardStyle", "homeMode", "librarySort", "streamFilterLevel", "pickerLayout", "streamSort",
+  "nfoBackdropSize", "nfoLogoSize", "localPlaybackMode", "hoverPreviewPlacement", "cardHoverStyle",
+  "audioProfile", "songCardStyle", "homeMode", "librarySort", "streamFilterLevel", "pickerLayout", "streamSort",
   "seekBarStyle", "seekBarColor", "seekDotShape", "uiLanguage", "cropMode", "harborColor",
   "castSubFontColor", "castSubBorderColor",
 ] as const;
@@ -158,6 +160,7 @@ export function mergeBackupSettings(current: string | null, incoming: string): s
     }
     for (const [key, value] of Object.entries(patch)) {
       if (UNSAFE_MERGE_KEYS.has(key)) continue;
+      if (isDeviceSettingKey(key)) continue;
       result[key] = record(value) ? merge(result[key], value) : value;
     }
     return result;

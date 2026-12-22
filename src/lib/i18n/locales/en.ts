@@ -274,6 +274,9 @@ const en: Record<string, string> = {
   "Top Series": "Top Series",
   "Different edition detected ({saved} vs {current}).": "Different edition detected ({saved} vs {current}).",
   "Different duration ({current} vs {saved}). Position may be off.": "Different duration ({current} vs {saved}). Position may be off.",
+  "Paused: not enough free storage.": "Paused: not enough free storage.",
+  "Download paused: not enough free storage.": "Download paused: not enough free storage.",
+  "Not enough free storage for this season.": "Not enough free storage for this season.",
 };
 
 export default en;

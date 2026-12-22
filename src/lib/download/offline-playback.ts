@@ -4,13 +4,48 @@ import { formatPlayerTitleInfo, parseEpisodeSubtitleMeta } from "@/lib/player/ep
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 import type { DownloadItem } from "./downloads-store";
 
-export function completedDownloadFor(items: readonly DownloadItem[], metaId: string, episode?: PlayEpisode): DownloadItem | undefined {
-  return items.find((d) => d.metaId === metaId && d.status === "done" && d.receivedBytes > 0 &&
+function normalizeAlias(id?: string | null): string {
+  return (id ?? "").trim().toLowerCase();
+}
+
+function downloadMatchesMetaId(
+  item: Pick<DownloadItem, "metaId" | "aliases">,
+  metaId: string,
+  aliases?: readonly (string | null | undefined)[],
+): boolean {
+  const candidates = new Set<string>();
+  const primary = normalizeAlias(metaId);
+  if (primary) candidates.add(primary);
+  for (const a of aliases ?? []) {
+    const n = normalizeAlias(a);
+    if (n) candidates.add(n);
+  }
+  if (candidates.size === 0) return false;
+  if (candidates.has(normalizeAlias(item.metaId))) return true;
+  for (const a of item.aliases ?? []) {
+    if (candidates.has(normalizeAlias(a))) return true;
+  }
+  return false;
+}
+
+export function completedDownloadFor(
+  items: readonly DownloadItem[],
+  metaId: string,
+  episode?: PlayEpisode,
+  aliases?: readonly (string | null | undefined)[],
+): DownloadItem | undefined {
+  return items.find((d) => downloadMatchesMetaId(d, metaId, aliases) && d.status === "done" && d.receivedBytes > 0 &&
     !d.path.toLowerCase().endsWith(".part") && (d.totalBytes == null || d.totalBytes === d.receivedBytes) &&
     (episode ? d.season === episode.season && d.episode === episode.episode : d.season == null && d.episode == null));
 }
-export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, episode?: PlayEpisode): Promise<PlayerSrc | null> {
-  if (meta && item.metaId !== meta.id) return null;
+
+export async function validatedDownloadSource(
+  item: DownloadItem,
+  meta?: Meta,
+  episode?: PlayEpisode,
+  aliases?: readonly (string | null | undefined)[],
+): Promise<PlayerSrc | null> {
+  if (meta && !downloadMatchesMetaId(item, meta.id, aliases)) return null;
   if (episode && (episode.season !== item.season || episode.episode !== item.episode)) return null;
   if (item.status !== "done" || item.path.toLowerCase().endsWith(".part") || item.receivedBytes <= 0) return null;
   const expectedBytes = item.totalBytes ?? item.receivedBytes;
@@ -51,16 +86,24 @@ export async function validatedDownloadSource(item: DownloadItem, meta?: Meta, e
     episode: resolvedEpisode,
     url: item.path,
     ...formatPlayerTitleInfo(item.title, item.subtitle ?? undefined, resolvedEpisode),
+    subtitles: item.subtitles?.length ? item.subtitles : undefined,
     notWebReady: true,
     resume: true,
   };
 }
 
 /** A stale receipt for the first copy must not hide another valid download. */
-export async function playableDownload(items: readonly DownloadItem[], meta: Meta, episode?: PlayEpisode) {
+export async function playableDownload(
+  items: readonly DownloadItem[],
+  meta: Meta,
+  episode?: PlayEpisode,
+  aliases?: readonly (string | null | undefined)[],
+) {
+  const metaImdb = (meta as { imdb_id?: string }).imdb_id;
+  const mergedAliases = metaImdb ? [...(aliases ?? []), metaImdb] : aliases;
   for (const item of items) {
-    if (!completedDownloadFor([item], meta.id, episode)) continue;
-    const source = await validatedDownloadSource(item, meta, episode);
+    if (!completedDownloadFor([item], meta.id, episode, mergedAliases)) continue;
+    const source = await validatedDownloadSource(item, meta, episode, mergedAliases);
     if (source) return source;
   }
   return null;

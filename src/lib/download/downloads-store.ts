@@ -26,10 +26,19 @@ import {
   type DownloadReceipt,
 } from "./video-download";
 
+export type DownloadSubtitleRef = {
+  url: string;
+  lang?: string;
+  id?: string;
+  title?: string;
+};
+
 export type DownloadItem = {
   downloadRoot?: string;
   receipt?: DownloadReceipt;
   priority?: number;
+  aliases?: string[];
+  subtitles?: DownloadSubtitleRef[];
   id: string;
   metaId: string;
   title: string;
@@ -79,6 +88,10 @@ type EnqueueArgs = {
   fallbacks?: DownloadFallbackCandidate[];
   /** A path chosen in the save dialog; existing files still receive a suffix. */
   destinationPath?: string;
+  /** Alternative catalog IDs (e.g. IMDb tt* / TMDB tmdb:*) for offline lookup parity. */
+  aliases?: string[];
+  /** Sidecar subtitle references associated with the downloaded stream. */
+  subtitles?: DownloadSubtitleRef[];
 };
 
 const items = new Map<string, DownloadItem>();
@@ -137,6 +150,32 @@ const lastProgressAt = new Map<string, number>();
 const replacements = new WeakMap<DownloadHandle, DownloadFallbackResult>();
 const resumeWhenSettled = new Set<string>();
 const removals = new Map<string, Promise<boolean>>();
+let diskFullHalted = false;
+
+const DISK_FULL_RE =
+  /\benospc\b|no space left|disk(?:\s+is)?\s+full|not enough (?:free )?space|insufficient (?:disk |storage )?space|storage(?:\s+is)?\s+full|os error 28\b|error 112\b|espace.*insuffisant|disque plein/i;
+
+export function isDiskFullError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  return DISK_FULL_RE.test(msg);
+}
+
+function haltQueueOnDiskFull(): void {
+  diskFullHalted = true;
+  const pausedIds = waiting.splice(0, waiting.length);
+  for (const queuedId of pausedIds) {
+    waitingHeaders.delete(queuedId);
+    const queued = items.get(queuedId);
+    if (queued && queued.status === "queued") {
+      patch(queuedId, {
+        status: "paused",
+        error: t("Paused: not enough free storage."),
+        bytesPerSec: 0,
+      });
+    }
+  }
+  emitAppFeedback({ kind: "error", text: t("Download paused: not enough free storage.") });
+}
 
 let snapshot: DownloadItem[] = [];
 
@@ -366,6 +405,8 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
       season: episode?.season ?? null,
       episode: episode?.episode ?? null,
       streamLabel: streamLabel ?? null,
+      ...(args.aliases && args.aliases.length > 0 ? { aliases: [...new Set(args.aliases.filter(Boolean))] } : {}),
+      ...(args.subtitles && args.subtitles.length > 0 ? { subtitles: args.subtitles.map((s) => ({ ...s })) } : {}),
       url,
       path,
       downloadRoot,
@@ -392,7 +433,10 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
         return id;
       }
     }
-    if (items.get(id)?.status === "queued") startOrQueue(id);
+    if (items.get(id)?.status === "queued") {
+      diskFullHalted = false;
+      startOrQueue(id);
+    }
     return id;
   } finally {
     releasePath(path);
@@ -596,7 +640,11 @@ function beginDownload(id: string, headers: Record<string, string> | undefined):
         }
         return;
       }
-      patch(id, { status: "error", error: failureMessage(e), bytesPerSec: 0 });
+      const msg = failureMessage(e);
+      patch(id, { status: "error", error: msg, bytesPerSec: 0 });
+      if (isDiskFullError(e) || isDiskFullError(msg)) {
+        haltQueueOnDiskFull();
+      }
     })
     .finally(async () => {
       reserved.delete(id);
@@ -629,6 +677,7 @@ function startOrQueue(id: string): void {
 
 // Hand the freed slot to the entry that has waited longest and is still wanted.
 function pump(): void {
+  if (diskFullHalted) return;
   waiting.sort((a, b) => (items.get(b)?.priority ?? 0) - (items.get(a)?.priority ?? 0));
   while (handles.size < policy.concurrent) {
     const available = remainingBudget(policy, [...items.values()].map((d) => d.receivedBytes), [...reserved.values()]);
@@ -697,6 +746,7 @@ export function pauseDownload(id: string): void {
 export function resumeDownload(id: string): void {
   const status = items.get(id)?.status;
   if (status !== "paused" && status !== "interrupted" && status !== "error") return;
+  diskFullHalted = false;
   if (handles.has(id)) {
     resumeWhenSettled.add(id);
     return;

@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { downloadDir as systemDownloadDir } from "@tauri-apps/api/path";
 import type { Meta } from "@/lib/cinemeta";
 import { magnetFromHash, type DebridStore } from "@/lib/debrid/types";
 import { matchEpisodeFileIndex } from "@/lib/streams/episode-file";
@@ -15,7 +17,30 @@ export type SeasonDownloadProgress = {
   skipped: number;
   failed: number;
   current: PlayEpisode | null;
+  insufficientSpace?: {
+    requiredBytes: number;
+    availableBytes: number;
+  };
 };
+
+async function queryAvailableDownloadSpace(): Promise<number | null> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;
+  try {
+    let dir = "";
+    try {
+      const raw = localStorage.getItem("harbor.settings");
+      dir = raw ? ((JSON.parse(raw) as { downloadDir?: string }).downloadDir?.trim() ?? "") : "";
+    } catch {
+      /* fall back to system default */
+    }
+    if (!dir) dir = (await systemDownloadDir().catch(() => "")) || "";
+    if (!dir) return null;
+    const free = await invoke<number>("download_available_space", { path: dir });
+    return Number.isFinite(free) && free >= 0 ? free : null;
+  } catch {
+    return null;
+  }
+}
 
 // An episode still to come is not missing from the pack — asking for it would only
 // report it as a failure. A date we cannot read is no reason to skip one.
@@ -77,8 +102,9 @@ export async function runSeasonDownload(args: {
   debrids: DebridStore[];
   signal: AbortSignal;
   onProgress?: (p: SeasonDownloadProgress) => void;
+  getAvailableSpace?: () => Promise<number | null>;
 }): Promise<SeasonDownloadProgress> {
-  const { meta, stream, debrids, signal, onProgress } = args;
+  const { meta, stream, debrids, signal, onProgress, getAvailableSpace } = args;
   const episodes = args.episodes.filter(hasAired);
   const label = seasonStreamLabel(stream);
   const base = neutralizePackStream(stream);
@@ -91,9 +117,31 @@ export async function runSeasonDownload(args: {
     current: null,
   };
   const emit = () => onProgress?.({ ...p });
+  const checkSpace = getAvailableSpace ?? queryAvailableDownloadSpace;
 
   if (debrids.length === 0) {
-    return runLocalEngineSeasonDownload({ ...args, episodes, label, p, emit });
+    return runLocalEngineSeasonDownload({ ...args, episodes, label, p, emit, checkSpace });
+  }
+
+  // Pre-check available disk space when the pack stream advertises total size.
+  if (stream.size && stream.size > 0) {
+    const remainingCount = episodes.filter((ep) => {
+      const existing = activeDownloadFor(meta.id, ep.season, ep.episode);
+      return !(existing && alreadySaving(existing.status));
+    }).length;
+    if (remainingCount > 0) {
+      const estimatedBytes =
+        episodes.length > 0 ? Math.round((stream.size / episodes.length) * remainingCount) : stream.size;
+      const freeBytes = await checkSpace();
+      if (freeBytes != null && freeBytes < estimatedBytes) {
+        p.insufficientSpace = { requiredBytes: estimatedBytes, availableBytes: freeBytes };
+        p.failed = remainingCount;
+        p.done = p.total;
+        p.current = null;
+        emit();
+        return p;
+      }
+    }
   }
 
   for (const ep of episodes) {
@@ -126,6 +174,7 @@ export async function runSeasonDownload(args: {
       streamLabel: label,
       url: r.data.url,
       headers: r.data.headers,
+      subtitles: r.data.subtitles,
     });
     p.queued += 1;
     emit();
@@ -150,8 +199,9 @@ async function runLocalEngineSeasonDownload(args: {
   label: string | null;
   p: SeasonDownloadProgress;
   emit: () => void;
+  checkSpace: () => Promise<number | null>;
 }): Promise<SeasonDownloadProgress> {
-  const { meta, stream, episodes, signal, label, p, emit } = args;
+  const { meta, stream, episodes, signal, label, p, emit, checkSpace } = args;
   if (!stream.infoHash || !localTorrentAllowed()) {
     p.failed = p.total;
     p.done = p.total;
@@ -179,7 +229,7 @@ async function runLocalEngineSeasonDownload(args: {
 
   // Resolve every episode to a file first: the engine selection has to name all of
   // them at once, so nothing can be queued before the whole mapping is known.
-  const planned: Array<{ ep: PlayEpisode; idx: number }> = [];
+  const planned: Array<{ ep: PlayEpisode; idx: number; length: number }> = [];
   for (const ep of episodes) {
     const existing = activeDownloadFor(meta.id, ep.season, ep.episode);
     if (existing && alreadySaving(existing.status)) {
@@ -197,7 +247,7 @@ async function runLocalEngineSeasonDownload(args: {
       p.done += 1;
       continue;
     }
-    planned.push({ ep, idx: pool[mi].idx });
+    planned.push({ ep, idx: pool[mi].idx, length: pool[mi].length ?? 0 });
   }
   emit();
 
@@ -205,6 +255,20 @@ async function runLocalEngineSeasonDownload(args: {
     p.current = null;
     emit();
     return p;
+  }
+
+  const requiredBytes = planned.reduce((sum, item) => sum + Math.max(0, item.length), 0);
+  if (requiredBytes > 0) {
+    const freeBytes = await checkSpace();
+    if (signal.aborted) return p;
+    if (freeBytes != null && freeBytes < requiredBytes) {
+      p.insufficientSpace = { requiredBytes, availableBytes: freeBytes };
+      p.failed += planned.length;
+      p.done += planned.length;
+      p.current = null;
+      emit();
+      return p;
+    }
   }
 
   const selected = await torrentEngineSelectMany(

@@ -11,7 +11,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: mocks.reveal }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { downloadDir: mocks.custom }, update: mocks.update }) }));
 vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key, getUiLanguage: () => "fr" }));
-vi.mock("@/lib/platform", () => ({ hasNativeDesktopUx: () => true }));
+vi.mock("@/lib/platform", () => ({ hasNativeDesktopUx: () => true, isMobileTauri: () => false }));
 vi.mock("@/views/settings/shared", () => ({ ToggleRow: () => null }));
 vi.mock("./policy-controls", () => ({ DownloadPolicyControls: () => null }));
 let host: HTMLDivElement;

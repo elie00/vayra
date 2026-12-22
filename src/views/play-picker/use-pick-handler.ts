@@ -265,6 +265,8 @@ export function usePickHandler({
             streamLabel: label,
             url: r.data.url,
             headers: r.data.headers,
+            aliases: imdbId && imdbId !== meta.id ? [imdbId] : undefined,
+            subtitles: r.data.subtitles,
             fallbacks: fallbacks.length > 0 ? fallbacks : undefined,
           });
         } catch (err) {
@@ -373,6 +375,10 @@ export function usePickHandler({
       .then((p) => {
         if (ac.signal.aborted) return;
         onSeasonProgress?.(null);
+        if (p.insufficientSpace) {
+          setResolveError(t("Not enough free storage for this season."));
+          return;
+        }
         if (p.total === 0) {
           setResolveError(t("None of this season's episodes have aired yet."));
           return;

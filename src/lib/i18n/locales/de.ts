@@ -282,6 +282,9 @@ const de: Record<string, string> = {
   "Top Series": "Top-Serien",
   "Different edition detected ({saved} vs {current}).": "Andere Fassung erkannt ({saved} vs. {current}).",
   "Different duration ({current} vs {saved}). Position may be off.": "Andere Laufzeit ({current} vs. {saved}). Die Position kann abweichen.",
+  "Paused: not enough free storage.": "Pausiert: nicht genügend freier Speicherplatz.",
+  "Download paused: not enough free storage.": "Download pausiert: nicht genügend freier Speicherplatz.",
+  "Not enough free storage for this season.": "Nicht genügend freier Speicherplatz für diese Staffel.",
 };
 
 export default de;
