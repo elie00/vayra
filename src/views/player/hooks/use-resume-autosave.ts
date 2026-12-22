@@ -1,3 +1,4 @@
+import { playedSeconds } from "@/lib/viewing-progress";
 import { viewingProgress } from "@/lib/viewing-progress";
 import { useCallback, useEffect, useRef } from "react";
 import { markAnimeWatching, syncAnimeProgress } from "@/lib/anilist/sync";
@@ -44,6 +45,7 @@ export function useResumeAutosave(params: {
   const { src, snap, season, episode, engine, castActiveRef } = params;
   const { settings } = useSettings();
   const lastSavedRef = useRef(0);
+  const engagement = useRef(0);
   const taughtRef = useRef<Set<string>>(new Set());
   const anilistAutoSyncRef = useRef(settings.anilistAutoSync);
   anilistAutoSyncRef.current = settings.anilistAutoSync;
@@ -58,6 +60,10 @@ export function useResumeAutosave(params: {
   const lastGoodPosRef = useRef(0);
 
   useEffect(() => {
+    engagement.current = 0;
+  }, [src.meta.id, season, episode]);
+
+  useEffect(() => {
     lastGoodPosRef.current = 0;
     lastSavedRef.current = 0;
   }, [src.url, src.meta.id, season, episode]);
@@ -66,10 +72,17 @@ export function useResumeAutosave(params: {
     // mpv.load emits position zero synchronously. Until then the shared clock
     // may still belong to the previous episode while cloud resume is pending.
     let previous = getPlaybackPosition();
+    let lastAt = performance.now();
     let awaitingLoad = engine === "mpv" && previous > 0 && !castActiveRef?.current;
     return subscribePlaybackClock(() => {
       const pos = getPlaybackPosition();
       if (pos === previous) return;
+      const now = performance.now();
+      const { snap: current } = latestRef.current;
+      if (!awaitingLoad && current.status === "playing") {
+        engagement.current += playedSeconds(pos - previous, (now - lastAt) / 1000, current.rate);
+      }
+      lastAt = now;
       previous = pos;
       if (pos === 0 || castActiveRef?.current) awaitingLoad = false;
       if (!awaitingLoad && pos >= MIN_POSITION_SEC) lastGoodPosRef.current = pos;
@@ -164,8 +177,9 @@ export function useResumeAutosave(params: {
     if (finished && malAutoSyncRef.current && trackId) {
       void syncMalProgress(trackId, ep, s.meta.name);
     }
+    if (engagement.current < TASTE_MIN_SEC || !lumaStore().getSnapshot().document.preferences.rememberActivity) return;
     const kind = finished ? "watched" : "play";
-    const key = `${id}|${kind}`;
+    const key = `${id}|${se}|${ep}|${kind}`;
     if (taughtRef.current.has(key)) return;
     taughtRef.current.add(key);
     trackEvent(id, kind, profileFromMeta(s.meta));

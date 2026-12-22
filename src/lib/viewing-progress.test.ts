@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { viewingProgress } from "./viewing-progress";
+import { playedSeconds, viewingProgress } from "./viewing-progress";
 import { getEpisodeProgress } from "./episode-progress";
 import { saveResumeMs } from "./resume";
 import { isCwMember } from "./stremio";
@@ -19,4 +19,11 @@ it("requires a real duration or an explicit end and ignores invalid positions", 
   expect(viewingProgress(1394, 0).resume).toBe(1394);
   expect(viewingProgress(1394, 0, true).finished).toBe(true);
   expect(viewingProgress(NaN, 3600).resume).toBe(0);
+});
+it("does not mistake skipping to 23:14 or backgrounding for engagement", () => {
+  expect(playedSeconds(1394, 1)).toBe(0);
+  expect(playedSeconds(-50, 1)).toBe(0);
+  expect(playedSeconds(120, 120)).toBe(0);
+  expect(playedSeconds(2, 1, 2)).toBe(1);
+  expect(playedSeconds(0.5, 1, 0.5)).toBe(1);
 });

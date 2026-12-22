@@ -1,3 +1,4 @@
+import { viewingKey } from "@/lib/active-profile-id";
 import { buildAffinity } from "./affinity";
 import { freshAffinity, type DiscoverStore, type EventKind, type ProfileSnapshot } from "./types";
 
@@ -6,6 +7,7 @@ const MAX_EVENTS = 500;
 const PERSIST_DEBOUNCE_MS = 5000;
 const DUP_WINDOW_MS = 90_000;
 
+let scope = viewingKey(KEY);
 let mem: DiscoverStore = load();
 const subs = new Set<() => void>();
 let persistTimer: number | null = null;
@@ -19,7 +21,7 @@ function flushAffinity() {
 
 function load(): DiscoverStore {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(scope);
     if (!raw) return { events: [], affinity: freshAffinity() };
     const parsed = JSON.parse(raw);
     return {
@@ -31,21 +33,34 @@ function load(): DiscoverStore {
   }
 }
 
-function persistSoon() {
-  if (persistTimer) clearTimeout(persistTimer);
-  persistTimer = window.setTimeout(() => {
-    flushAffinity();
+function persist() {
+  persistTimer = null;
+  flushAffinity();
+  try {
+    localStorage.setItem(scope, JSON.stringify(mem));
+  } catch {
+    mem = { ...mem, events: mem.events.slice(-Math.floor(MAX_EVENTS / 2)) };
     try {
-      localStorage.setItem(KEY, JSON.stringify(mem));
-    } catch {
-      mem = { ...mem, events: mem.events.slice(-Math.floor(MAX_EVENTS / 2)) };
-      try {
-        localStorage.setItem(KEY, JSON.stringify(mem));
-      } catch {
-        /* give up silently — we're on a constrained device */
-      }
-    }
-  }, PERSIST_DEBOUNCE_MS);
+      localStorage.setItem(scope, JSON.stringify(mem));
+    } catch { /* constrained storage */ }
+  }
+}
+
+function ensureScope() {
+  const key = viewingKey(KEY);
+  if (key === scope) return;
+  if (persistTimer != null) {
+    clearTimeout(persistTimer);
+    persist();
+  }
+  scope = key;
+  affinityDirty = false;
+  mem = load();
+}
+
+function persistSoon() {
+  if (persistTimer != null) return;
+  persistTimer = window.setTimeout(persist, PERSIST_DEBOUNCE_MS);
 }
 
 function notify() {
@@ -54,9 +69,10 @@ function notify() {
 
 export function trackEvent(id: string, kind: EventKind, meta?: ProfileSnapshot, ts?: number) {
   if (!id) return;
+  ensureScope();
   const now = ts ?? Date.now();
-  const recent = mem.events[mem.events.length - 1];
-  if (recent && recent.id === id && recent.kind === kind && now - recent.ts < DUP_WINDOW_MS) {
+  const recent = mem.events.findLast((event) => event.id === id && event.kind === kind && Math.abs(now - event.ts) < DUP_WINDOW_MS);
+  if (recent) {
     if (meta) recent.meta = meta;
   } else {
     mem.events.push({ id, kind, ts: now, meta });
@@ -68,6 +84,7 @@ export function trackEvent(id: string, kind: EventKind, meta?: ProfileSnapshot, 
 }
 
 export function getStore(): DiscoverStore {
+  ensureScope();
   flushAffinity();
   return mem;
 }
@@ -80,9 +97,13 @@ export function subscribe(fn: () => void): () => void {
 }
 
 export function clearStore() {
+  ensureScope();
+  if (persistTimer != null) clearTimeout(persistTimer);
+  persistTimer = null;
+  affinityDirty = false;
   mem = { events: [], affinity: freshAffinity() };
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(scope);
   } catch {
     /* ignore */
   }
