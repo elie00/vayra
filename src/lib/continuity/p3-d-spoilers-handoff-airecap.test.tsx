@@ -56,6 +56,7 @@ afterEach(async () => {
   host?.remove();
   host = null;
   setLinkStatus(NO_LINK);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -108,6 +109,7 @@ describe("P3-D: Global anti-spoiler webhooks & Watch Party chat", () => {
 
 describe("P3-D: Proactive SessionHandoffBanner", () => {
   it("surfaces remote MacBook playback and hands off locally at exact timestamp", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
     setLinkStatus({
       mac: { name: "Eybo MacBook", address: "192.168.1.20:41234" },
       connected: true,

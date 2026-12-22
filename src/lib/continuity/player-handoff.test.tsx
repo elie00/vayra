@@ -103,7 +103,7 @@ it("mode privé — le bouton Continuer ici doit transmettre la position sans l'
     connected: true,
     state: {
       status: "paused",
-      positionSec: 1394,
+      positionSec: 1394.8,
       durationSec: 3600,
       rate: 1,
       volume: 0.8,
@@ -121,7 +121,7 @@ it("mode privé — le bouton Continuer ici doit transmettre la position sans l'
   expect(btn).toBeTruthy();
   await act(async () => btn!.click());
   expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: meta.id }), episode,
-    expect.objectContaining({ handoffSec: 1394 }));
+    expect.objectContaining({ handoffSec: 1394.8 }));
   expect(readResumeEntry(meta.id, 1, 1)).toBeNull();
 });
 it.each([meta.id, "tmdb:tv:1398"])(

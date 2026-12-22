@@ -28,7 +28,7 @@ export function SessionHandoffBanner() {
   if (dismissedKey === sessionKey) return null;
 
   const epTag = state.episode ? `S${state.episode.season} E${state.episode.episode}` : null;
-  const posSec = Math.max(0, Math.floor(position));
+  const posSec = Number.isFinite(position) ? Math.max(0, position) : 0;
 
   const continueHere = () => {
     setDismissedKey(sessionKey);
@@ -67,26 +67,33 @@ export function SessionHandoffBanner() {
       role="status"
       aria-live="polite"
       data-session-handoff
-      className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent/35 bg-elevated/90 p-3.5 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 rounded-2xl border border-accent/35 bg-elevated/90 p-3.5 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.65)] backdrop-blur-xl"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/18 text-accent">
         <Laptop size={18} strokeWidth={2.1} aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
           {t("Playing on {device}", { device: mac.name })}
         </p>
-        <p className="truncate text-[14px] font-semibold text-ink">
-          {state.title || state.meta.name}
-          {epTag ? ` · ${epTag}` : ""}
-          {posSec > 0 ? ` · ${fmtTime(posSec)}` : ""}
+        <p className="truncate text-[14px] font-semibold text-ink" dir="auto">{state.title || state.meta.name}</p>
+        <p className="text-xs tabular-nums text-ink-muted">
+          {[epTag, posSec > 0 ? fmtTime(posSec) : null].filter(Boolean).join(" · ")}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setDismissedKey(sessionKey)}
+        aria-label={t("Dismiss")}
+        className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <X size={15} strokeWidth={2.2} />
+      </button>
+      <div className="col-span-full flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={continueHere}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-3.5 text-[12.5px] font-semibold text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <Play size={12} className="fill-current" strokeWidth={0} />
           {t("Continue here")}
@@ -94,18 +101,10 @@ export function SessionHandoffBanner() {
         <button
           type="button"
           onClick={openMacRemote}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-edge/70 bg-surface px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-edge/70 bg-surface px-3 text-[12.5px] font-medium text-ink transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <SlidersHorizontal size={13} strokeWidth={2.1} />
           {t("Control")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissedKey(sessionKey)}
-          aria-label={t("Dismiss")}
-          className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-subtle transition-colors hover:bg-raised hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/60"
-        >
-          <X size={15} strokeWidth={2.2} />
         </button>
       </div>
     </section>
