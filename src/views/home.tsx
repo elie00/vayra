@@ -497,12 +497,9 @@ export function Home({ active = true }: { active?: boolean }) {
             if (!Number.isFinite(mt) || Date.now() - mt > 14 * 864e5) continue;
             if (importedSince > 0 && mt <= importedSince) continue;
             const offset = i.state?.timeOffset ?? 0;
-            const duration = i.state?.duration ?? 0;
-            const progress = duration > 0 ? offset / duration : 0;
-            const flagged = (i.state?.flaggedWatched ?? 0) > 0;
-            if (flagged || progress >= FINISHED_RATIO) trackEvent(i._id, "watched", undefined, mt);
-            else if (progress > 0.05) trackEvent(i._id, "play", undefined, mt);
-            else if (!i.temp) trackEvent(i._id, "watchlist", undefined, mt);
+            // Imported offsets include seeks, previews and interrupted sessions.
+            // Only explicit library additions are useful without a playback clock.
+            if (!i.temp && offset === 0 && !i.state?.flaggedWatched) trackEvent(i._id, "watchlist", undefined, mt);
           }
           saveResumeBatch(resumeEntries);
           try {
