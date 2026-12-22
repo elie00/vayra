@@ -356,30 +356,6 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
   const clip = useClipRecorder({ src });
   const svpToast = useSvpGuard(settings.playerSvp && !!settings.svpVpyPath);
 
-  const { resolvedImdbId, subAssNative, captureExitSnapshot, download, subDropToast } = usePlayerMedia({
-    src,
-    snap,
-    engine,
-    settings,
-    authKey,
-    bridgeRef,
-    bridgeReady,
-    bridgeKey,
-    videoMountRef,
-    toggleFullscreen,
-    castActiveRef: cast.castActiveRef,
-    controlsVisible: (chromeVisible || drawMode) && !pipMode,
-    season,
-    episode,
-  });
-
-  const contentAdvisory = useContentAdvisory(
-    settings.contentAdvisoryToast,
-    resolvedImdbId,
-    src.url,
-    playing,
-  );
-
   const [syncToast, setSyncToast] = useState<ToastInfo | null>(null);
   const syncToastTimerRef = useRef<number | null>(null);
   const showSyncToast = useCallback((kind: "ok" | "error", text: string) => {
@@ -411,6 +387,35 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     debrids,
     onSwitched: onSwitchedSource,
   });
+  const selectedSrc = useMemo(() => liveUrl && liveUrl !== src.url
+    ? { ...src, url: liveUrl, streamRef: liveStreamRef, subtitlePreselect: undefined, headers: undefined }
+    : src, [src, liveUrl, liveStreamRef]);
+
+  const { resolvedImdbId, subAssNative, captureExitSnapshot, download, subDropToast } = usePlayerMedia({
+    src,
+    selectedSrc,
+    snap,
+    engine,
+    settings,
+    authKey,
+    bridgeRef,
+    bridgeReady,
+    bridgeKey,
+    videoMountRef,
+    toggleFullscreen,
+    castActiveRef: cast.castActiveRef,
+    controlsVisible: (chromeVisible || drawMode) && !pipMode,
+    season,
+    episode,
+  });
+
+  const contentAdvisory = useContentAdvisory(
+    settings.contentAdvisoryToast,
+    resolvedImdbId,
+    src.url,
+    playing,
+  );
+
   const { hostSourceRef } = useHostSource({
     inRoom,
     isHost,
