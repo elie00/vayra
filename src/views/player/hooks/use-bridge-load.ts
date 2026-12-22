@@ -1,3 +1,5 @@
+import { activeProfileId } from "@/lib/active-profile-id";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { CONTINUITY_THRESHOLDS, isCompletedPlayback } from "@/lib/continuity";
 import { lumaStore, type LumaResumeEntry } from "@/lib/luma";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -73,6 +75,7 @@ export function useBridgeLoad(params: {
     if (!bridgeReady) return;
     const bridge = bridgeRef.current;
     if (!bridge) return;
+    const profileId = activeProfileId();
     const playUrl = transcodedUrl ?? src.url;
     ackRef.current = null;
     setPendingResumeSec(null);
@@ -148,8 +151,8 @@ export function useBridgeLoad(params: {
               saved?.ms ?? 0,
             );
       // A newer episode or a replacement bridge may already be playing.
-      if (cancelled || bridgeRef.current !== bridge) return;
-      if (resolved.fromRemote || resolved.fromLuma) {
+      if (cancelled || bridgeRef.current !== bridge || activeProfileId() !== profileId) return;
+      if ((resolved.fromRemote || resolved.fromLuma) && isActivityRecordingEnabled(profileId)) {
         saveResumeBatch([
           {
             id: src.meta.id,

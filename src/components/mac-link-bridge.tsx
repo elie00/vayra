@@ -21,18 +21,21 @@ export function MacLinkBridge() {
 
   // Where the Mac left off joins this phone's Continue Watching.
   const { connected, history } = useLinkStatus();
+  const luma = useLuma();
   const imported = useRef("");
   useEffect(() => {
-    if (!history?.length) return;
-    const key = JSON.stringify(history);
+    if (!history?.length || !luma.document.preferences.rememberActivity) {
+      imported.current = "";
+      return;
+    }
+    const key = luma.document.profileId + JSON.stringify(history);
     if (key === imported.current) return;
     imported.current = key;
     importConnectHistory(history);
-  }, [history]);
+  }, [history, luma.document.profileId, luma.document.preferences.rememberActivity]);
 
   // And where this phone left off goes to the Mac, at most every 4 seconds
   // while it plays.
-  const luma = useLuma();
   const mine = JSON.stringify(
     ownResumes(
       connectHistory(

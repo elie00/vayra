@@ -1,3 +1,5 @@
+import { activeProfileId } from "@/lib/active-profile-id";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { simklRequest, SimklApiError } from "./client";
 import { getSession } from "./session";
 import { readResumeMs, saveResumeBatch } from "@/lib/resume";
@@ -108,6 +110,7 @@ function toLibraryItem(raw: RawSession): LibraryItem | null {
 }
 
 export async function fetchSimklPlaybackItems(): Promise<LibraryItem[]> {
+  const profile = activeProfileId();
   if (!getSession()) return [];
   let raw: RawSession[];
   try {
@@ -116,7 +119,7 @@ export async function fetchSimklPlaybackItems(): Promise<LibraryItem[]> {
     if (e instanceof SimklApiError && e.status === 404) return [];
     return [];
   }
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw) || profile !== activeProfileId() || !isActivityRecordingEnabled(profile)) return [];
 
   const items: LibraryItem[] = [];
   const seen = new Set<string>();

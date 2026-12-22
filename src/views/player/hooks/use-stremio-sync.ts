@@ -191,6 +191,7 @@ export function useStremioSync(params: {
     const vid = videoIdFor(s, cid);
     const fresh =
       withGet || !wroteOnceRef.current ? await libraryGetOne(ak, cid).catch(() => null) : null;
+    if (latestRef.current.authKey !== ak || latestRef.current.src.url !== s.url) return;
     if (fresh) baseItemRef.current = fresh;
     const base = fresh ?? (baseItemRef.current?._id === cid ? baseItemRef.current : null);
     const ourMs = Math.floor(pos * 1000);

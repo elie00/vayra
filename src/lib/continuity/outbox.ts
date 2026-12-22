@@ -1,4 +1,5 @@
 import { activeProfileId } from "@/lib/active-profile-id";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 
 const OUTBOX_PREFIX = "vayra.sync.outbox.v1";
@@ -125,6 +126,7 @@ async function reconcile(authKey: string, profileId: string): Promise<OutboxFlus
   for (const entry of readRaw(profileId)) {
     try {
       const remote = await libraryGetOne(authKey, entry.id, { requireResponse: true });
+      if (!isActivityRecordingEnabled(profileId)) break;
       if (!readRaw(profileId).some((pending) => sameWrite(pending, entry))) continue;
       const watchedAt = Date.parse(remote?.state?.lastWatched ?? "");
       const remoteAt = Number.isFinite(watchedAt) ? watchedAt : Date.parse(remote?._mtime ?? "");
@@ -149,7 +151,7 @@ export async function flushStremioOutbox(
   authKey: string | null,
   profileId = activeProfileId(),
 ): Promise<OutboxFlushResult> {
-  if (!authKey || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+  if (!authKey || !isActivityRecordingEnabled(profileId) || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     return { flushed: 0, droppedStale: 0, remaining: outboxSize(profileId) };
   }
   const pending = pendingByProfile.get(profileId);

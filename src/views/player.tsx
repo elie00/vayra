@@ -72,6 +72,7 @@ import { usePlaybackPresence } from "./player/hooks/use-playback-presence";
 import { usePlayerExit } from "./player/hooks/use-player-exit";
 import { usePendingSeekApply } from "./player/hooks/use-pending-seek-apply";
 import { usePlayerHotkeys } from "./player/hooks/use-player-hotkeys";
+import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { useConnectHost } from "./player/hooks/use-connect-host";
 import { usePlayerMedia } from "./player/hooks/use-player-media";
 import { useTrickplay } from "./player/hooks/use-trickplay";
@@ -766,7 +767,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     onVolumeFeedback: showVolumeFeedback,
   });
   useConnectHost({
-    enabled: settings.connectEnabled,
+    enabled: settings.connectEnabled && activeProfileIsPrimary() && luma.document.preferences.rememberActivity,
     src,
     snap,
     bridgeRef,

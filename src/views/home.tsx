@@ -475,6 +475,7 @@ export function Home({ active = true }: { active?: boolean }) {
         .then((libItems) => {
           if (cancelled) return;
           setItems(libItems);
+          if (!luma.document.preferences.rememberActivity) return;
           writeLibrarySnapshot(user?._id, libItems);
           const importKey = `harbor.discover.libImported.${user?._id ?? "anon"}`;
           let importedSince = 0;
@@ -553,7 +554,7 @@ export function Home({ active = true }: { active?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [authKey, active, user?._id, settings.tmdbKey]);
+  }, [authKey, active, user?._id, settings.tmdbKey, luma.document.preferences.rememberActivity, luma.document.profileId]);
 
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const manualWatchedVer = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);

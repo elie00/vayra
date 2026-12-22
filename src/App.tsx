@@ -1018,6 +1018,7 @@ function Shell() {
           }
           if (command.type !== "load") return;
           const g = accessGuardRef.current;
+          if (g.activeProfile && !g.activeProfile.isPrimary) return;
           if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
           const { meta, episode, startSec } = command;
           if (g.parentalLocked) {

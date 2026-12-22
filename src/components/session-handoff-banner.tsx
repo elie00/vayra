@@ -1,5 +1,6 @@
 import { Laptop, Play, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
+import { activeProfileIsPrimary } from "@/lib/active-profile-id";
 import { fmtTime } from "@/components/player/transport/transport-utils";
 import { sendToMac, useLinkStatus, useMacPosition } from "@/lib/connect/link";
 import { downloadSnapshot } from "@/lib/download/downloads-store";
@@ -20,7 +21,7 @@ export function SessionHandoffBanner() {
   const { openPicker, openPlayer, openMeta } = useView();
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
-  if (!connected || !mac || !state || !state.meta) return null;
+  if (!activeProfileIsPrimary() || !connected || !mac || !state || !state.meta) return null;
   if (state.status !== "playing" && state.status !== "paused") return null;
 
   const sessionKey = `${mac.address}|${state.meta.id}|${state.episode?.season ?? 0}:${state.episode?.episode ?? 0}`;
