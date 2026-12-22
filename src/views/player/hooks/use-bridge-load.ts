@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import { readResumeMs, saveResumeMs } from "@/lib/resume";
@@ -13,7 +14,6 @@ import { torrentEnginePrefetch } from "@/lib/torrent/local-engine";
 import { parseRuntimeMinutes } from "@/lib/streams/episode-pipeline-input";
 
 const RESUME_PROMPT_MIN_SEC = 30;
-const RESTART_THRESHOLD = 0.8;
 const REMOTE_RESUME_TIMEOUT_MS = 600;
 
 export function useBridgeLoad(params: {
@@ -120,7 +120,7 @@ export function useBridgeLoad(params: {
       const startMs = resolved.ms;
       const durationMs = runtimeMin && runtimeMin > 0 ? runtimeMin * 60_000 : 0;
       const finishedNearEnd =
-        resolved.finished || (durationMs > 0 && startMs / durationMs >= RESTART_THRESHOLD);
+        resolved.finished || (durationMs > 0 && startMs / durationMs >= FINISHED_RATIO);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
       const autoResumeSec = startSec > 15 ? Math.max(0, startSec - 4) : startSec;
       const eligibleForPrompt =
@@ -271,7 +271,7 @@ async function resolveStartMs(
     const flaggedWatched = (remote.state as { flaggedWatched?: number })?.flaggedWatched === 1;
     const finished =
       isEpisode &&
-      (flaggedWatched || (remoteDuration > 0 && remoteMs / remoteDuration >= RESTART_THRESHOLD));
+      (flaggedWatched || (remoteDuration > 0 && remoteMs / remoteDuration >= FINISHED_RATIO));
     if (remoteMs >= local) {
       return { ms: remoteMs, fromRemote: true, finished };
     }

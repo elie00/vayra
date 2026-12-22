@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { safeFetch as fetch } from "@/lib/safe-fetch";
 import { registerEvictable } from "@/lib/maintenance";
 import { isMovieWatchedLocal } from "@/lib/movie-watched";
@@ -6,7 +7,6 @@ import { isDetectedAnime } from "./anime-detect";
 
 const API = "https://api.strem.io/api";
 
-const CW_FINISHED_RATIO = 0.9;
 const LIBRARY_CACHE_TTL_MS = 15_000;
 
 type LibraryCacheEntry = { items: LibraryItem[]; expiresAt: number };
@@ -123,19 +123,19 @@ export function isCwMember(i: LibraryItem): boolean {
   const duration = i.state.duration ?? 0;
   const offset = i.state.timeOffset ?? 0;
   if (i.type === "movie") {
-    if (duration > 0 && offset / duration >= CW_FINISHED_RATIO) return false;
+    if (duration > 0 && offset / duration >= FINISHED_RATIO) return false;
     if (offset > 0) return true;
     if ((i.state.flaggedWatched ?? 0) > 0) return false;
     const local = resumeForItem(i)?.ms ?? 0;
     if (local <= 0) return false;
-    if (duration > 0 && local / duration >= CW_FINISHED_RATIO) return false;
+    if (duration > 0 && local / duration >= FINISHED_RATIO) return false;
     return true;
   }
   if (offset > 0) return true;
   if ((i.state.flaggedWatched ?? 0) > 0) return false;
   const local = resumeForItem(i)?.ms ?? 0;
   if (local <= 0) return false;
-  if (duration > 0 && local / duration >= CW_FINISHED_RATIO) return false;
+  if (duration > 0 && local / duration >= FINISHED_RATIO) return false;
   return true;
 }
 

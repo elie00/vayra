@@ -1,3 +1,4 @@
+import { viewingProgress } from "@/lib/viewing-progress";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { captureFrame, captureMpvFrame, saveSnapshot } from "@/lib/snapshots";
 import { useSettings } from "@/lib/settings";
@@ -11,7 +12,6 @@ const CACHE_MS = 12000;
 const WARM_MS = 4000;
 const EXIT_GRAB_MS = 700;
 const GRAB_FULL_MS = 3500;
-const END_RATIO = 0.92;
 
 type Cached = { img: string; id: string };
 
@@ -27,7 +27,7 @@ function persist(cached: Cached | null): void {
 }
 
 function nearEnd(cur: number, dur: number, ended: boolean): boolean {
-  return ended || (dur > 0 && cur >= dur * END_RATIO);
+  return viewingProgress(cur, dur, ended).finished;
 }
 
 export function useExitSnapshot(params: {

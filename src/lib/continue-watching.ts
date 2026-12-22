@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { listLocalCw, subscribeLocalCw } from "@/lib/local-cw";
@@ -36,7 +37,7 @@ function localToLibraryItem(e: ReturnType<typeof listLocalCw>[number]): LibraryI
       episode: e.episode,
       video_id: e.videoId,
       flaggedWatched:
-        e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= 0.9) ? 1 : 0,
+        e.finished || (e.durationMs > 0 && e.positionMs / e.durationMs >= FINISHED_RATIO) ? 1 : 0,
       lastWatched: new Date(e.t).toISOString(),
     },
     removed: false,

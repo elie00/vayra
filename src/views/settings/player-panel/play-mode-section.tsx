@@ -56,7 +56,7 @@ export function PlayModePanel() {
     {
       key: "resumePlayback",
       label: t("Resume where you left off"),
-      sub: t("Pick up partly-watched episodes and movies at your saved spot. Anything watched past 80% always restarts. Turn this off to always start from the beginning, handy if you rewatch shows."),
+      sub: t("Pick up partly-watched episodes and movies at your saved spot. Playback restarts from the beginning at 90% or more. Turn this off to always start from the beginning, handy if you rewatch shows."),
     },
     {
       key: "keepSourceNextEpisode",

@@ -995,7 +995,7 @@ const coverage: Record<string, string> = {
   "Pick a video": "Choisir une vidéo",
   "Pick an avatar": "Choisissez un avatar",
   "Pick any name. Pick a username ending in": "Choisissez un nom au choix. Choisissez un identifiant se terminant par",
-  "Pick up partly-watched episodes and movies at your saved spot. Anything watched past 80% always restarts. Turn this off to always start from the beginning, handy if you rewatch shows.": "Reprend les épisodes et films partiellement vus à votre position enregistrée. Tout ce qui est vu au-delà de 80 % recommence toujours. Désactivez pour toujours partir du début, pratique si vous revisionnez des séries.",
+  "Pick up partly-watched episodes and movies at your saved spot. Playback restarts from the beginning at 90% or more. Turn this off to always start from the beginning, handy if you rewatch shows.": "Reprend les épisodes et films partiellement vus à votre position enregistrée. À partir de 90 %, la lecture reprend au début. Désactivez pour toujours partir du début, pratique si vous revisionnez des séries.",
   "Pick which audio and subtitle languages VAYRA reaches for first.": "Choisissez les langues audio et de sous-titres que VAYRA privilégie.",
   "Pick which calendars feed your alerts. Items are deduped across sources before sending.": "Choisissez quels calendriers alimentent vos alertes. Les éléments sont dédupliqués entre les sources avant l'envoi.",
   "Pick which score anime cards show. IMDb falls back to MAL when a title has no IMDb rating yet.": "Choisissez la note affichée sur les fiches anime. IMDb bascule sur MAL quand un titre n'a pas encore de note IMDb.",

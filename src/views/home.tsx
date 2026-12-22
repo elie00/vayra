@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import type { Slide } from "@/components/hero-carousel";
@@ -497,7 +498,7 @@ export function Home({ active = true }: { active?: boolean }) {
             const duration = i.state?.duration ?? 0;
             const progress = duration > 0 ? offset / duration : 0;
             const flagged = (i.state?.flaggedWatched ?? 0) > 0;
-            if (flagged || progress > 0.85) trackEvent(i._id, "watched", undefined, mt);
+            if (flagged || progress >= FINISHED_RATIO) trackEvent(i._id, "watched", undefined, mt);
             else if (progress > 0.05) trackEvent(i._id, "play", undefined, mt);
             else if (!i.temp) trackEvent(i._id, "watchlist", undefined, mt);
           }

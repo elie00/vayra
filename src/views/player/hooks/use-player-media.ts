@@ -1,3 +1,4 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useAuth } from "@/lib/auth";
 import { downloadText } from "@/lib/download-text";
@@ -78,7 +79,7 @@ export function usePlayerMedia(params: {
     const prev = prevEngineHashRef.current;
     const purge = () =>
       settings.streamCacheRetentionHours === 0 ||
-      (settings.deleteWatchedDownloads && progressRef.current >= 0.9);
+      (settings.deleteWatchedDownloads && progressRef.current >= FINISHED_RATIO);
     if (prev && prev !== hash) {
       cancelTorrentRemoval(prev);
       void torrentEngineRemove(prev, purge());
@@ -88,7 +89,7 @@ export function usePlayerMedia(params: {
     return () => {
       if (!hash) return;
       // A file played to its end needs no warning before the cache lets it go.
-      if (fileIdx != null && progressRef.current >= 0.9) markCachedFileWatched(hash, fileIdx);
+      if (fileIdx != null && progressRef.current >= FINISHED_RATIO) markCachedFileWatched(hash, fileIdx);
       scheduleTorrentRemoval(hash, purge());
     };
   }, [src.url, src.streamRef?.infoHash, src.streamRef?.fileIdx, settings.streamCacheRetentionHours, settings.deleteWatchedDownloads]);

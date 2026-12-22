@@ -1,6 +1,6 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 const KEY = "harbor.localcw.v1";
 const MAX = 60;
-const FINISHED_RATIO = 0.9;
 
 export type LocalCwEntry = {
   id: string;

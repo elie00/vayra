@@ -1,7 +1,7 @@
+import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { useEffect, useRef } from "react";
 import { getPlaybackPosition, subscribePlaybackClock } from "@/lib/player/playback-clock";
 
-const NEAR_END_RATIO = 0.8;
 
 export function useStartedNearEnd(srcUrl: string, status: string, durationSec: number) {
   const startedNearEndRef = useRef(false);
@@ -25,7 +25,7 @@ export function useStartedNearEnd(srcUrl: string, status: string, durationSec: n
       const pos = getPlaybackPosition();
       if (pos <= 0) return;
       capturedRef.current = true;
-      startedNearEndRef.current = pos / dur >= NEAR_END_RATIO;
+      startedNearEndRef.current = pos / dur >= FINISHED_RATIO;
     });
   }, []);
 
