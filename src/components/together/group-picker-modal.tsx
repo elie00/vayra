@@ -129,12 +129,16 @@ export function GroupPickerModal({
       role="dialog"
       aria-modal="true"
       aria-label={t("What should we watch together?")}
-      className="fixed inset-0 z-[220] flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className="fixed inset-0 z-[220] flex items-center justify-center p-4"
     >
-      <div className="modal-panel flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-[0_32px_90px_-24px_rgba(0,0,0,0.88)]">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/70 backdrop-blur-md"
+      />
+      <div className="modal-panel relative z-10 flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-2xl border border-edge/70 bg-elevated shadow-[0_32px_90px_-24px_rgba(0,0,0,0.88)]">
         <div className="flex items-start justify-between gap-3 border-b border-edge/60 px-5 py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">

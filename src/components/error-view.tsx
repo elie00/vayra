@@ -4,18 +4,13 @@ import { HarborMark } from "@/components/icons/harbor-mark";
 import { submitErrorReport } from "@/lib/bug-report";
 import { copyText } from "@/lib/clipboard";
 import { useT } from "@/lib/i18n";
+import {
+  consumePendingHarborError,
+  showHarborError,
+  type HarborError,
+} from "./harbor-error-event";
 
-export type HarborError = {
-  code: string;
-  title: string;
-  message: string;
-  detail?: string;
-  fatal?: boolean;
-};
-
-export function showHarborError(error: HarborError): void {
-  window.dispatchEvent(new CustomEvent("vayra:error", { detail: error }));
-}
+export { showHarborError, type HarborError };
 
 const APP_VERSION = __APP_VERSION__;
 
@@ -46,11 +41,12 @@ type ReportState =
 
 export function ErrorView() {
   const t = useT();
-  const [error, setError] = useState<HarborError | null>(null);
+  const [error, setError] = useState<HarborError | null>(() => consumePendingHarborError());
   const [report, setReport] = useState<ReportState>({ kind: "idle" });
 
   useEffect(() => {
     const onError = (e: Event) => {
+      consumePendingHarborError();
       const ce = e as CustomEvent<HarborError>;
       setError(ce.detail);
     };

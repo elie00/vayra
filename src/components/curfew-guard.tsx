@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HarborMark } from "@/components/icons/harbor-mark";
-import { loadCurfew, saveCurfew, type CurfewRecord } from "@/lib/curfew";
+import { isProfileCurfewLocked, loadCurfew, saveCurfew, type CurfewRecord } from "@/lib/curfew";
 import { useT } from "@/lib/i18n";
 import { verifyProfilePassword } from "@/lib/profile-password";
 import { useProfiles, type Profile } from "@/lib/profiles";
 import { useView } from "@/lib/view";
 
+export { isProfileCurfewLocked };
+
 function todayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
-export function isProfileCurfewLocked(profile: Profile | null | undefined): boolean {
-  const limit = profile?.kid?.curfewMinutes ?? null;
-  if (!profile?.id || !limit) return false;
-  const rec = loadCurfew(profile.id);
-  return !rec.unlocked && rec.seconds >= limit * 60;
 }
 
 export function CurfewGuard() {

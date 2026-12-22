@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { showHarborError } from "./error-view";
+import { showHarborError } from "./harbor-error-event";
 
 export function DevErrorTrigger() {
   useEffect(() => {

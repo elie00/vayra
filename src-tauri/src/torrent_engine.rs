@@ -1838,9 +1838,9 @@ mod tests {
     #[tokio::test]
     async fn acquire_handle_preserves_saved_torrent_when_new_tracker_requested() {
         let dir = std::env::temp_dir().join(format!("vayra-preserve-saved-{}", std::process::id()));
-        let content = dir.join("pack");
+        let content = dir.join("saved-pack");
         std::fs::create_dir_all(&content).unwrap();
-        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
+        std::fs::write(content.join("saved_e01.mkv"), vec![9u8; 64 * 1024]).unwrap();
         let options = librqbit::CreateTorrentOptions {
             name: None,
             trackers: Vec::new(),
@@ -1886,10 +1886,10 @@ mod tests {
     #[tokio::test]
     async fn remove_or_narrow_keeps_saved_files_intact_instead_of_deleting() {
         let dir = std::env::temp_dir().join(format!("vayra-narrow-saved-{}", std::process::id()));
-        let content = dir.join("pack");
+        let content = dir.join("narrow-pack");
         std::fs::create_dir_all(&content).unwrap();
-        std::fs::write(content.join("e01.mkv"), vec![1u8; 64 * 1024]).unwrap();
-        std::fs::write(content.join("e02.mkv"), vec![2u8; 64 * 1024]).unwrap();
+        std::fs::write(content.join("narrow_e01.mkv"), vec![7u8; 64 * 1024]).unwrap();
+        std::fs::write(content.join("narrow_e02.mkv"), vec![8u8; 64 * 1024]).unwrap();
         let options = librqbit::CreateTorrentOptions {
             name: None,
             trackers: Vec::new(),

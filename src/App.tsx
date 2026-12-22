@@ -22,12 +22,10 @@ import { activeLayout } from "@/lib/theme";
 import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
 import { HarborErrorBoundary, SectionErrorBoundary } from "@/components/error-boundary";
-import { ErrorView } from "@/components/error-view";
-import { CurfewGuard, isProfileCurfewLocked } from "@/components/curfew-guard";
+import { isProfileCurfewLocked } from "@/lib/curfew";
 import { CustomHoverCssMount } from "@/components/custom-hover-css-mount";
 import { CustomCodeMount } from "@/components/custom-code-mount";
 import { OfflineBanner } from "@/chrome/offline-banner";
-import { WebhookLoopMount } from "@/components/webhook-loop-mount";
 import { AppFeedbackHost } from "@/components/app-feedback-host";
 import { AccessibilityNavigation } from "@/components/accessibility-navigation";
 import { CiraInviteBridge } from "@/components/cira-invite-bridge";
@@ -112,6 +110,9 @@ const WatchActivityConsent = lazy(() => import("@/components/watch-activity-cons
 const AnilistSyncToast = lazy(() => import("@/components/anilist/anilist-sync-toast").then((m) => ({ default: m.AnilistSyncToast })));
 const MalSyncToast = lazy(() => import("@/components/mal/mal-sync-toast").then((m) => ({ default: m.MalSyncToast })));
 const CacheExpiryToast = lazy(() => import("@/components/cache-expiry-toast").then((m) => ({ default: m.CacheExpiryToast })));
+const ErrorView = lazy(() => import("@/components/error-view").then((m) => ({ default: m.ErrorView })));
+const CurfewGuard = lazy(() => import("@/components/curfew-guard").then((m) => ({ default: m.CurfewGuard })));
+const WebhookLoopMount = lazy(() => import("@/components/webhook-loop-mount").then((m) => ({ default: m.WebhookLoopMount })));
 
 const importAnime = () => import("@/views/anime");
 const importCalendar = () => import("@/views/calendar");
@@ -367,8 +368,8 @@ export function App() {
                       <CustomHoverCssMount />
                       <Suspense fallback={null}>
                         <TopRankModal />
+                        <CurfewGuard />
                       </Suspense>
-                      <CurfewGuard />
                       <Suspense fallback={null}>
                         {isMobileTauri() ? <MobileSearch /> : <SearchOverlay />}
                       </Suspense>
@@ -383,7 +384,9 @@ export function App() {
                         <UpdateRoot />
                       </Suspense>
                     </HarborErrorBoundary>
-                    <ErrorView />
+                    <Suspense fallback={null}>
+                      <ErrorView />
+                    </Suspense>
                     <DevErrorTrigger />
                   </TopRankModalProvider>
                 </ContextMenuProvider>
@@ -1543,8 +1546,8 @@ function Shell() {
         </SectionErrorBoundary>
       )}
       <CustomCodeMount />
-      <WebhookLoopMount />
       <Suspense fallback={null}>
+        <WebhookLoopMount />
         <MemoryHud />
       </Suspense>
       {!player && <OfflineBanner />}

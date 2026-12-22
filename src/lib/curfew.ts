@@ -38,3 +38,12 @@ export function saveCurfew(id: string, rec: CurfewRecord): void {
     return;
   }
 }
+
+export function isProfileCurfewLocked(
+  profile: { id?: string | null; kid?: { curfewMinutes?: number | null } | null } | null | undefined,
+): boolean {
+  const limit = profile?.kid?.curfewMinutes ?? null;
+  if (!profile?.id || !limit) return false;
+  const rec = loadCurfew(profile.id);
+  return !rec.unlocked && rec.seconds >= limit * 60;
+}

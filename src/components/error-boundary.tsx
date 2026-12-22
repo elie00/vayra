@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
-import { showHarborError } from "./error-view";
+import { showHarborError } from "./harbor-error-event";
 
 type State = { crashed: boolean; message: string };
 
