@@ -342,9 +342,13 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
             trace!("sent unchoke");
 
             let mut broadcast_closed = false;
+            let mut deferred = None;
 
             loop {
                 let req = loop {
+                    if let Some(req) = deferred.take() {
+                        break req;
+                    }
                     break tokio::select! {
                         r = have_broadcast.recv(), if !broadcast_closed => match r {
                             Ok(id) => {
@@ -385,6 +389,25 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
                 };
 
                 let len = match req {
+                    // VAYRA: batch only requests that are already available.
+                    // Preserve ordering across choke, cancel and disconnect.
+                    WriterRequest::Message(msg @ Message::Request(_)) => {
+                        let mut len = msg.serialize(&mut *write_buf, ext_msg_ids)?;
+                        // Up to 64 17-byte request frames fit in a single TCP segment.
+                        for _ in 1..64 {
+                            match outgoing_chan.try_recv() {
+                                Ok(WriterRequest::Message(next @ Message::Request(_))) => {
+                                    len += next.serialize(&mut write_buf[len..], ext_msg_ids)?;
+                                }
+                                Ok(other) => {
+                                    deferred = Some(other);
+                                    break;
+                                }
+                                Err(_) => break,
+                            }
+                        }
+                        len
+                    }
                     WriterRequest::Message(msg) => msg.serialize(&mut *write_buf, ext_msg_ids)?,
                     WriterRequest::UtMetadata(utm) => {
                         Message::Extended(ExtendedMessage::UtMetadata(utm.as_borrowed()))
