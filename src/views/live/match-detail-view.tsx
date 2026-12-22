@@ -1,16 +1,24 @@
 import { useEffect, useState, useMemo } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Eye } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { fetchMatchSummary, type SportsGame, type SportsMatchDetail } from "@/lib/sports/espn";
 
 export function MatchDetailView({ game }: { game: SportsGame }) {
   const t = useT();
+  const { settings } = useSettings();
   const { goBack } = useView();
   const [detail, setDetail] = useState<SportsMatchDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"summary" | "lineups" | "stats" | "profile">("summary");
+  const [scoreRevealed, setScoreRevealed] = useState(false);
   const isCombat = game.id.includes("|") || game.league === "UFC";
+  const scoresHidden = settings.hideSportsScores && !scoreRevealed && game.state !== "pre";
+
+  useEffect(() => {
+    setScoreRevealed(false);
+  }, [game.id, settings.hideSportsScores]);
 
   useEffect(() => {
     let active = true;
@@ -66,11 +74,27 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
               </div>
             </div>
             <div className="flex flex-col items-center gap-4">
-              <div className="flex items-center justify-center gap-4 rounded-[2rem] border border-edge-soft/30 bg-elevated/50 px-6 py-4 shadow-2xl ring-1 ring-inset ring-white/5 backdrop-blur-xl md:px-8 md:py-5">
-                <span className="text-5xl font-black tabular-nums tracking-tighter text-ink drop-shadow-sm md:text-7xl max-sm:text-4xl">{game.home.score || "0"}</span>
-                <span className="text-3xl font-black text-ink-subtle md:text-5xl max-sm:text-2xl">-</span>
-                <span className="text-5xl font-black tabular-nums tracking-tighter text-ink drop-shadow-sm md:text-7xl max-sm:text-4xl">{game.away.score || "0"}</span>
-              </div>
+              {scoresHidden ? (
+                <button
+                  type="button"
+                  onClick={() => setScoreRevealed(true)}
+                  className="flex flex-col items-center gap-2 rounded-[2rem] border border-edge-soft/30 bg-elevated/50 px-6 py-4 shadow-2xl ring-1 ring-inset ring-white/5 backdrop-blur-xl transition-colors hover:bg-elevated/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 md:px-8 md:py-5"
+                >
+                  <span data-score-masked="true" className="text-4xl font-black tracking-widest text-ink-subtle md:text-5xl">
+                    •• - ••
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+                    <Eye size={13} />
+                    {t("Reveal score")}
+                  </span>
+                </button>
+              ) : (
+                <div className="flex items-center justify-center gap-4 rounded-[2rem] border border-edge-soft/30 bg-elevated/50 px-6 py-4 shadow-2xl ring-1 ring-inset ring-white/5 backdrop-blur-xl md:px-8 md:py-5">
+                  <span className="text-5xl font-black tabular-nums tracking-tighter text-ink drop-shadow-sm md:text-7xl max-sm:text-4xl">{game.home.score || "0"}</span>
+                  <span className="text-3xl font-black text-ink-subtle md:text-5xl max-sm:text-2xl">-</span>
+                  <span className="text-5xl font-black tabular-nums tracking-tighter text-ink drop-shadow-sm md:text-7xl max-sm:text-4xl">{game.away.score || "0"}</span>
+                </div>
+              )}
               <div className={`rounded-full px-4 py-1.5 text-[13px] font-bold tracking-wide shadow-sm ${
                 game.state === "in"
                   ? "bg-accent/16 text-accent ring-1 ring-inset ring-accent/35"
@@ -126,7 +150,23 @@ export function MatchDetailView({ game }: { game: SportsGame }) {
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
-            {tab === "summary" && <SummaryTab detail={detail} />}
+            {tab === "summary" && (
+              scoresHidden ? (
+                <div className="flex flex-col items-center gap-3 py-8 text-center">
+                  <p className="text-sm text-ink-subtle">{t("Score hidden")}</p>
+                  <button
+                    type="button"
+                    onClick={() => setScoreRevealed(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-edge/70 bg-surface/90 px-4 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-elevated"
+                  >
+                    <Eye size={14} />
+                    {t("Reveal score")}
+                  </button>
+                </div>
+              ) : (
+                <SummaryTab detail={detail} />
+              )
+            )}
             {tab === "lineups" && <LineupsTab detail={detail} />}
             {tab === "stats" && <StatsTab detail={detail} />}
             {tab === "profile" && <MmaProfileTab detail={detail} />}

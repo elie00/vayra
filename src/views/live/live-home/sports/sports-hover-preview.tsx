@@ -6,10 +6,12 @@ import { fetchMatchSummary } from "@/lib/sports/espn";
 
 export function SportsHoverPreview({
   game,
+  hideScores = false,
   children,
   onSelect,
 }: {
   game: SportsGame;
+  hideScores?: boolean;
   children: React.ReactNode;
   onSelect?: () => void;
 }) {
@@ -20,7 +22,7 @@ export function SportsHoverPreview({
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!hovered) {
+    if (!hovered || hideScores) {
       if (timerRef.current) clearTimeout(timerRef.current);
       return;
     }
@@ -38,7 +40,7 @@ export function SportsHoverPreview({
       active = false;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [hovered, game.id, game.league]);
+  }, [hovered, hideScores, game.id, game.league]);
 
   return (
     <div
@@ -49,7 +51,15 @@ export function SportsHoverPreview({
       onClick={onSelect}
     >
       {children}
-      {hovered && <PreviewPortal container={containerRef.current} game={game} detail={detail} loading={loading} />}
+      {hovered && (
+        <PreviewPortal
+          container={containerRef.current}
+          game={game}
+          detail={hideScores ? null : detail}
+          loading={!hideScores && loading}
+          hideScores={hideScores}
+        />
+      )}
     </div>
   );
 }
@@ -59,11 +69,13 @@ function PreviewPortal({
   game,
   detail,
   loading,
+  hideScores,
 }: {
   container: HTMLDivElement | null;
   game: SportsGame;
   detail: SportsMatchDetail | null;
   loading: boolean;
+  hideScores: boolean;
 }) {
   const t = useT();
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -104,7 +116,13 @@ function PreviewPortal({
           <span className="text-[12px] font-bold">{game.home.abbr || game.home.name}</span>
         </div>
         <div className="text-[22px] font-black tracking-tight">
-          {game.home.score || "0"} - {game.away.score || "0"}
+          {hideScores && game.state !== "pre" ? (
+            <span className="text-[13px] font-semibold uppercase tracking-wider text-ink-subtle">
+              {t("Score hidden")}
+            </span>
+          ) : (
+            `${game.home.score || "0"} - ${game.away.score || "0"}`
+          )}
         </div>
         <div className="flex flex-col items-center gap-2">
           {game.away.logo ? <img src={game.away.logo} className="h-10 w-10 object-contain" alt="" /> : <div className="h-10 w-10 rounded-full bg-canvas/50" />}

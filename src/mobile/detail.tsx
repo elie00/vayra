@@ -516,15 +516,32 @@ function MobileEpisodes({
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-white/6">
-          {episodes.map((ep) => (
-            <MobileEpisodeRow
-              key={ep.id}
-              meta={meta}
-              ep={ep}
-              stremioWatched={stremioWatched}
-              cinemetaVideos={cinemetaVideos}
-            />
-          ))}
+          {(() => {
+            const firstUnwatched = episodes.find(
+              (ep) =>
+                !getEpisodeProgress(
+                  meta.id,
+                  ep.seasonNumber,
+                  ep.episodeNumber,
+                  ep.runtime,
+                  null,
+                  EMPTY_WATCHED,
+                  stremioWatched,
+                  undefined,
+                  EMPTY_WATCHED,
+                ).watched,
+            )?.episodeNumber;
+            return episodes.map((ep) => (
+              <MobileEpisodeRow
+                key={ep.id}
+                meta={meta}
+                ep={ep}
+                isNextUp={ep.episodeNumber === firstUnwatched}
+                stremioWatched={stremioWatched}
+                cinemetaVideos={cinemetaVideos}
+              />
+            ));
+          })()}
         </ul>
       )}
     </section>
@@ -534,11 +551,13 @@ function MobileEpisodes({
 function MobileEpisodeRow({
   meta,
   ep,
+  isNextUp = false,
   stremioWatched,
   cinemetaVideos,
 }: {
   meta: Meta;
   ep: Episode;
+  isNextUp?: boolean;
   stremioWatched: Set<string>;
   cinemetaVideos?: NonNullable<Meta["videos"]>;
 }) {
@@ -563,7 +582,7 @@ function MobileEpisodeRow({
     undefined,
     EMPTY_WATCHED,
   );
-  const mask = spoilerMaskFor(settings, { watched: progress.watched, isNextUp: false });
+  const mask = spoilerMaskFor(settings, { watched: progress.watched, isNextUp });
   const play = () =>
     openPicker(
       meta,
@@ -580,13 +599,14 @@ function MobileEpisodeRow({
   return (
     <MobileEpisodeItem
       number={ep.episodeNumber}
-      title={(!mask.title && ep.name) || t("Episode {n}", { n: ep.episodeNumber })}
+      title={ep.name || t("Episode {n}", { n: ep.episodeNumber })}
       facts={[ep.runtime ? t("{n} min", { n: ep.runtime }) : null, formatAirDate(ep.airDate)].filter((f): f is string => !!f)}
-      synopsis={mask.desc ? undefined : ep.overview || undefined}
-      still={mask.thumb ? undefined : still}
+      synopsis={ep.overview || undefined}
+      still={still}
       seed={String(ep.id)}
       progress={progress.ratio}
       watched={progress.watched}
+      spoiler={mask}
       onPlay={play}
       onStillError={() => setImgIdx((i) => i + 1)}
       trailing={<EpisodeDownloadButton meta={meta} episode={{ season: ep.seasonNumber, episode: ep.episodeNumber, name: ep.name || undefined, still }} size={36} />}

@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 import type { Meta } from "@/lib/cinemeta";
 import { EpisodeWatchedMenu, type WatchedMenuTarget } from "@/components/episode-watched-menu";
-import { manualWatchedState, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
+import { getEpisodeProgress } from "@/lib/episode-progress";
+import { manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { getLastSeason, setLastSeason } from "@/lib/last-season";
 import { lastPlayedEpisode } from "@/lib/resume";
 import { Poster } from "@/components/poster";
 import { useSettings } from "@/lib/settings";
+import { SPOILER_TEXT_CLASS, SPOILER_THUMB_CLASS, spoilerMaskFor, type SpoilerMask } from "@/lib/spoilers";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useT, getUiLanguage } from "@/lib/i18n";
 import { EpisodeDownloadButton } from "./episode-download-button";
@@ -15,6 +17,7 @@ import { EpisodeDownloadButton } from "./episode-download-button";
 type Translator = (key: string, vars?: Record<string, string | number>) => string;
 
 type CinemetaVideo = NonNullable<Meta["videos"]>[number];
+const EMPTY_WATCHED = new Set<string>();
 
 function pickDefaultSeason(metaId: string, seasons: number[]): number {
   const has = (n: number) => seasons.includes(n);
@@ -34,7 +37,8 @@ export function CinemetaEpisodes({
   videos: NonNullable<Meta["videos"]>;
 }) {
   const t = useT();
-  useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
+  const { settings } = useSettings();
+  const mwVersion = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
   const [watchedMenu, setWatchedMenu] = useState<WatchedMenuTarget | null>(null);
   const openWatchedMenu = (e: React.MouseEvent, season: number, episode: number, watched: boolean) => {
     e.preventDefault();
@@ -90,8 +94,34 @@ export function CinemetaEpisodes({
     setActive(pickDefaultSeason(meta.id, grouped.map((g) => g.seasonNumber)));
   }, [meta.id, grouped.length, grouped]);
 
+  const activeEps = useMemo(
+    () => grouped.find((g) => g.seasonNumber === active)?.episodes ?? [],
+    [grouped, active],
+  );
+  const watchedMap = useMemo(() => {
+    void mwVersion;
+    const map = new Map<string, boolean>();
+    const imdbKey = meta.id.startsWith("tt") ? meta.id : null;
+    for (let i = 0; i < activeEps.length; i += 1) {
+      const ep = activeEps[i];
+      const season = ep.season ?? 0;
+      const epNumber = ep.episode ?? ep.number ?? (ep.season == null ? i + 1 : 1);
+      map.set(`${season}:${epNumber}`, getEpisodeProgress(meta.id, season, epNumber, null, imdbKey, EMPTY_WATCHED).watched);
+    }
+    return map;
+  }, [activeEps, meta.id, mwVersion]);
+  const nextUpKey = useMemo(() => {
+    for (let i = 0; i < activeEps.length; i += 1) {
+      const ep = activeEps[i];
+      const season = ep.season ?? 0;
+      const epNumber = ep.episode ?? ep.number ?? (ep.season == null ? i + 1 : 1);
+      const key = `${season}:${epNumber}`;
+      if (!watchedMap.get(key)) return key;
+    }
+    return null;
+  }, [activeEps, watchedMap]);
+
   if (grouped.length === 0) return null;
-  const activeEps = grouped.find((g) => g.seasonNumber === active)?.episodes ?? [];
 
   return (
     <div data-episodes className="flex scroll-mt-24 flex-col gap-6">
@@ -118,13 +148,16 @@ export function CinemetaEpisodes({
         {activeEps.map((ep, i) => {
           const season = ep.season ?? 0;
           const epNumber = ep.episode ?? ep.number ?? (ep.season == null ? i + 1 : 1);
+          const key = `${season}:${epNumber}`;
+          const watched = watchedMap.get(key) === true;
           return (
             <CinemetaEpisodeRow
               key={ep.id ?? `${ep.season ?? "x"}-${ep.episode ?? i}`}
               meta={meta}
               ep={ep}
               flatIndex={ep.season == null ? i + 1 : undefined}
-              watched={manualWatchedState(meta.id, season, epNumber) === true}
+              watched={watched}
+              spoiler={spoilerMaskFor(settings, { watched, isNextUp: key === nextUpKey })}
               onContextMenu={openWatchedMenu}
             />
           );
@@ -148,12 +181,14 @@ export function CinemetaEpisodeRow({
   ep,
   flatIndex,
   watched = false,
+  spoiler,
   onContextMenu,
 }: {
   meta: Meta;
   ep: CinemetaVideo;
   flatIndex?: number;
   watched?: boolean;
+  spoiler?: SpoilerMask;
   onContextMenu?: (e: React.MouseEvent, season: number, episode: number, watched: boolean) => void;
 }) {
   const t = useT();
@@ -162,6 +197,10 @@ export function CinemetaEpisodeRow({
   const aired = ep.released ?? ep.firstAired ?? null;
   const epNumber = ep.episode ?? ep.number ?? flatIndex ?? 1;
   const season = ep.season ?? 0;
+  const effectiveWatched =
+    watched ||
+    getEpisodeProgress(meta.id, season, epNumber, null, meta.id.startsWith("tt") ? meta.id : null, EMPTY_WATCHED).watched;
+  const mask = spoiler ?? spoilerMaskFor(settings, { watched: effectiveWatched, isNextUp: false });
   const playEpisode = {
     season: ep.season ?? 0,
     episode: epNumber,
@@ -170,10 +209,11 @@ export function CinemetaEpisodeRow({
     still: ep.thumbnail || undefined,
     overview: undefined,
   };
+  const rawTitle = ep.name || ep.title || formatAired(aired) || t("Episode {n}", { n: epNumber });
   return (
     <div
       data-no-card-ring
-      onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, watched) : undefined}
+      onContextMenu={onContextMenu ? (e) => onContextMenu(e, season, epNumber, effectiveWatched) : undefined}
       className="group flex items-center gap-4 rounded-2xl px-4 py-5 transition-colors hover:bg-elevated/30"
     >
       <button
@@ -187,12 +227,14 @@ export function CinemetaEpisodeRow({
         className="flex min-w-0 flex-1 gap-6 text-start"
       >
         <div className="relative w-[200px] shrink-0 overflow-hidden rounded-lg">
-          <Poster
-            src={ep.thumbnail}
-            seed={ep.id ?? `${meta.id}-${ep.season}-${epNumber}`}
-            ratio="landscape"
-            lazy
-          />
+          <div className={mask.thumb ? SPOILER_THUMB_CLASS : undefined}>
+            <Poster
+              src={mask.thumb ? undefined : ep.thumbnail}
+              seed={ep.id ?? `${meta.id}-${ep.season}-${epNumber}`}
+              ratio="landscape"
+              lazy
+            />
+          </div>
           <div className="absolute inset-0 flex items-center justify-center bg-[#0c141b]/45 opacity-0 transition-opacity group-hover:opacity-100">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <Play size={18} fill="currentColor" />
@@ -203,7 +245,7 @@ export function CinemetaEpisodeRow({
               {epNumber}
             </span>
           )}
-          {watched && (
+          {effectiveWatched && (
             <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-white/12 bg-[#0e1a26]/88 text-white shadow-[0_2px_8px_rgba(0,0,0,0.4)] backdrop-blur-sm">
               <Check size={13} strokeWidth={3} />
             </span>
@@ -211,7 +253,15 @@ export function CinemetaEpisodeRow({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h4 className="truncate text-[16px] font-semibold text-ink">
-            {ep.name || ep.title || formatAired(aired) || t("Episode {n}", { n: epNumber })}
+            {mask.title ? (
+              <span data-spoiler-masked="title" aria-label={t("Episode {n}", { n: epNumber })}>
+                <span aria-hidden="true" className={SPOILER_TEXT_CLASS}>
+                  {t("Episode {n}", { n: epNumber })}
+                </span>
+              </span>
+            ) : (
+              rawTitle
+            )}
           </h4>
           <p className="text-[12px] text-ink-subtle">
             {[ep.season != null ? `S${ep.season} E${epNumber}` : null, formatAired(aired)]

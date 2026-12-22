@@ -217,6 +217,12 @@ const live: Record<string, string> = {
   "sports.customize.deselectGroupAll": "Tout désélectionner",
   "sports.customize.cancel": "Annuler",
   "sports.customize.save": "Enregistrer les modifications",
+  "Hide scores": "Masquer les scores",
+  "Show scores": "Afficher les scores",
+  "Hide sports scores": "Masquer les scores sportifs",
+  "Hides live and final match scores and winners until you click to reveal them.": "Masque les scores et vainqueurs des matchs en direct ou terminés jusqu’à un clic pour les révéler.",
+  "Score hidden": "Score masqué",
+  "Reveal score": "Afficher le score",
 
   // Dynamic Sports Stats Translations
   "FG": "Tirs au panier",

@@ -1,16 +1,36 @@
 import { Star } from "lucide-react";
 import type { AiResult } from "@/lib/ai-search";
+import { getEpisodeProgress } from "@/lib/episode-progress";
+import { useSettings } from "@/lib/settings";
+import { SPOILER_TEXT_CLASS, spoilerMaskFor } from "@/lib/spoilers";
 import { useLocalizedOverview } from "@/lib/use-localized-overview";
 import { useView } from "@/lib/view";
 import { useT } from "@/lib/i18n";
 import { ResultPoster } from "../result-poster";
 
+const EMPTY_WATCHED = new Set<string>();
+
 function AiResultRow({ result, onClose, index }: { result: AiResult; onClose: () => void; index: number }) {
   const { openMeta } = useView();
+  const { settings } = useSettings();
   const t = useT();
   const { meta, season, episode, episodeTitle } = result;
   const description = useLocalizedOverview(meta);
   const isEpisode = season != null && episode != null;
+  const episodeWatched = isEpisode
+    ? getEpisodeProgress(
+        meta.id,
+        season,
+        episode,
+        null,
+        meta.id.startsWith("tt") ? meta.id : null,
+        EMPTY_WATCHED,
+      ).watched
+    : true;
+  const episodeMask = isEpisode
+    ? spoilerMaskFor(settings, { watched: episodeWatched, isNextUp: false })
+    : { thumb: false, title: false, desc: false };
+  const hideEpisodeTitle = isEpisode && episodeMask.title;
   return (
     <button
       onClick={() => {
@@ -30,7 +50,17 @@ function AiResultRow({ result, onClose, index }: { result: AiResult; onClose: ()
           </span>
         )}
         <span className="truncate text-[16px] font-semibold text-ink">
-          {isEpisode && episodeTitle ? episodeTitle : meta.name}
+          {hideEpisodeTitle ? (
+            <span data-spoiler-masked="title" aria-label={t("Episode {n}", { n: episode })}>
+              <span aria-hidden="true" className={SPOILER_TEXT_CLASS}>
+                {t("Episode {n}", { n: episode })}
+              </span>
+            </span>
+          ) : isEpisode && episodeTitle ? (
+            episodeTitle
+          ) : (
+            meta.name
+          )}
         </span>
         <div className="flex items-center gap-2 text-[12.5px] text-ink-muted">
           {isEpisode && <span className="truncate">{meta.name}</span>}

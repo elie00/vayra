@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Settings2 } from "lucide-react";
+import { Eye, EyeOff, Settings2 } from "lucide-react";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import { liveCount, getLeagueLabel, type LeagueDef, type SportsGame } from "@/lib/sports/espn";
 import { SportsCard } from "./sports-card";
 import { SportsCustomizeModal } from "./sports-customize-modal";
@@ -23,6 +24,7 @@ export function SportsMarquee({
   onSelect: (g: SportsGame) => void;
 }) {
   const t = useT();
+  const { settings, update } = useSettings();
   useUiLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
   const pausedRef = useRef(false);
@@ -55,15 +57,31 @@ export function SportsMarquee({
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => setShowCustomize(true)}
-            title={t("sports.customize")}
-            className="flex items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-2.5 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            <Settings2 size={13} />
-            <span>{t("sports.customize")}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => update({ hideSportsScores: !settings.hideSportsScores })}
+              aria-pressed={settings.hideSportsScores}
+              title={settings.hideSportsScores ? t("Show scores") : t("Hide scores")}
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+                settings.hideSportsScores
+                  ? "border-accent/45 bg-accent/16 text-ink"
+                  : "border-edge/70 bg-surface/85 text-ink-muted hover:border-edge hover:bg-elevated hover:text-ink"
+              }`}
+            >
+              {settings.hideSportsScores ? <EyeOff size={13} /> : <Eye size={13} />}
+              <span>{settings.hideSportsScores ? t("Show scores") : t("Hide scores")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCustomize(true)}
+              title={t("sports.customize")}
+              className="flex items-center gap-1.5 rounded-full border border-edge/70 bg-surface/85 px-2.5 py-1 text-[11.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            >
+              <Settings2 size={13} />
+              <span>{t("sports.customize")}</span>
+            </button>
+          </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <LeagueChip active={selected === "all"} onClick={() => onLeague("all")} label={t("All")} />

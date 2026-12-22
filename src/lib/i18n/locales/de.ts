@@ -177,6 +177,12 @@ const de: Record<string, string> = {
   "sports.customize.clearAll": "Alle löschen",
   "sports.customize.cancel": "Abbrechen",
   "sports.customize.save": "Speichern",
+  "Hide scores": "Ergebnisse ausblenden",
+  "Show scores": "Ergebnisse anzeigen",
+  "Hide sports scores": "Sportergebnisse ausblenden",
+  "Hides live and final match scores and winners until you click to reveal them.": "Blendet Live- und Endergebnisse sowie Gewinner aus, bis du zum Anzeigen klickst.",
+  "Score hidden": "Ergebnis ausgeblendet",
+  "Reveal score": "Ergebnis anzeigen",
   "Upcoming": "Demnächst",
 
   "Add Custom Source": "Benutzerdefinierte Quelle hinzufügen",

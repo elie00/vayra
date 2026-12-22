@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Check, Play } from "lucide-react";
 import { Poster } from "@/components/poster";
 import { useT } from "@/lib/i18n";
+import { SPOILER_TEXT_CLASS, SPOILER_THUMB_CLASS, type SpoilerMask } from "@/lib/spoilers";
 
 /**
  * One episode on a phone, as Netflix and HBO list them: a still over 40% of the
@@ -18,6 +19,7 @@ export function MobileEpisodeItem({
   seed,
   progress = 0,
   watched = false,
+  spoiler,
   onPlay,
   onStillError,
   trailing,
@@ -30,6 +32,7 @@ export function MobileEpisodeItem({
   seed: string;
   progress?: number;
   watched?: boolean;
+  spoiler?: SpoilerMask;
   onPlay: () => void;
   onStillError?: () => void;
   /** e.g. a download button, beside the title. */
@@ -37,16 +40,23 @@ export function MobileEpisodeItem({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const maskThumb = Boolean(spoiler?.thumb && !revealed);
+  const maskTitle = Boolean(spoiler?.title && !revealed);
+  const maskDesc = Boolean(spoiler?.desc && !revealed);
+  const safePlayLabel = maskTitle ? t("Episode {n}", { n: number }) : title;
   return (
     <li className="flex flex-col gap-2.5 py-3">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onPlay}
-          aria-label={t("Play {title}", { title })}
+          aria-label={t("Play {title}", { title: safePlayLabel })}
           className="group relative aspect-video w-[40%] shrink-0 overflow-hidden rounded-lg bg-elevated transition-transform active:scale-[0.97]"
         >
-          <Poster src={still} seed={seed} ratio="landscape" lazy onError={onStillError} />
+          <div className={maskThumb ? `h-full w-full ${SPOILER_THUMB_CLASS}` : "h-full w-full"}>
+            <Poster src={maskThumb ? undefined : still} seed={seed} ratio="landscape" lazy onError={onStillError} />
+          </div>
           <span aria-hidden className="absolute inset-0 flex items-center justify-center">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#0c141b] shadow-md">
               <Play size={15} fill="currentColor" className="ms-0.5" />
@@ -65,22 +75,45 @@ export function MobileEpisodeItem({
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="line-clamp-2 type-callout font-semibold text-ink" dir="auto">
-            {number}. {title}
+            {number}.{" "}
+            {maskTitle ? (
+              <span data-spoiler-masked="title" aria-label={t("Episode {n}", { n: number })}>
+                <span aria-hidden="true" className={SPOILER_TEXT_CLASS}>
+                  {t("Episode {n}", { n: number })}
+                </span>
+              </span>
+            ) : (
+              title
+            )}
           </p>
           {facts.length > 0 && <p className="type-caption text-ink-subtle">{facts.join("  ·  ")}</p>}
         </div>
         {trailing}
       </div>
       {synopsis && (
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className={`text-start type-footnote leading-relaxed text-ink-muted ${open ? "" : "line-clamp-3"}`}
-          dir="auto"
-        >
-          {synopsis}
-        </button>
+        maskDesc ? (
+          <button
+            type="button"
+            data-spoiler-masked="desc"
+            onClick={() => {
+              setRevealed(true);
+              setOpen(true);
+            }}
+            className="text-start type-footnote leading-relaxed text-ink-subtle underline-offset-2 hover:text-ink-muted"
+          >
+            {t("Spoiler — Click to reveal")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className={`text-start type-footnote leading-relaxed text-ink-muted ${open ? "" : "line-clamp-3"}`}
+            dir="auto"
+          >
+            {synopsis}
+          </button>
+        )
       )}
     </li>
   );

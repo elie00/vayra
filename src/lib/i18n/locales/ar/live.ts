@@ -217,6 +217,12 @@ const live: Record<string, string> = {
   "sports.customize.deselectGroupAll": "إلغاء الكل",
   "sports.customize.cancel": "إلغاء",
   "sports.customize.save": "حفظ التغييرات",
+  "Hide scores": "إخفاء النتائج",
+  "Show scores": "إظهار النتائج",
+  "Hide sports scores": "إخفاء نتائج المباريات",
+  "Hides live and final match scores and winners until you click to reveal them.": "يخفي نتائج المباريات المباشرة والنهائية والفائزين حتى تنقر لإظهارها.",
+  "Score hidden": "النتيجة مخفية",
+  "Reveal score": "إظهار النتيجة",
 
   // Dynamic Sports Stats Translations
   "FG": "تسديدات ميدانية",

@@ -1,14 +1,17 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Meta } from "@/lib/cinemeta";
+import { getEpisodeProgress } from "@/lib/episode-progress";
 import { useT } from "@/lib/i18n";
 import { getLastSeason, setLastSeason } from "@/lib/last-season";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
-import { manualWatchedState, manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
+import { manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 import { useSettings } from "@/lib/settings";
+import { spoilerMaskFor } from "@/lib/spoilers";
 import { EpisodeDownloadButton } from "@/views/detail/episode-download-button";
 import { MobileEpisodeItem } from "./episode-item";
 
 type Video = NonNullable<Meta["videos"]>[number];
+const EMPTY_WATCHED = new Set<string>();
 
 /**
  * Episodes from Cinemeta (no TMDB key) on a phone: season chips, then the same
@@ -19,7 +22,7 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
   const t = useT();
   const { settings } = useSettings();
   const playLocalAware = useLocalAwareSeriesPlay();
-  useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
+  const mwVersion = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
 
   const seasons = useMemo(() => {
     const map = new Map<number, Video[]>();
@@ -37,6 +40,25 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
     return last != null && seasons.some((s) => s.season === last) ? last : seasons[0]?.season ?? 1;
   });
   const current = seasons.find((s) => s.season === active) ?? seasons[0];
+  const progressByEp = useMemo(() => {
+    void mwVersion;
+    const map = new Map<number, ReturnType<typeof getEpisodeProgress>>();
+    if (!current) return map;
+    const imdbKey = meta.id.startsWith("tt") ? meta.id : null;
+    for (const v of current.eps) {
+      const n = v.episode ?? v.number ?? 1;
+      map.set(n, getEpisodeProgress(meta.id, current.season, n, null, imdbKey, EMPTY_WATCHED));
+    }
+    return map;
+  }, [current, meta.id, mwVersion]);
+  const nextUpEp = useMemo(() => {
+    if (!current) return null;
+    for (const v of current.eps) {
+      const n = v.episode ?? v.number ?? 1;
+      if (!progressByEp.get(n)?.watched) return n;
+    }
+    return null;
+  }, [current, progressByEp]);
   if (!current) return null;
 
   return (
@@ -69,6 +91,9 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
           const title = v.name || v.title || t("Episode {n}", { n });
           const episode = { season: current.season, episode: n, name: v.name || v.title || undefined, videoId: v.id || undefined, still: v.thumbnail || undefined };
           const aired = formatAired(v.released ?? v.firstAired);
+          const progress = progressByEp.get(n);
+          const watched = progress?.watched ?? false;
+          const mask = spoilerMaskFor(settings, { watched, isNextUp: n === nextUpEp });
           return (
             <MobileEpisodeItem
               key={v.id ?? `${current.season}-${n}`}
@@ -78,7 +103,9 @@ export function MobileCinemetaEpisodes({ meta, videos }: { meta: Meta; videos: V
               synopsis={v.overview || v.description || undefined}
               still={v.thumbnail || undefined}
               seed={v.id ?? `${meta.id}-${current.season}-${n}`}
-              watched={manualWatchedState(meta.id, current.season, n) === true}
+              progress={progress?.ratio ?? 0}
+              watched={watched}
+              spoiler={mask}
               onPlay={() => playLocalAware({ meta, episode, opts: { autoPlay: settings.instantPlay || settings.seasonSourceLock } })}
               trailing={<EpisodeDownloadButton meta={meta} episode={episode} size={36} />}
             />

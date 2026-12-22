@@ -1,22 +1,27 @@
 import { useMemo } from "react";
 import type { Meta } from "@/lib/cinemeta";
+import { getEpisodeProgress } from "@/lib/episode-progress";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useSettings } from "@/lib/settings";
+import { spoilerMaskFor } from "@/lib/spoilers";
 import { useT } from "@/lib/i18n";
 import { EpisodeResultRow } from "./episode-result-row";
 
 type Video = NonNullable<Meta["videos"]>[number];
+const EMPTY_WATCHED = new Set<string>();
 
 export function CrossSeasonResults({
   meta,
   videos,
   query,
   imdbId,
+  watchedKeys,
 }: {
   meta: Meta;
   videos?: Meta["videos"];
   query: string;
   imdbId?: string | null;
+  watchedKeys?: Set<string>;
 }) {
   const t = useT();
   const { settings } = useSettings();
@@ -62,9 +67,26 @@ export function CrossSeasonResults({
 
   return (
     <div className="flex flex-col gap-1.5">
-      {results.map((v) => (
-        <EpisodeResultRow key={v.id ?? `${v.season}-${v.episode}`} video={v} onPlay={() => play(v)} />
-      ))}
+      {results.map((v) => {
+        const watched = getEpisodeProgress(
+          meta.id,
+          v.season ?? 1,
+          v.episode ?? 1,
+          null,
+          imdbId ?? null,
+          EMPTY_WATCHED,
+          watchedKeys,
+        ).watched;
+        const spoiler = spoilerMaskFor(settings, { watched, isNextUp: false });
+        return (
+          <EpisodeResultRow
+            key={v.id ?? `${v.season}-${v.episode}`}
+            video={v}
+            spoiler={spoiler}
+            onPlay={() => play(v)}
+          />
+        );
+      })}
     </div>
   );
 }

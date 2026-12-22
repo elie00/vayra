@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Download, Eye, Images, Play } from "lucide-react";
 import type { Meta } from "@/lib/cinemeta";
@@ -28,6 +28,7 @@ import { TraktComments } from "@/views/detail/trakt-comments";
 import { stremioIdToTraktTarget } from "@/lib/trakt/ids";
 import { episodePageBlurred } from "@/lib/spoilers";
 import { getEpisodeProgress } from "@/lib/episode-progress";
+import { manualWatchedVersion, subscribeManualWatched } from "@/lib/manual-watched";
 
 export interface EpisodeDetailViewProps {
   seriesId: string;
@@ -70,7 +71,11 @@ export function EpisodeDetailView({
   }, [seriesId, season, episode]);
   const resolvedImdb = useTmdbImdbId(seriesMeta?.id);
   const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : seed?.imdbId ?? null);
-  const { watched } = getEpisodeProgress(seriesId, season, episode, episodeData?.runtime ?? null, imdbId ?? null, new Set());
+  const mwVersion = useSyncExternalStore(subscribeManualWatched, manualWatchedVersion);
+  const { watched } = useMemo(() => {
+    void mwVersion;
+    return getEpisodeProgress(seriesId, season, episode, episodeData?.runtime ?? null, imdbId ?? null, new Set());
+  }, [seriesId, season, episode, episodeData?.runtime, imdbId, mwVersion]);
   const blurred = episodePageBlurred(settings, { watched }) && !revealed;
   const protectedText = settings.hideSpoilers && !watched && !revealed;
   const hideTitle = protectedText && settings.spoilerHideTitles;
@@ -530,7 +535,7 @@ export function EpisodeDetailView({
           </section>
         )}
 
-        {settings.showTraktComments === true && <TraktComments resolution={traktResolution} />}
+        {settings.showTraktComments === true && !hideDescription && <TraktComments resolution={traktResolution} />}
       </div>
 
       {lightboxIndex != null &&

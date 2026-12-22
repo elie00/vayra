@@ -173,6 +173,12 @@ const en: Record<string, string> = {
   "sports.customize.clearAll": "Clear all",
   "sports.customize.cancel": "Cancel",
   "sports.customize.save": "Save",
+  "Hide scores": "Hide scores",
+  "Show scores": "Show scores",
+  "Hide sports scores": "Hide sports scores",
+  "Hides live and final match scores and winners until you click to reveal them.": "Hides live and final match scores and winners until you click to reveal them.",
+  "Score hidden": "Score hidden",
+  "Reveal score": "Reveal score",
   "Upcoming": "Upcoming",
 
   "Add Custom Source": "Add Custom Source",

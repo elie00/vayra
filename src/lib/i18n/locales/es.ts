@@ -177,6 +177,12 @@ const es: Record<string, string> = {
   "sports.customize.clearAll": "Borrar todo",
   "sports.customize.cancel": "Cancelar",
   "sports.customize.save": "Guardar",
+  "Hide scores": "Ocultar marcadores",
+  "Show scores": "Mostrar marcadores",
+  "Hide sports scores": "Ocultar marcadores deportivos",
+  "Hides live and final match scores and winners until you click to reveal them.": "Oculta los marcadores en vivo y finales y a los ganadores hasta que hagas clic para mostrarlos.",
+  "Score hidden": "Marcador oculto",
+  "Reveal score": "Mostrar marcador",
   "Upcoming": "Próximamente",
 
   "Add Custom Source": "Añadir fuente personalizada",

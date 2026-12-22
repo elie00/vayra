@@ -378,9 +378,21 @@ export function SeriesEpisodes({
       {!aiMode && searchOpen && <EpisodeSearchBar value={epSearch} onChange={setEpSearch} />}
 
       {aiMode ? (
-        <EpisodeAiMode meta={meta} videos={cinemetaVideos} imdbId={imdbId} onExit={() => setAiMode(false)} />
+        <EpisodeAiMode
+          meta={meta}
+          videos={cinemetaVideos}
+          imdbId={imdbId}
+          watchedKeys={combinedWatched}
+          onExit={() => setAiMode(false)}
+        />
       ) : searching ? (
-        <CrossSeasonResults meta={meta} videos={cinemetaVideos} query={epSearch} imdbId={imdbId} />
+        <CrossSeasonResults
+          meta={meta}
+          videos={cinemetaVideos}
+          query={epSearch}
+          imdbId={imdbId}
+          watchedKeys={combinedWatched}
+        />
       ) : (
       <>
 

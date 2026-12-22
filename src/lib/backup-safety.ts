@@ -49,7 +49,7 @@ const booleanPreferences = [
   "autoSkipOutro", "autoSkipAd", "showSkipButton", "forcedSubsWhenNativeAudio", "showLocalLibraryBadge", "hidePosterTitles",
   "hoverPreviewEnabled", "playerConfirmLeave", "playerEscExitsFullscreen", "audioNormalize", "autoPlayNextEpisode",
   "keyboardPauseShowsControls", "hideWatchedInCatalogs", "hideUnreleased", "localEpisodeSortDesc", "showPlaylistsTab",
-  "hideSpoilers", "spoilerHideThumbnails", "spoilerHideTitles", "spoilerHideDescriptions", "spoilerSkipNext", "streamBackdropBlur",
+  "hideSpoilers", "hideSportsScores", "spoilerHideThumbnails", "spoilerHideTitles", "spoilerHideDescriptions", "spoilerSkipNext", "streamBackdropBlur",
   "homeShowAllAddonRows", "libraryBookmarkedOnly", "animeOnlyInAnimeRoom", "cwAdvanceNext", "useNativeTitleBar", "closeToTray",
   "trayAlwaysOnTop", "pauseMinimized", "pauseUnfocused", "cwSnapshotFullQuality", "blockTrackers", "animeHideWatchedPicks",
   "fullStreamDescription", "pickerShowFilename", "pickerRefreshNextToBack", "seekBarFill", "weekStartsMonday", "downloadCreateFolders",

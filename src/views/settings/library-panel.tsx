@@ -191,7 +191,7 @@ export function LibraryPanel({
 
       <Section
         title={t("Spoilers")}
-        subtitle={t("Blur episode artwork, titles, and descriptions for episodes you have not watched yet, on both shows and anime. Hover an episode to peek.")}
+        subtitle={t("Blur episode artwork, titles, and descriptions for episodes you have not watched yet, on both shows and anime.")}
       >
         <ToggleRow
           label={t("Blur spoilers")}
@@ -213,6 +213,12 @@ export function LibraryPanel({
             />
           </div>
         )}
+        <ToggleRow
+          label={t("Hide sports scores")}
+          sub={t("Hides live and final match scores and winners until you click to reveal them.")}
+          value={settings.hideSportsScores}
+          onChange={(v) => update({ hideSportsScores: v })}
+        />
         <SpoilerPreview />
       </Section>
 

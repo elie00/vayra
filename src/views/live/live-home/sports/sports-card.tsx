@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useT, useUiLanguage } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import type { SportsGame, SportsSide } from "@/lib/sports/espn";
 import { fmtClock } from "../now-format";
 
@@ -19,32 +21,88 @@ function startLabel(
 
 import { SportsHoverPreview } from "./sports-hover-preview";
 
-export function SportsCard({ game, onSelect }: { game: SportsGame; onSelect: (g: SportsGame) => void }) {
+export function SportsCard({
+  game,
+  onSelect,
+  hideScores: hideScoresOverride,
+}: {
+  game: SportsGame;
+  onSelect: (g: SportsGame) => void;
+  hideScores?: boolean;
+}) {
+  const t = useT();
+  const { settings } = useSettings();
+  const hideSetting = hideScoresOverride ?? settings.hideSportsScores;
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    setRevealed(false);
+  }, [game.id, hideSetting]);
   const finalGame = game.state === "post";
   const live = game.state === "in";
+  const scoresMasked = hideSetting && !revealed && (live || finalGame);
   const hasScores = (game.home.score && game.home.score !== "0") || (game.away.score && game.away.score !== "0");
-  const showWinIndicator = finalGame && !hasScores && (game.home.winner || game.away.winner);
+  const showWinIndicator = !scoresMasked && finalGame && !hasScores && (game.home.winner || game.away.winner);
 
   return (
-    <SportsHoverPreview game={game} onSelect={() => onSelect(game)}>
-      <button
-        type="button"
-        className="flex h-24 w-[260px] shrink-0 flex-col justify-between rounded-xl border border-edge/70 bg-surface/90 p-3 text-start transition-colors duration-150 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-      >
-        <div className="flex items-center justify-between">
-          <Status game={game} />
-          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-            {game.league}
-          </span>
-        </div>
-        <SideRow side={game.away} active={live || finalGame} dim={finalGame && !game.away.winner} showWinner={showWinIndicator} />
-        <SideRow side={game.home} active={live || finalGame} dim={finalGame && !game.home.winner} showWinner={showWinIndicator} />
-      </button>
+    <SportsHoverPreview game={game} hideScores={scoresMasked} onSelect={() => onSelect(game)}>
+      <div className="relative">
+        <button
+          type="button"
+          className="flex h-24 w-[260px] shrink-0 flex-col justify-between rounded-xl border border-edge/70 bg-surface/90 p-3 text-start transition-colors duration-150 hover:border-accent/45 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <div className={`flex items-center justify-between ${hideSetting && (live || finalGame) ? "pe-7" : ""}`}>
+            <Status game={game} />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">
+              {game.league}
+            </span>
+          </div>
+          <SideRow
+            side={game.away}
+            active={live || finalGame}
+            dim={!scoresMasked && finalGame && !game.away.winner}
+            showWinner={showWinIndicator}
+            masked={scoresMasked}
+          />
+          <SideRow
+            side={game.home}
+            active={live || finalGame}
+            dim={!scoresMasked && finalGame && !game.home.winner}
+            showWinner={showWinIndicator}
+            masked={scoresMasked}
+          />
+        </button>
+        {hideSetting && (live || finalGame) && (
+          <button
+            type="button"
+            aria-label={revealed ? t("Hide scores") : t("Reveal score")}
+            title={revealed ? t("Hide scores") : t("Reveal score")}
+            onClick={(e) => {
+              e.stopPropagation();
+              setRevealed((r) => !r);
+            }}
+            className="absolute end-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-md border border-edge/70 bg-surface/90 text-ink-muted transition-colors hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          >
+            {revealed ? <EyeOff size={12} /> : <Eye size={12} />}
+          </button>
+        )}
+      </div>
     </SportsHoverPreview>
   );
 }
 
-function SideRow({ side, active, dim, showWinner }: { side: SportsSide; active: boolean; dim: boolean; showWinner?: boolean }) {
+function SideRow({
+  side,
+  active,
+  dim,
+  showWinner,
+  masked = false,
+}: {
+  side: SportsSide;
+  active: boolean;
+  dim: boolean;
+  showWinner?: boolean;
+  masked?: boolean;
+}) {
   const t = useT();
   const [err, setErr] = useState(false);
   const hasScore = side.score && side.score !== "" && side.score !== "0";
@@ -67,7 +125,15 @@ function SideRow({ side, active, dim, showWinner }: { side: SportsSide; active: 
       <span className={`flex-1 truncate text-[13px] font-bold uppercase tracking-[0.02em] ${dim ? "text-ink-subtle" : "text-ink"}`}>
         {side.abbr || side.name}
       </span>
-      {showWinner && side.winner && !hasScore ? (
+      {masked ? (
+        <span
+          data-score-masked="true"
+          aria-label={t("Score hidden")}
+          className="w-9 shrink-0 text-end text-[14px] font-bold tracking-widest text-ink-subtle select-none"
+        >
+          ••
+        </span>
+      ) : showWinner && side.winner && !hasScore ? (
         <span className="flex h-5 items-center rounded bg-success/20 px-2 text-[10px] font-bold uppercase tracking-wider text-success">
           {t("WIN")}
         </span>

@@ -276,6 +276,7 @@ export const DEFAULT: Settings = {
   profilePromptInterval: "launch",
   defaultProfileId: "",
   sportsLeagues: [],
+  hideSportsScores: false,
   hideSpoilers: false,
   spoilerHideThumbnails: true,
   spoilerHideTitles: true,

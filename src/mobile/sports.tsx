@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from "react";
-import { Settings2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Eye, EyeOff, Settings2 } from "lucide-react";
 import { useT, useUiLanguage } from "@/lib/i18n";
 import {
   getLeagueLabel,
@@ -41,6 +41,8 @@ export function MobileSports({
   selectedLeagues,
   onLeaguesChange,
   onSelect,
+  hideScores = false,
+  onToggleHideScores,
 }: {
   games: SportsGame[];
   selected: string;
@@ -48,6 +50,8 @@ export function MobileSports({
   selectedLeagues: string[];
   onLeaguesChange: (keys: string[]) => void;
   onSelect: (g: SportsGame) => void;
+  hideScores?: boolean;
+  onToggleHideScores?: () => void;
 }) {
   const t = useT();
   useUiLanguage();
@@ -80,6 +84,24 @@ export function MobileSports({
               />
             ))}
           </div>
+          {onToggleHideScores && (
+            <button
+              type="button"
+              onClick={() => {
+                haptic("tick");
+                onToggleHideScores();
+              }}
+              aria-pressed={hideScores}
+              aria-label={hideScores ? t("Show scores") : t("Hide scores")}
+              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                hideScores
+                  ? "border-accent/45 bg-accent/16 text-ink"
+                  : "border-edge-soft/60 bg-elevated text-ink-muted active:text-ink"
+              }`}
+            >
+              {hideScores ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowCustomize(true)}
@@ -108,21 +130,21 @@ export function MobileSports({
                 }
               >
                 {liveGames.map((g) => (
-                  <MatchCard key={g.id} game={g} onSelect={onSelect} />
+                  <MatchCard key={g.id} game={g} onSelect={onSelect} hideScores={hideScores} />
                 ))}
               </Section>
             )}
             {upcoming.length > 0 && (
               <Section heading={t("Upcoming")}>
                 {upcoming.map((g) => (
-                  <MatchCard key={g.id} game={g} onSelect={onSelect} />
+                  <MatchCard key={g.id} game={g} onSelect={onSelect} hideScores={hideScores} />
                 ))}
               </Section>
             )}
             {finals.length > 0 && (
               <Section heading={t("Finals")}>
                 {finals.map((g) => (
-                  <MatchCard key={g.id} game={g} onSelect={onSelect} />
+                  <MatchCard key={g.id} game={g} onSelect={onSelect} hideScores={hideScores} />
                 ))}
               </Section>
             )}
@@ -163,62 +185,93 @@ function Section({
   );
 }
 
-function MatchCard({ game, onSelect }: { game: SportsGame; onSelect: (g: SportsGame) => void }) {
+function MatchCard({
+  game,
+  onSelect,
+  hideScores = false,
+}: {
+  game: SportsGame;
+  onSelect: (g: SportsGame) => void;
+  hideScores?: boolean;
+}) {
+  const t = useT();
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    setRevealed(false);
+  }, [game.id, hideScores]);
   const live = game.state === "in";
   const post = game.state === "post";
   const pre = game.state === "pre";
+  const masked = hideScores && !revealed && !pre;
 
   const hasScores =
     (!!game.home.score && game.home.score !== "0") || (!!game.away.score && game.away.score !== "0");
   const hasWinner = game.home.winner || game.away.winner;
-  const winIndicator = post && !hasScores && hasWinner;
+  const winIndicator = !masked && post && !hasScores && hasWinner;
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(game)}
-      className={`relative w-full overflow-hidden rounded-2xl border p-4 text-start transition-transform active:scale-[0.985] ${
-        live
-          ? "border-danger/30 bg-gradient-to-r from-danger/[0.08] to-transparent"
-          : "border-edge-soft/55 bg-elevated/50"
-      }`}
-    >
-      {live && <span className="absolute inset-y-0 start-0 w-1 bg-danger" />}
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => onSelect(game)}
+        className={`relative w-full overflow-hidden rounded-2xl border p-4 text-start transition-transform active:scale-[0.985] ${
+          live
+            ? "border-danger/30 bg-gradient-to-r from-danger/[0.08] to-transparent"
+            : "border-edge-soft/55 bg-elevated/50"
+        }`}
+      >
+        {live && <span className="absolute inset-y-0 start-0 w-1 bg-danger" />}
 
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <StatusBadge game={game} />
-        <span className="shrink-0 type-micro font-semibold uppercase tracking-[0.08em] text-ink-subtle">
-          {game.league}
-        </span>
-      </div>
+        <div className={`mb-3 flex items-center justify-between gap-2 ${hideScores && !pre ? "pe-10" : ""}`}>
+          <StatusBadge game={game} />
+          <span className="shrink-0 type-micro font-semibold uppercase tracking-[0.08em] text-ink-subtle">
+            {game.league}
+          </span>
+        </div>
 
-      {pre ? (
-        <div className="flex items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <TeamRow side={game.away} post={post} dim={false} showScore={false} winIndicator={false} />
-            <TeamRow side={game.home} post={post} dim={false} showScore={false} winIndicator={false} />
+        {pre ? (
+          <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+              <TeamRow side={game.away} post={post} dim={false} showScore={false} winIndicator={false} />
+              <TeamRow side={game.home} post={post} dim={false} showScore={false} winIndicator={false} />
+            </div>
+            <StartTime ms={game.startMs} detail={game.detail} />
           </div>
-          <StartTime ms={game.startMs} detail={game.detail} />
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <TeamRow
-            side={game.away}
-            post={post}
-            dim={post && hasWinner && !game.away.winner}
-            showScore
-            winIndicator={winIndicator}
-          />
-          <TeamRow
-            side={game.home}
-            post={post}
-            dim={post && hasWinner && !game.home.winner}
-            showScore
-            winIndicator={winIndicator}
-          />
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            <TeamRow
+              side={game.away}
+              post={post}
+              dim={!masked && post && hasWinner && !game.away.winner}
+              showScore
+              winIndicator={winIndicator}
+              masked={masked}
+            />
+            <TeamRow
+              side={game.home}
+              post={post}
+              dim={!masked && post && hasWinner && !game.home.winner}
+              showScore
+              winIndicator={winIndicator}
+              masked={masked}
+            />
+          </div>
+        )}
+      </button>
+      {hideScores && !pre && (
+        <button
+          type="button"
+          aria-label={revealed ? t("Hide scores") : t("Reveal score")}
+          onClick={() => {
+            haptic("tick");
+            setRevealed((r) => !r);
+          }}
+          className="absolute end-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-edge-soft/60 bg-surface/90 text-ink-muted active:text-ink"
+        >
+          {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -228,13 +281,16 @@ function TeamRow({
   dim,
   showScore,
   winIndicator,
+  masked = false,
 }: {
   side: SportsSide;
   post: boolean;
   dim: boolean;
   showScore: boolean;
   winIndicator: boolean;
+  masked?: boolean;
 }) {
+  const t = useT();
   const winner = post && side.winner;
   return (
     <div className="flex items-center gap-3">
@@ -253,7 +309,18 @@ function TeamRow({
           </span>
         )}
       </div>
-      {showScore && <Score value={side.score} dim={dim} winner={winner} winIndicator={winIndicator} />}
+      {showScore &&
+        (masked ? (
+          <span
+            data-score-masked="true"
+            aria-label={t("Score hidden")}
+            className="shrink-0 text-end type-callout font-bold tracking-widest text-ink-subtle select-none"
+          >
+            ••
+          </span>
+        ) : (
+          <Score value={side.score} dim={dim} winner={winner} winIndicator={winIndicator} />
+        ))}
     </div>
   );
 }

@@ -67,6 +67,8 @@ export function SportsHome({ active }: { active: boolean }) {
         selectedLeagues={userSportsLeagues}
         onLeaguesChange={saveSportsLeagues}
         onSelect={openMatchDetail}
+        hideScores={settings.hideSportsScores}
+        onToggleHideScores={() => update({ hideSportsScores: !settings.hideSportsScores })}
       />
     );
 

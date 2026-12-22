@@ -4,8 +4,10 @@ import type { Meta } from "@/lib/cinemeta";
 import { ProviderLogo } from "@/components/ai-provider-logo";
 import { modelLabelFor, providerForModel } from "@/lib/ai-models";
 import { aiFindEpisodes, type EpisodeCandidate } from "@/lib/ai-episode-search";
+import { getEpisodeProgress } from "@/lib/episode-progress";
 import { useLocalAwareSeriesPlay } from "@/lib/local-library/use-series-play";
 import { useSettings } from "@/lib/settings";
+import { spoilerMaskFor } from "@/lib/spoilers";
 import { useT } from "@/lib/i18n";
 import { AiThinking } from "@/components/search/ai-search/ai-thinking";
 import { CrossSeasonResults } from "./cross-season-results";
@@ -14,16 +16,19 @@ import { AiExampleHint } from "@/components/ai-example-hint";
 
 type Video = NonNullable<Meta["videos"]>[number];
 type Status = "idle" | "loading" | "done";
+const EMPTY_WATCHED = new Set<string>();
 
 export function EpisodeAiMode({
   meta,
   videos,
   imdbId,
+  watchedKeys,
   onExit,
 }: {
   meta: Meta;
   videos?: Meta["videos"];
   imdbId?: string | null;
+  watchedKeys?: Set<string>;
   onExit: () => void;
 }) {
   const t = useT();
@@ -134,14 +139,27 @@ export function EpisodeAiMode({
 
       {status === "done" && !fellBack && (
         <div className="flex flex-col gap-1.5">
-          {matches.map((v, i) => (
-            <EpisodeResultRow
-              key={v.id ?? `${v.season}-${v.episode}`}
-              video={v}
-              onPlay={() => play(v)}
-              index={i}
-            />
-          ))}
+          {matches.map((v, i) => {
+            const watched = getEpisodeProgress(
+              meta.id,
+              v.season ?? 1,
+              v.episode ?? 1,
+              null,
+              imdbId ?? null,
+              EMPTY_WATCHED,
+              watchedKeys,
+            ).watched;
+            const spoiler = spoilerMaskFor(settings, { watched, isNextUp: false });
+            return (
+              <EpisodeResultRow
+                key={v.id ?? `${v.season}-${v.episode}`}
+                video={v}
+                spoiler={spoiler}
+                onPlay={() => play(v)}
+                index={i}
+              />
+            );
+          })}
         </div>
       )}
 
@@ -150,7 +168,13 @@ export function EpisodeAiMode({
           <p className="animate-ai-entrance text-[13px] text-ink-muted">
             {t("Showing keyword matches instead")}
           </p>
-          <CrossSeasonResults meta={meta} videos={videos} query={ranQuery} imdbId={imdbId} />
+          <CrossSeasonResults
+            meta={meta}
+            videos={videos}
+            query={ranQuery}
+            imdbId={imdbId}
+            watchedKeys={watchedKeys}
+          />
         </div>
       )}
     </div>

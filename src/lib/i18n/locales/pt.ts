@@ -170,6 +170,12 @@ const pt: Record<string, string> = {
   "sports.customize.clearAll": "Limpar tudo",
   "sports.customize.cancel": "Cancelar",
   "sports.customize.save": "Salvar",
+  "Hide scores": "Ocultar placares",
+  "Show scores": "Mostrar placares",
+  "Hide sports scores": "Ocultar placares esportivos",
+  "Hides live and final match scores and winners until you click to reveal them.": "Oculta placares ao vivo e finais e os vencedores até você clicar para revelá-los.",
+  "Score hidden": "Placar oculto",
+  "Reveal score": "Revelar placar",
   "Upcoming": "Próximos",
 
   "Add Custom Source": "Adicionar Fonte Personalizada",

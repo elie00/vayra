@@ -177,6 +177,12 @@ const it: Record<string, string> = {
   "sports.customize.clearAll": "Cancella tutto",
   "sports.customize.cancel": "Annulla",
   "sports.customize.save": "Salva",
+  "Hide scores": "Nascondi punteggi",
+  "Show scores": "Mostra punteggi",
+  "Hide sports scores": "Nascondi punteggi sportivi",
+  "Hides live and final match scores and winners until you click to reveal them.": "Nasconde i punteggi in diretta e finali e i vincitori finché non fai clic per mostrarli.",
+  "Score hidden": "Punteggio nascosto",
+  "Reveal score": "Mostra punteggio",
   "Upcoming": "In arrivo",
 
   "Add Custom Source": "Aggiungi fonte personalizzata",

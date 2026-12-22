@@ -191,6 +191,7 @@ const coverage: Record<string, string> = {
   "Best match": "Meilleure correspondance",
   "Blur": "Flou",
   "Blur descriptions": "Flouter les descriptions",
+  "Blur episode artwork, titles, and descriptions for episodes you have not watched yet, on both shows and anime.": "Floute les visuels, titres et descriptions des épisodes que vous n'avez pas encore vus, aussi bien pour les séries que pour les animes.",
   "Blur episode artwork, titles, and descriptions for episodes you have not watched yet, on both shows and anime. Hover an episode to peek.": "Floute les visuels, titres et descriptions des épisodes que vous n'avez pas encore vus, aussi bien pour les séries que pour les animes. Survolez un épisode pour l'entrevoir.",
   "Blur reviews by default": "Flouter les critiques par défaut",
   "Blur spoilers": "Flouter les spoilers",
