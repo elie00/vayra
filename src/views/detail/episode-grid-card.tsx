@@ -231,7 +231,7 @@ function EpisodePreview({
             </>
           )}
         </span>
-        {!spoiler?.desc && g.overview && (
+        {g.overview && (
           <div className="max-h-28 overflow-y-auto pe-1 text-[12.5px] leading-relaxed text-ink-muted [scrollbar-width:thin]">
             {g.overview}
           </div>
