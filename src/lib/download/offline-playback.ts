@@ -4,7 +4,7 @@ import { formatPlayerTitleInfo, parseEpisodeSubtitleMeta } from "@/lib/player/ep
 import type { PlayEpisode, PlayerSrc } from "@/lib/view";
 import type { DownloadItem } from "./downloads-store";
 
-export function completedDownloadFor(items: readonly DownloadItem[], metaId: string, episode?: PlayEpisode): DownloadItem | undefined {
+export function completedDownloadFor(items: DownloadItem[], metaId: string, episode?: PlayEpisode): DownloadItem | undefined {
   return items.find((d) => d.metaId === metaId && d.status === "done" && d.receivedBytes > 0 &&
     !d.path.toLowerCase().endsWith(".part") && (d.totalBytes == null || d.totalBytes === d.receivedBytes) &&
     (episode ? d.season === episode.season && d.episode === episode.episode : d.season == null && d.episode == null));
