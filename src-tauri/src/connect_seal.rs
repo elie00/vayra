@@ -103,6 +103,20 @@ fn clean_resume(resume: &Value) -> Option<Value> {
         out["season"] = json!(season);
         out["episode"] = json!(episode);
     }
+    // Track numbers, paths and delays are meaningful only on the source device.
+    if let Some(at) = millis("languageUpdatedAt", true) {
+        for field in ["audioLang", "subLang"] {
+            if let Some(tag) = resume[field].as_str().filter(|tag| {
+                (2..=21).contains(&tag.len()) && tag.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            }) {
+                out[field] = json!(tag);
+            }
+        }
+        if let Some(off) = resume["subsOff"].as_bool() {
+            out["subsOff"] = json!(off);
+        }
+        out["languageUpdatedAt"] = json!(at);
+    }
     for field in ["videoId", "episodeTitle"] {
         if let Some(value) = text(&resume[field]) {
             out[field] = json!(value);
@@ -124,6 +138,21 @@ fn text(value: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_only_carries_portable_language_choices() {
+        let rows = clean_history(&json!([{
+            "metaId": "tt1", "mediaType": "movie", "title": "test",
+            "positionMs": 10000, "durationMs": 400000, "updatedAt": 5,
+            "audioLang": "en", "subLang": "fr-CA", "subsOff": false,
+            "languageUpdatedAt": 4, "subDelaySec": 1.5, "trackId": 2
+        }]));
+        assert_eq!(rows[0]["audioLang"], "en");
+        assert_eq!(rows[0]["subLang"], "fr-CA");
+        assert_eq!(rows[0]["subsOff"], false);
+        assert!(rows[0].get("subDelaySec").is_none());
+        assert!(rows[0].get("trackId").is_none());
+    }
 
     #[test]
     fn opens_only_with_the_pairing_secret() {

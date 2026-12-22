@@ -30,3 +30,14 @@ it("keeps the original profile's history without leaking cached data on a switch
   expect(isMovieWatchedLocal("movie")).toBe(true);
   expect(localCwEntry("movie2")?.positionMs).toBe(12000);
 });
+
+it("copies language preferences, including explicit off, without copying local calibration", async () => {
+  const { portableLanguages, importLanguages } = await import("./player-prefs");
+  writePlayerPrefs("a", { audioLang: "en", subLang: "fr-CA", subsOff: true, subDelaySec: 1.5, rate: 1.5 });
+  const choice = portableLanguages("a");
+  expect(choice).toEqual({ audioLang: "en", subLang: "fr-CA", subsOff: true, languageUpdatedAt: expect.any(Number) });
+  importLanguages("b", choice);
+  importLanguages("b", { audioLang: "es", languageUpdatedAt: 1 });
+  expect(readPlayerPrefs("b")).toMatchObject({ audioLang: "en", subLang: "fr-CA", subsOff: true });
+  expect(readPlayerPrefs("b")?.subDelaySec).toBeUndefined();
+});
