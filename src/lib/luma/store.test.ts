@@ -146,7 +146,7 @@ describe("LUMA local store", () => {
     vi.setSystemTime(new Date("2026-07-13T10:00:00Z"));
     const store = new LumaStore("alice");
 
-    store.recordProgress({ meta: movie, positionMs: 5_000, durationMs: 360_000 });
+    store.recordProgress({ meta: movie, positionMs: 4_999, durationMs: 360_000 });
     expect(store.getSnapshot().document.resumes).toHaveLength(0);
     store.recordProgress({ meta: movie, positionMs: 120_000, durationMs: 360_000 });
     expect(store.getSnapshot().document.resumes).toHaveLength(1);

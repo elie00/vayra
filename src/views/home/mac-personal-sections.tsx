@@ -58,7 +58,7 @@ export function MacPersonalSections({
   const luma = useLuma();
   const resumes = unifiedResumes(luma.document.preferences.rememberActivity ? luma.document.resumes : [], items).slice(0, HOME_RESUME_LIMIT);
   // VAYRA Connect: paired phones pick up where this Mac left off.
-  const history = JSON.stringify(connectResumes(resumes));
+  const history = JSON.stringify(luma.document.preferences.rememberActivity ? connectResumes(resumes) : []);
   useEffect(() => {
     if (!settings.connectEnabled) return;
     void publishHistory(JSON.parse(history)).catch(() => { /* Connect stopped: nobody to tell. */ });

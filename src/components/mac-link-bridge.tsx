@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { emitAppFeedback } from "@/lib/app-feedback";
-import { connectResumes, lumaResumesFromConnect, ownResumes, sendHistoryToMac } from "@/lib/connect/history";
+import { connectResumes, importConnectHistory, ownResumes, sendHistoryToMac } from "@/lib/connect/history";
 import { onLinkStatus, pairWithMac, readPairing, setLinkStatus, startLink, useLinkStatus, type PairedMac } from "@/lib/connect/link";
-import { lumaStore, useLuma } from "@/lib/luma";
+import { useLuma } from "@/lib/luma";
 import { onConnectPair } from "@/lib/deep-link";
 import { useT } from "@/lib/i18n";
 import { useView } from "@/lib/view";
@@ -27,10 +27,10 @@ export function MacLinkBridge() {
     const key = JSON.stringify(history);
     if (key === imported.current) return;
     imported.current = key;
-    lumaStore().importResumes(lumaResumesFromConnect(history));
+    importConnectHistory(history);
   }, [history]);
 
-  // And where this phone left off goes to the Mac, at most every 15 seconds
+  // And where this phone left off goes to the Mac, at most every 4 seconds
   // while it plays.
   const luma = useLuma();
   const mine = JSON.stringify(
@@ -46,7 +46,7 @@ export function MacLinkBridge() {
   const lastSent = useRef(0);
   useEffect(() => {
     if (!connected) return;
-    const wait = Math.max(0, lastSent.current + 15_000 - Date.now());
+    const wait = Math.max(0, lastSent.current + 4_000 - Date.now());
     const timer = window.setTimeout(() => {
       lastSent.current = Date.now();
       void sendHistoryToMac(JSON.parse(mine)).catch(() => { /* The Mac went away: sent on the next connection. */ });

@@ -229,7 +229,7 @@ export class LumaStore {
       (entry) => lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS,
     );
     const ratioFinished = durationMs > 0 && positionMs / durationMs >= LUMA_FINISHED_RATIO;
-    if (!input.finished && !ratioFinished && durationMs >= 150_000 && positionMs >= 10_000) {
+    if (!input.finished && !ratioFinished && durationMs >= 150_000 && positionMs >= 5_000) {
       resumes.unshift({ id: rid(), ...mapped, positionMs, durationMs, updatedAt: now });
     }
     resumes = resumes.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, LUMA_RESUME_LIMIT);
@@ -275,11 +275,11 @@ export class LumaStore {
     const document = this.snapshot.document;
     if (!document.preferences.rememberActivity) return { ok: true, value: 0 };
     const now = Date.now();
-    const byKey = new Map(document.resumes.map((entry) => [lumaRefKey(entry.ref), entry]));
+    const byKey = new Map(document.resumes.map((entry) => [lumaTitleKey(entry.ref), entry]));
     let changed = 0;
     for (const entry of entries) {
       if (now - entry.updatedAt > LUMA_RESUME_RETENTION_MS) continue;
-      const key = lumaRefKey(entry.ref);
+      const key = lumaTitleKey(entry.ref);
       const mine = byKey.get(key);
       if (mine && mine.updatedAt >= entry.updatedAt) continue;
       byKey.set(key, { ...entry, id: mine?.id ?? rid() });
