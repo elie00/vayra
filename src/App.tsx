@@ -11,8 +11,6 @@ import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
 import { startWindowFullscreenSync, toggleWindowFullscreen } from "@/lib/fullscreen-state";
-import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
-import { flushStremioOutbox } from "@/lib/continuity";
 import { setNativeMemoryActive } from "@/lib/native-memory";
 import { syncEngineCacheOptions } from "@/lib/torrent/engine-config-sync";
 import { forgetUnusedTorrents } from "@/lib/torrent/local-engine";
@@ -413,12 +411,14 @@ function SyncOutboxFlusher() {
   const profileId = useProfiles().activeProfile?.id ?? "default";
   useEffect(() => {
     if (!authKey) return;
-    void flushStremioOutbox(authKey, profileId);
-    const onOnline = () => {
-      void flushStremioOutbox(authKey, profileId);
+    const run = () => {
+      void import("@/lib/continuity/outbox")
+        .then(({ flushStremioOutbox }) => flushStremioOutbox(authKey, profileId))
+        .catch(() => undefined);
     };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
+    run();
+    window.addEventListener("online", run);
+    return () => window.removeEventListener("online", run);
   }, [authKey, profileId]);
   return null;
 }
@@ -867,9 +867,11 @@ function Shell() {
     let cancelled = false;
     void import("@tauri-apps/api/event").then(({ listen }) =>
       listen("vayra://app-closing", async () => {
-        await flushCloudSync().catch(() => {});
+        await import("@/views/player/hooks/use-stremio-sync")
+          .then(({ flushCloudSync }) => flushCloudSync())
+          .catch(() => undefined);
         const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("vayra_flush_done").catch(() => {});
+        await invoke("vayra_flush_done").catch(() => undefined);
       }).then((u) => {
         if (cancelled) u();
         else unlisten = u;

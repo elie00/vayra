@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import type { HiddenTabs } from "./lockable-tabs";
-import { disposeLumaStore, lumaBackupKey, lumaStorageKey } from "./luma";
+import { disposeLumaStore } from "./luma/store";
+import { lumaBackupKey, lumaStorageKey } from "./luma/storage";
 import { flushProfileCaches } from "./profile-reset";
 import type { ContentFilters } from "./settings";
 import { dropProfileBlob } from "./settings/profile-store";
