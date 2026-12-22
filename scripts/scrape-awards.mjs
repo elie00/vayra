@@ -3,7 +3,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import * as cheerio from "cheerio";
+import { JSDOM } from "jsdom";
 
 const ACTION_API = "https://en.wikipedia.org/w/api.php";
 const OUTPUT = path.resolve("src/data/awards.json");
@@ -99,8 +99,8 @@ function parseYearFromText(text) {
   return y;
 }
 
-function isPersonOrFilmLink($, $a) {
-  const href = $a.attr("href") ?? "";
+function isPersonOrFilmLink(a) {
+  const href = a.getAttribute("href") ?? "";
 
   if (!href || href.startsWith("#") || href.includes("cite_") || href.includes("edit&")) return false;
   if (href.startsWith("/wiki/Wikipedia:")) return false;
@@ -108,30 +108,29 @@ function isPersonOrFilmLink($, $a) {
   if (href.startsWith("/wiki/File:")) return false;
   if (href.startsWith("/wiki/Special:")) return false;
   // Has visible text
-  const text = cleanText($a.text());
+  const text = cleanText(a.textContent);
   if (!text) return false;
   if (WIKIPEDIA_NOISE.has(text)) return false;
   if (text.length < 2) return false;
   return true;
 }
 
-function classifyLinks($, $row) {
+function classifyLinks(row) {
   const films = [];
   const people = [];
   const seen = new Set();
 
  
-  $row.find("> td:not(:first-child) a, > th:not(:first-child) a").each((_, a) => {
-    const $a = $(a);
-    if (!isPersonOrFilmLink($, $a)) return;
-    const text = cleanText($a.text());
+  row.querySelectorAll(":scope > td:not(:first-child) a, :scope > th:not(:first-child) a").forEach((a) => {
+    if (!isPersonOrFilmLink(a)) return;
+    const text = cleanText(a.textContent);
     if (seen.has(text)) return;
    
     if (/^\d{4}(\s*[(\[].*)?$/.test(text)) return;
     if (/^\d+(st|nd|rd|th)$/i.test(text)) return;
     if (/^\(.+\)$/.test(text)) return;
     seen.add(text);
-    const inItalic = $a.parents("i").length > 0;
+    const inItalic = a.closest("i") !== null;
     if (inItalic) {
       films.push(text);
     } else {
@@ -142,21 +141,21 @@ function classifyLinks($, $row) {
   return { films, people };
 }
 
-function classifyTextOnly($, $row) {
+function classifyTextOnly(row) {
   
   const films = [];
   const people = [];
-  $row.find("i").each((_, i) => {
-    const text = cleanText($(i).text());
+  row.querySelectorAll("i").forEach((i) => {
+    const text = cleanText(i.textContent);
     if (text) films.push(text);
   });
   return { films, people };
 }
 
-function extractRow($, $row, focus) {
-  let { films, people } = classifyLinks($, $row);
+function extractRow(row, focus) {
+  let { films, people } = classifyLinks(row);
   if (films.length === 0 && people.length === 0) {
-    const fallback = classifyTextOnly($, $row);
+    const fallback = classifyTextOnly(row);
     films = fallback.films;
     people = fallback.people;
   }
@@ -177,22 +176,22 @@ function extractRow($, $row, focus) {
   };
 }
 
-function isHeaderRow($row) {
+function isHeaderRow(row) {
   // All cells are <th>
-  const cells = $row.find("> th, > td");
+  const cells = row.cells;
   if (cells.length === 0) return true;
-  const ths = $row.find("> th");
+  const ths = row.querySelectorAll(":scope > th");
   return ths.length === cells.length;
 }
 
-function findCellYear($, $cell) {
+function findCellYear(cell) {
 
-  const sortValue = $cell.attr("data-sort-value");
+  const sortValue = cell.getAttribute("data-sort-value");
   if (sortValue) {
     const y = parseYearFromText(sortValue);
     if (y) return y;
   }
-  return parseYearFromText(cleanText($cell.text()));
+  return parseYearFromText(cleanText(cell.textContent));
 }
 
 async function fetchPageHtml(pageTitle) {
@@ -237,55 +236,56 @@ async function scrapeCategory(category) {
   console.log(`  → ${category.key}: ${category.page}`);
   const html = await fetchPageHtml(category.page);
   if (!html) return [];
-  const $ = cheerio.load(html);
+  return parseWinners(html, category.focus);
+}
+
+function parseWinners(html, focus) {
+  const fragment = JSDOM.fragment(html);
 
   const winners = [];
   const seenYears = new Set();
 
-  $("table.wikitable").each((_, table) => {
+  fragment.querySelectorAll("table.wikitable").forEach((table) => {
     let carryYear = null;
     let carryRowsLeft = 0;
 
-    $(table)
-      .find("> tbody > tr, > tr")
-      .each((_, row) => {
-        const $row = $(row);
-        if (isHeaderRow($row)) return;
-        const cells = $row.find("> th, > td");
-        if (cells.length === 0) return;
+    table.querySelectorAll(":scope > tbody > tr, :scope > tr").forEach((row) => {
+      if (isHeaderRow(row)) return;
+      const cells = row.cells;
+      if (cells.length === 0) return;
 
-        const $first = cells.eq(0);
-        const candidateYear = findCellYear($, $first);
-        if (candidateYear) {
-          const span = parseInt($first.attr("rowspan") ?? "1", 10);
-          carryYear = candidateYear;
-          carryRowsLeft = Math.max(0, span - 1);
-        }
+      const first = cells[0];
+      const candidateYear = findCellYear(first);
+      if (candidateYear) {
+        const span = parseInt(first.getAttribute("rowspan") ?? "1", 10);
+        carryYear = candidateYear;
+        carryRowsLeft = Math.max(0, span - 1);
+      }
 
-        
-        if (cells.length === 1) return;
 
-        let year = null;
-        if (candidateYear) {
-          year = candidateYear;
-        } else if (carryRowsLeft > 0 && carryYear != null) {
-          year = carryYear;
-          carryRowsLeft--;
-        }
-        if (!year) return;
-        if (seenYears.has(year)) return; // first row per year = winner
+      if (cells.length === 1) return;
 
-        const data = extractRow($, $row, category.focus);
-        if (!data) return;
-        if (!data.workTitle && data.recipients.length === 0) return;
+      let year = null;
+      if (candidateYear) {
+        year = candidateYear;
+      } else if (carryRowsLeft > 0 && carryYear != null) {
+        year = carryYear;
+        carryRowsLeft--;
+      }
+      if (!year) return;
+      if (seenYears.has(year)) return; // first row per year = winner
 
-        seenYears.add(year);
-        winners.push({
-          year,
-          title: data.workTitle ?? null,
-          recipients: data.recipients,
-        });
+      const data = extractRow(row, focus);
+      if (!data) return;
+      if (!data.workTitle && data.recipients.length === 0) return;
+
+      seenYears.add(year);
+      winners.push({
+        year,
+        title: data.workTitle ?? null,
+        recipients: data.recipients,
       });
+    });
   });
 
   winners.sort((a, b) => b.year - a.year);
