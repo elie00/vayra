@@ -1,3 +1,4 @@
+import { removeTitleScenes } from "@/lib/continuity/scene-memory";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { CONTINUITY_THRESHOLDS, isCompletedPlayback, isStartedPlayback } from "@/lib/continuity";
 import { undismissCw } from "@/lib/cw-dismiss";
@@ -496,6 +497,7 @@ export class LumaStore {
     const resumes = document.resumes.filter((entry) => !matchesMeta(entry));
     const completed = document.completed?.filter((entry) => !matchesMeta(entry));
     const key = metaId.startsWith("local:") ? metaId : `catalog:${metaId}`;
+    if (this.profileId === activeProfileId()) removeTitleScenes(metaId);
     const tombstones = this.addTombstones(document.tombstones, [key], deletedAt);
     this.snapshot = { ...this.snapshot, conflicts: this.snapshot.conflicts?.filter((c) => c.titleKey !== key) };
     this.commit({ ...document, resumes, completed, tombstones });

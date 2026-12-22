@@ -136,6 +136,7 @@ describe("Guide p. 17 E2E: One episode across 3 devices (Mac -> Android offline 
       title: "Les Soprano",
       season: 1,
       episode: 1,
+      watchedFromSec: 1390,
       maxWatchedSec: 1394,
       cues: macCues,
     });

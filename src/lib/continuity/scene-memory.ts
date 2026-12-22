@@ -1,6 +1,6 @@
 import { viewingKey } from "@/lib/active-profile-id";
 import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
-import { normalizeDialogueText, type ChapterLike, type SubtitleCueLike } from "./scene-align";
+import { clearDialogueAnchors, forgetTitleAnchors, normalizeDialogueText, type ChapterLike, type SubtitleCueLike } from "./scene-align";
 
 const STORAGE_KEY = "vayra.scene-memory.v1";
 const MAX_WORKS = 24;
@@ -12,6 +12,7 @@ export type SceneMemoryCue = {
 };
 
 export type SceneMemoryEntry = {
+  verifiedIntervals: true;
   key: string;
   metaId: string;
   type: "movie" | "series";
@@ -50,7 +51,8 @@ function readEntries(): SceneMemoryEntry[] {
     const raw = localStorage.getItem(viewingKey(STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as SceneMemoryEntry[]) : [];
+    // Old indexes included skipped scenes. Only expose observed intervals.
+    return Array.isArray(parsed) ? parsed.filter((e) => e?.verifiedIntervals === true && Array.isArray(e.cues)) : [];
   } catch {
     return [];
   }
@@ -69,7 +71,14 @@ export function listSceneMemoryEntries(): SceneMemoryEntry[] {
   return readEntries();
 }
 
+export function removeTitleScenes(metaId: string): void {
+  forgetTitleAnchors(metaId);
+  const rows = readEntries();
+  if (rows.some((e) => e.metaId === metaId)) writeEntries(rows.filter((e) => e.metaId !== metaId));
+}
+
 export function clearSceneMemory(): void {
+  clearDialogueAnchors();
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.removeItem(viewingKey(STORAGE_KEY));
@@ -79,7 +88,7 @@ export function clearSceneMemory(): void {
 }
 
 /**
- * Indexes subtitle cues and chapter titles strictly up to `maxWatchedSec`.
+ * A cursor alone is not evidence that the viewer saw earlier dialogue.
  * Never stores unseen dialogue (anti-spoiler boundary) and never writes in Private Mode.
  */
 export function indexWatchedCues(input: {
@@ -89,6 +98,7 @@ export function indexWatchedCues(input: {
   poster?: string;
   season?: number;
   episode?: number;
+  watchedFromSec?: number;
   maxWatchedSec: number;
   cues: readonly SubtitleCueLike[];
   chapters?: readonly ChapterLike[];
@@ -97,11 +107,13 @@ export function indexWatchedCues(input: {
   if (!isActivityRecordingEnabled()) return 0;
   if (!input.metaId || !Number.isFinite(input.maxWatchedSec) || input.maxWatchedSec < 5) return 0;
 
-  const limit = Math.floor(input.maxWatchedSec);
+  const limit = input.maxWatchedSec;
+  const from = input.watchedFromSec ?? limit;
+  if (!Number.isFinite(from) || from < 0 || from > limit) return 0;
   const collected: SceneMemoryCue[] = [];
 
   for (const ch of input.chapters ?? []) {
-    if (!Number.isFinite(ch.startSec) || ch.startSec > limit) continue;
+    if (!Number.isFinite(ch.startSec) || ch.startSec < from || ch.startSec > limit) continue;
     const text = (ch.title ?? "").replace(/\s+/g, " ").trim();
     if (text.length >= 4) {
       collected.push({ s: Math.max(0, Math.floor(ch.startSec)), t: text.slice(0, 140) });
@@ -111,7 +123,7 @@ export function indexWatchedCues(input: {
   let lastKeptSec = -20;
   for (const cue of input.cues) {
     // Hard anti-spoiler boundary: never index cues beyond what was already watched.
-    if (!Number.isFinite(cue.start) || cue.start > limit) continue;
+    if (!Number.isFinite(cue.start) || cue.start < from || cue.start > limit) continue;
     const cleaned = cue.text
       .replace(/\{[^}]*\}/g, " ")
       .replace(/<[^>]+>/g, " ")
@@ -125,15 +137,22 @@ export function indexWatchedCues(input: {
 
   if (collected.length === 0) return 0;
 
+  const key = workKey(input.metaId, input.season, input.episode);
+  const previous = readEntries();
+  const prior = previous.find((e) => e.key === key);
+  const unique = new Map((prior?.cues ?? []).map((cue) => [cue.s, cue]));
+  for (const cue of collected) unique.set(cue.s, cue);
+  const combined = [...unique.values()].sort((a, b) => a.s - b.s);
+
   // Keep evenly distributed cues if a long movie exceeds MAX_CUES_PER_WORK.
   const bounded =
-    collected.length <= MAX_CUES_PER_WORK
-      ? collected
-      : collected.filter((_, idx) => idx % Math.ceil(collected.length / MAX_CUES_PER_WORK) === 0).slice(0, MAX_CUES_PER_WORK);
-
-  const key = workKey(input.metaId, input.season, input.episode);
-  const existing = readEntries().filter((e) => e.key !== key);
+    combined.length <= MAX_CUES_PER_WORK
+      ? combined
+      : Array.from({ length: MAX_CUES_PER_WORK }, (_, i) =>
+          combined[Math.round(i * (combined.length - 1) / (MAX_CUES_PER_WORK - 1))]);
+  const existing = previous.filter((e) => e.key !== key);
   const entry: SceneMemoryEntry = {
+    verifiedIntervals: true,
     key,
     metaId: input.metaId,
     type: input.type,
@@ -141,7 +160,7 @@ export function indexWatchedCues(input: {
     poster: input.poster,
     season: input.season,
     episode: input.episode,
-    maxWatchedSec: limit,
+    maxWatchedSec: Math.max(prior?.maxWatchedSec ?? 0, limit),
     updatedAt: input.now ?? Date.now(),
     cues: bounded,
   };
@@ -172,6 +191,7 @@ export function searchWatchedScenes(
   query: string,
   opts: { limit?: number; metaId?: string } = {},
 ): SceneMemoryHit[] {
+  if (!isActivityRecordingEnabled()) return [];
   const terms = extractSceneQueryTerms(query);
   if (terms.length === 0) return [];
   const limit = Math.max(1, Math.min(20, opts.limit ?? 8));

@@ -382,6 +382,8 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
           "harbor.localcw.v1",
           "harbor.cw.dismissed.v1",
           "harbor.player.prefs.v1",
+          "vayra.scene-memory.v1",
+          "harbor.series.lifecycle.v1",
           "harbor.playback-history.v1",
           "harbor.discover.v1",
           "harbor.feed-prefs.v2",

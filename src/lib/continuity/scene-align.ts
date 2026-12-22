@@ -1,3 +1,6 @@
+import { activeProfileId } from "@/lib/active-profile-id";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
+
 export type SubtitleCueLike = {
   start: number;
   end: number;
@@ -39,9 +42,10 @@ const ANCHOR_STORE_MAX = 40;
 const anchorMemory = new Map<string, DialogueAnchor>();
 
 export function sceneAnchorKey(metaId: string, season?: number, episode?: number): string {
+  const title = JSON.stringify([activeProfileId(), metaId]);
   return typeof season === "number" && typeof episode === "number"
-    ? `${metaId}|s${season}e${episode}`
-    : metaId;
+    ? `${title}|s${season}e${episode}`
+    : title;
 }
 
 export function rememberDialogueAnchor(key: string, anchor: DialogueAnchor): void {
@@ -60,6 +64,15 @@ export function readDialogueAnchor(key: string): DialogueAnchor | null {
 
 export function clearDialogueAnchors(): void {
   anchorMemory.clear();
+}
+
+registerProfileCacheReset(clearDialogueAnchors);
+
+export function forgetTitleAnchors(metaId: string): void {
+  const title = sceneAnchorKey(metaId);
+  for (const key of anchorMemory.keys()) {
+    if (key === title || key.startsWith(title + "|s")) anchorMemory.delete(key);
+  }
 }
 
 export function normalizeDialogueText(raw: string): string {

@@ -172,7 +172,7 @@ describe("P3-B: Spoiler-free Scene Memory indexing and search", () => {
         title: "Les Soprano",
         season: 1,
         episode: 1,
-        maxWatchedSec: 1200,
+        watchedFromSec: 600, maxWatchedSec: 1200,
         cues,
       }),
     ).toBe(0);
@@ -184,7 +184,7 @@ describe("P3-B: Spoiler-free Scene Memory indexing and search", () => {
       title: "Les Soprano",
       season: 1,
       episode: 1,
-      maxWatchedSec: 1200,
+      watchedFromSec: 600, maxWatchedSec: 1200,
       cues,
     });
     expect(count).toBe(1);
@@ -205,7 +205,7 @@ describe("P3-B: Spoiler-free Scene Memory indexing and search", () => {
       title: "Les Soprano",
       season: 1,
       episode: 1,
-      maxWatchedSec: 1200,
+      watchedFromSec: 600, maxWatchedSec: 1200,
       cues,
     });
 
