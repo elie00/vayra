@@ -41,3 +41,19 @@ it("copies language preferences, including explicit off, without copying local c
   expect(readPlayerPrefs("b")).toMatchObject({ audioLang: "en", subLang: "fr-CA", subsOff: true });
   expect(readPlayerPrefs("b")?.subDelaySec).toBeUndefined();
 });
+
+it("clears only the manually marked episode across the player, home and library", async () => {
+  const { lumaStore } = await import("./luma/store");
+  const meta = { id: "test-series", name: "Test", type: "series" as const };
+  const episode = { season: 1, episode: 2 };
+  const point = { positionMs: 1394000, durationMs: 3600000 };
+  saveResumeMs(meta.id, 42000, 1, 1);
+  saveResumeMs(meta.id, point.positionMs, 1, 2);
+  saveLocalCw({ ...meta, ...episode, ...point, t: Date.now() });
+  lumaStore().recordProgress({ meta, episode, ...point });
+  setManualWatched(meta.id, 1, 2, true);
+  expect(readResumeMs(meta.id, 1, 1)).toBe(42000);
+  expect(readResumeMs(meta.id, 1, 2)).toBe(0);
+  expect(localCwEntry(meta.id)).toBeNull();
+  expect(lumaStore().getSnapshot().document.resumes).toHaveLength(0);
+});
