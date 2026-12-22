@@ -104,6 +104,7 @@ const luma = object({
   schemaVersion: choice(1), revision: number, updatedAt: number, profileId: id,
   queue: list(object({ ...lumaItem, addedAt: number }, ["id", "ref", "presentation", "addedAt"])),
   resumes: list(object({ ...lumaItem, positionMs: number, durationMs: number, updatedAt: number }, ["id", "ref", "presentation", "positionMs", "durationMs", "updatedAt"])),
+  completed: list(object({ ...lumaItem, positionMs: number, durationMs: number, updatedAt: number }, ["id", "ref", "presentation", "positionMs", "durationMs", "updatedAt"])),
   preferences: object({ autoAdvance: boolean, rememberActivity: boolean }),
   migration: object({ legacyQueueImported: boolean, legacyResumeImported: boolean, completedAt: number }),
 }, ["schemaVersion", "profileId", "queue", "resumes"]);

@@ -64,6 +64,8 @@ export type LumaDocumentV1 = {
   profileId: string;
   queue: LumaQueueItem[];
   resumes: LumaResumeEntry[];
+  /** A finished title must survive a disconnected device coming back online. */
+  completed?: LumaResumeEntry[];
   preferences: LumaPreferences;
   migration: {
     legacyQueueImported: boolean;

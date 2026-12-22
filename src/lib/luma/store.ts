@@ -209,6 +209,7 @@ export class LumaStore {
     this.commit({
       ...document,
       resumes: enabled ? document.resumes : [],
+      completed: enabled ? document.completed : [],
       preferences: { ...document.preferences, rememberActivity: enabled },
     });
     return { ok: true, value: undefined };
@@ -233,7 +234,13 @@ export class LumaStore {
       resumes.unshift({ id: rid(), ...mapped, positionMs, durationMs, updatedAt: now });
     }
     resumes = resumes.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, LUMA_RESUME_LIMIT);
-    const next: LumaDocumentV1 = { ...document, resumes, revision: document.revision + 1, updatedAt: now };
+    const completed = (document.completed ?? []).filter((entry) =>
+      lumaTitleKey(entry.ref) !== titleKey && now - entry.updatedAt <= LUMA_RESUME_RETENTION_MS);
+    if ((input.finished || ratioFinished) && durationMs >= 150_000 && mapped.ref.kind === "catalog") {
+      completed.unshift({ id: rid(), ...mapped, positionMs: durationMs, durationMs, updatedAt: now });
+      if (completed.length > LUMA_RESUME_LIMIT) completed.pop();
+    }
+    const next: LumaDocumentV1 = { ...document, resumes, completed, revision: document.revision + 1, updatedAt: now };
     this.snapshot = { ...this.snapshot, document: next };
     this.emit();
     const elapsed = Date.now() - this.lastProgressWriteAt;
@@ -275,7 +282,8 @@ export class LumaStore {
     const document = this.snapshot.document;
     if (!document.preferences.rememberActivity) return { ok: true, value: 0 };
     const now = Date.now();
-    const byKey = new Map(document.resumes.map((entry) => [lumaTitleKey(entry.ref), entry]));
+    const byKey = new Map([...document.resumes, ...(document.completed ?? [])]
+      .map((entry) => [lumaTitleKey(entry.ref), entry]));
     let changed = 0;
     for (const entry of entries) {
       if (now - entry.updatedAt > LUMA_RESUME_RETENTION_MS) continue;
@@ -286,8 +294,11 @@ export class LumaStore {
       changed++;
     }
     if (changed === 0) return { ok: true, value: 0 };
-    const resumes = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, LUMA_RESUME_LIMIT);
-    this.commit({ ...document, resumes });
+    const sorted = [...byKey.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+    const finished = (r: LumaResumeEntry) => r.durationMs > 0 && r.positionMs / r.durationMs >= LUMA_FINISHED_RATIO;
+    const resumes = sorted.filter((r) => !finished(r)).slice(0, LUMA_RESUME_LIMIT);
+    const completed = sorted.filter(finished).slice(0, LUMA_RESUME_LIMIT);
+    this.commit({ ...document, resumes, completed });
     return { ok: true, value: changed };
   }
 
@@ -295,7 +306,8 @@ export class LumaStore {
     const blocked = this.blocked();
     if (blocked) return blocked;
     const document = this.snapshot.document;
-    this.commit({ ...document, resumes: document.resumes.filter((entry) => entry.id !== id) });
+    this.commit({ ...document, resumes: document.resumes.filter((entry) => entry.id !== id),
+      completed: document.completed?.filter((entry) => entry.id !== id) });
     return { ok: true, value: undefined };
   }
 
@@ -307,8 +319,9 @@ export class LumaStore {
       if (entry.ref.kind === "catalog") return entry.ref.metaId !== metaId;
       return `local:${entry.ref.entryId}` !== metaId && entry.ref.entryId !== metaId;
     });
-    if (resumes.length === document.resumes.length) return { ok: true, value: undefined };
-    this.commit({ ...document, resumes });
+    const completed = document.completed?.filter((entry) => entry.ref.kind !== "catalog" || entry.ref.metaId !== metaId);
+    if (resumes.length === document.resumes.length && completed?.length === document.completed?.length) return { ok: true, value: undefined };
+    this.commit({ ...document, resumes, completed });
     return { ok: true, value: undefined };
   }
 
