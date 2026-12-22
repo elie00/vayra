@@ -1,3 +1,4 @@
+import { spoilerMaskFor } from "@/lib/spoilers";
 import { useEffect, useRef, useState } from "react";
 import { Check, Download, Heart, Pause, Play, Plus, RotateCw } from "lucide-react";
 import { PickCard } from "@/components/pick-card";
@@ -547,6 +548,7 @@ function MobileEpisodeRow({
     undefined,
     EMPTY_WATCHED,
   );
+  const mask = spoilerMaskFor(settings, { watched: progress.watched, isNextUp: false });
   const play = () =>
     openPicker(
       meta,
@@ -563,10 +565,10 @@ function MobileEpisodeRow({
   return (
     <MobileEpisodeItem
       number={ep.episodeNumber}
-      title={ep.name || t("Episode {n}", { n: ep.episodeNumber })}
+      title={(!mask.title && ep.name) || t("Episode {n}", { n: ep.episodeNumber })}
       facts={[ep.runtime ? t("{n} min", { n: ep.runtime }) : null, formatAirDate(ep.airDate)].filter((f): f is string => !!f)}
-      synopsis={ep.overview || undefined}
-      still={still}
+      synopsis={mask.desc ? undefined : ep.overview || undefined}
+      still={mask.thumb ? undefined : still}
       seed={String(ep.id)}
       progress={progress.ratio}
       watched={progress.watched}

@@ -75,7 +75,7 @@ export function EpisodeRow({
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
           <div className="flex items-start justify-between gap-2">
-            <p className={`line-clamp-2 text-[14.5px] font-semibold leading-snug text-white ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+            <p aria-hidden={spoiler?.title} className={`line-clamp-2 text-[14.5px] font-semibold leading-snug text-white ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
               {episode.name ?? t("Episode {n}", { n: episode.episode })}
             </p>
             {isCurrent && (

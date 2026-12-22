@@ -12,21 +12,20 @@ const on: SpoilerSettings = {
 
 describe("episodePageBlurred", () => {
   it("hides the images of an episode not started yet", () => {
-    expect(episodePageBlurred(on, { started: false })).toBe(true);
+    expect(episodePageBlurred(on, { watched: false })).toBe(true);
   });
 
-  it("leaves an episode already started alone", () => {
-    // Nothing left to spoil once you have watched some of it.
-    expect(episodePageBlurred(on, { started: true })).toBe(false);
+  it("leaves an episode already watched alone", () => {
+    expect(episodePageBlurred(on, { watched: true })).toBe(false);
   });
 
   it("stays off when its own toggle is off", () => {
-    expect(episodePageBlurred({ ...on, blurEpisodes: false }, { started: false })).toBe(false);
+    expect(episodePageBlurred({ ...on, blurEpisodes: false }, { watched: false })).toBe(false);
   });
 
   it("stays off when spoiler hiding is off altogether", () => {
     // The toggle lives inside "Blur spoilers" and has no meaning without it.
-    expect(episodePageBlurred({ ...on, hideSpoilers: false }, { started: false })).toBe(false);
+    expect(episodePageBlurred({ ...on, hideSpoilers: false }, { watched: false })).toBe(false);
   });
 });
 

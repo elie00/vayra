@@ -27,7 +27,7 @@ import { PlayModeHint } from "@/views/detail/play-mode-hint";
 import { TraktComments } from "@/views/detail/trakt-comments";
 import { stremioIdToTraktTarget } from "@/lib/trakt/ids";
 import { episodePageBlurred } from "@/lib/spoilers";
-import { readResumeEntry } from "@/lib/resume";
+import { getEpisodeProgress } from "@/lib/episode-progress";
 
 export interface EpisodeDetailViewProps {
   seriesId: string;
@@ -68,8 +68,11 @@ export function EpisodeDetailView({
   useEffect(() => {
     setRevealed(false);
   }, [seriesId, season, episode]);
-  const started = readResumeEntry(seriesId, season, episode) != null;
-  const blurred = episodePageBlurred(settings, { started }) && !revealed;
+  const { watched } = getEpisodeProgress(seriesId, season, episode, episodeData?.runtime ?? null, imdbId ?? null, new Set());
+  const blurred = episodePageBlurred(settings, { watched }) && !revealed;
+  const protectedText = settings.hideSpoilers && !watched && !revealed;
+  const hideTitle = protectedText && settings.spoilerHideTitles;
+  const hideDescription = protectedText && settings.spoilerHideDescriptions;
 
   const resolvedImdb = useTmdbImdbId(seriesMeta?.id);
   const imdbId = resolvedImdb ?? (seriesMeta?.id.startsWith("tt") ? seriesMeta.id : seed?.imdbId ?? null);
@@ -362,14 +365,14 @@ export function EpisodeDetailView({
             <div className="absolute inset-0 bg-gradient-to-r rtl:bg-gradient-to-l from-[#0c141b]/78 via-[#0c141b]/34 to-transparent" />
           </div>
 
-          {blurred && (
+          {(blurred || hideTitle || hideDescription) && (
             <button
               type="button"
               onClick={() => setRevealed(true)}
               className="absolute end-8 top-8 flex h-10 items-center gap-2 rounded-full border border-white/12 bg-[#0e1a26]/88 px-4 text-[13px] font-medium text-white backdrop-blur-md transition-colors hover:bg-[#182b3e] focus-visible:ring-2 focus-visible:ring-accent/60"
             >
               <Eye size={15} strokeWidth={2.2} />
-              {t("Reveal images")}
+              {hideTitle || hideDescription ? t("Reveal episode details") : t("Reveal images")}
             </button>
           )}
 
@@ -384,7 +387,7 @@ export function EpisodeDetailView({
               </button>
 
               <TitlePlate
-                title={`S${episodeData.seasonNumber}E${episodeData.episodeNumber} — ${episodeData.name}`}
+                title={hideTitle ? t("Episode {n}", { n: episode }) : `S${episodeData.seasonNumber}E${episodeData.episodeNumber} — ${episodeData.name}`}
                 loading={false}
               />
 
@@ -446,11 +449,11 @@ export function EpisodeDetailView({
       </section>
 
       <div className="flex flex-col gap-16 px-12 pb-24 pt-14">
-        {episodeData.overview && (
+        {!hideDescription && episodeData.overview && (
           <Synopsis text={episodeData.overview} />
         )}
 
-        {episodeData.guestStars && episodeData.guestStars.length > 0 && (
+        {!hideDescription && episodeData.guestStars && episodeData.guestStars.length > 0 && (
           <section>
             <Row title={t("Guest Stars · {n}", { n: episodeData.guestStars.length })} min={128}>
               {episodeData.guestStars.map((star, i) => (
@@ -489,7 +492,7 @@ export function EpisodeDetailView({
                     aria-label={
                       blurred
                         ? t("Reveal images")
-                        : `${episodeData.name} — ${t("Still {n}", { n: idx + 1 })}`
+                        : t("Still {n}", { n: idx + 1 })
                     }
                     className={`block h-full w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
                       blurred ? "cursor-pointer" : "cursor-zoom-in"

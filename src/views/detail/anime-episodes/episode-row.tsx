@@ -96,7 +96,7 @@ export function AnimeEpisodeRow({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h4 className="flex items-center gap-2 truncate text-[16px] font-semibold text-ink">
-            <span className={`truncate ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+            <span aria-hidden={spoiler?.title} className={`truncate ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
               {ep.title || t("Episode {n}", { n: ep.number })}
             </span>
             {ep.filler && <FillerBadge />}
@@ -124,7 +124,7 @@ export function AnimeEpisodeRow({
               </span>
             )}
           </p>
-          {ep.synopsis && (
+          {!spoiler?.desc && ep.synopsis && (
             <p
               className={`line-clamp-2 text-[13.5px] leading-relaxed text-ink-muted ${
                 spoiler?.desc ? SPOILER_TEXT_CLASS : ""

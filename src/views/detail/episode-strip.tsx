@@ -201,7 +201,7 @@ function EpisodeStripCard({
             <EpisodeRatingBadge value={ratingValue} isImdb={ratingIsImdb} />
           </div>
         )}
-        {settings.showEpisodeDescription && ep.overview && (
+        {settings.showEpisodeDescription && !spoiler?.desc && ep.overview && (
           <div className="absolute inset-x-0 bottom-0 flex flex-col justify-end bg-gradient-to-t from-[#0c141b]/95 via-[#0c141b]/60 to-transparent p-2 pt-10 text-start pointer-events-none opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             <p className="line-clamp-5 text-[9.5px] leading-[1.35] text-white/95 drop-shadow-md">
               {ep.overview}
@@ -229,7 +229,7 @@ function EpisodeStripCard({
           onClick={handlePlayClick}
           className="flex min-w-0 flex-1 flex-col gap-0.5 text-start focus-visible:outline-none"
         >
-          <span className={`truncate text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
+          <span aria-hidden={spoiler?.title} className={`truncate text-[13.5px] font-semibold text-ink ${spoiler?.title ? SPOILER_TEXT_CLASS : ""}`}>
             {ep.name || t("Episode {n}", { n: ep.episodeNumber })}
           </span>
           <span className="text-[11.5px] text-ink-subtle">
