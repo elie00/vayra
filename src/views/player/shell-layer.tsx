@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlayerShell, type PlayerShellProps } from "@/lib/player-shells/registry";
-import { writePlayerPrefs } from "@/lib/player-prefs";
+import { writeEpisodeDelayPrefs, writePlayerPrefs } from "@/lib/player-prefs";
 import { writePlayerVolume } from "@/lib/player-volume";
 import { useSettings } from "@/lib/settings";
 import { LANGUAGES, useT } from "@/lib/i18n";
@@ -164,7 +164,7 @@ export function ShellLayer({
       }}
       onSubDelay={(s) => {
         bridgeRef.current?.setSubDelay(s);
-        writePlayerPrefs(metaId, { subDelaySec: s });
+        writeEpisodeDelayPrefs(metaId, { subDelaySec: s }, { season, episode });
       }}
       onEnterSync={onEnterSync}
       onTranslate={async (code) => {
@@ -236,7 +236,7 @@ export function ShellLayer({
       }}
       onAudioDelay={(s) => {
         bridgeRef.current?.setAudioDelay(s);
-        writePlayerPrefs(metaId, { audioDelaySec: s });
+        writeEpisodeDelayPrefs(metaId, { audioDelaySec: s }, { season, episode });
       }}
       onAddSubtitle={(url, lang, title2) => {
         const p = bridgeRef.current?.addSubtitle(url, lang, title2) ?? Promise.resolve(false);

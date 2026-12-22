@@ -33,6 +33,8 @@ export function usePlaybackControls(params: {
     active: boolean;
     send: VeyaSender;
   };
+  onContextualSkipBack?: (deltaSec: number) => void;
+  onExplicitSubtitleChoice?: () => void;
 }) {
   const {
     bridgeRef,
@@ -48,14 +50,17 @@ export function usePlaybackControls(params: {
     seekCast,
     sendCommand,
     remoteVeya,
+    onContextualSkipBack,
+    onExplicitSubtitleChoice,
   } = params;
 
   const rememberSubChoice = useCallback(
     (t: { lang?: string } | null | undefined) => {
+      onExplicitSubtitleChoice?.();
       if (t) writePlayerPrefs(metaId, t.lang ? { subLang: t.lang, subsOff: false } : { subsOff: false });
       else writePlayerPrefs(metaId, { subsOff: true });
     },
-    [metaId],
+    [metaId, onExplicitSubtitleChoice],
   );
 
   const cycleSubtitles = () => {
@@ -113,6 +118,7 @@ export function usePlaybackControls(params: {
     const pos = getPlaybackPosition();
     const target = Math.max(0, pos + delta);
     recordExplicitSeek(target);
+    if (delta < 0) onContextualSkipBack?.(delta);
     if (castDevice) {
       void seekCast(target);
       return;

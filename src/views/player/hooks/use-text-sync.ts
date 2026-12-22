@@ -5,7 +5,7 @@ import type { SubCue } from "@/lib/subtitles/parser";
 import { getCuesAnySource } from "@/lib/subtitles/extract";
 import { toSrt, toVtt } from "@/lib/subtitles/serialize";
 import { applyLinear, deltaFn, type SyncPoint, type SyncSegment } from "@/lib/subtitles/text-sync";
-import { writePlayerPrefs } from "@/lib/player-prefs";
+import { writeEpisodeDelayPrefs, type DelayScope } from "@/lib/player-prefs";
 import { writeSubtitleTempFile } from "@/lib/subtitles/temp-file";
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -38,11 +38,14 @@ const INITIAL: State = {
 
 export type SaveResult = { ok: true } | { ok: false; reason: string };
 
-export function useTextSync(bridge: PlayerBridge | null, metaId: string) {
+export function useTextSync(bridge: PlayerBridge | null, metaId: string, delayScope?: DelayScope) {
   const [state, setState] = useState<State>(INITIAL);
   const bridgeRef = useRef(bridge);
   bridgeRef.current = bridge;
   const metaIdRef = useRef(metaId);
+  metaIdRef.current = metaId;
+  const delayScopeRef = useRef(delayScope);
+  delayScopeRef.current = delayScope;
   metaIdRef.current = metaId;
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -159,7 +162,7 @@ export function useTextSync(bridge: PlayerBridge | null, metaId: string) {
     const b = bridgeRef.current;
     const mid = metaIdRef.current;
     b?.setSubDelay(stateRef.current.baseOffset);
-    if (mid) writePlayerPrefs(mid, { subDelaySec: stateRef.current.baseOffset });
+    if (mid) writeEpisodeDelayPrefs(mid, { subDelaySec: stateRef.current.baseOffset }, delayScopeRef.current);
     exit();
   }, [exit]);
 
@@ -183,7 +186,7 @@ export function useTextSync(bridge: PlayerBridge | null, metaId: string) {
         if (!saved) return { ok: false, reason: "save-cancelled" };
       }
       b?.setSubDelay(0);
-      if (mid) writePlayerPrefs(mid, { subDelaySec: 0 });
+      if (mid) writeEpisodeDelayPrefs(mid, { subDelaySec: 0 }, delayScopeRef.current);
       exit();
       return { ok: true };
     } catch (e) {

@@ -9,7 +9,7 @@ import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { isAssTrack, isImageSubTrack } from "@/lib/player/sub-format";
 import { setExoMetadata } from "@/lib/player/exo/bridge";
 import { clearImportedSubs } from "@/lib/player/imported-subs";
-import { readPlayerVolume } from "@/lib/player-volume";
+import { readStartupPlayerVolume } from "@/lib/player-volume";
 import { setPlayerActions } from "@/lib/player-actions";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { useSettings } from "@/lib/settings";
@@ -108,7 +108,7 @@ export function usePlayerMedia(params: {
     if (snap.status !== "playing" && snap.status !== "paused") return;
     const b = bridgeRef.current;
     if (!b) return;
-    const saved = readPlayerVolume();
+    const saved = readStartupPlayerVolume();
     b.setVolume(saved.volume);
     b.setMuted(saved.muted);
     volumeRestoredRef.current = true;
@@ -152,6 +152,7 @@ export function usePlayerMedia(params: {
   const suppressHtmlSubs = subAssNative || hdrNativeSurface;
   useSubStyleApply({
     engine,
+    bridgeRef,
     settings,
     assNativeActive,
     imageNativeActive,

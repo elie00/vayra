@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
+import type { DelayScope } from "@/lib/player-prefs";
 import type { PlayEpisode } from "@/lib/view";
 import { useClipRecorder } from "./use-clip-recorder";
 import { useFrameGrab } from "./use-frame-grab";
@@ -14,6 +15,7 @@ export function usePlayerHotkeys(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
   snap: PlayerSnapshot;
   metaId: string;
+  delayScope?: DelayScope;
   drawMode: boolean;
   setDrawMode: Dispatch<SetStateAction<boolean>>;
   closePlayer: () => Promise<void>;
@@ -47,6 +49,7 @@ export function usePlayerHotkeys(params: {
     bridgeRef,
     snap,
     metaId,
+    delayScope,
     drawMode,
     setDrawMode,
     closePlayer,
@@ -94,6 +97,7 @@ export function usePlayerHotkeys(params: {
     cycleSubtitles,
     setShowStats,
     metaId,
+    delayScope,
     onNextEp: canChangeEpisode && adjacent.next ? () => goToEpisode(adjacent.next) : undefined,
     onPrevEp: canChangeEpisode && adjacent.prev ? () => goToEpisode(adjacent.prev) : undefined,
     hasNextEp: canChangeEpisode && !!adjacent.next,

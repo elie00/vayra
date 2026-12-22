@@ -105,18 +105,54 @@ export function langScore(lang: string, preferred: string[]): number {
   return -1;
 }
 
-export function pickBestTrack<T extends { lang?: string; default?: boolean; forced?: boolean }>(
-  tracks: T[],
-  preferred: string[],
-): T | null {
+const FORCED_TRACK_RE = /\bforced\b/i;
+const AUX_AUDIO_RE =
+  /\b(audio\s*description|descriptive|visual(?:ly)?\s*impaired|dvs|commentary|director['’]?s?\s*commentary|cast\s*commentary)\b|\(\s*ad\s*\)|\bad\b(?:\s+audio|\s+track|\s+description)?$/i;
+const SDH_TRACK_RE = /\b(sdh|cc|closed\s*captions?|hearing\s*impaired)\b/i;
+
+export function isForcedTrack(t: { forced?: boolean; title?: string; label?: string }): boolean {
+  if (t.forced === true) return true;
+  return FORCED_TRACK_RE.test(`${t.title ?? ""} ${t.label ?? ""}`);
+}
+
+export function isAuxiliaryAudioTrack(t: { title?: string; label?: string }): boolean {
+  const hay = `${t.title ?? ""} ${t.label ?? ""}`.trim();
+  if (!hay) return false;
+  return AUX_AUDIO_RE.test(hay);
+}
+
+export function isHearingImpairedTrack(t: {
+  hearingImpaired?: boolean;
+  title?: string;
+  label?: string;
+}): boolean {
+  if (t.hearingImpaired === true) return true;
+  return SDH_TRACK_RE.test(`${t.title ?? ""} ${t.label ?? ""}`);
+}
+
+export function pickBestTrack<
+  T extends {
+    lang?: string;
+    default?: boolean;
+    forced?: boolean;
+    hearingImpaired?: boolean;
+    kind?: "audio" | "subtitle";
+    title?: string;
+    label?: string;
+  },
+>(tracks: T[], preferred: string[]): T | null {
   if (tracks.length === 0) return null;
   let best: T | null = null;
   let bestScore = -Infinity;
   for (const t of tracks) {
-    if (t.forced) continue;
+    if (isForcedTrack(t)) continue;
     const ls = langScore(t.lang ?? "", preferred);
     if (ls < 0) continue;
-    const score = ls * 10 + (t.default ? 1 : 0);
+    let score = ls * 10 + (t.default ? 1 : 0);
+    // Keep main audio ahead of Audio Description / Director's Commentary tracks.
+    if (t.kind !== "subtitle" && isAuxiliaryAudioTrack(t)) score -= 5;
+    // Prefer standard full subtitles ahead of SDH when both match the same language.
+    if (t.kind === "subtitle" && isHearingImpairedTrack(t)) score -= 0.5;
     if (score > bestScore) {
       bestScore = score;
       best = t;

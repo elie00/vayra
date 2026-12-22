@@ -75,6 +75,7 @@ vi.mock("@/lib/player/playback-clock", () => ({
 
 vi.mock("@/lib/player-prefs", () => ({
   writePlayerPrefs: vi.fn(),
+  writeEpisodeDelayPrefs: vi.fn(),
 }));
 
 vi.mock("@/lib/player-volume", () => ({

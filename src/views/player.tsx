@@ -64,6 +64,7 @@ import { useAutoEndExit } from "./player/hooks/use-auto-end-exit";
 import { useQueueAdvance } from "./player/hooks/use-queue-advance";
 import { usePipMode } from "./player/hooks/use-pip-mode";
 import { usePlaybackControls } from "./player/hooks/use-playback-controls";
+import { useContextualSubs } from "./player/hooks/use-contextual-subs";
 import { useVeyaSync } from "./player/hooks/use-veya-sync";
 import { contentKeyOf } from "@/lib/together/sync/content-key";
 import { usePlaybackPresence } from "./player/hooks/use-playback-presence";
@@ -641,6 +642,20 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     return () => window.clearInterval(id);
   }, [remoteVeyaActive, remoteVeyaTransport, clientId, snapRef]);
 
+  const delayScope = useMemo(
+    () => ({ season, episode, edition: activeSrc.streamRef?.edition ?? null }),
+    [season, episode, activeSrc.streamRef?.edition],
+  );
+  const contextualSubs = useContextualSubs({
+    bridgeRef,
+    snap,
+    settings,
+    isLive:
+      !!activeSrc.meta.id?.startsWith("iptv:") ||
+      (!!activeSrc.meta.type && !["movie", "series", "anime"].includes(String(activeSrc.meta.type).toLowerCase())),
+    resetKey: `${activeSrc.url}|${src.meta.id}|${season ?? ""}|${episode ?? ""}`,
+  });
+
   const { rememberSubChoice, cycleSubtitles, playPauseToggle, seekStep, seekTo } = usePlaybackControls({
     bridgeRef,
     snapRef,
@@ -655,9 +670,11 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     seekCast: cast.seekCast,
     sendCommand,
     remoteVeya: { active: remoteVeyaActive, send: sendRemoteVeya },
+    onContextualSkipBack: contextualSubs.onSkipBack,
+    onExplicitSubtitleChoice: contextualSubs.cancelTemporarySubs,
   });
 
-  const textSync = useTextSync(bridgeRef.current, src.meta.id);
+  const textSync = useTextSync(bridgeRef.current, src.meta.id, delayScope);
   const handleEnterSync = useCallback(() => {
     void textSync.enter(activeSrc.url, activeSrc.headers);
   }, [textSync, activeSrc.url, activeSrc.headers]);
@@ -698,6 +715,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     bridgeRef,
     snap,
     metaId: src.meta.id,
+    delayScope,
     drawMode,
     setDrawMode,
     closePlayer,

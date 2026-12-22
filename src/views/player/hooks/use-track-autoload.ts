@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
-import { langScore, pickBestTrack } from "@/lib/subtitles/language";
+import { isForcedTrack, isHearingImpairedTrack, langScore, pickBestTrack } from "@/lib/subtitles/language";
 import { searchSubtitles } from "@/lib/subtitles/search";
-import { readPlayerPrefs, type PerShowPrefs } from "@/lib/player-prefs";
+import {
+  categoryForMeta,
+  episodePrefsKey,
+  resolveEffectivePrefs,
+  type ResolvedPlayerPrefs,
+} from "@/lib/player-prefs";
+import { isTemporarySubtitleTrack } from "./use-contextual-subs";
 import { tmdbImdbId } from "@/lib/providers/tmdb";
 import type { Addon } from "@/lib/addons";
 import { gatherSubtitleAddons } from "@/lib/subtitles/addon-source";
@@ -173,7 +179,7 @@ export function useTrackAutoload(params: {
     autoSubIdRef.current = null;
     autoTrackKeyRef.current = null;
     prefsAppliedRef.current = null;
-  }, [src.url]);
+  }, [src.url, src.meta.id, src.episode?.season, src.episode?.episode]);
 
   const preselectAppliedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -205,11 +211,19 @@ export function useTrackAutoload(params: {
     bridgeRef.current?.setAudioProfile?.(settings.audioProfile);
     bridgeRef.current?.setAudioDevice?.(settings.audioDevice);
 
-    const prefs = readPlayerPrefs(src.meta.id);
-    const isAnime =
-      !!src.meta.id?.startsWith("kitsu:") ||
-      !!src.meta.id?.startsWith("mal:") ||
-      (src.meta.genres ?? []).some((g) => g.toLowerCase() === "anime");
+    const category = categoryForMeta(src.meta);
+    const delayScope = {
+      season: src.episode?.season,
+      episode: src.episode?.episode,
+      edition: src.streamRef?.edition,
+    };
+    const prefsTargetKey = `${episodePrefsKey(src.meta.id, delayScope)}|${src.url}`;
+    const prefs = resolveEffectivePrefs({
+      metaId: src.meta.id,
+      category,
+      ...delayScope,
+    });
+    const isAnime = category === "anime";
     const stripJaForNonAnime = (langs: string[]) =>
       isAnime ? langs : langs.filter((l) => !isJapanese(l));
     const baseAudio = stripJaForNonAnime(
@@ -267,29 +281,38 @@ export function useTrackAutoload(params: {
       }
     }
 
-    if (prefs && prefsAppliedRef.current !== src.meta.id) {
-      prefsAppliedRef.current = src.meta.id;
+    if (prefsAppliedRef.current !== prefsTargetKey) {
+      prefsAppliedRef.current = prefsTargetKey;
       if (typeof prefs.rate === "number" && prefs.rate !== snap.rate) {
         bridgeRef.current?.setRate(prefs.rate);
       }
-      if (typeof prefs.subDelaySec === "number" && prefs.subDelaySec !== snap.subDelaySec) {
-        bridgeRef.current?.setSubDelay(prefs.subDelaySec);
+      const targetSubDelay = typeof prefs.subDelaySec === "number" ? prefs.subDelaySec : 0;
+      if (targetSubDelay !== snap.subDelaySec) {
+        bridgeRef.current?.setSubDelay(targetSubDelay);
       }
-      if (
-        engine === "mpv" &&
-        typeof prefs.audioDelaySec === "number" &&
-        prefs.audioDelaySec !== snap.audioDelaySec
-      ) {
-        bridgeRef.current?.setAudioDelay(prefs.audioDelaySec);
+      if (engine === "mpv") {
+        const targetAudioDelay = typeof prefs.audioDelaySec === "number" ? prefs.audioDelaySec : 0;
+        if (targetAudioDelay !== snap.audioDelaySec) {
+          bridgeRef.current?.setAudioDelay(targetAudioDelay);
+        }
       }
     }
-  }, [engine, src.url, src.meta.id, snap.audioTracks, snap.subtitleTracks, snap.rate, snap.subDelaySec, settings, snap, src.meta.genres, bridgeRef, src.subtitlePreselect]);
+  }, [engine, src.url, src.meta, src.episode?.season, src.episode?.episode, src.streamRef?.edition, snap.audioTracks, snap.subtitleTracks, snap.rate, snap.subDelaySec, snap.audioDelaySec, settings, snap, bridgeRef, src.subtitlePreselect]);
 
   useEffect(() => {
-    if (!subsOffFor(readPlayerPrefs(src.meta.id), settings)) return;
+    const eff = resolveEffectivePrefs({
+      metaId: src.meta.id,
+      category: categoryForMeta(src.meta),
+      season: src.episode?.season,
+      episode: src.episode?.episode,
+      edition: src.streamRef?.edition,
+    });
+    if (!subsOffFor(eff, settings)) return;
     const selected = snap.subtitleTracks.find((t) => t.selected);
-    if (selected) bridgeRef.current?.setSubtitleTrack(null);
-  }, [src.meta.id, snap.subtitleTracks, settings, bridgeRef]);
+    if (selected && !isTemporarySubtitleTrack(selected.id)) {
+      bridgeRef.current?.setSubtitleTrack(null);
+    }
+  }, [src.meta, src.episode?.season, src.episode?.episode, src.streamRef?.edition, snap.subtitleTracks, settings, bridgeRef]);
 
   return { resolvedImdbId, resolvedImdbVerified, resolutionSettled };
 }
@@ -303,11 +326,7 @@ function trackMatchesWords(t: { title?: string; label?: string }, words: string[
   return words.some((w) => hay.includes(w));
 }
 
-function isForcedTrack(t: { title?: string; label?: string }): boolean {
-  return /\bforced\b/i.test(`${t.title ?? ""} ${t.label ?? ""}`);
-}
-
-function subsOffFor(prefs: PerShowPrefs | null, s: Settings): boolean {
+function subsOffFor(prefs: ResolvedPlayerPrefs | null, s: Settings): boolean {
   if (prefs?.subsOff != null) return prefs.subsOff;
   if (s.subtitlesOffByDefault) return true;
   if (prefs?.subLang) return false;
@@ -322,7 +341,16 @@ function sourceRank(t: { external?: boolean; title?: string; label?: string }, p
 }
 
 function pickDesiredSub<
-  T extends { id: string; lang?: string; default?: boolean; external?: boolean; title?: string; label?: string },
+  T extends {
+    id: string;
+    lang?: string;
+    default?: boolean;
+    forced?: boolean;
+    hearingImpaired?: boolean;
+    external?: boolean;
+    title?: string;
+    label?: string;
+  },
 >(tracks: T[], subLangs: string[], preferEmbedded: boolean): T | null {
   const matching = tracks.filter((t) => !isForcedTrack(t) && langScore(t.lang ?? "", subLangs) >= 0);
   if (matching.length > 0) {
@@ -330,6 +358,9 @@ function pickDesiredSub<
       const la = langScore(a.lang ?? "", subLangs);
       const lb = langScore(b.lang ?? "", subLangs);
       if (la !== lb) return lb - la;
+      const hiA = isHearingImpairedTrack(a) ? 1 : 0;
+      const hiB = isHearingImpairedTrack(b) ? 1 : 0;
+      if (hiA !== hiB) return hiA - hiB;
       const ra = sourceRank(a, preferEmbedded);
       const rb = sourceRank(b, preferEmbedded);
       if (ra !== rb) return rb - ra;

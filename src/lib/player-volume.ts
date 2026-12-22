@@ -7,6 +7,9 @@ export type PlayerVolumePrefs = {
 
 const DEFAULT: PlayerVolumePrefs = { volume: 1, muted: false };
 
+/** Never blast audio above 100% on cold player launch even if an earlier video used boost. */
+export const MAX_STARTUP_VOLUME = 1;
+
 export function readPlayerVolume(): PlayerVolumePrefs {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -21,6 +24,14 @@ export function readPlayerVolume(): PlayerVolumePrefs {
   } catch {
     return DEFAULT;
   }
+}
+
+export function readStartupPlayerVolume(): PlayerVolumePrefs {
+  const saved = readPlayerVolume();
+  return {
+    volume: Math.min(MAX_STARTUP_VOLUME, saved.volume),
+    muted: saved.muted,
+  };
 }
 
 export function writePlayerVolume(prefs: Partial<PlayerVolumePrefs>): void {

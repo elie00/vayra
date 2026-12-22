@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { playerEscapeAction } from "../escape-action";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
-import { writePlayerPrefs } from "@/lib/player-prefs";
+import { writeEpisodeDelayPrefs, writePlayerPrefs, type DelayScope } from "@/lib/player-prefs";
 import { writePlayerVolume } from "@/lib/player-volume";
 import { effectiveBinding, eventToBinding, isTypingTarget, type HotkeyId } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
@@ -27,6 +27,7 @@ export function useKeyboardShortcuts(params: {
   cycleSubtitles: () => void;
   setShowStats: (updater: (prev: boolean) => boolean) => void;
   metaId: string;
+  delayScope?: DelayScope;
   onNextEp?: () => void;
   onPrevEp?: () => void;
   hasNextEp?: boolean;
@@ -64,6 +65,7 @@ export function useKeyboardShortcuts(params: {
     cycleSubtitles,
     setShowStats,
     metaId,
+    delayScope,
     onNextEp,
     onPrevEp,
     hasNextEp,
@@ -327,7 +329,7 @@ export function useKeyboardShortcuts(params: {
         const step = e.shiftKey ? 0.05 : 0.1;
         const delay = round2(snap.subDelaySec - step);
         bridgeRef.current?.setSubDelay(delay);
-        writePlayerPrefs(metaId, { subDelaySec: delay });
+        writeEpisodeDelayPrefs(metaId, { subDelaySec: delay }, delayScope);
         return;
       }
       if (match("playerSubDelayUp")) {
@@ -335,7 +337,7 @@ export function useKeyboardShortcuts(params: {
         const step = e.shiftKey ? 0.05 : 0.1;
         const delay = round2(snap.subDelaySec + step);
         bridgeRef.current?.setSubDelay(delay);
-        writePlayerPrefs(metaId, { subDelaySec: delay });
+        writeEpisodeDelayPrefs(metaId, { subDelaySec: delay }, delayScope);
         return;
       }
       if (match("playerStreamSwitcher") && toggleSwitcher) {
