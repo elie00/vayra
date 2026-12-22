@@ -9,7 +9,8 @@ it("keeps one newest resume per title across local file and catalog history", ()
 });
 it("merges connected and local history without confusing films and series", () => {
   const item = { _id: "tt2", name: "Dark Matter", type: "series", removed: false, temp: false, _ctime: "", _mtime: "1970-01-01T00:00:01Z" };
-  expect(unifiedResumes([local], [item])).toHaveLength(1);
+  expect(unifiedResumes([local], [item])).toHaveLength(2);
+  expect(unifiedResumes([local], [{ ...item, _id: "tt1" }])).toHaveLength(1);
   expect(unifiedResumes([local], [item])[0].kind).toBe("connected");
   expect(unifiedResumes([local], [{ ...item, type: "movie" }])).toHaveLength(2);
 });

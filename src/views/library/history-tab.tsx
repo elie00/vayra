@@ -1,3 +1,4 @@
+import { useLuma, type LumaResumeEntry } from "@/lib/luma";
 import { FINISHED_RATIO } from "@/lib/viewing-progress";
 import { Clock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -127,7 +128,9 @@ export function HistoryTab() {
     };
   }, [traktConnected]);
 
-  const merged = useMemo(() => mergeHistory(stremio, trakt), [stremio, trakt]);
+  const { document } = useLuma();
+  const merged = useMemo(() => mergeHistory(stremio, trakt,
+    document.preferences.rememberActivity ? document.resumes : []), [stremio, trakt, document]);
   const [type, setType] = useState<TypeKey>("all");
   const [query, setQuery] = useState("");
   const [flat, setFlat] = useState(() => localStorage.getItem("harbor.history.flat") === "1");
@@ -165,7 +168,7 @@ export function HistoryTab() {
     return groupByDate(visible);
   }, [visible, settings.librarySort, flat]);
 
-  if (!authKey && !traktConnected) {
+  if (!authKey && !traktConnected && !merged.length) {
     return (
       <div className="vayra-surface flex flex-col items-center gap-4 px-8 py-16 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-edge/70 bg-elevated/80 text-ink-subtle">
@@ -386,7 +389,7 @@ function episodeOf(i: LibraryItem): { season: number; episode: number } | null {
   return parsed && parsed.episode > 0 ? parsed : null;
 }
 
-function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[]): HistoryEntry[] {
+function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[], resumes: LumaResumeEntry[]): HistoryEntry[] {
   const out = new Map<string, HistoryEntry>();
   for (const item of stremio) {
     const dur = item.state?.duration ?? 0;
@@ -412,6 +415,18 @@ function mergeHistory(stremio: LibraryItem[], trakt: HistoryItem[]): HistoryEntr
       timeOffsetMs: off,
       watchedAt: parseTs(item.state?.lastWatched ?? item._mtime),
       item,
+    });
+  }
+  for (const entry of resumes) {
+    if (entry.ref.kind !== "catalog") continue;
+    const { metaId: id, mediaType, episode } = entry.ref;
+    const previous = out.get(id);
+    if ((previous?.watchedAt ?? previous?.date ?? 0) >= entry.updatedAt) continue;
+    out.set(id, {
+      key: id, meta: { id, type: mediaType, name: entry.presentation.title, poster: entry.presentation.artwork },
+      date: entry.updatedAt, watchedAt: entry.updatedAt, season: episode?.season, episode: episode?.episode,
+      timeOffsetMs: entry.positionMs, durationMs: entry.durationMs, watched: false,
+      progress: entry.durationMs > 0 ? Math.min(1, entry.positionMs / entry.durationMs) : 0,
     });
   }
   for (const h of trakt) {
