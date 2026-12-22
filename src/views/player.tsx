@@ -82,6 +82,8 @@ import { useAnime4k } from "./player/hooks/use-anime4k";
 import { useHdrStage } from "./player/hooks/use-hdr-stage";
 import { useSdrBoostGate } from "./player/hooks/use-sdr-boost-gate";
 import { PlayerOverlayLayers, type PlayerOverlayLayersProps } from "./player/player-overlay-layers";
+import { detectSoloEditionMismatch } from "./player/solo-mismatch";
+import { readPlayback } from "@/lib/playback-history";
 import { SourceErrorCard } from "./player/source-error-card";
 import { LeaveConfirmModal } from "@/components/player/leave-confirm-modal";
 import { PlayerShortcutsSheet } from "@/components/player/shortcuts-sheet";
@@ -750,7 +752,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     closePlayer: () => void closePlayer(),
   });
 
-  const { pendingResumeSec, acknowledgeResume, pendingSeekSec, clearPendingSeek } = useBridgeLoad({
+  const { pendingResumeSec, acknowledgeResume, pendingSeekSec, clearPendingSeek, resumeBaseline } = useBridgeLoad({
     bridgeRef,
     inRoomRef,
     isHostRef,
@@ -940,6 +942,32 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     showVolumeFeedback(next, false);
   }, [showVolumeFeedback, isKid]);
 
+  const soloMismatch = useMemo(() => {
+    if (inRoom || isLiveLike || pendingResumeSec != null || snap.durationSec <= 0 || !liveUrl) return null;
+    if (resumeBaseline) {
+      return detectSoloEditionMismatch({
+        resumedAtSec: resumeBaseline.resumedAtSec,
+        currentDurationSec: snap.durationSec,
+        savedDurationSec: resumeBaseline.savedDurationSec,
+        savedEdition: resumeBaseline.savedEdition,
+        currentEdition: playStreamRef?.edition ?? null,
+        sameSource: resumeBaseline.sameSource,
+      });
+    }
+    const remembered = readPlayback(src.meta.id, season, episode);
+    if (!remembered || (remembered.previousDurationSec == null && remembered.previousEdition == null)) {
+      return null;
+    }
+    return detectSoloEditionMismatch({
+      resumedAtSec: snap.positionSec,
+      currentDurationSec: snap.durationSec,
+      savedDurationSec: remembered.previousDurationSec ?? null,
+      savedEdition: remembered.previousEdition ?? null,
+      currentEdition: playStreamRef?.edition ?? null,
+      sameSource: false,
+    });
+  }, [inRoom, isLiveLike, pendingResumeSec, snap.durationSec, snap.positionSec, resumeBaseline, playStreamRef?.edition, src.meta.id, season, episode, liveUrl]);
+
   const overlayProps: PlayerOverlayLayersProps = {
     snap,
     engine,
@@ -1064,6 +1092,7 @@ export function PlayerView({ src }: { src: PlayerSrc }) {
     onStart: lobby.startHost,
     onPlayWithoutSync: lobby.playWithoutSync,
     guestHostSource,
+    soloMismatch,
     liveUrl,
     currentInfoHash: playStreamRef?.infoHash ?? null,
     currentFileIdx: playStreamRef?.fileIdx ?? null,

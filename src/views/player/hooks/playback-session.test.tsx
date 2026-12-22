@@ -14,7 +14,11 @@ import { useResumeAutosave } from "./use-resume-autosave";
 const luma = vi.hoisted(() => ({ recordProgress: vi.fn(), flushProgress: vi.fn() }));
 vi.mock("@/lib/luma", () => ({ lumaStore: () => luma }));
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { resumePrompt: false, resumePlayback: true } }) }));
-vi.mock("@/lib/playback-history", () => ({ savePlayback: vi.fn() }));
+vi.mock("@/lib/playback-history", () => ({
+  savePlayback: vi.fn(),
+  readPlayback: vi.fn(() => null),
+  streamMatchesEntry: vi.fn(() => false),
+}));
 vi.mock("@/lib/stremio", async (orig) => ({ ...await orig<typeof import("@/lib/stremio")>(), libraryGetOne: vi.fn() }));
 
 let root: Root;

@@ -143,10 +143,30 @@ export function useResumeAutosave(params: {
       }
     }
     if (isExternalPlaylistId(id)) return;
+    const probedDurationSec = sn.durationSec > 0 ? Math.round(sn.durationSec) : null;
     if (s.streamRef) {
-      savePlayback(id, { ...s.streamRef, url: s.url, title: s.meta.name }, se, ep);
+      savePlayback(
+        id,
+        {
+          ...s.streamRef,
+          url: s.url,
+          title: s.meta.name,
+          durationSec: probedDurationSec ?? s.streamRef.durationSec ?? null,
+        },
+        se,
+        ep,
+      );
     } else {
-      savePlayback(id, { title: s.meta.name, parsedTitle: s.meta.name }, se, ep);
+      savePlayback(
+        id,
+        {
+          title: s.meta.name,
+          parsedTitle: s.meta.name,
+          durationSec: probedDurationSec,
+        },
+        se,
+        ep,
+      );
     }
     const isSeriesLike = s.meta.type === "series" || s.meta.type === "anime" || isAnimeId(id);
     const isAnimeItem =

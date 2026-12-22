@@ -3,6 +3,7 @@ import { lumaStore, type LumaResumeEntry } from "@/lib/luma";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
 import { readResumeEntry, resumeChangedAt, saveResumeBatch } from "@/lib/resume";
+import { readPlayback, streamMatchesEntry } from "@/lib/playback-history";
 import { cloudWriteId, episodeFromVideoId, libraryGetOne } from "@/lib/stremio";
 import type { PlayerSrc } from "@/lib/view";
 import { videoIdFor } from "./use-stremio-sync";
@@ -16,6 +17,13 @@ import { parseRuntimeMinutes } from "@/lib/streams/episode-pipeline-input";
 
 const RESUME_PROMPT_MIN_SEC = 30;
 const REMOTE_RESUME_TIMEOUT_MS = 600;
+
+export type ResumeBaseline = {
+  resumedAtSec: number;
+  savedDurationSec: number | null;
+  savedEdition: string | null;
+  sameSource: boolean;
+};
 
 export function useBridgeLoad(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -33,6 +41,7 @@ export function useBridgeLoad(params: {
   acknowledgeResume: (action: "resume" | "start-over" | number) => void;
   pendingSeekSec: number | null;
   clearPendingSeek: () => void;
+  resumeBaseline: ResumeBaseline | null;
 } {
   const {
     bridgeRef,
@@ -56,6 +65,7 @@ export function useBridgeLoad(params: {
   const firstLoadRef = useRef(true);
   const [pendingResumeSec, setPendingResumeSec] = useState<number | null>(null);
   const [pendingSeekSec, setPendingSeekSec] = useState<number | null>(null);
+  const [resumeBaseline, setResumeBaseline] = useState<ResumeBaseline | null>(null);
   const ackRef = useRef<((action: "resume" | "start-over" | number) => void) | null>(null);
 
   useEffect(() => {
@@ -66,6 +76,7 @@ export function useBridgeLoad(params: {
     ackRef.current = null;
     setPendingResumeSec(null);
     setPendingSeekSec(null);
+    setResumeBaseline(null);
     const isFirstLoad = firstLoadRef.current;
     const isAutoRetry = (src.attempt ?? 0) > 0;
     const isLive =
@@ -153,6 +164,34 @@ export function useBridgeLoad(params: {
       const finishedNearEnd =
         resolved.finished || isCompletedPlayback(startMs, durationMs);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
+      const remembered = shouldResume ? readPlayback(src.meta.id, season, episode) : null;
+      const hadPreviousCopy =
+        remembered?.previousDurationSec != null || remembered?.previousEdition != null;
+      const sameSource = hadPreviousCopy
+        ? false
+        : remembered && src.streamRef
+          ? streamMatchesEntry({ ...src.streamRef, url: src.url }, remembered)
+          : remembered
+            ? streamMatchesEntry({ url: src.url }, remembered)
+            : false;
+      const savedDurationSec =
+        remembered?.previousDurationSec && remembered.previousDurationSec > 0
+          ? remembered.previousDurationSec
+          : saved?.durationMs && saved.durationMs > 0
+            ? Math.round(saved.durationMs / 1000)
+            : resolved.fromRemote || resolved.fromLuma
+              ? resolved.duration && resolved.duration > 0
+                ? Math.round(resolved.duration / 1000)
+                : null
+              : null;
+      if (startSec > 5 && !guestInRoom && !isLive) {
+        setResumeBaseline({
+          resumedAtSec: startSec,
+          savedDurationSec,
+          savedEdition: remembered?.previousEdition ?? null,
+          sameSource,
+        });
+      }
       const autoResumeSec = !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
         ? startSec - 4 : startSec;
       const eligibleForPrompt =
@@ -248,7 +287,7 @@ export function useBridgeLoad(params: {
 
   const clearPendingSeek = () => setPendingSeekSec(null);
 
-  return { pendingResumeSec, acknowledgeResume, pendingSeekSec, clearPendingSeek };
+  return { pendingResumeSec, acknowledgeResume, pendingSeekSec, clearPendingSeek, resumeBaseline };
 }
 
 type LumaCandidate = {

@@ -280,6 +280,8 @@ const de: Record<string, string> = {
   "Trending Series": "Serien im Trend",
   "Top Movies": "Top-Filme",
   "Top Series": "Top-Serien",
+  "Different edition detected ({saved} vs {current}).": "Andere Fassung erkannt ({saved} vs. {current}).",
+  "Different duration ({current} vs {saved}). Position may be off.": "Andere Laufzeit ({current} vs. {saved}). Die Position kann abweichen.",
 };
 
 export default de;

@@ -7,6 +7,13 @@ export type PlaybackEntry = {
   title?: string | null;
   parsedTitle?: string | null;
   resolution?: string | null;
+  edition?: string | null;
+  hdrFormat?: string | null;
+  codec?: string | null;
+  fps?: number | null;
+  durationSec?: number | null;
+  previousEdition?: string | null;
+  previousDurationSec?: number | null;
   releaseGroup?: string | null;
   source?: string | null;
   size?: number | null;
@@ -81,15 +88,34 @@ export function savePlayback(
   const key = entryKey(metaId, season, episode);
   const prev = all[key];
   const thin = !entry.infoHash && !entry.addonId && !entry.url;
-  all[key] =
-    thin && prev
-      ? {
-          ...prev,
-          title: entry.title ?? prev.title,
-          parsedTitle: entry.parsedTitle ?? prev.parsedTitle,
-          savedAt: Date.now(),
-        }
-      : { ...entry, savedAt: Date.now() };
+  if (thin && prev) {
+    all[key] = {
+      ...prev,
+      title: entry.title ?? prev.title,
+      parsedTitle: entry.parsedTitle ?? prev.parsedTitle,
+      durationSec: entry.durationSec ?? prev.durationSec ?? null,
+      savedAt: Date.now(),
+    };
+  } else if (prev && streamMatchesEntry(entry, prev)) {
+    all[key] = {
+      ...entry,
+      edition: entry.edition ?? prev.edition ?? null,
+      hdrFormat: entry.hdrFormat ?? prev.hdrFormat ?? null,
+      codec: entry.codec ?? prev.codec ?? null,
+      fps: entry.fps ?? prev.fps ?? null,
+      durationSec: entry.durationSec ?? prev.durationSec ?? null,
+      previousEdition: prev.previousEdition ?? null,
+      previousDurationSec: prev.previousDurationSec ?? null,
+      savedAt: Date.now(),
+    };
+  } else {
+    all[key] = {
+      ...entry,
+      previousEdition: prev ? (prev.edition ?? prev.previousEdition ?? null) : (entry.previousEdition ?? null),
+      previousDurationSec: prev ? (prev.durationSec ?? prev.previousDurationSec ?? null) : (entry.previousDurationSec ?? null),
+      savedAt: Date.now(),
+    };
+  }
   writeAll(all);
 }
 

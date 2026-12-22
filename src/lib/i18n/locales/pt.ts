@@ -273,6 +273,8 @@ const pt: Record<string, string> = {
   "Trending Series": "Séries em alta",
   "Top Movies": "Melhores filmes",
   "Top Series": "Melhores séries",
+  "Different edition detected ({saved} vs {current}).": "Edição diferente detectada ({saved} vs {current}).",
+  "Different duration ({current} vs {saved}). Position may be off.": "Duração diferente ({current} vs {saved}). A posição pode estar desalinhada.",
 };
 
 export default pt;

@@ -22,9 +22,13 @@ import { Toaster } from "@/views/addons/toaster";
 import type { ToastInfo } from "@/views/addons/addons-types";
 import type { usePlayerCast } from "./hooks/use-player-cast";
 import type { useTextSync } from "./hooks/use-text-sync";
+import type { SoloMismatchInfo } from "./solo-mismatch";
 
 const StreamSwitcher = lazy(() =>
   import("@/components/player/stream-switcher").then((m) => ({ default: m.StreamSwitcher })),
+);
+const SoloDurationMismatchChip = lazy(() =>
+  import("./duration-mismatch-chip").then((m) => ({ default: m.SoloDurationMismatchChip })),
 );
 
 type Room = ComponentProps<typeof RoomLayer>;
@@ -157,6 +161,7 @@ export type PlayerOverlayLayersProps = {
   onStart: () => void;
   onPlayWithoutSync: () => void;
   guestHostSource: Room["guestHostSource"];
+  soloMismatch: SoloMismatchInfo | null;
   liveUrl: string;
   currentInfoHash?: string | null;
   currentFileIdx?: number | null;
@@ -421,6 +426,19 @@ export function PlayerOverlayLayers(p: PlayerOverlayLayersProps) {
         foreignNotice={p.foreignNotice}
         onDismissForeign={p.onDismissForeign}
       />
+
+      {!p.inRoom && !p.pipMode && !p.drawMode && p.soloMismatch && (
+        <Suspense fallback={null}>
+          <SoloDurationMismatchChip
+            mismatch={p.soloMismatch}
+            casting={!!p.cast.castDevice}
+            currentUrl={p.liveUrl}
+            switcherOpen={p.switcherOpen}
+            onStartOver={() => p.seekTo(0)}
+            onFindCloser={p.pickAnotherOrGuide}
+          />
+        </Suspense>
+      )}
 
       {p.streamPillVariant && !p.switcherOpen && (
         <StreamCheckPill

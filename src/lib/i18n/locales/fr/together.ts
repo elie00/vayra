@@ -15,6 +15,10 @@ const together: Record<string, string> = {
   "Sharing {name}'s Stremio": "Partage du Stremio de {name}",
   "Your copy runs {guest}, host's runs {host}. Sync may drift.":
     "Votre copie dure {guest}, celle de l'hôte {host}. La synchronisation peut dériver.",
+  "Different edition detected ({saved} vs {current}).":
+    "Édition différente détectée ({saved} vs {current}).",
+  "Different duration ({current} vs {saved}). Position may be off.":
+    "Durée différente ({current} vs {saved}). La position de reprise peut être décalée.",
   "Say something…": "Dites quelque chose…",
 
   "Start anyway ({n} still loading)": "Démarrer quand même ({n} chargent encore)",

@@ -67,6 +67,11 @@ export type PlayerStreamRef = {
   parsedTitle?: string | null;
   resolution?: string | null;
   quality?: string | null;
+  edition?: string | null;
+  hdrFormat?: string | null;
+  codec?: string | null;
+  fps?: number | null;
+  durationSec?: number | null;
   releaseGroup?: string | null;
   source?: string | null;
   size?: number | null;

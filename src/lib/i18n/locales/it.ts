@@ -280,6 +280,8 @@ const it: Record<string, string> = {
   "Trending Series": "Serie di tendenza",
   "Top Movies": "Migliori film",
   "Top Series": "Migliori serie",
+  "Different edition detected ({saved} vs {current}).": "Edizione diversa rilevata ({saved} vs {current}).",
+  "Different duration ({current} vs {saved}). Position may be off.": "Durata diversa ({current} vs {saved}). La posizione potrebbe non coincidere.",
 };
 
 export default it;

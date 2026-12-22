@@ -272,6 +272,8 @@ const en: Record<string, string> = {
   "Trending Series": "Trending Series",
   "Top Movies": "Top Movies",
   "Top Series": "Top Series",
+  "Different edition detected ({saved} vs {current}).": "Different edition detected ({saved} vs {current}).",
+  "Different duration ({current} vs {saved}). Position may be off.": "Different duration ({current} vs {saved}). Position may be off.",
 };
 
 export default en;

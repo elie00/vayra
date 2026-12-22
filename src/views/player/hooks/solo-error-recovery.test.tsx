@@ -37,6 +37,8 @@ vi.mock("@/lib/picker-cache", () => ({
 }));
 vi.mock("@/lib/playback-history", () => ({
   savePlayback: vi.fn(),
+  readPlayback: vi.fn(() => null),
+  streamMatchesEntry: vi.fn(() => false),
 }));
 vi.mock("@/lib/torrent/local-engine", () => ({
   engineFileFromUrl: () => null,
