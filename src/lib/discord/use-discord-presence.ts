@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useLuma } from "@/lib/luma";
 import { useSettings } from "@/lib/settings";
 import { useView, type MetaFilter } from "@/lib/view";
 import { useTogether } from "@/lib/together/provider";
@@ -80,6 +81,7 @@ function personBrowse(name: string, profilePath: string | null): BrowsePresence 
 
 export function useDiscordPresence(): void {
   const { settings } = useSettings();
+  const rememberActivity = useLuma().document.preferences.rememberActivity;
   const { topKind, service, meta, awardType, animeAwardSource, filter, personId } = useView();
   const hint = useActivityHint();
   const { snapshot } = useTogether();
@@ -87,7 +89,7 @@ export function useDiscordPresence(): void {
 
   useEffect(() => {
     configureDiscord({
-      enabled: settings.discordRichPresence,
+      enabled: settings.discordRichPresence && rememberActivity,
       hideTitle: settings.discordHideTitle,
       showWhenPaused: settings.discordShowWhenPaused,
       showWhenBrowsing: settings.discordShowWhenBrowsing,
@@ -97,6 +99,7 @@ export function useDiscordPresence(): void {
     });
   }, [
     settings.discordRichPresence,
+    rememberActivity,
     settings.discordHideTitle,
     settings.discordShowWhenPaused,
     settings.discordShowWhenBrowsing,

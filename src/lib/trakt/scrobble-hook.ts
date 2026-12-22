@@ -3,6 +3,8 @@ import { useTrakt } from "./provider";
 import { TRAKT_API_BASE, TRAKT_API_VERSION, TRAKT_CLIENT_ID } from "./config";
 import { getSession } from "./session";
 import { CONTINUITY_THRESHOLDS } from "@/lib/continuity";
+import { useLuma } from "@/lib/luma";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
 import type { PlayerSrc } from "@/lib/view";
@@ -21,6 +23,8 @@ const WATCHED_MARK_PCT = CONTINUITY_THRESHOLDS.COMPLETED_RATIO * 100;
 export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }): void {
   const { isConnected, resolveTarget, scrobble } = useTrakt();
   const { settings } = useSettings();
+  const luma = useLuma();
+  const active = isConnected && luma.document.preferences.rememberActivity;
   const pauseOnPauseRef = useRef(settings.pauseListStatusOnPause);
   pauseOnPauseRef.current = settings.pauseListStatusOnPause;
   const lastActionRef = useRef<LastAction>(null);
@@ -38,10 +42,11 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
   stopArgsRef.current = { metaId, episode: src.episode, snap };
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!active) return;
     const target = resolveTarget(metaId, src.episode);
     if (!target) return;
     const onPageHide = () => {
+      if (!isActivityRecordingEnabled()) return;
       const a = stopArgsRef.current;
       if (a.snap.durationSec <= 0) return;
       if (lastActionRef.current !== "start" && lastActionRef.current !== "pause") return;
@@ -54,13 +59,13 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
     };
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
-  }, [isConnected, resolveTarget, metaId, src.episode]);
+  }, [active, resolveTarget, metaId, src.episode]);
 
   useEffect(() => {
     if (lastKeyRef.current && lastKeyRef.current !== key) {
       const prev = prevIdentityRef.current;
       const prevProgress = progressRef.current;
-      if (lastActionRef.current !== "stop") {
+      if (active && isActivityRecordingEnabled() && lastActionRef.current !== "stop") {
         if (prevProgress >= WATCHED_MARK_PCT) {
           scrobble("stop", { metaId: prev.metaId, episode: prev.episode, progress: 100 });
         } else if (prevProgress > 0 && pauseOnPauseRef.current) {
@@ -73,10 +78,10 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
     }
     lastKeyRef.current = key;
     prevIdentityRef.current = { metaId, episode: src.episode };
-  }, [key, metaId, src.episode, scrobble]);
+  }, [active, key, metaId, src.episode, scrobble]);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!active) return;
     const target = resolveTarget(metaId, src.episode);
     if (!target) return;
     if (snap.status === "ended") {
@@ -110,7 +115,7 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
       lastActionRef.current = "pause";
     }
   }, [
-    isConnected,
+    active,
     resolveTarget,
     scrobble,
     metaId,
@@ -121,7 +126,7 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
 
   const seekTrackRef = useRef({ pos: 0, at: 0, lastResyncAt: 0 });
   useEffect(() => {
-    if (!isConnected) return;
+    if (!active) return;
     if (snap.durationSec <= 0) return;
     if (snap.durationSec < STUB_MAX_SEC) return;
     if (lastActionRef.current !== "start") {
@@ -129,7 +134,7 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
       return;
     }
     const id = window.setInterval(() => {
-      if (lastActionRef.current !== "start") return;
+      if (!isActivityRecordingEnabled() || lastActionRef.current !== "start") return;
       const now = Date.now();
       const ref = seekTrackRef.current;
       const pos = getPlaybackPosition();
@@ -149,10 +154,11 @@ export function useTraktScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
       scrobble("start", { metaId, episode: src.episode, progress });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isConnected, scrobble, metaId, src.episode, snap.status, snap.durationSec]);
+  }, [active, scrobble, metaId, src.episode, snap.status, snap.durationSec]);
 
   useEffect(() => {
     return () => {
+      if (!isActivityRecordingEnabled()) return;
       if (lastActionRef.current !== "start" && lastActionRef.current !== "pause") return;
       const a = stopArgsRef.current;
       if (a.snap.durationSec > 0) {

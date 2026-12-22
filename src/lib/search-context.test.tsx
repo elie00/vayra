@@ -3,6 +3,7 @@ import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptySearchOutcome, SearchProvider, useSearch } from "./search-context";
+import { lumaStore } from "./luma";
 import { searchAll, searchAnime, searchCinemeta, searchLiveTvChannels } from "./search";
 import { gatherCatalogAddons } from "./addons";
 import { searchAddonCatalogs, searchAddonGroups } from "./search-addons";
@@ -11,9 +12,16 @@ import type { SearchResults } from "./search";
 import type { Meta } from "./cinemeta";
 
 const settings = { tmdbKey: "test-key", iptvPlaylists: [] };
-const hiddenTabs = { anime: false, liveTv: false };
+const parentalState = {
+  locked: false,
+  hiddenTabs: { anime: false, liveTv: false, movies: false, shows: false, addons: false },
+};
+const profileState: { activeProfile: { id: string; kid: { age: number; curfewMinutes: null; parentPinHash: null } | null } } = {
+  activeProfile: { id: "primary", kid: null },
+};
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings }) }));
-vi.mock("@/lib/parental", () => ({ useParental: () => ({ hiddenTabs }) }));
+vi.mock("@/lib/parental", () => ({ useParental: () => parentalState }));
+vi.mock("@/lib/profiles", () => ({ useProfiles: () => profileState }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ authKey: null }) }));
 vi.mock("@/lib/addons", () => ({ gatherCatalogAddons: vi.fn().mockResolvedValue([]) }));
 vi.mock("./search", () => ({
@@ -78,6 +86,10 @@ async function start(query: string) { await type(query); await tick(); return fo
 beforeEach(async () => {
   jobs.clear();
   vi.clearAllMocks();
+  parentalState.locked = false;
+  parentalState.hiddenTabs = { anime: false, liveTv: false, movies: false, shows: false, addons: false };
+  profileState.activeProfile = { id: "primary", kid: null };
+  lumaStore("default").setRememberActivity(true);
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Search provider tests must not access the network"); }));
@@ -323,4 +335,23 @@ it("drops links saved in the recent searches by an earlier version", async () =>
   root = createRoot(host);
   await act(async () => root!.render(<SearchProvider><Consumer /></SearchProvider>));
   expect(latest.recent).toEqual(["dune"]);
+});
+
+it("blocks unrestricted search providers in Kid mode and suppresses recent searches in Private Mode", async () => {
+  lumaStore("default").setRememberActivity(false);
+  await act(async () => latest.recordRecent("secret query"));
+  expect(latest.recent).toEqual([]);
+  expect(localStorage.getItem("harbor.search.recent")).toBeNull();
+  lumaStore("default").setRememberActivity(true);
+
+  await act(async () => root!.unmount());
+  profileState.activeProfile = { id: "kid-1", kid: { age: 7, curfewMinutes: null, parentPinHash: null } };
+  root = createRoot(host);
+  await act(async () => root!.render(<SearchProvider><Consumer /></SearchProvider>));
+  await act(async () => latest.setOpen(true));
+  expect(latest.open).toBe(false);
+  await type("matrix");
+  await tick(500);
+  expect(searchAll).not.toHaveBeenCalled();
+  expect(searchCinemeta).not.toHaveBeenCalled();
 });

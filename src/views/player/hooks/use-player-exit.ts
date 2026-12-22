@@ -1,4 +1,5 @@
 import { isCompletedPlayback, isStartedPlayback } from "@/lib/continuity";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { useCallback, type RefObject } from "react";
 import { clearOnePickerCache } from "@/lib/picker-cache";
 import { clearPlayback, readPlayback, savePlayback, streamMatchesEntry } from "@/lib/playback-history";
@@ -60,7 +61,7 @@ export function usePlayerExit(params: {
     const sn = snapRef?.current;
     const positionMs = Number.isFinite(pos) && pos > 0 ? pos * 1000 : 0;
     const durationMs = Math.max(0, (sn?.durationSec ?? 0) * 1000);
-    if (isStartedPlayback(positionMs, durationMs)) {
+    if (isActivityRecordingEnabled() && isStartedPlayback(positionMs, durationMs)) {
       const finished = isCompletedPlayback(positionMs, durationMs, sn?.status === "ended");
       if (finished) clearResume(src.meta.id, season, episode);
       else saveResumeMs(src.meta.id, positionMs, season, episode, durationMs);

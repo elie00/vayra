@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { viewingKey } from "./active-profile-id";
+import { registerProfileCacheReset } from "./profile-reset";
 import type { LibraryItem } from "./stremio";
 
 const DISMISSED_KEY = "harbor.cw.dismissed.v1";
@@ -182,3 +183,10 @@ export function useCwDismissVersion(): number {
     () => version,
   );
 }
+
+registerProfileCacheReset(() => {
+  cachedKey = "";
+  cachedRaw = null;
+  cachedSet = new Set();
+  emit();
+});

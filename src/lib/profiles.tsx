@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import type { HiddenTabs } from "./lockable-tabs";
+import { disposeLumaStore, lumaBackupKey, lumaStorageKey } from "./luma";
+import { flushProfileCaches } from "./profile-reset";
 import type { ContentFilters } from "./settings";
 import { dropProfileBlob } from "./settings/profile-store";
 
@@ -297,6 +299,7 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       }
     } catch {}
+    flushProfileCaches(id);
     setState((s) => ({ ...s, activeId: id }));
     setPickerViewState({ kind: "list" });
   }, []);
@@ -367,11 +370,23 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         .map((p) => (p.shareStremioWith === id ? { ...p, shareStremioWith: null } : p));
       const activeId = s.activeId === id ? profiles[0]?.id ?? null : s.activeId;
       try {
+        const encoded = encodeURIComponent(id);
         for (const base of [
-          "harbor.resume", "harbor.manualwatched.v1", "harbor.manualunwatched.v1",
-          "harbor.manualwatched.meta.v1", "harbor.manualwatched.dismissed.v1", "harbor.moviewatched.v1",
-          "harbor.localcw.v1", "harbor.player.prefs.v1", "harbor.playback-history.v1", "harbor.discover.v1",
-        ]) localStorage.removeItem(base + ".profile." + encodeURIComponent(id));
+          "harbor.resume",
+          "harbor.manualwatched.v1",
+          "harbor.manualunwatched.v1",
+          "harbor.manualwatched.meta.v1",
+          "harbor.manualwatched.dismissed.v1",
+          "harbor.moviewatched.v1",
+          "harbor.localcw.v1",
+          "harbor.cw.dismissed.v1",
+          "harbor.player.prefs.v1",
+          "harbor.playback-history.v1",
+          "harbor.discover.v1",
+          "harbor.feed-prefs.v2",
+          "harbor.search.recent",
+          "harbor.customlists.v1",
+        ]) localStorage.removeItem(base + ".profile." + encoded);
         localStorage.removeItem(`harbor.auth.${id}`);
         localStorage.removeItem(`harbor.favorites.v1.${id}`);
         localStorage.removeItem(`harbor.localwatchlist.v1.${id}`);
@@ -382,10 +397,23 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(`harbor.simkl.cache.v2.${id}`);
         localStorage.removeItem(`harbor.anilist.synced.v1.${id}`);
         localStorage.removeItem(`harbor.mal.synced.v1.${id}`);
+        localStorage.removeItem(`harbor.curfew.${id}`);
+        localStorage.removeItem(lumaStorageKey(id));
+        localStorage.removeItem(lumaBackupKey(id));
+        localStorage.removeItem(`vayra.sync.outbox.v1.${encoded}`);
       } catch {
         /* ignore */
       }
+      disposeLumaStore(id);
       dropProfileBlob(id);
+      if (s.activeId === id) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ profiles, activeId }));
+        } catch {
+          /* ignore */
+        }
+        flushProfileCaches(activeId ?? undefined);
+      }
       return { profiles, activeId };
     });
   }, []);

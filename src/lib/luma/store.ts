@@ -491,8 +491,13 @@ export class LumaStore {
     return { ok: true, value: undefined };
   }
 
-  dispose(): void {
-    this.flushProgress();
+  dispose(flush = true): void {
+    if (flush) {
+      this.flushProgress();
+    } else if (this.progressTimer) {
+      clearTimeout(this.progressTimer);
+      this.progressTimer = null;
+    }
     this.listeners.clear();
   }
 }
@@ -507,6 +512,15 @@ export function lumaStore(profileId = activeProfileId()): LumaStore {
     stores.set(id, store);
   }
   return store;
+}
+
+export function disposeLumaStore(profileId: string): void {
+  const id = profileId || "default";
+  const existing = stores.get(id);
+  if (existing) {
+    existing.dispose(false);
+    stores.delete(id);
+  }
 }
 
 if (typeof window !== "undefined") {

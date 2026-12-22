@@ -12,6 +12,13 @@ function todayKey(): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
+export function isProfileCurfewLocked(profile: Profile | null | undefined): boolean {
+  const limit = profile?.kid?.curfewMinutes ?? null;
+  if (!profile?.id || !limit) return false;
+  const rec = loadCurfew(profile.id);
+  return !rec.unlocked && rec.seconds >= limit * 60;
+}
+
 export function CurfewGuard() {
   const { profiles, activeProfile, selectProfile } = useProfiles();
   const { player, exitPlayer } = useView();
@@ -180,7 +187,10 @@ function CurfewLockdown({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[300] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0a3d5c] px-8 text-center text-white">
+    <div
+      data-curfew-lock="true"
+      className="fixed inset-0 z-[300] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#3aa6c4] via-[#1c789f] to-[#0a3d5c] px-8 text-center text-white"
+    >
       <Bubbles />
       <div className="curfew-bob pointer-events-none absolute bottom-[14%] left-[8%]">
         <img

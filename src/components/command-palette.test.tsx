@@ -24,6 +24,11 @@ vi.mock("@/lib/luma", () => ({
   useLuma: () => ({ document: { preferences: { rememberActivity: false }, resumes: [{ id: "private" }] } }),
 }));
 vi.mock("@/lib/luma/resume-target", () => ({ resolveLumaResumeTarget: vi.fn() }));
+vi.mock("@/lib/parental", () => ({ useParental: () => ({ locked: false, hiddenTabs: {} }) }));
+vi.mock("@/lib/profiles", () => ({ useProfiles: () => ({ activeProfile: null }) }));
+vi.mock("@/lib/settings", () => ({
+  useSettings: () => ({ settings: { hideContent: { anime: false, liveTv: false, sports: false, adult: true } } }),
+}));
 
 let root: Root;
 const key = (key: string, metaKey = false, target: EventTarget = window) =>

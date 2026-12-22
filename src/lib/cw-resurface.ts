@@ -13,6 +13,7 @@ import {
   type LibraryItem,
 } from "@/lib/stremio";
 import { isCwDismissed } from "@/lib/cw-dismiss";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
 import type { PlayEpisode } from "@/lib/view";
 
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
@@ -66,6 +67,8 @@ const cache = new Map<string, CacheVal>();
 export function clearResurfaceCache(): void {
   cache.clear();
 }
+
+registerProfileCacheReset(clearResurfaceCache);
 
 type WatchedFor = (
   i: LibraryItem,

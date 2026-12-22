@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useSimkl } from "./provider";
 import { simklScrobble, buildBody } from "./scrobble";
+import { useLuma } from "@/lib/luma";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { useSettings } from "@/lib/settings";
 import type { PlayerSrc } from "@/lib/view";
@@ -26,9 +28,11 @@ const STUB_MAX_SEC = 150;
 export function useSimklScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }): void {
   const { isConnected } = useSimkl();
   const { settings } = useSettings();
+  const luma = useLuma();
   // "Scrobble to SIMKL" is a choice about what leaves the machine: being connected
-  // is not the same as agreeing to report every play.
-  const enabled = isConnected && settings.simklScrobbleEnabled;
+  // is not the same as agreeing to report every play. Also suppressed in Private Mode.
+  const enabled =
+    isConnected && settings.simklScrobbleEnabled && luma.document.preferences.rememberActivity;
   const pauseOnPauseRef = useRef(settings.pauseListStatusOnPause);
   pauseOnPauseRef.current = settings.pauseListStatusOnPause;
   const lastActionRef = useRef<LastAction>(null);
@@ -46,6 +50,7 @@ export function useSimklScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
   useEffect(() => {
     if (!enabled) return;
     const onPageHide = () => {
+      if (!isActivityRecordingEnabled()) return;
       const a = stopArgsRef.current;
       if (a.snap.durationSec < STUB_MAX_SEC) return;
       if (lastActionRef.current !== "start" && lastActionRef.current !== "pause") return;
@@ -129,7 +134,7 @@ export function useSimklScrobble({ src, snap }: { src: PlayerSrc; snap: Snap }):
 
   useEffect(() => {
     return () => {
-      if (!enabled) return;
+      if (!enabled || !isActivityRecordingEnabled()) return;
       if (lastActionRef.current !== "start" && lastActionRef.current !== "pause") return;
       const a = stopArgsRef.current;
       if (a.snap.durationSec >= STUB_MAX_SEC) {

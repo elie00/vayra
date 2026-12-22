@@ -1,4 +1,6 @@
+import { viewingKey } from "@/lib/active-profile-id";
 import type { MetaType } from "@/lib/cinemeta";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
 
 const STORAGE_KEY = "harbor.feed-prefs.v2";
 const LEGACY_KEY = "harbor.feed-prefs.v1";
@@ -19,6 +21,7 @@ type Stored = {
 };
 
 let cache: Stored | null = null;
+let cachedScope = "";
 const listeners = new Set<() => void>();
 
 function migrate(raw: string): Stored {
@@ -39,9 +42,12 @@ function migrate(raw: string): Stored {
 }
 
 function load(): Stored {
-  if (cache) return cache;
+  const key = viewingKey(STORAGE_KEY);
+  if (cache && cachedScope === key) return cache;
+  cachedScope = key;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+    const raw =
+      localStorage.getItem(key) ?? (key === STORAGE_KEY ? localStorage.getItem(LEGACY_KEY) : null);
     cache = raw ? migrate(raw) : { votes: {}, updatedAt: 0 };
   } catch {
     cache = { votes: {}, updatedAt: 0 };
@@ -51,8 +57,10 @@ function load(): Stored {
 
 function persist() {
   if (!cache) return;
+  const key = viewingKey(STORAGE_KEY);
+  cachedScope = key;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
+    localStorage.setItem(key, JSON.stringify(cache));
   } catch {}
   listeners.forEach((l) => l());
 }
@@ -107,3 +115,9 @@ export function subscribePrefs(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+registerProfileCacheReset(() => {
+  cache = null;
+  cachedScope = "";
+  listeners.forEach((l) => l());
+});

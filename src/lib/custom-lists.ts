@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { viewingKey } from "@/lib/active-profile-id";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
 import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
 import { randomUuid } from "@/lib/uuid";
 
@@ -27,7 +29,7 @@ export type CustomList = {
 export const MAX_LISTS = 24;
 export const MAX_ITEMS = 100;
 
-let memoryFallback: CustomList[] | null = null;
+let memoryFallback: { scope: string; lists: CustomList[] } | null = null;
 
 function inferType(id: string): "movie" | "series" {
   return id.includes(":tv:") || id.includes(":series:") ? "series" : "movie";
@@ -50,9 +52,12 @@ function toItem(input: ListItemInput): ListItem {
 }
 
 function read(): CustomList[] {
-  if (memoryFallback) return memoryFallback.map((l) => ({ ...l, items: [...l.items] }));
+  const key = viewingKey(KEY);
+  if (memoryFallback && memoryFallback.scope === key) {
+    return memoryFallback.lists.map((l) => ({ ...l, items: [...l.items] }));
+  }
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const arr = JSON.parse(raw) as unknown;
     if (!Array.isArray(arr)) return [];
@@ -92,13 +97,14 @@ function read(): CustomList[] {
 }
 
 function write(lists: CustomList[]): void {
+  const key = viewingKey(KEY);
   const payload = JSON.stringify(lists);
-  const ok = setItemWithRecovery(KEY, payload);
+  const ok = setItemWithRecovery(key, payload);
   if (!ok) {
     freeStorageSpace();
-    const retry = setItemWithRecovery(KEY, payload);
+    const retry = setItemWithRecovery(key, payload);
     if (!retry) {
-      memoryFallback = lists;
+      memoryFallback = { scope: key, lists };
       console.warn("[custom-lists] localStorage exhausted, holding lists in memory only");
     } else {
       memoryFallback = null;
@@ -235,3 +241,8 @@ export function useListsContaining(itemId: string | undefined): Set<string> {
     return set;
   }, [lists, itemId]);
 }
+
+registerProfileCacheReset(() => {
+  memoryFallback = null;
+  for (const s of subs) s();
+});

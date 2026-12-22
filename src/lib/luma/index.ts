@@ -6,7 +6,8 @@ import { lumaQueueKey, lumaStore } from "./store";
 export * from "./types";
 export * from "./authority";
 export * from "./playback";
-export { LumaStore, lumaQueueKey, lumaStore } from "./store";
+export { LumaStore, disposeLumaStore, lumaQueueKey, lumaStore } from "./store";
+export { isActivityRecordingEnabled } from "./activity-privacy";
 export { lumaBackupKey, lumaInput, lumaStorageKey } from "./storage";
 
 export function useLuma(profileId?: string) {

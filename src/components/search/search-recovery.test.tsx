@@ -15,7 +15,8 @@ const fixture = vi.hoisted(() => ({
   main: vi.fn(), anime: vi.fn(), cine: vi.fn(), catalogs: vi.fn(), groups: vi.fn(), openFilter: vi.fn(),
 }));
 vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: fixture.settings }) }));
-vi.mock("@/lib/parental", () => ({ useParental: () => ({ hiddenTabs: fixture.hiddenTabs }) }));
+vi.mock("@/lib/parental", () => ({ useParental: () => ({ locked: false, hiddenTabs: fixture.hiddenTabs }) }));
+vi.mock("@/lib/profiles", () => ({ useProfiles: () => ({ activeProfile: { id: "primary", kid: null } }) }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ authKey: null }) }));
 vi.mock("@/lib/addons", () => ({ gatherCatalogAddons: async () => [] }));
 vi.mock("@/lib/search-addon-index", () => ({ searchAddonIndex: () => [] }));

@@ -1,4 +1,6 @@
 import { viewingKey } from "@/lib/active-profile-id";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
 import { buildAffinity } from "./affinity";
 import { freshAffinity, type DiscoverStore, type EventKind, type ProfileSnapshot } from "./types";
 
@@ -68,7 +70,7 @@ function notify() {
 }
 
 export function trackEvent(id: string, kind: EventKind, meta?: ProfileSnapshot, ts?: number) {
-  if (!id) return;
+  if (!id || !isActivityRecordingEnabled()) return;
   ensureScope();
   const now = ts ?? Date.now();
   const recent = mem.events.find((event) => event.id === id && event.kind === kind && Math.abs(now - event.ts) < DUP_WINDOW_MS);
@@ -109,3 +111,8 @@ export function clearStore() {
   }
   notify();
 }
+
+registerProfileCacheReset(() => {
+  ensureScope();
+  notify();
+});

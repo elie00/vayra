@@ -5,6 +5,7 @@ import { ProfileAvatar } from "@/chrome/sidebar/profile-chip";
 import { useActiveDownloadCount } from "@/lib/download/downloads-store";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { useT } from "@/lib/i18n";
+import { useParental, type LockableTab } from "@/lib/parental";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
@@ -74,10 +75,16 @@ export function MobileShell() {
   const { topKind, setView, player } = useView();
   const { open: searchOpen, setOpen: setSearchOpen } = useSearch();
   const { activeProfile } = useProfiles();
+  const kid = activeProfile?.kid ?? null;
   const { settings } = useSettings();
   const activeDownloads = useActiveDownloadCount();
   const menuOpen = usePlusOpen();
   const capabilities = currentPlatformCapabilities();
+  useEffect(() => {
+    if (!kid) return;
+    setPlusOpen(false);
+    setSearchOpen(false);
+  }, [kid, setSearchOpen]);
   // The tab bar shows everywhere except the fullscreen playback contexts.
   const hidden = !!player || topKind === "picker";
   const active: TabId | null = menuOpen
@@ -86,13 +93,14 @@ export function MobileShell() {
       ? "search"
       : topKind === "library" || topKind === "stats"
         ? "profile"
-        : topKind === "home"
+        : topKind === "home" || topKind === "kids"
           ? "home"
           : null;
   const scrolledAway = useHideOnScroll(`${topKind}:${searchOpen}`) && !menuOpen;
 
   const go = (tab: TabId) => {
     haptic();
+    if (kid && (tab === "menu" || tab === "search")) return;
     if (tab === "menu") {
       // The search page sits at the menu's level: one tab at a time.
       if (!menuOpen) setSearchOpen(false);
@@ -105,7 +113,7 @@ export function MobileShell() {
       return;
     }
     setSearchOpen(false);
-    setView(tab === "home" ? "home" : "library");
+    setView(tab === "home" ? (kid ? "kids" : "home") : "library");
   };
 
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
@@ -135,13 +143,17 @@ export function MobileShell() {
         </span>
       ),
     },
-    { id: "search", label: t("Search"), icon: <Search size={23} strokeWidth={active === "search" ? 2.6 : 1.8} /> },
-    { id: "menu", label: t("Menu"), icon: <Menu size={23} strokeWidth={active === "menu" ? 2.6 : 1.8} /> },
+    ...(!kid
+      ? [
+          { id: "search" as const, label: t("Search"), icon: <Search size={23} strokeWidth={active === "search" ? 2.6 : 1.8} /> },
+          { id: "menu" as const, label: t("Menu"), icon: <Menu size={23} strokeWidth={active === "menu" ? 2.6 : 1.8} /> },
+        ]
+      : []),
   ];
 
   return (
     <>
-      {menuOpen && <MenuScreen />}
+      {menuOpen && !kid && <MenuScreen />}
       {capabilities.salons && <MobileTogetherSheet />}
       {!hidden && !menuOpen && <MacNowPlayingBar />}
       <MacRemoteSheet />
@@ -189,34 +201,44 @@ export function MobileShell() {
 function MenuScreen() {
   const t = useT();
   const view = useView();
+  const { locked: parentalLocked, hiddenTabs } = useParental();
+  const { settings } = useSettings();
   const capabilities = currentPlatformCapabilities();
+  const hideContent = settings?.hideContent;
+  const isBlocked = (tab?: LockableTab, hideKey?: "anime" | "liveTv" | "sports"): boolean =>
+    Boolean((parentalLocked && tab && hiddenTabs?.[tab]) || (hideKey && hideContent?.[hideKey]));
   const go = (fn: () => void) => {
     fn();
     setPlusOpen(false);
   };
   const to = (v: View) => () => view.setView(v);
   const sections: { label: string; onGo: () => void }[] = [
-    { label: "nav.shows", onGo: to("shows") },
-    { label: "nav.movies", onGo: to("movies") },
-    { label: "nav.anime", onGo: to("anime") },
-    { label: "nav.sports", onGo: to("sports") },
+    ...(!isBlocked("shows") ? [{ label: "nav.shows", onGo: to("shows") }] : []),
+    ...(!isBlocked("movies") ? [{ label: "nav.movies", onGo: to("movies") }] : []),
+    ...(!isBlocked("anime", "anime") ? [{ label: "nav.anime", onGo: to("anime") }] : []),
+    ...(!isBlocked("sports", "sports") ? [{ label: "nav.sports", onGo: to("sports") }] : []),
     // Live TV needs a playlist set up first, so it sits here rather than in the tab bar.
-    ...(capabilities.iptv ? [{ label: "nav.live", onGo: to("live") }] : []),
-    { label: "nav.discover", onGo: to("discover") },
+    ...(capabilities.iptv && !isBlocked("liveTv", "liveTv") ? [{ label: "nav.live", onGo: to("live") }] : []),
+    ...(!isBlocked("discover") ? [{ label: "nav.discover", onGo: to("discover") }] : []),
   ];
   const more: { label: string; onGo: () => void }[] = [
-    { label: "Collections", onGo: () => view.openCollections() },
-    { label: "nav.catalogs", onGo: to("catalogs") },
-    { label: "Queue", onGo: () => view.openQueue() },
-    ...(capabilities.salons ? [{ label: "nav.salons", onGo: () => view.openSalons() }] : []),
-    ...(capabilities.nativeDownloads
+    ...(!isBlocked("library") ? [{ label: "Collections", onGo: () => view.openCollections() }] : []),
+    ...(!isBlocked("discover") ? [{ label: "nav.catalogs", onGo: to("catalogs") }] : []),
+    ...(!isBlocked("library") ? [{ label: "Queue", onGo: () => view.openQueue() }] : []),
+    ...(capabilities.salons && !parentalLocked ? [{ label: "nav.salons", onGo: () => view.openSalons() }] : []),
+    ...(capabilities.nativeDownloads && !isBlocked("library")
       ? [{ label: "nav.downloads", onGo: () => view.openDownloads() }]
       : []),
-    { label: "nav.calendar", onGo: to("calendar") },
-    ...(capabilities.iptv ? [{ label: "nav.playlists", onGo: to("vod") }] : []),
-    { label: "nav.addons", onGo: to("addons") },
-    { label: "nav.settings", onGo: () => view.openSettings() },
+    ...(!isBlocked("calendar") ? [{ label: "nav.calendar", onGo: to("calendar") }] : []),
+    ...(capabilities.iptv && !isBlocked("liveTv", "liveTv") ? [{ label: "nav.playlists", onGo: to("vod") }] : []),
+    ...(!isBlocked("addons") ? [{ label: "nav.addons", onGo: to("addons") }] : []),
+    ...(!parentalLocked ? [{ label: "nav.settings", onGo: () => view.openSettings() }] : []),
   ];
+  const hideMovieGenres = isBlocked("movies");
+  const hideAnimationGenre = isBlocked("anime", "anime");
+  const genreEntries = hideMovieGenres
+    ? []
+    : Object.entries(MOVIE_GENRES).filter(([name]) => !(hideAnimationGenre && name === "Animation"));
   // The fixed layer must NOT scroll itself: Android WebView leaves a stale ghost
   // copy of a scrolled position:fixed+overflow element (the "two offset grids /
   // white bands" bug). So the fixed element is a stable opaque compositing layer
@@ -253,15 +275,19 @@ function MenuScreen() {
             </MenuLink>
           ))}
         </nav>
-        <hr className="my-4 w-2/3 border-[var(--cinema-rule)]" />
-        <p className="pb-1 type-caption font-semibold uppercase tracking-[0.18em] text-ink-subtle">{t("Categories")}</p>
-        <nav className="flex flex-col">
-          {Object.entries(MOVIE_GENRES).map(([name, id]) => (
-            <MenuLink key={name} onClick={() => go(() => view.openFilter({ kind: "genre", mediaType: "movie", name, id }))}>
-              {t(name)}
-            </MenuLink>
-          ))}
-        </nav>
+        {genreEntries.length > 0 && (
+          <>
+            <hr className="my-4 w-2/3 border-[var(--cinema-rule)]" />
+            <p className="pb-1 type-caption font-semibold uppercase tracking-[0.18em] text-ink-subtle">{t("Categories")}</p>
+            <nav className="flex flex-col">
+              {genreEntries.map(([name, id]) => (
+                <MenuLink key={name} onClick={() => go(() => view.openFilter({ kind: "genre", mediaType: "movie", name, id }))}>
+                  {t(name)}
+                </MenuLink>
+              ))}
+            </nav>
+          </>
+        )}
       </div>
     </div>
   );

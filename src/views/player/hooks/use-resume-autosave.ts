@@ -15,6 +15,7 @@ import { isDetectedAnime } from "@/lib/anime-detect";
 import { clearLocalCw, localCwEntry, saveLocalCw } from "@/lib/local-cw";
 import { isLocalUrl } from "@/lib/player/local-url";
 import { lumaStore } from "@/lib/luma";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import {
   clearManualUnwatched,
   recordManualWatchedMeta,
@@ -108,6 +109,7 @@ export function useResumeAutosave(params: {
   ): void => {
     const id = s.meta.id;
     if (!id || id.startsWith("iptv:")) return;
+    if (!isActivityRecordingEnabled()) return;
     if (sn.durationSec > 0 && sn.durationSec < STUB_MAX_SEC) return;
     const positionMs = Math.floor(pos * 1000);
     const durationMs = Math.max(0, Math.floor(sn.durationSec * 1000));
@@ -211,6 +213,7 @@ export function useResumeAutosave(params: {
   };
 
   const persistNow = useCallback((force: boolean): void => {
+    if (!isActivityRecordingEnabled()) return;
     const { src: s, snap: sn, season: se, episode: ep, authKey: ak } = latestRef.current;
     if (s.meta.id?.startsWith("iptv:")) return;
     const pos = lastGoodPosRef.current;
@@ -243,6 +246,7 @@ export function useResumeAutosave(params: {
 
   useEffect(() => {
     return () => {
+      if (!isActivityRecordingEnabled()) return;
       const previous = latestRef.current;
       record(
         previous.src,

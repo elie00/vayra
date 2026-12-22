@@ -17,7 +17,8 @@ vi.mock("@/lib/platform-capabilities", async (importOriginal) => {
 vi.mock("@/lib/view", () => ({ useView: () => ({ topKind: "home", setView: mocks.setView, player: null }) }));
 vi.mock("@/lib/i18n", () => ({ useT: () => (key: string) => key }));
 vi.mock("@/lib/profiles", () => ({ useProfiles: () => ({ activeProfile: null }) }));
-vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { harborAvatar: null } }) }));
+vi.mock("@/lib/parental", () => ({ useParental: () => ({ locked: false, hiddenTabs: {} }) }));
+vi.mock("@/lib/settings", () => ({ useSettings: () => ({ settings: { harborAvatar: null, hideContent: { anime: false, liveTv: false, sports: false, adult: true } } }) }));
 vi.mock("@/lib/download/downloads-store", () => ({ useActiveDownloadCount: () => mocks.activeDownloads }));
 vi.mock("@/mobile/mac-now-playing", () => ({ MacNowPlayingBar: () => null, MacRemoteSheet: () => null }));
 vi.mock("@/mobile/together-sheet", () => ({ MobileTogetherSheet: () => null }));

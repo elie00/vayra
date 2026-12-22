@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { effectiveBinding, eventToBinding, isTypingTarget } from "@/lib/hotkeys";
+import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { useSettings } from "@/lib/settings";
 import { desktopUx, type DesktopUx } from "@/lib/platform";
@@ -20,9 +21,12 @@ export function matchesAppSearchShortcut(
 export function SearchHotkey() {
   const { setOpen } = useSearch();
   const { settings } = useSettings();
+  const { activeProfile } = useProfiles();
+  const kid = activeProfile?.kid ?? null;
   const binding = effectiveBinding("globalSearchFocus", settings.hotkeys ?? {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (kid || document.querySelector('[data-curfew-lock="true"]')) return;
       if (isTypingTarget(e)) return;
       if (!matchesAppSearchShortcut(e, binding)) return;
       e.preventDefault();
@@ -30,6 +34,6 @@ export function SearchHotkey() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [binding, setOpen]);
+  }, [binding, kid, setOpen]);
   return null;
 }

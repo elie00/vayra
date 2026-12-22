@@ -26,7 +26,7 @@ import { useThemePreview } from "@/lib/theme-preview";
 import { DevErrorTrigger } from "@/components/dev-error-trigger";
 import { HarborErrorBoundary, SectionErrorBoundary } from "@/components/error-boundary";
 import { ErrorView } from "@/components/error-view";
-import { CurfewGuard } from "@/components/curfew-guard";
+import { CurfewGuard, isProfileCurfewLocked } from "@/components/curfew-guard";
 import { CustomHoverCssMount } from "@/components/custom-hover-css-mount";
 import { CustomCodeMount } from "@/components/custom-code-mount";
 import { OfflineBanner } from "@/chrome/offline-banner";
@@ -70,7 +70,7 @@ import { ViewProvider, useView, type Frame, type MetaFilter, type View } from "@
 import type { MetaType } from "@/lib/cinemeta";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
 import { Home } from "@/views/home";
-import { ParentalProvider } from "@/lib/parental";
+import { ParentalProvider, useParental, type LockableTab } from "@/lib/parental";
 import { TraktProvider, useTrakt } from "@/lib/trakt/provider";
 import { AnilistProvider } from "@/lib/anilist/provider";
 import { MalProvider } from "@/lib/mal/provider";
@@ -655,7 +655,10 @@ function Shell() {
   const { setOpen: setSearchOpen, setQuery: setSearchQuery } = useSearch();
   const uiScaleRef = useRef(settings.uiScale);
   const { activeProfile } = useProfiles();
+  const { locked: parentalLocked, hiddenTabs: parentalHiddenTabs } = useParental();
   const kid = activeProfile?.kid ?? null;
+  const accessGuardRef = useRef({ activeProfile, kid, parentalLocked, parentalHiddenTabs });
+  accessGuardRef.current = { activeProfile, kid, parentalLocked, parentalHiddenTabs };
   const preview = useThemePreview();
   const baseLayout = useMemo(
     () => (hasNativeDesktopUx() ? "sidebar" : preview ? preview.layout : activeLayout(settings.theme)),
@@ -879,15 +882,44 @@ function Shell() {
   }, []);
 
   useEffect(() => {
+    const VIEW_TO_PARENTAL_TAB: Partial<Record<View, LockableTab>> = {
+      discover: "discover",
+      catalogs: "discover",
+      movies: "movies",
+      shows: "shows",
+      anime: "anime",
+      sports: "sports",
+      live: "liveTv",
+      vod: "liveTv",
+      calendar: "calendar",
+      library: "library",
+      downloads: "library",
+      stats: "library",
+      addons: "addons",
+    };
     const w = window as unknown as {
       vayra?: Record<string, unknown>;
       harbor?: Record<string, unknown>;
     };
     const api = {
       ...(w.vayra ?? w.harbor ?? {}),
-      navigate: (v: string) => setView(v as View),
+      navigate: (v: string) => {
+        const g = accessGuardRef.current;
+        if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
+        const target = v as View;
+        if (g.parentalLocked) {
+          if (target === "settings") return;
+          const tab = VIEW_TO_PARENTAL_TAB[target];
+          if (tab && g.parentalHiddenTabs[tab]) return;
+        }
+        setView(target);
+      },
       back: () => goBack(),
-      search: () => setSearchOpen(true),
+      search: () => {
+        const g = accessGuardRef.current;
+        if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
+        setSearchOpen(true);
+      },
     };
     w.vayra = api;
     // window.harbor is a permanent backward-compat alias of window.vayra
@@ -909,19 +941,37 @@ function Shell() {
     let dispose: (() => void) | null = null;
     void import("@/lib/deep-link").then(({ startDeepLinkBridge, onDeepLinkInstall, onDeepLinkOpen, onOpenLocalFile, onOpenMagnet }) => {
       void startDeepLinkBridge().then((stopBridge) => {
+        const isMediaBlocked = (mediaType: string): boolean => {
+          const g = accessGuardRef.current;
+          if (g.kid || isProfileCurfewLocked(g.activeProfile)) return true;
+          if (!g.parentalLocked) return false;
+          if (mediaType === "movie" && g.parentalHiddenTabs.movies) return true;
+          if ((mediaType === "series" || mediaType === "tv") && g.parentalHiddenTabs.shows) return true;
+          if (mediaType === "anime" && g.parentalHiddenTabs.anime) return true;
+          return false;
+        };
         const stopListener = onDeepLinkInstall(() => {
+          const g = accessGuardRef.current;
+          if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
+          if (g.parentalLocked && g.parentalHiddenTabs.addons) return;
           if (window.__harborInstallerOpen) return;
           setView("addons");
         });
         const stopOpen = onDeepLinkOpen(({ type, id, videoId }) => {
+          if (isMediaBlocked(type)) return;
           const hint = parseDeepLinkEpisode(videoId);
           openMeta({ id, type: type as MetaType, name: "" }, hint ? { episodeHint: hint } : undefined);
         });
         const stopFile = onOpenLocalFile((path) => {
+          const g = accessGuardRef.current;
+          if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
+          if (g.parentalLocked && g.parentalHiddenTabs.library) return;
           const name = (path.replace(/\\/g, "/").split("/").pop() || "Video").replace(/\.[^.]+$/, "");
           openPlayer({ meta: { id: `local:${path}`, type: "movie", name }, url: path, title: name, notWebReady: true });
         });
         const stopMagnet = onOpenMagnet((magnet) => {
+          const g = accessGuardRef.current;
+          if (g.kid || isProfileCurfewLocked(g.activeProfile) || g.parentalLocked) return;
           setSearchQuery(magnet);
           setSearchOpen(true);
         });
@@ -955,7 +1005,13 @@ function Shell() {
             return;
           }
           if (command.type !== "load") return;
+          const g = accessGuardRef.current;
+          if (g.kid || isProfileCurfewLocked(g.activeProfile)) return;
           const { meta, episode } = command;
+          if (g.parentalLocked) {
+            if (meta.type === "movie" && g.parentalHiddenTabs.movies) return;
+            if (meta.type === "series" && g.parentalHiddenTabs.shows) return;
+          }
           openPicker({ id: meta.id, type: meta.type, name: meta.name, poster: meta.poster }, episode, {
             autoPlay: true,
             resume: true,

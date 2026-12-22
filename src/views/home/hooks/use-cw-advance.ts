@@ -8,6 +8,7 @@ import { getEpisodeProgress } from "@/lib/episode-progress";
 import { simklWatchedForId, statusForId, type WatchlistStatus } from "@/lib/simkl/list-status";
 import { cwSortKey, episodeFromVideoId, isAnimeCwItem, libraryMetaType, type LibraryItem } from "@/lib/stremio";
 import { clearResurfaceCache, resolveNextEpisodeForCw, resurfaceCandidates, type AnimeMode } from "@/lib/cw-resurface";
+import { registerProfileCacheReset } from "@/lib/profile-reset";
 
 const ANIME_ID = /^(kitsu|mal|anilist|anidb):/;
 const EPISODE_LIST_CACHE_MAX = 200;
@@ -22,6 +23,8 @@ const moduleListCache = new Map<string, PlayEpisode[]>();
 export function clearCwAdvanceCache(): void {
   moduleListCache.clear();
 }
+
+registerProfileCacheReset(clearCwAdvanceCache);
 
 function setModuleListCache(id: string, eps: PlayEpisode[]): void {
   if (moduleListCache.size >= EPISODE_LIST_CACHE_MAX) {

@@ -263,20 +263,60 @@ export async function tmdbDetails(key: string, meta: Meta): Promise<TmdbDetail |
   const editor = byJob((j) => j === "Editor");
   const creators: PersonRef[] = (raw.created_by ?? []).map((c: any) => ({ id: c.id, name: c.name }));
 
-  const toMeta = (r: any): Meta => ({
-    id: kind === "movie" ? `tmdb:movie:${r.id}` : `tmdb:tv:${r.id}`,
-    type: kind === "movie" ? "movie" : "series",
-    name: r.title ?? r.name,
-    poster: r.poster_path ? `${IMG}/w342${r.poster_path}` : undefined,
-    background: r.backdrop_path ? `${IMG}/w780${r.backdrop_path}` : undefined,
-    description: r.overview,
-    releaseInfo: (r.release_date ?? r.first_air_date)?.slice(0, 4),
-    releaseDate: r.release_date ?? r.first_air_date,
-    imdbRating: r.vote_average > 0 ? Number(r.vote_average).toFixed(1) : undefined,
-  });
+  const TMDB_GENRE_NAME: Record<number, string> = {
+    28: "Action",
+    12: "Adventure",
+    16: "Animation",
+    35: "Comedy",
+    80: "Crime",
+    99: "Documentary",
+    18: "Drama",
+    10751: "Family",
+    14: "Fantasy",
+    36: "History",
+    27: "Horror",
+    10402: "Music",
+    9648: "Mystery",
+    10749: "Romance",
+    878: "Sci-Fi",
+    10770: "TV Movie",
+    53: "Thriller",
+    10752: "War",
+    37: "Western",
+    10759: "Action & Adventure",
+    10762: "Kids",
+    10763: "News",
+    10764: "Reality",
+    10765: "Sci-Fi & Fantasy",
+    10766: "Soap",
+    10767: "Talk",
+    10768: "War & Politics",
+  };
 
-  const recommendations: Meta[] = (raw.recommendations?.results ?? []).map(toMeta);
-  const similar: Meta[] = (raw.similar?.results ?? []).map(toMeta);
+  const toMeta = (r: any): Meta => {
+    const mappedGenres = Array.isArray(r.genre_ids)
+      ? (r.genre_ids as number[]).map((gid) => TMDB_GENRE_NAME[gid]).filter((g): g is string => Boolean(g))
+      : undefined;
+    return {
+      id: kind === "movie" ? `tmdb:movie:${r.id}` : `tmdb:tv:${r.id}`,
+      type: kind === "movie" ? "movie" : "series",
+      name: r.title ?? r.name,
+      poster: r.poster_path ? `${IMG}/w342${r.poster_path}` : undefined,
+      background: r.backdrop_path ? `${IMG}/w780${r.backdrop_path}` : undefined,
+      description: r.overview,
+      releaseInfo: (r.release_date ?? r.first_air_date)?.slice(0, 4),
+      releaseDate: r.release_date ?? r.first_air_date,
+      imdbRating: r.vote_average > 0 ? Number(r.vote_average).toFixed(1) : undefined,
+      ...(mappedGenres && mappedGenres.length > 0 ? { genres: mappedGenres } : {}),
+    };
+  };
+
+  const recommendations: Meta[] = (raw.recommendations?.results ?? [])
+    .filter((r: any) => r?.adult !== true)
+    .map(toMeta);
+  const similar: Meta[] = (raw.similar?.results ?? [])
+    .filter((r: any) => r?.adult !== true)
+    .map(toMeta);
 
   const seasons: Season[] = (raw.seasons ?? [])
     .filter((s: any) => s.season_number > 0 && (s.episode_count ?? 0) > 0)

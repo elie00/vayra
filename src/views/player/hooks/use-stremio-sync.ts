@@ -5,6 +5,7 @@ import {
   isStartedPlayback,
 } from "@/lib/continuity";
 import { useEffect, useRef } from "react";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { cloudWriteId, libraryGetOne, libraryPut, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSnapshot } from "@/lib/player/bridge";
 import {
@@ -40,7 +41,7 @@ export function useStremioSync(params: {
   const canonicalId = cloudWriteId(src.meta.id, resolvedImdbId, resolvedImdbVerified);
   const watcherProfileId = useProfiles().activeProfile?.id ?? null;
   useEffect(() => {
-    if (!resolutionSettled || !canonicalId) return;
+    if (!resolutionSettled || !canonicalId || !isActivityRecordingEnabled()) return;
     recordWatchedBy(canonicalId, watcherProfileId);
   }, [resolutionSettled, canonicalId, watcherProfileId]);
   const sessionStartRef = useRef<number>(Date.now());
@@ -68,13 +69,14 @@ export function useStremioSync(params: {
       const seeded = base?.state as { video_id?: string; timeOffset?: number } | undefined;
       const alreadyResumed =
         seeded?.video_id === vid && (seeded?.timeOffset ?? 0) > CONTINUITY_THRESHOLDS.STARTED_POSITION_MS;
-      if (ak && cid && base && !alreadyResumed) {
+      if (ak && cid && base && !alreadyResumed && isActivityRecordingEnabled()) {
         void writeLibraryItem(ak, s, sn, base, cid, 0.001, false, vid).then((mt) => {
           if (mt) lastWrittenMtimesRef.current.add(mt);
         });
       }
     }
     return () => {
+      if (!isActivityRecordingEnabled()) return;
       const { src: s, snap: sn, authKey: ak } = latestRef.current;
       const cid = sessionCidRef.current ?? latestRef.current.canonicalId;
       if (!ak || !cid || !vid) return;
@@ -179,6 +181,7 @@ export function useStremioSync(params: {
   };
 
   const writeWithFreshBase = async (isTerminal: boolean, withGet: boolean) => {
+    if (!isActivityRecordingEnabled()) return;
     const { src: s, snap: sn, authKey: ak, canonicalId: liveCid, resolutionSettled: settled } = latestRef.current;
     if (!ak || !settled || !loadResetSeenRef.current) return;
     const cid = sessionCidRef.current ?? liveCid;
@@ -213,6 +216,7 @@ export function useStremioSync(params: {
   };
 
   const writeFlushFast = (): Promise<void> => {
+    if (!isActivityRecordingEnabled()) return Promise.resolve();
     const { src: s, snap: sn, authKey: ak, canonicalId: liveCid, resolutionSettled: settled } = latestRef.current;
     if (!ak || !settled || !loadResetSeenRef.current) return Promise.resolve();
     const cid = sessionCidRef.current ?? liveCid;
@@ -347,6 +351,7 @@ async function writeLibraryItem(
   vidOverride?: string,
   explicitSeekAt = 0,
 ): Promise<string | null> {
+  if (!isActivityRecordingEnabled()) return null;
   if (snap.durationSec > 0 && snap.durationSec < STUB_MAX_SEC) return null;
   const baseName = typeof base?.name === "string" ? base.name.trim() : "";
   const metaName = (src.meta.name ?? "").trim();

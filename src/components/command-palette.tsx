@@ -7,7 +7,10 @@ import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useT } from "@/lib/i18n";
 import { lumaStore, useLuma, type LumaResumeEntry } from "@/lib/luma";
 import { resolveLumaResumeTarget } from "@/lib/luma/resume-target";
+import { useParental, type LockableTab } from "@/lib/parental";
+import { useProfiles } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
+import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { currentPlatformCapabilities } from "@/lib/platform-capabilities";
 import { hasNativeDesktopUx, isMacDesktop } from "@/lib/platform";
@@ -53,6 +56,10 @@ export function CommandPalette() {
   const view = useView();
   const search = useSearch();
   const luma = useLuma();
+  const { locked: parentalLocked, hiddenTabs } = useParental();
+  const { activeProfile } = useProfiles();
+  const { settings } = useSettings();
+  const kid = activeProfile?.kid ?? null;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [sel, setSel] = useState(0);
@@ -64,13 +71,21 @@ export function CommandPalette() {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, open);
 
+  // Close immediately if a kid profile becomes active.
+  useEffect(() => {
+    if (kid && open) setOpen(false);
+  }, [kid, open]);
+
   // Ouverture globale via Cmd+K (macOS) / Ctrl+K (Windows/Linux).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || e.shiftKey) return;
+      if (kid || document.querySelector('[data-curfew-lock="true"]')) return;
       if (!open && document.querySelector('[aria-modal="true"]:not([hidden]), dialog[open]')) return;
       const key = e.key.toLowerCase();
       if (mac && !view.player && e.metaKey && !e.ctrlKey && (key === "," || key === "j")) {
+        if (key === "," && parentalLocked) return;
+        if (key === "j" && parentalLocked && hiddenTabs.library) return;
         e.preventDefault();
         setOpen(false);
         if (key === ",") view.openSettings();
@@ -84,7 +99,7 @@ export function CommandPalette() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mac, open, view]);
+  }, [mac, open, view, kid, parentalLocked, hiddenTabs.library]);
 
   useEffect(() => {
     if (!open) return;
@@ -105,7 +120,12 @@ export function CommandPalette() {
       run();
       setOpen(false);
     };
-    if (!open) return [];
+    if (!open || kid) return [];
+    const hideContent = settings?.hideContent;
+    const isBlocked = (tab?: LockableTab, hideKey?: "anime" | "liveTv" | "sports"): boolean =>
+      Boolean((parentalLocked && tab && hiddenTabs?.[tab]) || (hideKey && hideContent?.[hideKey]));
+    const libraryBlocked = isBlocked("library");
+    const settingsBlocked = parentalLocked;
     const playOffline = async (item: DownloadItem) => {
       const request = Symbol();
       pending.current = request;
@@ -118,11 +138,11 @@ export function CommandPalette() {
       } else {
         emitAppFeedback({
           kind: "error", text: t("This file is missing or incomplete. Download it again from the title page."),
-          action: { label: t("Open downloads"), onAction: () => view.setView("downloads") },
+          action: libraryBlocked ? undefined : { label: t("Open downloads"), onAction: () => view.setView("downloads") },
         });
       }
     };
-    const offline = nativeDesktop && query.trim()
+    const offline = nativeDesktop && !libraryBlocked && query.trim()
       ? downloadSnapshot().filter(item => item.status === "done").map((item): Command => {
           const episode = item.season != null && item.episode != null
             ? "S" + item.season + " E" + String(item.episode).padStart(2, "0") : "";
@@ -136,7 +156,8 @@ export function CommandPalette() {
           };
         })
       : [];
-    const resume = luma.document.preferences.rememberActivity ? luma.document.resumes[0] : undefined;
+    const resume =
+      !libraryBlocked && luma.document.preferences.rememberActivity ? luma.document.resumes[0] : undefined;
     const navigation = (id: string, label: string, run: () => void, keywords: string[] = []): Command => ({
       id,
       label,
@@ -144,6 +165,8 @@ export function CommandPalette() {
       kind: "navigation",
       run: go(run),
     });
+    const allCatalogBlocked =
+      isBlocked("movies") && isBlocked("shows") && isBlocked("anime", "anime") && isBlocked("liveTv", "liveTv");
     return [
       ...offline,
       ...(resume
@@ -166,42 +189,71 @@ export function CommandPalette() {
             }),
           }]
         : []),
-      {
-        id: "global-search",
-        label: t("common.search"),
-        description: t("search.placeholder"),
-        keywords: ["find", "movie", "show", "person", "addon"],
-        kind: "search" as const,
-        run: go(() => {
-          search.clear();
-          search.setOpen(true);
-        }),
-      },
+      ...(!allCatalogBlocked
+        ? [{
+            id: "global-search",
+            label: t("common.search"),
+            description: t("search.placeholder"),
+            keywords: ["find", "movie", "show", "person", "addon"],
+            kind: "search" as const,
+            run: go(() => {
+              search.clear();
+              search.setOpen(true);
+            }),
+          }]
+        : []),
       navigation("home", t("nav.home"), () => view.setView("home"), ["start"]),
-      navigation("discover", t("nav.discover"), () => view.setView("discover"), ["browse", "explore"]),
-      ...(nativeDesktop
-        ? [
-            navigation("downloads", t("nav.downloads"), () => view.setView("downloads"), ["offline", t("Watch offline")]),
-            navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"]),
-          ] : []),
-      navigation("movies", t("nav.movies"), () => view.setView("movies"), ["film", "cinema"]),
-      navigation("shows", t("nav.shows"), () => view.setView("shows"), ["series", "tv"]),
-      navigation("anime", t("nav.anime"), () => view.setView("anime")),
-      navigation("live", t("nav.live"), () => view.setView("live"), ["channel", "iptv"]),
-      navigation("sports", t("nav.sports"), () => view.setView("sports"), ["match", "game"]),
-      navigation("vod", t("nav.playlists"), () => view.setView("vod")),
-      navigation("calendar", t("nav.calendar"), () => view.setView("calendar"), ["schedule"]),
-      navigation("library", t("nav.library"), () => view.setView("library"), ["saved", "local"]),
-      ...(!nativeDesktop && CAPABILITIES.nativeDownloads
+      ...(!isBlocked("discover")
+        ? [navigation("discover", t("nav.discover"), () => view.setView("discover"), ["browse", "explore"])]
+        : []),
+      ...(nativeDesktop && !libraryBlocked
+        ? [navigation("downloads", t("nav.downloads"), () => view.setView("downloads"), ["offline", t("Watch offline")])]
+        : []),
+      ...(nativeDesktop && !settingsBlocked
+        ? [navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"])]
+        : []),
+      ...(!isBlocked("movies")
+        ? [navigation("movies", t("nav.movies"), () => view.setView("movies"), ["film", "cinema"])]
+        : []),
+      ...(!isBlocked("shows")
+        ? [navigation("shows", t("nav.shows"), () => view.setView("shows"), ["series", "tv"])]
+        : []),
+      ...(!isBlocked("anime", "anime")
+        ? [navigation("anime", t("nav.anime"), () => view.setView("anime"))]
+        : []),
+      ...(!isBlocked("liveTv", "liveTv")
+        ? [navigation("live", t("nav.live"), () => view.setView("live"), ["channel", "iptv"])]
+        : []),
+      ...(!isBlocked("sports", "sports")
+        ? [navigation("sports", t("nav.sports"), () => view.setView("sports"), ["match", "game"])]
+        : []),
+      ...(!isBlocked("liveTv", "liveTv")
+        ? [navigation("vod", t("nav.playlists"), () => view.setView("vod"))]
+        : []),
+      ...(!isBlocked("calendar")
+        ? [navigation("calendar", t("nav.calendar"), () => view.setView("calendar"), ["schedule"])]
+        : []),
+      ...(!libraryBlocked
+        ? [navigation("library", t("nav.library"), () => view.setView("library"), ["saved", "local"])]
+        : []),
+      ...(!nativeDesktop && CAPABILITIES.nativeDownloads && !libraryBlocked
         ? [navigation("downloads", t("nav.downloads"), () => view.setView("downloads"), ["offline"])]
         : []),
-      navigation("collections", t("Collections"), () => view.openCollections(), ["saved"]),
-      navigation("queue", t("Discovery Queue"), () => view.openQueue(), ["next"]),
-      navigation("stats", t("Stats"), () => view.openStats(), ["history", "activity"]),
-      navigation("addons", t("nav.addons"), () => view.setView("addons"), ["extensions"]),
-      ...(!nativeDesktop ? [navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"])] : []),
+      ...(!libraryBlocked
+        ? [
+            navigation("collections", t("Collections"), () => view.openCollections(), ["saved"]),
+            navigation("queue", t("Discovery Queue"), () => view.openQueue(), ["next"]),
+            navigation("stats", t("Stats"), () => view.openStats(), ["history", "activity"]),
+          ]
+        : []),
+      ...(!isBlocked("addons")
+        ? [navigation("addons", t("nav.addons"), () => view.setView("addons"), ["extensions"])]
+        : []),
+      ...(!nativeDesktop && !settingsBlocked
+        ? [navigation("settings", t("nav.settings"), () => view.openSettings(), ["preferences", "options"])]
+        : []),
     ];
-  }, [open, query, nativeDesktop, luma.document.preferences.rememberActivity, luma.document.resumes, search, t, view]);
+  }, [open, kid, parentalLocked, hiddenTabs, settings?.hideContent, query, nativeDesktop, luma.document.preferences.rememberActivity, luma.document.resumes, search, t, view]);
 
   const filtered = useMemo(() => {
     const ranked = rankCommands<Command>(commands, query);

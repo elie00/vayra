@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { viewingKey } from "@/lib/active-profile-id";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
+import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { useParental } from "@/lib/parental";
+import { useProfiles } from "@/lib/profiles";
 import { detectIntent, searchAll, searchAnime, searchCinemeta, searchLiveTvChannels, type SearchResults } from "@/lib/search";
 import { searchAddonCatalogs, searchAddonGroups, mergeMetas } from "@/lib/search-addons";
 import { searchAddonIndex } from "@/lib/search-addon-index";
@@ -50,7 +53,7 @@ const MAX_RECENT = 8;
 
 function loadRecent(): string[] {
   try {
-    const raw = localStorage.getItem(RECENT_KEY);
+    const raw = localStorage.getItem(viewingKey(RECENT_KEY));
     if (!raw) return [];
     const arr = JSON.parse(raw);
     return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && searchInputKind(x) === "text").slice(0, MAX_RECENT) : [];
@@ -61,7 +64,7 @@ function loadRecent(): string[] {
 
 function saveRecent(items: string[]): void {
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(items.slice(0, MAX_RECENT)));
+    localStorage.setItem(viewingKey(RECENT_KEY), JSON.stringify(items.slice(0, MAX_RECENT)));
   } catch {
     /* noop */
   }
@@ -70,14 +73,30 @@ function saveRecent(items: string[]): void {
 export function SearchProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
   const { authKey } = useAuth();
-  const { hiddenTabs } = useParental();
-  const [open, setOpen] = useState(false);
+  const { locked: parentalLocked = false, hiddenTabs } = useParental();
+  const { activeProfile } = useProfiles();
+  const kidMode = Boolean(activeProfile?.kid);
+  const activeProfileKey = activeProfile?.id ?? "default";
+  const [open, setOpenState] = useState(false);
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next && kidMode) return;
+      setOpenState(next);
+    },
+    [kidMode],
+  );
   const [queryState, setQueryState] = useState({ query: "" });
   const { query } = queryState;
   const [results, setResults] = useState<SearchResults | null>(null);
   const [status, setStatus] = useState<SearchState["status"]>("idle");
   const [sources, setSources] = useState<SearchState["sources"]>({});
   const [recent, setRecent] = useState<string[]>(() => loadRecent());
+  useEffect(() => {
+    setRecent(loadRecent());
+  }, [activeProfileKey]);
+  useEffect(() => {
+    if (kidMode && open) setOpenState(false);
+  }, [kidMode, open]);
   const debounceRef = useRef<number | null>(null);
   const reqIdRef = useRef(0);
   const queryRef = useRef("");
@@ -97,11 +116,17 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("vayra:addons-changed", onAddonsChanged);
   }, []);
 
+  const hideMovies = Boolean(parentalLocked && hiddenTabs.movies);
+  const hideShows = Boolean(parentalLocked && hiddenTabs.shows);
+  const hideAnime = Boolean(hiddenTabs.anime || settings.hideContent?.anime);
+  const hideLiveTv = Boolean(hiddenTabs.liveTv || settings.hideContent?.liveTv);
+  const hideAddons = Boolean(parentalLocked && hiddenTabs.addons);
+
   const excludeGenres = useMemo(() => {
     const ids: number[] = [];
-    if (hiddenTabs.anime) ids.push(MOVIE_GENRES.Animation);
+    if (hideAnime) ids.push(MOVIE_GENRES.Animation);
     return ids;
-  }, [hiddenTabs.anime]);
+  }, [hideAnime]);
 
   useEffect(() => {
     // Own the generation before the debounce starts. A replaced query or an
@@ -112,25 +137,26 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setSources({});
     // Only text belongs in catalog requests. Links can carry credentials even
     // when the player does not recognize them as direct video URLs.
-    if (!trimmed || searchInputKind(trimmed) !== "text") {
+    if (kidMode || !trimmed || searchInputKind(trimmed) !== "text") {
       setStatus("idle");
       return;
     }
     setStatus("typing");
     const controller = new AbortController();
-    const animeAllowed = !hiddenTabs.anime;
-    const liveTvAllowed = !hiddenTabs.liveTv && settings.iptvPlaylists.length > 0;
+    const animeAllowed = !hideAnime;
+    const liveTvAllowed = !hideLiveTv && settings.iptvPlaylists.length > 0;
+    const catalogsAllowed = !(hideMovies && hideShows);
     const timer = window.setTimeout(() => {
       if (id !== reqIdRef.current) return;
       debounceRef.current = null;
       setStatus("loading");
       const liveTv = liveTvAllowed ? searchLiveTvChannels(trimmed, settings.iptvPlaylists) : [];
       const sourceStates: Record<SearchSource, SearchSourceStatus> = {
-        tmdb: settings.tmdbKey ? "pending" : "skipped",
+        tmdb: settings.tmdbKey && catalogsAllowed ? "pending" : "skipped",
         anime: animeAllowed && trimmed.length >= 2 ? "pending" : "skipped",
-        catalogs: "pending",
-        groups: "pending",
-        cinemeta: trimmed.length >= 2 ? "pending" : "skipped",
+        catalogs: catalogsAllowed ? "pending" : "skipped",
+        groups: catalogsAllowed ? "pending" : "skipped",
+        cinemeta: catalogsAllowed && trimmed.length >= 2 ? "pending" : "skipped",
       };
       let tmdbResult: SearchResults = {
         query: trimmed, topMatch: null, people: [], movies: [], series: [], liveTv: [],
@@ -144,20 +170,39 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       };
       const publish = () => {
         if (id !== reqIdRef.current || controller.signal.aborted) return;
-        const mergedMovies = mergeMetas(mergeMetas(tmdbResult.movies, acc.addon.movies), acc.cine.movies);
-        const mergedSeries = mergeMetas(mergeMetas(tmdbResult.series, acc.addon.series), acc.cine.series);
+        const mergedMovies = hideMovies
+          ? []
+          : mergeMetas(mergeMetas(tmdbResult.movies, acc.addon.movies), acc.cine.movies);
+        const mergedSeries = hideShows
+          ? []
+          : mergeMetas(mergeMetas(tmdbResult.series, acc.addon.series), acc.cine.series);
         const shown = new Set<string>([...mergedMovies, ...mergedSeries].map((m) => m.id));
         const dedupedGroups = acc.groups
-          .map((g) => ({ ...g, metas: g.metas.filter((m) => !shown.has(m.id)) }))
+          .map((g) => ({
+            ...g,
+            metas: g.metas.filter((m) => {
+              if (shown.has(m.id)) return false;
+              if (hideMovies && m.type === "movie") return false;
+              if (hideShows && m.type === "series") return false;
+              return true;
+            }),
+          }))
           .filter((g) => g.metas.length > 0);
+        const filteredTopMatch =
+          tmdbResult.topMatch &&
+          ((hideMovies && tmdbResult.topMatch.kind === "movie") ||
+            (hideShows && tmdbResult.topMatch.kind === "series"))
+            ? null
+            : tmdbResult.topMatch;
         setResults({
           ...tmdbResult,
+          topMatch: filteredTopMatch,
           movies: mergedMovies,
           series: mergedSeries,
           liveTv,
           anime: acc.anime,
           addonGroups: dedupedGroups,
-          addons: searchAddonIndex(trimmed),
+          addons: hideAddons ? [] : searchAddonIndex(trimmed),
         });
         setSources({ ...sourceStates });
         const states = Object.values(sourceStates);
@@ -185,7 +230,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       });
       run("anime", (diagnostics) => searchAnime(trimmed, 8, diagnostics), (a) => { acc.anime = a; return a.length > 0; });
       const addonDiagnostics = { failed: false };
-      const addonsP = ensureAddons(addonDiagnostics);
+      const addonsP = catalogsAllowed ? ensureAddons(addonDiagnostics) : Promise.resolve<Addon[]>([]);
       // Attach both consumers immediately, including lookup rejection handling.
       run("catalogs", async (diagnostics) => {
         const addons = await addonsP;
@@ -208,7 +253,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(timer);
       if (debounceRef.current === timer) debounceRef.current = null;
     };
-  }, [queryState, query, settings.tmdbKey, settings.iptvPlaylists, excludeGenres, hiddenTabs.anime, hiddenTabs.liveTv, authKey, ensureAddons]);
+  }, [queryState, query, settings.tmdbKey, settings.iptvPlaylists, excludeGenres, kidMode, hideMovies, hideShows, hideAnime, hideLiveTv, hideAddons, authKey, ensureAddons]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -219,7 +264,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, setOpen]);
 
   const setQuery = useCallback((q: string) => {
     if (q === queryRef.current) return;
@@ -253,6 +298,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recordRecent = useCallback((q: string) => {
+    if (!isActivityRecordingEnabled()) return;
     const trimmed = q.trim();
     if (!trimmed || searchInputKind(trimmed) !== "text") return;
     setRecent((prev) => {
@@ -300,7 +346,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       clearRecent,
       restoreRecent,
     }),
-    [open, query, results, status, sources, recent, setQuery, clear, retry, recordRecent, removeRecent, clearRecent, restoreRecent],
+    [open, setOpen, query, results, status, sources, recent, setQuery, clear, retry, recordRecent, removeRecent, clearRecent, restoreRecent],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
