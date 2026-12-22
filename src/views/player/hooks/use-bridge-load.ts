@@ -29,7 +29,7 @@ export function useBridgeLoad(params: {
   authKey: string | null;
 }): {
   pendingResumeSec: number | null;
-  acknowledgeResume: (action: "resume" | "start-over") => void;
+  acknowledgeResume: (action: "resume" | "start-over" | number) => void;
   pendingSeekSec: number | null;
   clearPendingSeek: () => void;
 } {
@@ -55,7 +55,7 @@ export function useBridgeLoad(params: {
   const firstLoadRef = useRef(true);
   const [pendingResumeSec, setPendingResumeSec] = useState<number | null>(null);
   const [pendingSeekSec, setPendingSeekSec] = useState<number | null>(null);
-  const ackRef = useRef<((action: "resume" | "start-over") => void) | null>(null);
+  const ackRef = useRef<((action: "resume" | "start-over" | number) => void) | null>(null);
 
   useEffect(() => {
     if (!bridgeReady) return;
@@ -125,7 +125,8 @@ export function useBridgeLoad(params: {
       const finishedNearEnd =
         resolved.finished || (durationMs > 0 && startMs / durationMs >= FINISHED_RATIO);
       const startSec = (!resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) / 1000;
-      const autoResumeSec = !isAutoRetry && startSec > 15 ? Math.max(0, startSec - 4) : startSec;
+      const autoResumeSec = !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
+        ? startSec - 4 : startSec;
       const eligibleForPrompt =
         isFirstLoad &&
         !isAutoRetry &&
@@ -190,7 +191,9 @@ export function useBridgeLoad(params: {
         ackRef.current = (action) => {
           ackRef.current = null;
           setPendingResumeSec(null);
-          if (action === "resume") {
+          if (typeof action === "number") {
+            setPendingSeekSec(Math.max(0, startSec - action));
+          } else if (action === "resume") {
             setPendingSeekSec(startSec);
           } else {
             setPendingSeekSec(0);
@@ -211,7 +214,7 @@ export function useBridgeLoad(params: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridgeReady, bridgeKey, src.url, src.meta.id, season, episode, transcodedUrl]);
 
-  const acknowledgeResume = (action: "resume" | "start-over") => {
+  const acknowledgeResume = (action: "resume" | "start-over" | number) => {
     ackRef.current?.(action);
   };
 

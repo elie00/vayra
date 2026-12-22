@@ -1,3 +1,4 @@
+import { readResumeEntry } from "@/lib/resume";
 import { Suspense, lazy } from "react";
 import { ResumePrompt } from "@/components/player/resume-prompt";
 import type { Meta } from "@/lib/cinemeta";
@@ -27,6 +28,7 @@ export function PanelsLayer({
   durationSec,
   resumeTitle,
   onResume,
+  onRecap,
   onStartOver,
   showHeaderWarning,
   showNoAudioWarning,
@@ -52,6 +54,7 @@ export function PanelsLayer({
   durationSec: number;
   resumeTitle: string;
   onResume: () => void;
+  onRecap: (seconds: number) => void;
   onStartOver: () => void;
   showHeaderWarning: boolean;
   showNoAudioWarning: boolean;
@@ -111,7 +114,9 @@ export function PanelsLayer({
         <ResumePrompt
           resumeSec={pendingResumeSec}
           totalSec={durationSec}
-          title={resumeTitle}
+          title={currentEpisode ? `${resumeTitle} · S${currentEpisode.season} E${currentEpisode.episode}` : resumeTitle}
+          savedAt={readResumeEntry(meta.id, currentEpisode?.season, currentEpisode?.episode)?.t}
+          onRecap={onRecap}
           onResume={onResume}
           onStartOver={onStartOver}
         />

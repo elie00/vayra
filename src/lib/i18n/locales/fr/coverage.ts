@@ -2,6 +2,7 @@
 // Keys are the exact English source strings used as i18n keys.
 
 const coverage: Record<string, string> = {
+  "Replay the previous {n} seconds": "Revoir les {n} secondes précédentes",
   "Reveal episode details": "Afficher les détails de l’épisode",
   "Delete VAYRA account": "Supprimer le compte VAYRA",
   "Permanently delete your VAYRA account and all CIRA/VARA cloud data. Local LUMA, history and Stremio are not deleted.": "Supprime définitivement votre compte VAYRA et toutes les données cloud du Cercle et des Salons. Votre file À suivre, l’historique local et Stremio ne sont pas supprimés.",
