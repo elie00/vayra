@@ -3,6 +3,7 @@ import {
   resolveDetailMovieResumeMs,
   resolveDetailSeriesTarget,
 } from "@/lib/continuity";
+import { useDetailShortcuts } from "./detail/use-detail-shortcuts";
 import { useLuma } from "@/lib/luma";
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -250,7 +251,7 @@ export function DetailView({
   );
   const scrollRef = useRef<HTMLElement>(null);
 
-  const { setNavStack, openPicker, openPlayer, openFilter, promoteMetaToRoot, goBack, canGoBack } = useView();
+  const { setNavStack, openPicker, openPlayer, openFilter, promoteMetaToRoot } = useView();
   const { snapshot: roomSnapshot, claimHost } = useTogether();
   const { isConnected: traktConnected } = useTrakt();
   const { isConnected: simklConnected } = useSimkl();
@@ -1319,45 +1320,9 @@ export function DetailView({
     </>
   );
 
-  useEffect(() => {
-    if (isMobileTauri()) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      if (e.key === "Escape") {
-        if (trailerOpen) {
-          e.preventDefault();
-          setTrailerOpen(false);
-        } else if (layoutEdit) {
-          e.preventDefault();
-          setLayoutEdit(false);
-        } else if (canGoBack) {
-          e.preventDefault();
-          goBack();
-        }
-        return;
-      }
-      if (e.key === "p" || e.key === "P") {
-        e.preventDefault();
-        void smartPlay(false);
-      } else if (e.key === "w" || e.key === "W") {
-        e.preventDefault();
-        handleToggleWatchlist();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [canGoBack, goBack, handleToggleWatchlist, layoutEdit, smartPlay, trailerOpen]);
+  useDetailShortcuts({
+    trailerOpen, setTrailerOpen, layoutEdit, setLayoutEdit, smartPlay, handleToggleWatchlist,
+  });
 
   if (isMobileTauri()) {
     return (
