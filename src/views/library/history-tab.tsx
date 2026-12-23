@@ -413,7 +413,7 @@ function filterHistory(items: LibraryItem[]): LibraryItem[] {
 function episodeOf(i: LibraryItem): { season: number; episode: number } | null {
   const s = i.state?.season;
   const e = i.state?.episode;
-  if (s && e) return { season: s, episode: e };
+  if (s != null && s >= 0 && e != null && e > 0) return { season: s, episode: e };
   const vid = i.state?.video_id ?? "";
   if (/^(kitsu|mal|anilist|anidb):/.test(i._id) && vid.split(":").length === 3) {
     const ep = Number(vid.split(":")[2]);
@@ -577,6 +577,8 @@ function mergeHistory(
         name: h.type === "movie" ? h.title : (h.showImdb ? "" : h.title),
       },
       date: parseTs(h.watchedAt),
+      season: h.type === "episode" ? h.season : undefined,
+      episode: h.type === "episode" ? h.number : undefined,
       progress: 0,
       watched: false,
       durationMs: 0,

@@ -1,8 +1,11 @@
 import { Play, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { emitAppFeedback } from "@/lib/app-feedback";
 import { type Meta } from "@/lib/cinemeta";
 import { useContextMenu } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n";
+import { readLocalLibrary } from "@/lib/local-library";
+import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { fetchSeasonEpisodes } from "@/lib/series-episodes";
@@ -16,7 +19,7 @@ export function HistoryEpisodeCard({
   onRemove?: (stremioId: string) => void;
 }) {
   const t = useT();
-  const { openMeta } = useView();
+  const { openMeta, openPicker, openPlayer } = useView();
   const { settings } = useSettings();
   const { open: openContextMenu } = useContextMenu();
   const cardRef = useRef<HTMLButtonElement>(null);
@@ -24,12 +27,14 @@ export function HistoryEpisodeCard({
   const [epTitle, setEpTitle] = useState<string | null>(null);
   const [imgIdx, setImgIdx] = useState(0);
 
-  const isEpisode = entry.meta.type === "series" && !!entry.season && !!entry.episode;
+  const isLocal = entry.meta.id.startsWith("local:");
+  const { season, episode: number } = entry;
+  const isEpisode = entry.meta.type === "series" && season != null && season >= 0 && number != null && number > 0;
 
   useEffect(() => {
     setStill(undefined);
     setEpTitle(null);
-    if (!isEpisode) return;
+    if (!isEpisode || isLocal) return;
     const el = cardRef.current;
     if (!el) return;
     let cancelled = false;
@@ -38,10 +43,10 @@ export function HistoryEpisodeCard({
       if (started) return;
       started = true;
       const metaLike: Meta = { id: entry.meta.id, type: "series", name: entry.meta.name };
-      fetchSeasonEpisodes(metaLike, entry.season!, { tmdbKey: settings.tmdbKey })
+      fetchSeasonEpisodes(metaLike, season, { tmdbKey: settings.tmdbKey })
         .then((eps) => {
           if (cancelled) return;
-          const found = eps.find((e) => e.episode === entry.episode);
+          const found = eps.find((e) => e.episode === number);
           if (found?.still) setStill(found.still);
           if (found?.name) setEpTitle(found.name);
         })
@@ -61,7 +66,7 @@ export function HistoryEpisodeCard({
       cancelled = true;
       io.disconnect();
     };
-  }, [entry.meta.id, entry.meta.name, entry.season, entry.episode, isEpisode, settings.tmdbKey]);
+  }, [entry.meta.id, entry.meta.name, season, number, isEpisode, isLocal, settings.tmdbKey]);
 
   useEffect(() => setImgIdx(0), [still]);
 
@@ -84,11 +89,19 @@ export function HistoryEpisodeCard({
       ? formatRemaining(t, entry.durationMs - entry.timeOffsetMs)
       : "";
 
-  const open = () =>
-    openMeta(
-      entry.meta,
-      isEpisode ? { episodeHint: { season: entry.season!, episode: entry.episode! } } : undefined,
-    );
+  const episode = isEpisode ? { season, episode: number } : undefined;
+  const open = () => openMeta(entry.meta, episode ? { episodeHint: episode } : undefined);
+  const play = () => {
+    if (isLocal) {
+      const local = readLocalLibrary().find((item) => `local:${item.id}` === entry.meta.id);
+      if (local) openPlayer(localPlayerSrc(local));
+      else emitAppFeedback({ kind: "error", text: t("This local file is no longer in your library.") });
+      return;
+    }
+    // History can include a series with no episode identity. Let the viewer choose it.
+    if (!episode && entry.meta.type !== "movie") return open();
+    openPicker(entry.meta, episode, { autoPlay: true, resume: true });
+  };
 
   return (
     <div className="group relative w-full min-w-0">
@@ -159,7 +172,7 @@ export function HistoryEpisodeCard({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            open();
+            play();
           }}
           aria-label={t("Play")}
           title={t("Play")}
