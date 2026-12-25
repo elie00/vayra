@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { isLocalEngineUrl } from "@/lib/stremio-server";
 import { invoke } from "@tauri-apps/api/core";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { isForcedTrack, isHearingImpairedTrack, langScore, pickBestTrack } from "@/lib/subtitles/language";
@@ -201,7 +202,11 @@ export function useTrackAutoload(params: {
     bridgeRef.current?.setAudioDevice?.(settings.audioDevice);
   }, [engine, settings.audioDevice, bridgeRef]);
   useEffect(() => {
-    const subIdSig = snap.subtitleTracks.map((t) => [t.id, t.lang].join(":")).join(",");
+    // Enabling an embedded subtitle during the initial Matroska seek makes
+    // mpv reopen an earlier byte range. Let the P2P decoder reach its target
+    // first. The signature must change even if the track list stays identical.
+    const deferSubs = engine === "mpv" && snap.rendered === false && isLocalEngineUrl(src.url);
+    const subIdSig = deferSubs ? "pending" : snap.subtitleTracks.map((t) => [t.id, t.lang].join(":")).join(",");
     const audioIdSig = snap.audioTracks.map((t) => [t.id, t.lang].join(":")).join(",");
     const key = `${src.url}|${audioIdSig}|${subIdSig}`;
     if (autoTrackKeyRef.current === key) return;
@@ -256,7 +261,7 @@ export function useTrackAutoload(params: {
     const subsOff = subsOffFor(prefs, settings);
     if (subsOff) {
       if (snap.subtitleTracks.some((t) => t.selected)) bridgeRef.current?.setSubtitleTrack(null);
-    } else if (!src.subtitlePreselect && snap.subtitleTracks.length > 0 && subLangs.length > 0) {
+    } else if (!deferSubs && !src.subtitlePreselect && snap.subtitleTracks.length > 0 && subLangs.length > 0) {
       const current = snap.subtitleTracks.find((t) => t.selected) ?? null;
       const userPicked =
         current != null && autoSubIdRef.current != null && current.id !== autoSubIdRef.current;

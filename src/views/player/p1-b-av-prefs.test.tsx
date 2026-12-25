@@ -206,6 +206,33 @@ describe("P1-B Android Exo subtitle styling, episode delay reset & contextual te
     );
   });
 
+  it("waits for the first P2P frame before selecting embedded subtitles, even with an unchanged track list", () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const bridge = makeBridge();
+    const src: PlayerSrc = {
+      meta: { id: "tt0141842", type: "series", name: "Test" },
+      episode: { season: 1, episode: 1 }, title: "S1E1", url: "http://127.0.0.1:61992/stream/test/0",
+    };
+    writePlayerPrefs(src.meta.id, { audioLang: "en", subLang: "fr" });
+    const tracks: TrackInfo[] = [
+      { id: "1", label: "English", lang: "en", kind: "subtitle", selected: false },
+      { id: "12", label: "French", lang: "fr", kind: "subtitle", selected: false },
+    ];
+    function Probe({ rendered }: { rendered: boolean }) {
+      useTrackAutoload({
+        bridgeRef: { current: bridge }, src, engine: "mpv", settings: DEFAULT_SETTINGS, authKey: null,
+        snap: { ...emptySnapshot, status: "playing", durationSec: 3599, rendered, subtitleTracks: tracks },
+      });
+      return null;
+    }
+    root = createRoot(document.createElement("div"));
+    act(() => root!.render(<Probe rendered={false} />));
+    expect(bridge.setSubtitleTrack).not.toHaveBeenCalled();
+    act(() => root!.render(<Probe rendered />));
+    act(() => root!.render(<Probe rendered />));
+    expect(bridge.setSubtitleTrack).toHaveBeenCalledExactlyOnceWith("12");
+  });
+
   it("resets subDelaySec to 0 when advancing from S1E1 (saved +0.25s) to S1E2", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     writeEpisodeDelayPrefs("tt0141842", { subDelaySec: 0.25 }, { season: 1, episode: 1 });
