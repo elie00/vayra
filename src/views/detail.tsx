@@ -5,6 +5,7 @@ import {
 } from "@/lib/continuity";
 import { useDetailShortcuts } from "./detail/use-detail-shortcuts";
 import { useLuma } from "@/lib/luma";
+import { detailPlaybackId } from "@/lib/continuity/detail-playback-id";
 import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BookOpen, Check, HardDrive, Pencil, Play, Plus, RotateCcw } from "lucide-react";
@@ -1002,7 +1003,10 @@ export function DetailView({
     if (inSession) claimHost(true);
     const opts = { autoPlay: !forcePicker && settings.instantPlay, resume: true, ...(handoffSec != null ? { handoffSec } : {}) };
     const launch = (episode: PlayEpisode | undefined) => {
-      const stream = () => openPicker(playMeta, episode, opts);
+      const stream = () => {
+        const id = isAnime ? playMeta.id : detailPlaybackId(playMeta, detail, episode, luma.document);
+        openPicker(id === playMeta.id ? playMeta : { ...playMeta, id }, episode, opts);
+      };
       if (forcePicker) {
         stream();
         return;
@@ -1100,7 +1104,7 @@ export function DetailView({
       }
     }
     launch({ season: 1, episode: 1 });
-  }, [isSeries, isAnime, animeEpisodes, lastPlay, openPicker, openPlayer, playMeta, settings.instantPlay, settings.localPlaybackMode, update, inSession, claimHost, authKey, meta.id, detail?.imdbId, cinemetaFull?.videos]);
+  }, [isSeries, isAnime, animeEpisodes, lastPlay, openPicker, openPlayer, playMeta, settings.instantPlay, settings.localPlaybackMode, update, inSession, claimHost, authKey, meta.id, detail, luma.document, cinemetaFull?.videos]);
   const movieResumeMs = useMemo(
     () =>
       isSeries
