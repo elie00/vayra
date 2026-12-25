@@ -6,14 +6,10 @@ import { writePlayerPrefs } from "@/lib/player-prefs";
 import type { RoomCommand } from "@/lib/together/protocol";
 import type { VeyaSender } from "./use-veya-sync";
 
-/**
- * What the play button should do next. mpv pausing itself to refill its buffer
- * (`cache-pause`) is not the viewer pausing: reading it as one turned the next
- * press into a pause, and a second press — after mpv had resumed on its own —
- * into another, so the video never came back.
- */
-export function shouldResume(snap: Pick<PlayerSnapshot, "status" | "buffering">): boolean {
-  return snap.status !== "playing" || snap.buffering;
+/** Once a frame is visible, the transport shows Pause even during cache refill.
+ * Before the first frame keep the startup retry action available. */
+export function shouldResume(snap: Pick<PlayerSnapshot, "status" | "buffering" | "rendered">): boolean {
+  return snap.status !== "playing" || (snap.buffering && !snap.rendered);
 }
 
 export function usePlaybackControls(params: {

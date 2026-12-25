@@ -10,7 +10,11 @@ describe("shouldResume", () => {
     expect(shouldResume({ status: "paused", buffering: false })).toBe(true);
   });
 
-  it("says play while the buffer is refilling", () => {
+  it("honors Pause on a rendered frame even during P2P cache refill", () => {
+    expect(shouldResume({ status: "playing", buffering: true, rendered: true })).toBe(false);
+  });
+
+  it("says play while waiting for the initial buffer", () => {
     // mpv reports itself as playing again the moment the buffer catches up, so a
     // press landing then used to pause the video the viewer was waiting on.
     expect(shouldResume({ status: "playing", buffering: true })).toBe(true);
