@@ -11,12 +11,16 @@ vi.mock("@/lib/settings", () => ({
   useSettings: () => ({ settings: { resumePrompt: true, resumePlayback: true } }),
 }));
 
-it("seeks back only once when mpv synchronously emits from subscribe and seek", async () => {
+it.each([
+  { positionMs: 19_352, durationSec: 3599.137, finished: false },
+  { positionMs: 16_000, durationSec: 30, finished: false },
+  { positionMs: 29_000, durationSec: 31, finished: true },
+])("loads the exact $positionMs ms and checks the measured $durationSec s once", async ({ positionMs, durationSec, finished }) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const url = "https://example.invalid/clip.mp4";
   const src: PlayerSrc = { url, title: "Clip", meta: { id: `url:${url}`, name: "Clip", type: "movie" } };
   const root = createRoot(document.createElement("div"));
-  const snapshot = { ...emptySnapshot, durationSec: 30, positionSec: 16 };
+  const snapshot = { ...emptySnapshot, durationSec, positionSec: positionMs / 1000 };
   let listener: Parameters<PlayerBridge["subscribe"]>[0] | undefined;
   const unsubscribe = vi.fn(() => { listener = undefined; });
   const seek = vi.fn(() => {
@@ -51,11 +55,12 @@ it("seeks back only once when mpv synchronously emits from subscribe and seek", 
   }
 
   try {
-    saveResumeMs(src.meta.id, 16_000);
-    expect(readResumeMs(src.meta.id)).toBe(16_000);
+    saveResumeMs(src.meta.id, positionMs);
+    expect(readResumeMs(src.meta.id)).toBe(positionMs);
     await act(async () => root.render(<Player />));
-    expect(bridge.load).toHaveBeenCalledWith(expect.objectContaining({ startAtSec: 12 }));
-    expect(seek).toHaveBeenCalledExactlyOnceWith(0);
+    expect(bridge.load).toHaveBeenCalledWith(expect.objectContaining({ startAtSec: positionMs / 1000 }));
+    if (finished) expect(seek).toHaveBeenCalledExactlyOnceWith(0);
+    else expect(seek).not.toHaveBeenCalled();
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(bridge.play).toHaveBeenCalledOnce();
   } finally {

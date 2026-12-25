@@ -1,6 +1,6 @@
 import { activeProfileId } from "@/lib/active-profile-id";
 import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
-import { CONTINUITY_THRESHOLDS, isCompletedPlayback } from "@/lib/continuity";
+import { isCompletedPlayback } from "@/lib/continuity";
 import { lumaStore, type LumaResumeEntry } from "@/lib/luma";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge } from "@/lib/player/bridge";
@@ -207,8 +207,6 @@ export function useBridgeLoad(params: {
           lastPlayedAt,
         });
       }
-      const autoResumeSec = transfer == null && !isAutoRetry && startSec > 15 && startSec <= RESUME_PROMPT_MIN_SEC
-        ? startSec - 4 : startSec;
       const eligibleForPrompt =
         isFirstLoad &&
         transfer == null &&
@@ -223,10 +221,10 @@ export function useBridgeLoad(params: {
         engineFile?.infoHash &&
         engineFile.fileIdx != null &&
         !guestInRoom &&
-        autoResumeSec > 5 &&
-        Math.abs(autoResumeSec - localStartSec) > 20
+        startSec > 5 &&
+        Math.abs(startSec - localStartSec) > 20
       ) {
-        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, autoResumeSec, minutes * 60);
+        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, startSec, minutes * 60);
       }
       try {
         await bridge.load({
@@ -244,8 +242,8 @@ export function useBridgeLoad(params: {
             ? undefined
             : eligibleForPrompt
               ? undefined
-              : transfer != null || autoResumeSec > 5
-                ? autoResumeSec
+              : transfer != null || startSec > 5
+                ? startSec
                 : isFirstLoad
                   ? undefined
                   : 0,
@@ -264,7 +262,7 @@ export function useBridgeLoad(params: {
           // complete before seek, even if subscribe has yet to return.
           durationHandled = true;
           stopDurationCheck();
-          if (startSec >= s.durationSec - CONTINUITY_THRESHOLDS.COMPLETED_REMAINING_SEC) bridge.seek(0);
+          if (isCompletedPlayback(startSec * 1000, s.durationSec * 1000)) bridge.seek(0);
         });
         if (durationHandled) stopDurationCheck();
       }
