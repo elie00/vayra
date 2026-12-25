@@ -387,3 +387,19 @@ describe("mpv resume integration", () => {
     expect(reloadCalls()).toHaveLength(0);
   });
 });
+
+describe("file-scoped P2P startup language", () => {
+  const url = "http://127.0.0.1:8000/stream/abc/0";
+  it("requests the preferred track with the initial seek and does not leak it into a later file", async () => {
+    const bridge = createMpvBridge();
+    await bridge.load({ url, startAtSec: 28.737, startupSubtitleLang: "en" });
+    expect(mocks.invoke).toHaveBeenCalledWith("mpv_start", {
+      args: expect.objectContaining({ startupSubtitleLang: "en", startAtSec: 28.737 }),
+    });
+    event({ event: "file-loaded" });
+    await bridge.load({ url, startAtSec: 28.737, startupSubtitleLang: "fr" });
+    expect(reloadCalls()[0][1].cmd[4]).toBe("start=28.737,slang=fr,sid=auto");
+    await bridge.load({ url, startupSubtitleLang: "fr,aid=3" });
+    expect(reloadCalls()[1][1].cmd[4]).toBe("start=0");
+  });
+});

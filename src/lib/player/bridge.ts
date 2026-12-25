@@ -76,6 +76,7 @@ export type PlayerSource = {
   subtitles?: { id?: string; url: string; lang?: string; m?: string }[];
   notWebReady?: boolean;
   startAtSec?: number;
+  startupSubtitleLang?: string;
   isLive?: boolean;
   headers?: Record<string, string>;
 };

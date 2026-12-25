@@ -534,6 +534,9 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       if (destroyed || ownLoadGeneration !== loadGeneration) return;
       try {
         const opts = mpvOptions ?? { anime4k: false, hdrToSdr: true };
+        const lang = src.startupSubtitleLang;
+        const startupSubtitleLang = lang && /^[a-z]{2}$/.test(lang) &&
+          !/^\s*(?:--)?(?:slang|sid)[=\s]/m.test(opts.extraOptions ?? "") ? lang : undefined;
         if (mpvStarted) {
           try {
             suppressEndFileUntil = Date.now() + 1500;
@@ -543,7 +546,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             if (destroyed || ownLoadGeneration !== loadGeneration) return;
             const startAt =
               typeof src.startAtSec === "number" && src.startAtSec > 0 ? src.startAtSec : 0;
-            const cmd: Array<string | number> = ["loadfile", src.url, "replace", 0, `start=${startAt}`];
+            const hint = startupSubtitleLang ? `,slang=${startupSubtitleLang},sid=auto` : "";
+            const cmd: Array<string | number> = ["loadfile", src.url, "replace", 0, `start=${startAt}${hint}`];
             await invoke("mpv_command", { cmd });
             if (destroyed || ownLoadGeneration !== loadGeneration) return;
             window.dispatchEvent(new Event("vayra:mpv-refresh-geom"));
@@ -579,6 +583,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           args: {
             url: src.url,
             startAtSec: src.startAtSec ?? null,
+            startupSubtitleLang,
             subtitles: (src.subtitles ?? []).map((s) => ({ url: s.url, lang: s.lang ?? null })),
             anime4k: opts.anime4k,
             hdrToSdr: opts.hdrToSdr,

@@ -46,6 +46,7 @@ pub struct MpvProbe {
 pub struct MpvStartArgs {
     pub url: String,
     pub start_at_sec: Option<f64>,
+    pub startup_subtitle_lang: Option<String>,
     pub subtitles: Option<Vec<MpvSub>>,
     pub anime4k: Option<bool>,
     pub hdr_to_sdr: Option<bool>,
@@ -760,7 +761,17 @@ pub async fn mpv_start(
     );
 
     eprintln!("[harbor::mpv] loadfile {}", args.url);
-    if let Err(e) = startup.command(&mpv_arc, &["loadfile", &args.url, "replace"]) {
+    let hint = args.startup_subtitle_lang.as_deref().filter(|lang| {
+        lang.len() == 2 && lang.bytes().all(|b| b.is_ascii_lowercase())
+            && crate::torrent_engine::parse_stream_url(&args.url).is_some()
+    });
+    let loaded = if let Some(lang) = hint {
+        let options = format!("slang={lang},sid=auto");
+        startup.command(&mpv_arc, &["loadfile", &args.url, "replace", "0", &options])
+    } else {
+        startup.command(&mpv_arc, &["loadfile", &args.url, "replace"])
+    };
+    if let Err(e) = loaded {
         eprintln!("[harbor::mpv] loadfile FAILED: {}", e);
         #[cfg(target_os = "macos")]
         if use_render_api {

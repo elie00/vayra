@@ -1,3 +1,4 @@
+import { startupSubtitleLanguage } from "./startup-subtitles";
 import { activeProfileId } from "@/lib/active-profile-id";
 import { isActivityRecordingEnabled } from "@/lib/luma/activity-privacy";
 import { isCompletedPlayback } from "@/lib/continuity";
@@ -234,6 +235,7 @@ export function useBridgeLoad(params: {
             return copy ? (await validatedDownloadSource(copy))?.url ?? null : null;
           } : undefined,
           url: playUrl,
+          startupSubtitleLang: isLive ? undefined : startupSubtitleLanguage(src, playUrl, settings),
           subtitles: src.subtitles,
           notWebReady: src.notWebReady,
           isLive,
