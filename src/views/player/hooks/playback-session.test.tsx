@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { emptySnapshot, type PlayerBridge, type PlayerSource } from "@/lib/player/bridge";
 import { setPlaybackClock, setPlaybackDownloaded, usePlaybackDownloadedGated } from "@/lib/player/playback-clock";
 import { savePlayback } from "@/lib/playback-history";
-import { readResumeMs } from "@/lib/resume";
+import { playbackClockPosition } from "./player-snapshot";
+import { readResumeMs, saveResumeMs } from "@/lib/resume";
 import { libraryGetOne, type LibraryItem } from "@/lib/stremio";
 import type { PlayerSrc } from "@/lib/view";
 import { useBridgeLoad } from "./use-bridge-load";
@@ -119,3 +120,23 @@ it.each(["download", "buffer", "late-position", "new-position"])(
     expect(readResumeMs("tt9999999", 1, 2)).toBe(event === "new-position" ? 45000 : 0);
   },
 );
+
+it("keeps the previous bookmark through buffering, pause and exit before the first frame", async () => {
+  const src = media(1);
+  saveResumeMs(src.meta.id, 19352, 1, 1, 3599137);
+  function Probe({ rendered }: { rendered: boolean }) {
+    const snap = { ...emptySnapshot, status: "paused" as const, durationSec: 3599.137, positionSec: 15.352, rendered };
+    useResumeAutosave({ src, snap, season: 1, episode: 1, engine: "mpv" });
+    return null;
+  }
+  await act(async () => root.render(<Probe rendered={false} />));
+  const target = { ...emptySnapshot, positionSec: 15.352, rendered: false };
+  setPlaybackClock(playbackClockPosition(target), 30);
+  window.dispatchEvent(new Event("vayra:flush-persist"));
+  await act(async () => root.render(null));
+  expect(readResumeMs(src.meta.id, 1, 1)).toBe(19352);
+  expect(luma.recordProgress).not.toHaveBeenCalled();
+  expect(savePlayback).not.toHaveBeenCalled();
+  expect(playbackClockPosition({ ...target, rendered: true })).toBe(15.352);
+  expect(playbackClockPosition({ ...target, rendered: undefined })).toBe(15.352);
+});

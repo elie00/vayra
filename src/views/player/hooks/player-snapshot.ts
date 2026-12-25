@@ -13,3 +13,9 @@ export function snapChangedIgnoringClock(a: PlayerSnapshot, b: PlayerSnapshot): 
   }
   return false;
 }
+
+// mpv reports the requested seek position at file-loaded, even while the
+// decoder is waiting for data. Do not publish that target as playback.
+export function playbackClockPosition(snapshot: PlayerSnapshot): number {
+  return snapshot.rendered === false ? 0 : snapshot.positionSec;
+}

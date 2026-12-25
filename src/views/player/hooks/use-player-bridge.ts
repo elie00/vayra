@@ -8,7 +8,7 @@ import { setPlaybackClock } from "@/lib/player/playback-clock";
 import { isMobileTauri, isWindowsDesktop } from "@/lib/platform";
 import { hasHarborExo } from "@/lib/player/exo/bridge";
 import { pickBridge } from "../player-utils";
-import { snapChangedIgnoringClock } from "./player-snapshot";
+import { playbackClockPosition, snapChangedIgnoringClock } from "./player-snapshot";
 
 export function usePlayerBridge(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -90,7 +90,7 @@ export function usePlayerBridge(params: {
       bridgeRef.current = bridge;
       setEngine(chosen);
       off = bridge.subscribe((s) => {
-        setPlaybackClock(s.positionSec, s.bufferedSec);
+        setPlaybackClock(playbackClockPosition(s), s.bufferedSec);
         if (snapChangedIgnoringClock(prevSnapRef.current, s)) {
           prevSnapRef.current = s;
           setSnap(s);

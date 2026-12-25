@@ -43,8 +43,9 @@ export function useStremioSync(params: {
   const watcherProfileId = useProfiles().activeProfile?.id ?? null;
   useEffect(() => {
     if (!resolutionSettled || !canonicalId || !isActivityRecordingEnabled()) return;
+    if (snap.rendered === false && !castActiveRef?.current) return;
     recordWatchedBy(canonicalId, watcherProfileId);
-  }, [resolutionSettled, canonicalId, watcherProfileId]);
+  }, [resolutionSettled, canonicalId, watcherProfileId, snap.rendered, castActiveRef]);
   const sessionStartRef = useRef<number>(Date.now());
   const lastSyncedRef = useRef(0);
   const baseItemRef = useRef<LibraryItem | null>(null);
@@ -63,19 +64,8 @@ export function useStremioSync(params: {
   useEffect(() => {
     const writtenMtimes = lastWrittenMtimesRef.current;
     const vid = ourVideoId;
-    if (vid && baseItemRef.current) {
-      const { src: s, snap: sn, authKey: ak } = latestRef.current;
-      const cid = sessionCidRef.current ?? latestRef.current.canonicalId;
-      const base = baseItemRef.current?._id === cid ? baseItemRef.current : null;
-      const seeded = base?.state as { video_id?: string; timeOffset?: number } | undefined;
-      const alreadyResumed =
-        seeded?.video_id === vid && (seeded?.timeOffset ?? 0) > CONTINUITY_THRESHOLDS.STARTED_POSITION_MS;
-      if (ak && cid && base && !alreadyResumed && isActivityRecordingEnabled()) {
-        void writeLibraryItem(ak, s, sn, base, cid, 0.001, false, vid).then((mt) => {
-          if (mt) lastWrittenMtimesRef.current.add(mt);
-        });
-      }
-    }
+    // Keep the previous episode intact until the new session has real
+    // progress. Merely mounting a player must not upload a 1 ms bookmark.
     return () => {
       if (!isActivityRecordingEnabled()) return;
       const { src: s, snap: sn, authKey: ak } = latestRef.current;
