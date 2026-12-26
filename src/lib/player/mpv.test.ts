@@ -91,6 +91,27 @@ describe("mpv resume integration", () => {
     expect(snapshot().status).toBe("playing");
   });
 
+  it("does not reissue the startup prompt pause when file-loaded arrives during resume", async () => {
+    const bridge = createMpvBridge();
+    let snapshot!: PlayerSnapshot;
+    bridge.subscribe((value) => { snapshot = value; });
+    await bridge.load({ url: "http://127.0.0.1:8000/stream/abc/0" });
+    bridge.pause();
+    property("pause", true);
+    property("duration", 3601.557);
+    event({ event: "file-loaded" });
+    expect(snapshot.status).toBe("paused");
+    bridge.seek(34.68);
+    await bridge.play();
+    property("pause", false);
+    property("time-pos", 34.701);
+    event({ event: "playback-restart" });
+    expect(snapshot.status).toBe("playing");
+    const requests = mocks.invoke.mock.calls.filter(([name, args]) =>
+      name === "mpv_set_property" && args.name === "pause");
+    expect(requests.map(([, args]) => args.value)).toEqual([true, false]);
+  });
+
   it("keeps a new user pause while recovery is still loading", async () => {
     const { bridge, snapshot } = await loaded();
     bridge.pause();

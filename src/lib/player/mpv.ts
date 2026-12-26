@@ -419,6 +419,10 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       }
       emit();
     } else if (raw.event === "file-loaded") {
+      // Only a recovery reload explicitly sets pause=no. A normal open already
+      // honors the prompt pause. Repeating it here can race the viewer's Play
+      // when Tauri delivers the two property writes out of order.
+      const reapplyPause = viewerPaused && resumeReloadPending;
       resumeReloadPending = false;
       lastErrorLog = "";
       snap.status = viewerPaused ? "paused" : "playing";
@@ -427,11 +431,11 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       maybeMarkRenderedFromProgress();
       const restore = restoreAfterResume;
       restoreAfterResume = null;
-      if (viewerPaused) {
+      if (reapplyPause) {
         void invoke("mpv_set_property", { name: "pause", value: true }).catch(() => {
           console.warn("[mpv] could not preserve pause after loading");
         });
-      } else if (restore) {
+      } else if (!viewerPaused && restore) {
         void restore().catch(() => {
           emitAppFeedback({ kind: "error", text: t("Could not restore the selected playback tracks.") });
         });
