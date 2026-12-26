@@ -50,6 +50,8 @@ export function SeekStepBtn({
     }
   };
 
+  useEffect(() => cancelTimer, []);
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     if (pickerOpen) return;
@@ -62,15 +64,11 @@ export function SeekStepBtn({
     }, 380);
   };
 
-  const onPointerUp = () => {
-    if (claimedRef.current) {
-      claimedRef.current = false;
-      return;
-    }
-    if (holdTimerRef.current != null) {
-      cancelTimer();
-      onSeekStep(direction === "back" ? -seconds : seconds);
-    }
+  // Native keyboard and accessibility activation deliver a click without
+  // pointer events. A completed long press consumes its own trailing click.
+  const onClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (pickerOpen || (event.detail > 0 && claimedRef.current)) return;
+    onSeekStep(direction === "back" ? -seconds : seconds);
   };
 
   const onPointerLeave = () => {
@@ -89,7 +87,8 @@ export function SeekStepBtn({
         <button
           type="button"
           onPointerDown={onPointerDown}
-          onPointerUp={onPointerUp}
+          onPointerUp={cancelTimer}
+          onClick={onClick}
           onPointerLeave={onPointerLeave}
           onPointerCancel={onPointerLeave}
           onContextMenu={(e) => {
