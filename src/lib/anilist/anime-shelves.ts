@@ -2,7 +2,6 @@ import type { Meta } from "@/lib/cinemeta";
 import { adultContentHidden, isAdultText } from "@/lib/addons-store/adult-filter";
 import { registerEvictable } from "@/lib/maintenance";
 import { animeFranchiseKey, cachedKitsuIdForMal } from "@/lib/providers/jikan";
-import { setItemWithRecovery } from "@/lib/storage-recovery";
 import { anilistRequest } from "./client";
 import { anilistMediaToMeta } from "./to-meta";
 import type { AnilistMedia } from "./types";
@@ -94,10 +93,13 @@ function ensureHydrated(): void {
 function writeCacheNow(): void {
   if (typeof localStorage === "undefined") return;
   const now = Date.now();
-  const out: Record<string, StoredShelf> = {};
-  for (const [k, e] of cache.entries()) {
+  // This is a regenerable cache. Keep the freshest shelves within the per-key
+  // cleanup threshold, without evicting other data when WebKit is full.
+  let remaining = 256 * 1024 - STORAGE_KEY.length - 2;
+  const rows: string[] = [];
+  for (const [k, e] of [...cache.entries()].sort((a, b) => b[1].t - a[1].t)) {
     if (now - e.t >= MAX_STALE_MS) continue;
-    out[k] = {
+    const shelf = {
       t: e.t,
       metas: e.metas.map((m) =>
         m.description && m.description.length > PERSIST_DESC_MAX
@@ -105,8 +107,16 @@ function writeCacheNow(): void {
           : m,
       ),
     };
+    const row = `${JSON.stringify(k)}:${JSON.stringify(shelf)}`;
+    if (row.length + 1 > remaining) continue;
+    remaining -= row.length + 1;
+    rows.push(row);
   }
-  setItemWithRecovery(STORAGE_KEY, JSON.stringify(out));
+  try {
+    localStorage.setItem(STORAGE_KEY, `{${rows.join(",")}}`);
+  } catch {
+    // The full cache remains available in memory.
+  }
 }
 
 function schedulePersist(): void {
