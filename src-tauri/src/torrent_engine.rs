@@ -1318,6 +1318,7 @@ pub async fn torrent_engine_prefetch(
     file_idx: usize,
     start_sec: f64,
     duration_sec: f64,
+    subtitle_preroll: Option<bool>,
 ) -> Result<(), String> {
     let session = current_session().ok_or_else(|| "engine not ready".to_string())?;
     let id = TorrentIdOrHash::parse(&info_hash).map_err(|e| e.to_string())?;
@@ -1326,7 +1327,8 @@ pub async fn torrent_engine_prefetch(
         .with_metadata(|m| m.file_infos.get(file_idx).map(|f| f.len))
         .map_err(|e| format!("{e:#}"))?
         .ok_or_else(|| "no such file".to_string())?;
-    prefetch::start(handle, file_idx, prefetch::ranges(len, start_sec, duration_sec));
+    let ranges = prefetch::playback_ranges(len, start_sec, duration_sec, subtitle_preroll.unwrap_or(false));
+    prefetch::start(handle, file_idx, ranges);
     Ok(())
 }
 

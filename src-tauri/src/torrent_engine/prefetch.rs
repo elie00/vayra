@@ -40,6 +40,23 @@ pub fn ranges(file_len: u64, start_sec: f64, duration_sec: f64) -> Vec<(u64, u64
     out
 }
 
+/// mpv can request an MKV subtitle refresh 11 seconds before its video seek.
+/// Fetch a bounded second window in parallel only when that offset falls
+/// outside both the initial 4 MiB header and the normal resume window.
+pub fn playback_ranges(len: u64, start: f64, duration: f64, subtitles: bool) -> Vec<(u64, u64)> {
+    let mut out = ranges(len, start, duration);
+    if subtitles && start > 11.0 {
+        if let Some(&(resume, _)) = out.get(1) {
+            let at = (len as f64 * (start - 11.0) / duration) as u64;
+            if at >= 4 * MIB && at < resume {
+                let from = at.saturating_sub(2 * MIB).max(4 * MIB);
+                out.push((from, (resume - from).min(8 * MIB)));
+            }
+        }
+    }
+    out
+}
+
 /// The start of a file and its end, for an episode prepared before it plays.
 pub fn head_ranges(file_len: u64) -> Vec<(u64, u64)> {
     let head = HEAD.min(file_len);
@@ -291,6 +308,21 @@ mod tests {
         let at = (len as f64 * 1800.0 / 3300.0) as u64;
         assert_eq!(r[1], (at - 4 * MIB, 16 * MIB));
         assert_eq!(r.len(), 2);
+    }
+
+    #[test]
+    fn prefetches_subtitle_preroll_only_when_not_already_covered() {
+        let len = 6656 * MIB;
+        let base = ranges(len, 28.737, 3599.137);
+        let hinted = super::playback_ranges(len, 28.737, 3599.137, true);
+        let offset = (len as f64 * 17.737 / 3599.137) as u64;
+        assert_eq!(&hinted[..2], &base);
+        assert!(hinted[2].0 <= offset && offset < hinted[2].0 + hinted[2].1);
+        assert!(hinted[2].1 <= 8 * MIB);
+        assert_eq!(super::playback_ranges(len, 28.737, 3599.137, false), base);
+        for (start, duration) in [(0.0, 3600.0), (12.0, 3600.0), (28.0, 0.0), (3601.0, 3600.0)] {
+            assert_eq!(super::playback_ranges(len, start, duration, true), ranges(len, start, duration));
+        }
     }
 
     #[test]

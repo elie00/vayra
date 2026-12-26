@@ -117,12 +117,16 @@ export function useBridgeLoad(params: {
           : lumaInitial.ms
         : (saved?.ms ?? 0);
       const localStartSec = transfer ?? localMs / 1000;
+      const measuredSec = (lumaInitial?.duration || saved?.durationMs || 0) / 1000;
+      const estimateSec = measuredSec || minutes * 60;
+      const startupSubtitleLang = isLive ? undefined : startupSubtitleLanguage(src, playUrl, settings);
       if (engineFile?.infoHash && engineFile.fileIdx != null && !guestInRoom) {
         void torrentEnginePrefetch(
           engineFile.infoHash,
           engineFile.fileIdx,
           localStartSec > 5 ? localStartSec : 0,
-          minutes * 60,
+          estimateSec,
+          !!startupSubtitleLang,
         );
       }
 
@@ -225,7 +229,7 @@ export function useBridgeLoad(params: {
         startSec > 5 &&
         Math.abs(startSec - localStartSec) > 20
       ) {
-        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, startSec, minutes * 60);
+        void torrentEnginePrefetch(engineFile.infoHash, engineFile.fileIdx, startSec, durationMs / 1000 || estimateSec, !!startupSubtitleLang);
       }
       try {
         await bridge.load({
@@ -235,7 +239,7 @@ export function useBridgeLoad(params: {
             return copy ? (await validatedDownloadSource(copy))?.url ?? null : null;
           } : undefined,
           url: playUrl,
-          startupSubtitleLang: isLive ? undefined : startupSubtitleLanguage(src, playUrl, settings),
+          startupSubtitleLang,
           subtitles: src.subtitles,
           notWebReady: src.notWebReady,
           isLive,

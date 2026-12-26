@@ -289,9 +289,10 @@ export async function torrentEnginePrefetch(
   fileIdx: number,
   startSec: number,
   durationSec: number,
+  subtitlePreroll = false,
 ): Promise<void> {
   if (!isTauri) return;
-  await invoke("torrent_engine_prefetch", { infoHash, fileIdx, startSec, durationSec }).catch((e) =>
+  await invoke("torrent_engine_prefetch", { infoHash, fileIdx, startSec, durationSec, subtitlePreroll }).catch((e) =>
     console.warn("[engine] prefetch failed", e),
   );
 }
