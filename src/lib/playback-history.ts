@@ -1,4 +1,6 @@
 import { viewingKey } from "@/lib/active-profile-id";
+import { setItemWithRecovery } from "@/lib/storage-recovery";
+
 export type PlaybackEntry = {
   infoHash?: string | null;
   fileIdx?: number | null;
@@ -67,13 +69,10 @@ function writeAll(map: Record<string, PlaybackEntry>): void {
       const sorted = Object.entries(map).sort((a, b) => b[1].savedAt - a[1].savedAt);
       map = Object.fromEntries(sorted.slice(0, MAX_ENTRIES));
     }
-    localStorage.setItem(viewingKey(STORAGE_KEY), JSON.stringify(map));
-  } catch (e) {
-    if (e instanceof DOMException && (e.name === "QuotaExceededError" || e.code === 22)) {
-      try {
-        localStorage.removeItem(viewingKey(STORAGE_KEY));
-      } catch {}
-    }
+    if (!setItemWithRecovery(viewingKey(STORAGE_KEY), JSON.stringify(map))) return;
+  } catch {
+    // Failed writes leave the previous source available for the next launch.
+    return;
   }
   listeners.forEach((l) => l());
 }

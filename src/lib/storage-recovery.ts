@@ -43,7 +43,7 @@ const PRUNABLE_EXACT = new Set<string>([
   "harbor.lastseason.v1",
   "harbor.surprise.recent.v1",
   "harbor.stremio-addons.velocity.v1",
-  "harbor.playback-history.v1",
+  "vayra.anime.shelves.v1",
 ]);
 
 const PRUNABLE_PREFIXES = [
